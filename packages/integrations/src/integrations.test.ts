@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import { psiCheck } from "./google";
+import { gscSites, gscQueries } from "./google";
+import { wordstatFrequency, webmasterHosts, metrikaSummary } from "./yandex-cloud";
+import type { FetchResponse, FetchLike } from "./http";
+
+/**
+ * Юнит-тесты интеграций на мок-fetch (без сети). Поведение — порт донорского
+ * tests/integrations.test.mjs (seo-center, SHA 459da797..).
+ */
+
+function jsonResponse(body: unknown, status = 200): FetchResponse {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async text() {
+      return JSON.stringify(body);
+    },
+    async json() {
+      return body;
+    },
+  };
+}
+
+function mockFetch(respond: () => unknown, status = 200): FetchLike {
+  return async () => jsonResponse(respond(), status);
+}
+
+describe("psiCheck", () => {
+  it("возвращает оценки и лабораторные метрики", async () => {
+    const fetchImpl = mockFetch(() => ({
+      id: "https://example.com/",
+      lighthouseResult: {
+        categories: {
+          performance: { score: 0.85 },
+          seo: { score: 0.9 },
+          accessibility: { score: 0.7 },
+          "best-practices": { score: 0.8 },
+        },
+        audits: {
+          "largest-contentful-paint": { numericValue: 2200 },
+          "cumulative-layout-shift": { numericValue: 0.123 },
+          "total-blocking-time": { numericValue: 150 },
+        },
+      },
+      loadingExperience: {},
+    }));
+
+    const result = await psiCheck({ url: "https://example.com/", apiKey: "k", fetchImpl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    expect(result.kind).toBe("psi");
+    const data = result.data as {
+      scores: { performance: number | null };
+      lab: { lcpMs: number | null; cls: number | null; tbtMs: number | null };
+    };
+    expect(data.scores.performance).toBe(85);
+    expect(data.lab.lcpMs).toBeCloseTo(2200, 0);
+    expect(data.lab.cls).toBeCloseTo(0.123, 2);
+    expect(data.lab.tbtMs).toBe(150);
+  });
+
+  it("отказывает без apiKey (PSI дал бы 403)", async () => {
+    const result = await psiCheck({ url: "https://example.com/" });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("gscSites / gscQueries", () => {
+  it("gscSites: список сайтов", async () => {
+    const fetchImpl = mockFetch(() => ({
+      siteEntry: [{ siteUrl: "https://example.com/", permissionLevel: "siteFullUser" }],
+    }));
+    const result = await gscSites({ token: "t", fetchImpl });
+    expect(result.ok).toBe(true);
+  });
+
+  it("gscQueries: топ запросов", async () => {
+    const fetchImpl = mockFetch(() => ({
+      rows: [{ keys: ["seo"], clicks: 10, impressions: 100, ctr: 0.1, position: 3.2 }],
+    }));
+    const result = await gscQueries({
+      token: "t",
+      siteUrl: "https://example.com/",
+      startDate: "2026-01-01",
+      endDate: "2026-01-31",
+      fetchImpl,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    expect((result.data as { queries: unknown[] }).queries).toHaveLength(1);
+  });
+
+  it("gscQueries: некорректная дата → отказ", async () => {
+    const result = await gscQueries({
+      token: "t",
+      siteUrl: "https://example.com/",
+      startDate: "bad-date",
+      endDate: "2026-01-31",
+    });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("wordstatFrequency", () => {
+  it("частотность фраз через Search API v2", async () => {
+    const fetchImpl = mockFetch(() => ({
+      phrases: [{ phrase: "seo аудит", frequency: 1234 }],
+    }));
+    const result = await wordstatFrequency({
+      apiKey: "k",
+      folderId: "f",
+      phrases: ["seo аудит"],
+      fetchImpl,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    expect((result.data as { phrases: { phrase: string; frequency: number }[] }).phrases[0]).toMatchObject({
+      phrase: "seo аудит",
+      frequency: 1234,
+    });
+  });
+
+  it("без phrases → отказ", async () => {
+    const result = await wordstatFrequency({ apiKey: "k", folderId: "f", phrases: [] });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("webmasterHosts", () => {
+  it("список хостов: два запроса (user_id + hosts)", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.includes("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({ hosts: [{ host_id: "h1", unicode_host_url: "https://example.com/", verified: true }] });
+    };
+    const result = await webmasterHosts({ token: "t", fetchImpl });
+    expect(result.ok).toBe(true);
+    expect(calls.filter((u) => u.includes("hosts"))).toHaveLength(1);
+  });
+});
+
+describe("metrikaSummary", () => {
+  it("сводные показатели из totals", async () => {
+    const fetchImpl = mockFetch(() => ({
+      totals: [[100, 50, 200]],
+    }));
+    const result = await metrikaSummary({
+      token: "t",
+      counterId: "123",
+      startDate: "2026-01-01",
+      endDate: "2026-01-31",
+      fetchImpl,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    const data = result.data as { visits: number; users: number; pageviews: number };
+    expect(data).toMatchObject({ visits: 100, users: 50, pageviews: 200 });
+  });
+});

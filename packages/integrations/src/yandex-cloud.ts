@@ -1,0 +1,445 @@
+/**
+ * Яндекс-интеграции: Вебмастер (v4), Метрика (v1), Wordstat (Search API v2).
+ * Порт донорского lib/integrations.ts (seo-center, SHA 459da797..):
+ * функции webmaster*, metrika*, wordstatFrequency. См. THIRD_PARTY_NOTICES.md.
+ *
+ * Токены/ключи передаются в заголовках, никогда не попадают в тело/логи.
+ * Ключ для Wordstat: Authorization: Api-Key + x-folder-id (Yandex Cloud).
+ */
+
+import {
+  type IntegrationKind,
+  type IntegrationResult,
+  type WebmasterHost,
+  type WebmasterPoint,
+  type MetrikaTotals,
+  type MetrikaSourceRow,
+  type MetrikaGoalRow,
+  type MetrikaPeriod,
+  type MetrikaChange,
+  type WordstatPhrase,
+  safeIntegrationResult,
+} from "@seo/shared";
+import { apiJson, type FetchLike } from "./http";
+
+const WEBMASTER_URL = "https://api.webmaster.yandex.net/v4";
+const METRIKA_URL = "https://api-metrika.yandex.net/stat/v1/data";
+const WORDSTAT_URL = "https://search-api.cloud.yandex.net/v2/wordstat/phrases";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function round(value: number, digits = 0): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function dateError(value: string): string | null {
+  if (!ISO_DATE.test(value)) return `Некорректная дата "${value}": нужен формат YYYY-MM-DD`;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    return `Некорректная дата "${value}": нужен формат YYYY-MM-DD`;
+  }
+  return null;
+}
+
+function fail(kind: IntegrationKind, summary: string, error: string): IntegrationResult {
+  return { ok: false, kind, summary, error };
+}
+
+function auth(prefix: string, token: string): Record<string, string> {
+  return { Authorization: `${prefix} ${token}` };
+}
+
+// --- Яндекс.Вебмастер (OAuth-токен) ---
+
+async function webmasterUserId(fetchImpl: FetchLike | undefined, token: string): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
+  const response = await apiJson<{ user_id?: unknown }>(fetchImpl, `${WEBMASTER_URL}/user/`, {
+    headers: auth("OAuth", token),
+  });
+  if (!response.ok) return { ok: false, error: response.error };
+  const userId = response.json?.user_id;
+  if (userId === undefined || userId === null) {
+    return { ok: false, error: "Не удалось получить user_id из ответа Вебмастера" };
+  }
+  return { ok: true, userId: String(userId) };
+}
+
+export interface WebmasterHostsInput {
+  token: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function webmasterHosts(input: WebmasterHostsInput): Promise<IntegrationResult> {
+  const summary = "Яндекс.Вебмастер: список хостов";
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const response = await apiJson<{ hosts?: Array<{ host_id?: unknown; unicode_host_url?: unknown; ascii_host_url?: unknown; verified?: unknown }> }>(
+    input.fetchImpl,
+    `${WEBMASTER_URL}/user/${user.userId}/hosts/`,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("webmaster", summary, response.error);
+
+  const hosts: WebmasterHost[] = (response.json?.hosts ?? []).map((host) => ({
+    hostId: String(host?.host_id ?? ""),
+    url: String(host?.unicode_host_url ?? host?.ascii_host_url ?? ""),
+    verified: Boolean(host?.verified),
+  }));
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "webmaster",
+    summary: `Яндекс.Вебмастер: ${hosts.length} хостов`,
+    data: { hosts },
+  });
+}
+
+export interface WebmasterIndexingInput {
+  token: string;
+  hostId: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function webmasterIndexing(input: WebmasterIndexingInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Вебмастер: история индексации ${input.hostId}`;
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const dateTo = new Date().toISOString().slice(0, 10);
+  const dateFrom = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const url = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/indexing/history?date_from=${dateFrom}&date_to=${dateTo}`;
+  const response = await apiJson<{ history?: Array<{ date?: unknown; searchable_pages_count?: unknown; excluded_pages_count?: unknown }> }>(
+    input.fetchImpl,
+    url,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("webmaster", summary, response.error);
+
+  const points: WebmasterPoint[] = (response.json?.history ?? [])
+    .map((point) => ({
+      date: String(point?.date ?? "").slice(0, 10),
+      searchablePages: num(point?.searchable_pages_count) ?? 0,
+      excludedPages: num(point?.excluded_pages_count) ?? 0,
+    }))
+    .filter((point) => point.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const latest = points.at(-1) ?? null;
+  const first = points[0];
+  const change = latest && first && points.length > 1 ? latest.searchablePages - first.searchablePages : 0;
+  const trend: "up" | "down" | "flat" = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const trendText = trend === "up" ? "рост" : trend === "down" ? "снижение" : "без изменений";
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "webmaster",
+    summary: `Яндекс.Вебмастер ${input.hostId}: ${latest ? `${latest.searchablePages} страниц в индексе` : "нет данных"}, тренд ${trendText}`,
+    data: { hostId: input.hostId, latest, trend, change, points },
+  });
+}
+
+// --- Яндекс.Метрика (OAuth-токен) ---
+
+interface MetrikaRow {
+  dimensions?: unknown[];
+  metrics?: unknown[];
+}
+
+type MetrikaDimension = { id?: unknown; name?: unknown };
+
+/** Метрика возвращает totals как [visits, users, pageviews, ...] либо в data[0].metrics. */
+function metrikaTotals(json: { totals?: unknown; data?: MetrikaRow[] }): number[] {
+  if (Array.isArray(json.totals)) {
+    const firstRow = json.totals[0];
+    if (Array.isArray(firstRow)) return firstRow as number[];
+  }
+  const metrics = json.data?.[0]?.metrics;
+  if (Array.isArray(metrics)) return metrics as number[];
+  return [];
+}
+
+export interface MetrikaSummaryInput {
+  token: string;
+  counterId: string;
+  startDate: string;
+  endDate: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function metrikaSummary(input: MetrikaSummaryInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Метрика ${input.counterId}: ${input.startDate}..${input.endDate}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("metrika", summary, invalidDate);
+
+  const params = new URLSearchParams({
+    ids: input.counterId,
+    metrics: "ym:s:visits,ym:s:users,ym:s:pageviews",
+    date1: input.startDate,
+    date2: input.endDate,
+    accuracy: "full",
+  });
+  const response = await apiJson<{ totals?: unknown; data?: MetrikaRow[] }>(
+    input.fetchImpl,
+    `${METRIKA_URL}?${params.toString()}`,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("metrika", summary, response.error);
+
+  const totals = metrikaTotals(response.json);
+  const data: MetrikaTotals = {
+    counterId: input.counterId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    visits: num(totals[0]) ?? 0,
+    users: num(totals[1]) ?? 0,
+    pageviews: num(totals[2]) ?? 0,
+  };
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "metrika",
+    summary: `Яндекс.Метрика ${input.counterId}: визиты ${data.visits}, пользователи ${data.users}, просмотры ${data.pageviews}`,
+    data,
+  });
+}
+
+export interface MetrikaSourcesInput {
+  token: string;
+  counterId: string;
+  startDate: string;
+  endDate: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function metrikaTrafficSources(input: MetrikaSourcesInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Метрика ${input.counterId}: источники трафика ${input.startDate}..${input.endDate}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("metrika", summary, invalidDate);
+
+  const params = new URLSearchParams({
+    ids: input.counterId,
+    metrics: "ym:s:visits,ym:s:users,ym:s:pageviews",
+    dimensions: "ym:s:sources",
+    date1: input.startDate,
+    date2: input.endDate,
+    accuracy: "full",
+    sort: "-ym:s:visits",
+    limit: "50",
+  });
+  const response = await apiJson<{ data?: MetrikaRow[] }>(
+    input.fetchImpl,
+    `${METRIKA_URL}?${params.toString()}`,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("metrika", summary, response.error);
+
+  const rows = Array.isArray(response.json?.data) ? response.json.data : [];
+  const sources: MetrikaSourceRow[] = rows.map((row) => {
+    const dims = (Array.isArray(row.dimensions) ? row.dimensions : []) as MetrikaDimension[];
+    const mets = Array.isArray(row.metrics) ? row.metrics : [];
+    return {
+      source: String(dims[0]?.name ?? dims[0] ?? "неизвестно"),
+      visits: num(mets[0]) ?? 0,
+      users: num(mets[1]) ?? 0,
+      pageviews: num(mets[2]) ?? 0,
+    };
+  });
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "metrika",
+    summary: `Яндекс.Метрика ${input.counterId}: источники трафика, ${sources.length} каналов`,
+    data: { counterId: input.counterId, startDate: input.startDate, endDate: input.endDate, sources },
+  });
+}
+
+export interface MetrikaGoalsInput {
+  token: string;
+  counterId: string;
+  startDate: string;
+  endDate: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function metrikaGoals(input: MetrikaGoalsInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Метрика ${input.counterId}: цели и конверсии ${input.startDate}..${input.endDate}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("metrika", summary, invalidDate);
+
+  const params = new URLSearchParams({
+    ids: input.counterId,
+    metrics: "ym:s:goalVisits,ym:s:goalConversionRate",
+    dimensions: "ym:s:goalID",
+    date1: input.startDate,
+    date2: input.endDate,
+    accuracy: "full",
+    sort: "-ym:s:goalVisits",
+    limit: "50",
+  });
+  const response = await apiJson<{ data?: MetrikaRow[] }>(
+    input.fetchImpl,
+    `${METRIKA_URL}?${params.toString()}`,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("metrika", summary, response.error);
+
+  const rows = Array.isArray(response.json?.data) ? response.json.data : [];
+  const goals: MetrikaGoalRow[] = rows.map((row) => {
+    const dims = (Array.isArray(row.dimensions) ? row.dimensions : []) as MetrikaDimension[];
+    const mets = Array.isArray(row.metrics) ? row.metrics : [];
+    return {
+      goalId: String(dims[0]?.id ?? dims[0] ?? "неизвестно"),
+      goalName: String(dims[0]?.name ?? dims[0] ?? "неизвестно"),
+      visits: num(mets[0]) ?? 0,
+      conversionRate: round(num(mets[1]) ?? 0, 2),
+    };
+  });
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "metrika",
+    summary: `Яндекс.Метрика ${input.counterId}: цели, ${goals.length} целей`,
+    data: { counterId: input.counterId, startDate: input.startDate, endDate: input.endDate, goals },
+  });
+}
+
+export interface MetrikaComparePeriodsInput {
+  token: string;
+  counterId: string;
+  date1From: string;
+  date1To: string;
+  date2From: string;
+  date2To: string;
+  fetchImpl?: FetchLike;
+}
+
+export async function metrikaComparePeriods(input: MetrikaComparePeriodsInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Метрика ${input.counterId}: сравнение периодов`;
+  const invalidDate =
+    dateError(input.date1From) ?? dateError(input.date1To) ?? dateError(input.date2From) ?? dateError(input.date2To);
+  if (invalidDate) return fail("metrika", summary, invalidDate);
+
+  const fetchPeriod = async (date1: string, date2: string): Promise<MetrikaPeriod> => {
+    const params = new URLSearchParams({
+      ids: input.counterId,
+      metrics: "ym:s:visits,ym:s:users,ym:s:pageviews,ym:s:bounceRate",
+      date1,
+      date2,
+      accuracy: "full",
+    });
+    const response = await apiJson<{ totals?: unknown; data?: MetrikaRow[] }>(
+      input.fetchImpl,
+      `${METRIKA_URL}?${params.toString()}`,
+      { headers: auth("OAuth", input.token) },
+    );
+    const totals = response.ok ? metrikaTotals(response.json) : [];
+    return {
+      from: date1,
+      to: date2,
+      visits: num(totals[0]) ?? 0,
+      users: num(totals[1]) ?? 0,
+      pageviews: num(totals[2]) ?? 0,
+      bounceRate: round(num(totals[3]) ?? 0, 2),
+    };
+  };
+
+  const p1 = await fetchPeriod(input.date1From, input.date1To);
+  const p2 = await fetchPeriod(input.date2From, input.date2To);
+
+  const changeVisits = p2.visits - p1.visits;
+  const changeVisitsPct = p1.visits > 0 ? round((changeVisits / p1.visits) * 100, 1) : null;
+  const changeUsers = p2.users - p1.users;
+  const changeUsersPct = p1.users > 0 ? round((changeUsers / p1.users) * 100, 1) : null;
+  const changePageviews = p2.pageviews - p1.pageviews;
+  const changePageviewsPct = p1.pageviews > 0 ? round((changePageviews / p1.pageviews) * 100, 1) : null;
+
+  const change: MetrikaChange = {
+    visits: changeVisits,
+    visitsPct: changeVisitsPct,
+    users: changeUsers,
+    usersPct: changeUsersPct,
+    pageviews: changePageviews,
+    pageviewsPct: changePageviewsPct,
+  };
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "metrika",
+    summary: `Яндекс.Метрика ${input.counterId}: сравнение периодов`,
+    data: { counterId: input.counterId, period1: p1, period2: p2, change },
+  });
+}
+
+// --- Яндекс.Вордстат (Search API v2, ключ Yandex Cloud) ---
+
+export interface WordstatFrequencyInput {
+  apiKey: string;
+  folderId: string;
+  phrases: string[];
+  region?: number | string;
+  fetchImpl?: FetchLike;
+}
+
+export async function wordstatFrequency(input: WordstatFrequencyInput): Promise<IntegrationResult> {
+  if (!input.apiKey) {
+    return fail("wordstat", "Яндекс.Вордстат: частотность фраз", "Нужен API-ключ Yandex Cloud (Search API): передайте apiKey");
+  }
+  if (!input.folderId) {
+    return fail("wordstat", "Яндекс.Вордстат: частотность фраз", "Нужен идентификатор каталога Yandex Cloud: передайте folderId");
+  }
+  if (!input.phrases || !Array.isArray(input.phrases) || input.phrases.length === 0) {
+    return fail("wordstat", "Яндекс.Вордстат: частотность фраз", "Укажите хотя бы одну фразу");
+  }
+
+  const summary = `Яндекс.Вордстат: частотность ${input.phrases.length} фраз`;
+  const body = JSON.stringify({
+    phrases: input.phrases,
+    ...(input.region !== undefined ? { region: input.region } : {}),
+  });
+
+  const response = await apiJson<{ phrases?: Array<{ phrase?: unknown; query?: unknown; frequency?: unknown; total?: unknown; count?: unknown; region?: unknown }>; results?: unknown[] }>(
+    input.fetchImpl,
+    WORDSTAT_URL,
+    {
+      method: "POST",
+      headers: {
+        ...auth("Api-Key", input.apiKey),
+        "Content-Type": "application/json",
+        "x-folder-id": input.folderId,
+      },
+      body,
+    },
+  );
+  if (!response.ok) return fail("wordstat", summary, response.error);
+
+  interface WordstatPhraseRaw {
+    phrase?: unknown;
+    query?: unknown;
+    frequency?: unknown;
+    total?: unknown;
+    count?: unknown;
+    region?: unknown;
+  }
+  const raw: WordstatPhraseRaw[] = Array.isArray(response.json?.phrases)
+    ? (response.json.phrases as WordstatPhraseRaw[])
+    : Array.isArray(response.json?.results)
+      ? (response.json.results as WordstatPhraseRaw[])
+      : [];
+  const phrases: WordstatPhrase[] = raw.map((p) => ({
+    phrase: String(p?.phrase ?? p?.query ?? ""),
+    frequency: num(p?.frequency ?? p?.total ?? p?.count) ?? 0,
+    region: p?.region ?? null,
+  }));
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "wordstat",
+    summary: `Яндекс.Вордстат: получено ${phrases.length} фраз`,
+    data: { phrases },
+  });
+}
