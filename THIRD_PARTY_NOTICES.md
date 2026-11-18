@@ -12,7 +12,7 @@
 | [kamenarov/krawlify-app](https://github.com/kamenarov/krawlify-app) | MIT | не скопировано | — | парсинг/robots/sitemap/audit-правила, jsonld, finalize |
 | [danishashko/serpent](https://github.com/danishashko/serpent) | MIT | не скопировано | — | simhash, crawl-filters, llms-txt, ngrams, xlsx-writer, link equity, WCAG |
 | [AgricIDaniel/claude-seo](https://github.com/AgricIDaniel/claude-seo) | MIT | не скопировано | — | url_safety, page_checks, schema_ecommerce_validate (порт в TS) |
-| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | proprietary (внутренний донор) | не скопировано | — | доменные модули, навыки, генераторы «Текарт» |
+| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | внутренний донор (proprietary) | SHA записан, пути сверены | `459da797708478de471bed0727c92f5618e45cbb` | `.opencode/lib/{integrations,security,audit-store,generators,pages,json-store}.ts`, `.opencode/skills/` (24), `.opencode/skills/wordstat/wordstat-api.js`, `.opencode/rules/audit-rules.*` |
 
 ## Библиотеки
 
@@ -27,3 +27,15 @@ Unlicense, CC0-1.0, BlueOak-1.0.0, Python-2.0, Artistic-2.0). Запрещены
 2. Скопированный файл начинается с заголовка: донор, SHA, исходный путь, лицензия, «modified».
 3. Строка в таблице выше обязательна в том же PR.
 4. Не копировать: платные data-API, симуляторы, in-process worker, BullMQ/Redis, fail-open robots.
+
+## Сверка seo-center с HEAD (2026-11-18)
+
+Клон: `C:\Temp\opencode\seo-center-donor` (локально; не является source of truth), пин `459da797…`.
+Пути «что берём» сверены с HEAD `main` на дату выше.
+
+Не копировать из seo-center (по §0/§28 и решению):
+- `.opencode/plugin/seo-ui.ts` (UI-монолит);
+- `.opencode/skills/seo-center-backup/scripts/backup.ps1` (собственный runner бэкапов заменяет restic);
+- `.opencode/tools/seo_collect/site_collect.py` (полный коллектор под конкретный стек; берутся только
+  паттерны queue_lease/circuit_breaker/http_cache/usage_ledger как референс, не код);
+- любые секреты/ключи из `.opencode` и `opencode.json` донора.

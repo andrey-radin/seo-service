@@ -174,6 +174,16 @@ function build(): void {
   }
   const coreHelpersVersion = versionMatch[1]!;
 
+  // helpers_hash — содержимое всех helper-модулей (без version.ts, он кодируется
+  // отдельно core_helpers_version). Позволяет gate (2): правка helpers без bump версии.
+  const helperHashInput = (() => {
+    const files = walkTs(helpersDir).filter((file) => basename(file) !== "version.ts");
+    return files
+      .map((file) => `${relative(coreRoot, file).replace(/\\/g, "/")}\n${readFileSync(file, "utf8")}`)
+      .sort()
+      .join("\n");
+  })();
+
   const sharedFiles = sharedReachableFiles();
   const sharedHashInput = sharedFiles
     .map((file) => `${relative(repoRoot, file).replace(/\\/g, "/")}\n${readFileSync(file, "utf8")}`)
@@ -242,6 +252,7 @@ function build(): void {
 
   const manifestCore = {
     core_helpers_version: coreHelpersVersion,
+    helpers_hash: sha256(helperHashInput),
     shared_reachable_hash: sha256(sharedHashInput),
     rules,
   };
