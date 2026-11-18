@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/session";
+import { getDb } from "@/lib/db";
+import { listNotifications, markNotificationRead } from "@seo/db";
+
+export const dynamic = "force-dynamic";
+
+/** Центр уведомлений (GET) + прочтение (POST) — только для авторизованных. */
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const rows = await listNotifications(getDb(), {
+    userId: user.id,
+    limit: 50,
+  });
+
+  return NextResponse.json({
+    items: rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      severity: row.severity,
+      titleRu: row.titleRu,
+      bodyRu: row.bodyRu,
+      actionRequired: row.actionRequired,
+      readAt: row.readAt,
+      createdAt: row.createdAt,
+    })),
+    unread: rows.filter((row) => !row.readAt).length,
+  });
+}
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const body = (await request.json().catch(() => null)) as { id?: string } | null;
+  if (!body?.id || typeof body.id !== "string") {
+    return NextResponse.json({ error: "id required" }, { status: 400 });
+  }
+
+  await markNotificationRead(getDb(), user.id, body.id);
+  return NextResponse.json({ ok: true });
+}

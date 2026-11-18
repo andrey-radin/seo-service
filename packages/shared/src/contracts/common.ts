@@ -1,0 +1,175 @@
+import { z } from "zod";
+
+/** Единый набор перечислений ТЗ §5–§6. Никаких «открытых» строковых статусов. */
+
+export const SEVERITIES = ["info", "warning", "critical"] as const;
+export const severitySchema = z.enum(SEVERITIES);
+export type SeverityLevel = z.infer<typeof severitySchema>;
+
+export const RUN_KINDS = ["audit", "tool", "pipeline", "import", "neuro"] as const;
+export const runKindSchema = z.enum(RUN_KINDS);
+export type RunKind = z.infer<typeof runKindSchema>;
+
+export const RUN_STATUSES = [
+  "queued",
+  "running",
+  "paused",
+  "done",
+  "partial",
+  "failed",
+  "cancelled",
+] as const;
+export const runStatusSchema = z.enum(RUN_STATUSES);
+export type RunStatus = z.infer<typeof runStatusSchema>;
+
+export const JOB_STATUSES = [
+  "queued",
+  "running",
+  "paused",
+  "done",
+  "failed",
+  "dead",
+  "cancelled",
+] as const;
+export const jobStatusSchema = z.enum(JOB_STATUSES);
+export type JobStatus = z.infer<typeof jobStatusSchema>;
+
+/** Полный список kind из ТЗ §6. Закрытое множество. */
+export const JOB_KINDS = [
+  "crawl",
+  "checks",
+  "integration_sync",
+  "token_refresh",
+  "wordstat_collect",
+  "serp_collect",
+  "serp_position_check",
+  "suggest_collect",
+  "index_check",
+  "index_submit",
+  "iks_fetch",
+  "domain_fact_check",
+  "competitor_discovery",
+  "topvisor_import",
+  "generic_import",
+  "tool_run",
+  "pipeline_orchestrator",
+  "llm_interpret",
+  "report_render",
+  "lemma",
+  "list_ops",
+  "text_analysis",
+  "cluster_by_top",
+  "query_analysis",
+  "filters_check",
+  "mirrors_check",
+  "subdomains_enum",
+  "tz_copywriting",
+  "site_structure",
+  "optimization_score",
+  "cannibalization",
+  "linking_recs",
+  "neuro_check",
+  "neuro_session_health",
+  "neuro_aggregate",
+  "fanout_probe",
+  "evidence_gc",
+  "catalog_sync",
+  "psl_sync",
+  "parser_canary",
+  "project_export",
+  "project_delete",
+] as const;
+export const jobKindSchema = z.enum(JOB_KINDS);
+export type JobKind = z.infer<typeof jobKindSchema>;
+
+export const LANES = ["service", "browser"] as const;
+export const laneSchema = z.enum(LANES);
+export type Lane = z.infer<typeof laneSchema>;
+
+/** Метод сбора: auto резолвится ОДИН раз при постановке run (§6, §28.38). */
+export const COLLECTION_METHODS = ["cloud", "browser", "auto"] as const;
+export const collectionMethodSchema = z.enum(COLLECTION_METHODS);
+export type CollectionMethod = z.infer<typeof collectionMethodSchema>;
+
+export const RESOLVED_METHODS = ["cloud", "browser"] as const;
+
+export const ENGINES = ["yandex", "google", "chatgpt", "perplexity", "deepseek", "qwen"] as const;
+export const engineSchema = z.enum(ENGINES);
+export type Engine = z.infer<typeof engineSchema>;
+
+export const PROMPT_ENGINES = ["yandex", "google", "chatgpt", "perplexity", "deepseek", "qwen"] as const;
+
+export const BROWSER_SESSION_PURPOSES = ["wordstat", "serp", "neuro", "render"] as const;
+export const browserSessionPurposeSchema = z.enum(BROWSER_SESSION_PURPOSES);
+export type BrowserSessionPurpose = z.infer<typeof browserSessionPurposeSchema>;
+
+export const BROWSER_SESSION_STATUSES = [
+  "active",
+  "expired",
+  "captcha",
+  "login_required",
+  "unknown",
+] as const;
+export const browserSessionStatusSchema = z.enum(BROWSER_SESSION_STATUSES);
+
+export const CREDENTIAL_PROVIDERS = [
+  "yandex_webmaster",
+  "yandex_metrika",
+  "google_search_console",
+  "yandex_cloud_search",
+  "yandex_cloud_wordstat",
+  "google_psi",
+  "opencode",
+  "yandex_direct",
+] as const;
+export const credentialProviderSchema = z.enum(CREDENTIAL_PROVIDERS);
+export type CredentialProvider = z.infer<typeof credentialProviderSchema>;
+
+export const PROVIDER_BUDGET_KEYS = [
+  "yandex_cloud_search",
+  "yandex_cloud_wordstat",
+  "llm_go",
+  "embeddings",
+] as const;
+export const providerBudgetKeySchema = z.enum(PROVIDER_BUDGET_KEYS);
+
+export const ACCEPTANCE_KINDS = [
+  "serp_tos",
+  "wordstat_tos",
+  "home_ip",
+  "go_tos",
+  "llm_data_policy",
+  "no_external_notifications",
+  "neuro_engine_tos",
+  "neuro_shared_account",
+  "profile_encryption_risk",
+  "autologon_risk",
+] as const;
+export const acceptanceKindSchema = z.enum(ACCEPTANCE_KINDS);
+export type AcceptanceKind = z.infer<typeof acceptanceKindSchema>;
+
+export const uuidSchema = z.uuid();
+export const isoDateTimeSchema = z.iso.datetime({ offset: true });
+
+export const regionCodeSchema = z.string().min(1).max(32);
+export const projectIdSchema = uuidSchema;
+
+/** Кредиты: numeric(12,4), дробные списания (§14). */
+export const creditsAmountSchema = z
+  .number()
+  .finite()
+  .min(0)
+  .max(1_000_000)
+  .refine((value) => Math.round(value * 10_000) === value * 10_000, {
+    message: "credits must have at most 4 decimal places",
+  });
+
+export const completenessSchema = z.number().min(0).max(1);
+
+export function isRunKind(value: string): value is RunKind {
+  return (RUN_KINDS as readonly string[]).includes(value);
+}
+
+export function isJobKind(value: string): value is JobKind {
+  return (JOB_KINDS as readonly string[]).includes(value);
+}

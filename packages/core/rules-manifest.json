@@ -1,0 +1,183 @@
+{
+  "core_helpers_version": "1.0.0",
+  "shared_reachable_hash": "c4fde6d8246c1035ed407841618051ba685fe2eb7abbdb8b9aa34443854c47c5",
+  "rules": [
+    {
+      "id": "canonical_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "5fac08ff9069f1ae653c7917436faad5323b9205ead952e135293e5072d97df1"
+    },
+    {
+      "id": "description_length",
+      "impl_version": "1.0.0",
+      "params": {
+        "minPixels": 400,
+        "maxPixels": 990
+      },
+      "severity": "info",
+      "impact": 4,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "34c293a1abd612e5e1f22b5e77c958bf726ba31dc8d7cf71816603692ff93253"
+    },
+    {
+      "id": "description_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 7,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "504454ff6ee293086231dddf626cd2a717ffab27d01c64d6ea33ea9f620366e9"
+    },
+    {
+      "id": "h1_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 8,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "e4f87a9370fe90851de03d547a280e94f2a962629bd5be9e21521bbf9b6a63c1"
+    },
+    {
+      "id": "h1_multiple",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "9fe34622f4078fd3e3ab204c0732619216c511b12f4fa7025176ba9ffc4a7ffc"
+    },
+    {
+      "id": "http_status_error",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 10,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "0f9c026cf69003527bd0d0b6bd2f06ecd3cc7e056dce104041bfaf5e5b13159e"
+    },
+    {
+      "id": "https_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 7,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "dc5135f5d89168f63dbe6ad1005e12da7592457d2908c13172501c99b5a40845"
+    },
+    {
+      "id": "img_alt_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "c1871234fa4e2941bc27e48ce53f2857b365207a5eb9b4e763b156db17c2fced"
+    },
+    {
+      "id": "noindex_present",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 9,
+      "effort": 1,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "096167af62827d193f4ccdcf68681bb129c568e0b5080f59827759843c11f5e7"
+    },
+    {
+      "id": "schema_invalid_jsonld",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "18cd4481519c107d9f49a95f85c294a3221501003d5af8f244bb4c2b983a1d7b"
+    },
+    {
+      "id": "schema_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 5,
+      "effort": 4,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "27d02591b8dfc6b3dc470557ebb052d56626ece32fe01a548b77fb773dfb3f6a"
+    },
+    {
+      "id": "thin_content",
+      "impl_version": "1.0.0",
+      "params": {
+        "minChars": 500
+      },
+      "severity": "warning",
+      "impact": 6,
+      "effort": 6,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "c7046e020444bf108158810a66bed6b12d22b3864635369dd7a7e6ebbbb4512f"
+    },
+    {
+      "id": "title_length",
+      "impl_version": "1.0.0",
+      "params": {
+        "minPixels": 200,
+        "maxPixels": 580
+      },
+      "severity": "warning",
+      "impact": 6,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "476d854f02b2e22090b8927c4f351106f4aa758617c2a582f16a682c1d9a61ba"
+    },
+    {
+      "id": "title_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 9,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
+    }
+  ],
+  "ruleset_version": "f3b987a8c821bba0ac75346ad878d137f73bdf239b7c0786d08261614231694f"
+}

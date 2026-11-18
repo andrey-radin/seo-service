@@ -1,0 +1,136 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  TOOLS,
+  ToolInputError,
+  ToolNotFoundError,
+  buildToolUnits,
+  getTool,
+  listTools,
+  validateToolInput,
+  type ToolBuildContext,
+} from "./index";
+
+const CTX: ToolBuildContext = { projectId: null };
+const PROJECT = randomUUID();
+
+describe("tool registry (§15)", () => {
+  it("registers T1 and T2 tools with unique ids", () => {
+    const ids = TOOLS.map((tool) => tool.id);
+    expect(ids.length).toBeGreaterThanOrEqual(45);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(listTools()).toHaveLength(TOOLS.length);
+    // Одна карточка ТЗ может содержать несколько инструментов (F-T1-20, F-T2-05).
+    expect(new Set(TOOLS.map((tool) => tool.specId)).size).toBeGreaterThanOrEqual(40);
+  });
+
+  it("keeps tiers and traceability to spec cards", () => {
+    for (const tool of listTools()) {
+      expect(tool.tier).toMatch(/^T[12]$/);
+      expect(tool.specId).toMatch(/^F-T[12]-\d{2}$/);
+      expect(tool.titleRu.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("throws for unknown tool ids", () => {
+    expect(() => getTool("nope")).toThrow(ToolNotFoundError);
+    expect(() => buildToolUnits("nope", {}, CTX)).toThrow(ToolNotFoundError);
+  });
+
+  it("reports validation issues instead of throwing in forms", () => {
+    const invalid = validateToolInput("serp_top", { queries: [] });
+    expect(invalid.success).toBe(false);
+    expect(invalid.issues.length).toBeGreaterThan(0);
+
+    const valid = validateToolInput("wordstat_collect", {
+      phrases: ["купить котёл"],
+      region: "213",
+    });
+    expect(valid).toEqual({ success: true, issues: [] });
+  });
+
+  it("throws ToolInputError with field paths for invalid input", () => {
+    try {
+      buildToolUnits("serp_top", { queries: [] }, CTX);
+      throw new Error("expected ToolInputError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ToolInputError);
+      const issues = (error as ToolInputError).issues;
+      expect(issues.some((issue) => issue.startsWith("queries"))).toBe(true);
+    }
+  });
+});
+
+describe("tool unit builders", () => {
+  it("builds one unit per wordstat phrase", () => {
+    const plan = buildToolUnits(
+      "wordstat_collect",
+      { phrases: ["купить котёл", "котёл цена", "монтаж котла"], region: "213" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("wordstat_collect");
+    expect(plan.units[0]!.costEstimate).toBe(3);
+    expect(plan.creditsTotal).toBe(3);
+    expect(plan.units[0]!.unitIndex).toBe(0);
+  });
+
+  it("prices crawl per page", () => {
+    const plan = buildToolUnits(
+      "site_structure",
+      { url: "https://example.ru/", limit: 500 },
+      CTX,
+    );
+    expect(plan.units[0]!.costEstimate).toBe(50);
+    expect(plan.units[0]!.laneContext.renderJs).toBe(false);
+  });
+
+  it("fans out SERP queries with unit indexes and per-query depth price", () => {
+    const plan = buildToolUnits(
+      "serp_top",
+      { queries: ["купить котёл", "котёл цена"], region: "213", depth: 20 },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(2);
+    expect(plan.units.map((unit) => unit.unitIndex)).toEqual([0, 1]);
+    expect(plan.units.map((unit) => unit.costEstimate)).toEqual([2, 2]);
+    expect(plan.creditsTotal).toBe(4);
+    expect(plan.units[0]!.payload.query).toBe("купить котёл");
+  });
+
+  it("prices neuro checks per engine and prompt", () => {
+    const plan = buildToolUnits(
+      "neuro_spot_check",
+      {
+        projectId: PROJECT,
+        prompts: ["что такое котёл", "лучший котёл"],
+        engines: ["chatgpt", "yandex"],
+        region: "213",
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.costEstimate).toBe(8);
+  });
+
+  it("uses the run project as fallback in payloads", () => {
+    const plan = buildToolUnits(
+      "suggest_collect",
+      { phrases: ["котёл"], region: "213" },
+      { projectId: PROJECT },
+    );
+    expect(plan.units[0]!.payload.projectId).toBe(PROJECT);
+  });
+
+  it("wraps scenario tools into a single orchestrator unit with the pipeline estimate", () => {
+    const plan = buildToolUnits(
+      "quick_audit",
+      { url: "https://example.ru/", limit: 200, region: "213" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
+    expect(plan.units[0]!.costEstimate).toBe(20);
+    expect(plan.units[0]!.payload.templateId).toBe("quick_audit");
+  });
+});

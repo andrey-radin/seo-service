@@ -1,0 +1,609 @@
+import { z } from "zod";
+import { creditsFor, uuidSchema, type JobKind } from "@seo/shared";
+import {
+  buildPipelinePlan,
+  fullDiagnosticsInputSchema,
+  monitoringInputSchema,
+  neuroMonitoringInputSchema,
+  seoTagsByQueryInputSchema,
+} from "./pipelines";
+import { defineTool, type ToolUnitDraft } from "./types";
+import {
+  depthSchema,
+  deviceSchema,
+  limitSchema,
+  methodSchema,
+  minusWordsSchema,
+  neuroEngineSchema,
+  phrasesSchema,
+  regionDeviceSchema,
+  regionSchema,
+  serpEngineSchema,
+  urlsSchema,
+} from "./schemas";
+
+/** T2 — инструменты с SERP/нейро/скорингом (§15). */
+
+const serpUnits = (
+  kind: Extract<JobKind, "serp_collect" | "serp_position_check" | "competitor_discovery">,
+  queries: readonly string[],
+  payload: Record<string, unknown>,
+  pricePerQuery: number,
+): ToolUnitDraft[] =>
+  queries.map((query, index) => ({
+    kind,
+    payload: { ...payload, query },
+    laneContext: {},
+    costEstimate: creditsFor("serp.query", pricePerQuery),
+    unitIndex: index,
+  }));
+
+export const serpPositionCheck = defineTool({
+  id: "serp_position_check",
+  specId: "F-T2-01",
+  tier: "T2",
+  titleRu: "Точечная проверка позиции",
+  descriptionRu: "Ad-hoc позиция по запросу: organic position, наши URL, фичи выдачи.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    queries: phrasesSchema(50),
+    domain: z.string().min(1).max(255),
+    ...regionDeviceSchema.shape,
+    method: methodSchema.default("auto"),
+    depth: depthSchema(10, 100).default(10),
+  }),
+  buildUnits(input, ctx) {
+    return serpUnits(
+      "serp_position_check",
+      input.queries,
+      {
+        projectId: input.projectId ?? ctx.projectId,
+        domain: input.domain,
+        region: input.region,
+        device: input.device,
+        engine: input.engine,
+        depth: input.depth,
+        requestedMethod: input.method,
+      },
+      1,
+    );
+  },
+});
+
+export const serpTop = defineTool({
+  id: "serp_top",
+  specId: "F-T2-02",
+  tier: "T2",
+  titleRu: "ТОП-URL и сниппеты",
+  descriptionRu: "Выгрузка TOP-N URL, сниппетов и подсветок.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    queries: phrasesSchema(100),
+    region: regionSchema,
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
+    method: methodSchema.default("auto"),
+    depth: depthSchema(10, 200).default(10),
+  }),
+  buildUnits(input, ctx) {
+    return serpUnits(
+      "serp_collect",
+      input.queries,
+      {
+        projectId: input.projectId ?? ctx.projectId,
+        region: input.region,
+        device: input.device,
+        engine: input.engine,
+        depth: input.depth,
+        requestedMethod: input.method,
+      },
+      Math.ceil(input.depth / 10),
+    );
+  },
+});
+
+export const serpMetrics = defineTool({
+  id: "serp_metrics",
+  specId: "F-T2-03",
+  tier: "T2",
+  titleRu: "Анализ ТОП-10 по показателям",
+  descriptionRu: "Сравнение конкурентов из TOP-10 по запросу или группе.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    queries: phrasesSchema(100),
+    region: regionSchema,
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
+    method: methodSchema.default("auto"),
+    depth: z.literal(10).default(10),
+  }),
+  buildUnits(input, ctx) {
+    return serpUnits(
+      "serp_collect",
+      input.queries,
+      {
+        mode: "serp_metrics",
+        projectId: input.projectId ?? ctx.projectId,
+        region: input.region,
+        device: input.device,
+        engine: input.engine,
+        depth: 10,
+        requestedMethod: input.method,
+      },
+      1,
+    );
+  },
+});
+
+export const competitorsDiscovery = defineTool({
+  id: "competitors_discovery",
+  specId: "F-T2-04",
+  tier: "T2",
+  titleRu: "Конкуренты: discovery и SoV",
+  descriptionRu: "Поиск конкурентов по выдаче, близость, доля видимости, кандидаты на подтверждение.",
+  schema: z.object({
+    projectId: uuidSchema,
+    queries: phrasesSchema(1000),
+    region: regionSchema,
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
+    method: methodSchema.default("auto"),
+    depth: depthSchema(10, 50).default(10),
+    seedCrawl: z.boolean().default(false),
+  }),
+  buildUnits(input, ctx) {
+    return serpUnits(
+      "competitor_discovery",
+      input.queries,
+      {
+        projectId: input.projectId,
+        region: input.region,
+        device: input.device,
+        engine: input.engine,
+        depth: input.depth,
+        seedCrawl: input.seedCrawl,
+        requestedMethod: input.method,
+        ownerProjectId: ctx.projectId,
+      },
+      1,
+    );
+  },
+});
+
+export const indexCheck = defineTool({
+  id: "index_check",
+  specId: "F-T2-05",
+  tier: "T2",
+  titleRu: "Проверка индексации",
+  descriptionRu: "Индексация URL через GSC inspection, Вебмастер или SERP.",
+  schema: z.object({
+    projectId: uuidSchema,
+    urls: urlsSchema(1000),
+    source: z.enum(["gsc_inspection", "webmaster", "serp_site"]).default("webmaster"),
+    method: methodSchema.default("auto"),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "index_check",
+        payload: { projectId: input.projectId, urls: input.urls, source: input.source, requestedMethod: input.method },
+        laneContext:
+          input.source === "serp_site" && input.method !== "auto" ? { method: input.method } : {},
+        costEstimate: creditsFor("index.api", input.urls.length),
+      },
+    ];
+  },
+});
+
+export const indexSubmit = defineTool({
+  id: "index_submit",
+  specId: "F-T2-05",
+  tier: "T2",
+  titleRu: "Отправка на индексацию",
+  descriptionRu: "IndexNow и API Вебмастера/GSC.",
+  schema: z.object({
+    projectId: uuidSchema,
+    urls: urlsSchema(1000),
+    channel: z.enum(["indexnow", "webmaster", "gsc"]).default("indexnow"),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "index_submit",
+        payload: input,
+        laneContext: {},
+        costEstimate: creditsFor("index.api", input.urls.length),
+      },
+    ];
+  },
+});
+
+export const bulkSiteAnalysis = defineTool({
+  id: "bulk_site_analysis",
+  specId: "F-T2-06",
+  tier: "T2",
+  titleRu: "Быстрый анализ списка сайтов",
+  descriptionRu: "Пакетная проверка списка доменов: доступность, ИКС, SSL, зеркала.",
+  schema: z.object({
+    domains: z.array(z.string().min(1).max(255)).min(1).max(200),
+    checks: z
+      .array(z.enum(["domain_facts", "mirrors", "ssl", "index"]))
+      .default(["domain_facts", "ssl"]),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "domain_fact_check",
+        payload: { domains: input.domains, checks: input.checks },
+        laneContext: {},
+        costEstimate: creditsFor("tech.url", input.domains.length),
+      },
+    ];
+  },
+});
+
+export const cannibalization = defineTool({
+  id: "cannibalization",
+  specId: "F-T2-07",
+  tier: "T2",
+  titleRu: "Каннибализация",
+  descriptionRu: "Несколько наших URL в ТОП по запросу, смены ranking_url, конфликтующие target.",
+  schema: z.object({
+    projectId: uuidSchema,
+    keywordSetId: uuidSchema.optional(),
+    windowDays: limitSchema(1, 180).default(28),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "cannibalization",
+        payload: input,
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
+export const clusterByTop = defineTool({
+  id: "cluster_by_top",
+  specId: "F-T2-08",
+  tier: "T2",
+  titleRu: "Кластеризация по ТОП",
+  descriptionRu: "Кластеры по пересечению TOP-10 (soft/hard) с лидером по частотности.",
+  schema: z.object({
+    projectId: uuidSchema,
+    keywordSetId: uuidSchema,
+    method: z.enum(["soft", "hard"]).default("soft"),
+    threshold: z.int().min(1).max(10).default(3),
+    region: regionSchema,
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
+    serpMethod: methodSchema.default("auto"),
+    depth: depthSchema(10, 100).default(10),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "cluster_by_top",
+        payload: input,
+        laneContext: input.serpMethod === "auto" ? {} : { method: input.serpMethod },
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
+export const queryAnalysis = defineTool({
+  id: "query_analysis",
+  specId: "F-T2-09",
+  tier: "T2",
+  titleRu: "Анализ запроса",
+  descriptionRu: "Интент, коммерциализация, геозависимость, локализация, конкуренция.",
+  schema: z.object({
+    projectId: uuidSchema,
+    keywordSetId: uuidSchema,
+    region: regionSchema,
+    useLlmFallback: z.boolean().default(false),
+    llmModel: z.string().max(120).optional(),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "query_analysis",
+        payload: input,
+        laneContext: {},
+        costEstimate: input.useLlmFallback ? creditsFor("llm.call", 1) : 0,
+      },
+    ];
+  },
+});
+
+export const competitorSemantics = defineTool({
+  id: "competitor_semantics",
+  specId: "F-T2-10",
+  tier: "T2",
+  titleRu: "Семантика конкурента",
+  descriptionRu: "Краул ≤500 страниц конкурента, n-граммы, кандидаты, частоты.",
+  schema: z.object({
+    projectId: uuidSchema,
+    competitorDomain: z.string().min(1).max(255),
+    limit: limitSchema(50, 500).default(300),
+    region: regionSchema,
+    collectWordstat: z.boolean().default(false),
+    minusWords: minusWordsSchema,
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "competitor_discovery",
+        payload: { mode: "semantics", ...input },
+        laneContext: {},
+        costEstimate: creditsFor("crawl.page", input.limit),
+      },
+    ];
+  },
+});
+
+export const optimizationScore = defineTool({
+  id: "optimization_score",
+  specId: "F-T2-11",
+  tier: "T2",
+  titleRu: "Оценка качества оптимизации",
+  descriptionRu: "Правила + сравнение с медианой ТОП + per-page скор.",
+  schema: z.object({
+    projectId: uuidSchema,
+    pairs: z
+      .array(z.object({ url: z.url().max(2048), query: z.string().min(1).max(500) }))
+      .min(1)
+      .max(500),
+    useSerpMedian: z.boolean().default(true),
+    renderJs: z.boolean().default(false),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "optimization_score",
+        payload: input,
+        laneContext: { renderJs: input.renderJs },
+        costEstimate: creditsFor("tech.url", input.pairs.length),
+      },
+    ];
+  },
+});
+
+export const copywritingBrief = defineTool({
+  id: "copywriting_brief",
+  specId: "F-T2-12",
+  tier: "T2",
+  titleRu: "ТЗ на SEO-копирайтинг",
+  descriptionRu: "ТОП-10 → корпус лемм, tf-idf, термины, объём, структура H2, подсветки.",
+  schema: z.object({
+    projectId: uuidSchema,
+    queries: phrasesSchema(10),
+    region: regionSchema,
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
+    method: methodSchema.default("auto"),
+    topDepth: depthSchema(10, 10).default(10),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "tz_copywriting",
+        payload: input,
+        laneContext: input.method === "auto" ? {} : { method: input.method },
+        costEstimate: creditsFor("serp.query", input.queries.length) + creditsFor("crawl.page", 100),
+      },
+    ];
+  },
+});
+
+export const htmlEditor = defineTool({
+  id: "html_editor",
+  specId: "F-T2-13",
+  tier: "T2",
+  titleRu: "Визуальный HTML-редактор",
+  descriptionRu: "Правка страницы с превью и сохранением патча в evidence.",
+  schema: z.object({
+    projectId: uuidSchema,
+    url: z.url().max(2048),
+    html: z.string().min(1).max(5 * 1024 * 1024),
+  }),
+  buildUnits(input) {
+    return [{ kind: "tool_run", payload: { toolId: "html_editor", ...input }, laneContext: {}, costEstimate: 0 }];
+  },
+});
+
+export const fullDiagnostics = defineTool({
+  id: "full_diagnostics",
+  specId: "F-T2-14",
+  tier: "T2",
+  titleRu: "Полная диагностика",
+  descriptionRu: "Сценарий: краул, все проверки, скоры, TO DO и отчёт.",
+  schema: fullDiagnosticsInputSchema,
+  buildUnits(input, ctx) {
+    const plan = buildPipelinePlan("full_diagnostics", input, ctx);
+    return [
+      {
+        kind: "pipeline_orchestrator",
+        payload: { templateId: plan.templateId, input: plan.input },
+        laneContext: {},
+        costEstimate: plan.creditsTotal,
+        costUsdEstimate: plan.costUsdTotal,
+      },
+    ];
+  },
+});
+
+export const mirrorsSubdomains = defineTool({
+  id: "mirrors_subdomains",
+  specId: "F-T2-15",
+  tier: "T2",
+  titleRu: "Зеркала и поддомены",
+  descriptionRu: "Проверка зеркал (http/https × www) и поддоменов через crt.sh.",
+  schema: z.object({
+    domain: z.string().min(1).max(255),
+    checkMirrors: z.boolean().default(true),
+    checkSubdomains: z.boolean().default(true),
+    checkIndex: z.boolean().default(false),
+  }),
+  buildUnits(input) {
+    const units: ToolUnitDraft[] = [];
+    if (input.checkMirrors) {
+      units.push({ kind: "mirrors_check", payload: input, laneContext: {}, costEstimate: 0 });
+    }
+    if (input.checkSubdomains) {
+      units.push({ kind: "subdomains_enum", payload: input, laneContext: {}, costEstimate: 0 });
+    }
+    return units.length > 0
+      ? units
+      : [{ kind: "mirrors_check", payload: input, laneContext: {}, costEstimate: 0 }];
+  },
+});
+
+export const extraAuditCategories = defineTool({
+  id: "extra_audit_categories",
+  specId: "F-T2-16",
+  tier: "T2",
+  titleRu: "Доп. аудит-категории",
+  descriptionRu: "Статический WCAG, per-page perf без PSI, hreflang.",
+  schema: z.object({
+    projectId: uuidSchema,
+    runId: uuidSchema,
+    categories: z.array(z.enum(["a11y", "perf", "hreflang"])).min(1).default(["a11y", "perf", "hreflang"]),
+  }),
+  buildUnits(input) {
+    return [{ kind: "checks", payload: { mode: "extra_categories", ...input }, laneContext: {}, costEstimate: 0 }];
+  },
+});
+
+export const yandexFilters = defineTool({
+  id: "yandex_filters",
+  specId: "F-T2-17",
+  tier: "T2",
+  titleRu: "Фильтры Яндекса: панель признаков",
+  descriptionRu: "Признаки Баден-Бадена, переоптимизации, АГС и выпадения — без диагноза.",
+  schema: z.object({
+    projectId: uuidSchema,
+    urls: urlsSchema(100).optional(),
+    periodDays: limitSchema(7, 365).default(28),
+  }),
+  buildUnits(input) {
+    return [{ kind: "filters_check", payload: input, laneContext: {}, costEstimate: 0 }];
+  },
+});
+
+export const neuroSpotCheck = defineTool({
+  id: "neuro_spot_check",
+  specId: "F-T2-18",
+  tier: "T2",
+  titleRu: "Нейро-проверка (spot-check)",
+  descriptionRu: "Разовая проверка появляемости сайта/бренда в нейроответах.",
+  schema: z.object({
+    projectId: uuidSchema,
+    promptSetId: uuidSchema.optional(),
+    prompts: z.array(z.string().min(1).max(2000)).min(1).max(20).optional(),
+    engines: z.array(neuroEngineSchema).min(1).max(6),
+    region: regionSchema,
+    language: z.string().min(2).max(10).default("ru"),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "neuro_check",
+        payload: { ...input, engines: input.engines },
+        laneContext: {},
+        costEstimate: creditsFor("neuro.check", input.engines.length * (input.prompts?.length ?? 1)),
+      },
+    ];
+  },
+});
+
+export const neuroMonitoring = defineTool({
+  id: "neuro_monitoring",
+  specId: "F-T2-19",
+  tier: "T2",
+  titleRu: "Нейро-мониторинг",
+  descriptionRu: "Регулярные проверки, накопленная база, метрики, динамика, GEO Rank.",
+  schema: neuroMonitoringInputSchema,
+  buildUnits(input, ctx) {
+    const plan = buildPipelinePlan("neuro_monitoring", input, ctx);
+    return [
+      {
+        kind: "pipeline_orchestrator",
+        payload: { templateId: plan.templateId, input: plan.input },
+        laneContext: {},
+        costEstimate: plan.creditsTotal,
+        costUsdEstimate: plan.costUsdTotal,
+      },
+    ];
+  },
+});
+
+export const monitoring = defineTool({
+  id: "monitoring",
+  specId: "F-T2-20",
+  tier: "T2",
+  titleRu: "Мониторинг",
+  descriptionRu: "Сводка проекта: позиции, нейро, индексация, трафик, конкуренты, фильтры.",
+  schema: monitoringInputSchema,
+  buildUnits(input, ctx) {
+    const plan = buildPipelinePlan("monitoring", input, ctx);
+    return [
+      {
+        kind: "pipeline_orchestrator",
+        payload: { templateId: plan.templateId, input: plan.input },
+        laneContext: {},
+        costEstimate: plan.creditsTotal,
+        costUsdEstimate: plan.costUsdTotal,
+      },
+    ];
+  },
+});
+
+export const seoTagsByQuery = defineTool({
+  id: "seo_tags_by_query",
+  specId: "F-T2-21",
+  tier: "T2",
+  titleRu: "SEO-теги по запросу",
+  descriptionRu: "ТОП-URL по запросу → теги и проверки по полученным URL.",
+  schema: seoTagsByQueryInputSchema,
+  buildUnits(input, ctx) {
+    const plan = buildPipelinePlan("seo_tags_by_query", input, ctx);
+    return [
+      {
+        kind: "pipeline_orchestrator",
+        payload: { templateId: plan.templateId, input: plan.input },
+        laneContext: {},
+        costEstimate: plan.creditsTotal,
+        costUsdEstimate: plan.costUsdTotal,
+      },
+    ];
+  },
+});
+
+export const T2_TOOLS = [
+  serpPositionCheck,
+  serpTop,
+  serpMetrics,
+  competitorsDiscovery,
+  indexCheck,
+  indexSubmit,
+  bulkSiteAnalysis,
+  cannibalization,
+  clusterByTop,
+  queryAnalysis,
+  competitorSemantics,
+  optimizationScore,
+  copywritingBrief,
+  htmlEditor,
+  fullDiagnostics,
+  mirrorsSubdomains,
+  extraAuditCategories,
+  yandexFilters,
+  neuroSpotCheck,
+  neuroMonitoring,
+  monitoring,
+  seoTagsByQuery,
+] as const;

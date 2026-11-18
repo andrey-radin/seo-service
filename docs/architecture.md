@@ -1,0 +1,98 @@
+# Архитектура SEO-центра «Текарт»
+
+Платформа SEO/GEO/AEO-аудита и мониторинга. Монорепозиторий TypeScript (strict),
+PNPM workspace, Next.js (web), отдельный worker-процесс, PostgreSQL (Drizzle ORM).
+
+Референс ТЗ: `Qwen_markdown_20261118_0gp5lwzwy.md` (v3.7.1). Документ описывает
+реализованное состояние и намерения; живой детализацией являются исходники.
+
+## 1. Репозиторий
+
+```
+apps/web/                  Next.js 16 (App Router), UI ru, auth, SSE, health
+apps/worker/               единственный вычислительный воркер (один процесс — один lane)
+packages/core/             SEO-правила + хелперы + манифест правил (rules-manifest.json)
+packages/crawler/          (F2) fetch, robots, sitemap
+packages/db/               схема Drizzle + репозитории (seeds/migrations)
+packages/importers/        импорт TopVisor/файлов
+packages/integrations/     адаптеры Яндекс Cloud / Google PSI / OpenCode Go
+packages/llm/              LLM-провайдеры и политика бюджета
+packages/neuro/            нейро-мониторинг (F3/F2b)
+packages/reports/          генераторы отчётов «Текарт»
+packages/serp/             SERP-движки (wordstat-api.js донор)
+packages/shared/           Zod-контракты, env, security, PSL, словари, лемматизатор
+packages/skills/           SKILL.md → рубрики/правила/секции (git-managed)
+packages/tools/            реестр функций + pipeline-шаблоны
+infra/                     Caddyfile, install-скрипты, restic, systemd/WinSW-юниты
+docs/                      архитектура, эксплуатация, пользовательская
+```
+
+Порядок слоёв: `shared` ← `{core, db, tools, crawler, llm, neuro, reports, serp,
+importers, integrations, skills}` ← `{worker, web}`. Кольцевые зависимости и клиентские
+импорты node-only пакетов запрещены и проверяются `scripts/import-graph.mjs`.
+
+## 2. Процессы (нативный деплой, ПК владельца)
+
+- **PostgreSQL** — служба, единый источник данных.
+- **Caddy** — обратный прокси + TLS (Let's Encrypt), заголовки безопасности, SSE без буферизации.
+- **web** (Next.js) — UI + API; без тяжёлых задач.
+- **service-worker** — обработка job лейна `service` (crawl/llm/report/serp/neuro).
+- **browser-worker** — лейн `browser`, управляет headed Chromium через PM2 в
+  интерактивной пользовательской сессии (§23.1).
+
+Связь: `worker ↔ Postgres (jobs SKIP LOCKED) ↔ web (SSE через LISTEN/NOTIFY)`.
+Browser-профили не имеют доступа к БД; наружу не публикуются.
+
+## 3. Очередь джоб (worker + репозитории `packages/db`)
+
+- `enqueueRun/enqueueUnit` — постановка, единый оркестратор пайплайнов
+  (`pipeline_orchestrator`, `run_id → runs(kind='pipeline')`).
+- `claimNextJob` — `FOR UPDATE SKIP LOCKED`, запись `locked_by/locked_at`.
+- Heartbeat: worker пишет `worker_heartbeats`, web `/readyz` проверяет живость.
+- `reclaimStaleJobs` — возвращает `dead: [{jobId, runId}]` для DLQ-уведомлений.
+- `finalizeUnit` — списание кредитов, ретраи (`retried:true`), исчерпание попыток → `dead` (DLQ).
+- `failDependentJobs` — каскадный откат зависимых unit (refund `dependency_failed`).
+- Отмена: `isJobCancelRequested` + `releaseJobLock`.
+
+Кредиты: резерв на orchestrator-юните (`reserveCredits:false` на шагах,
+`deferSettlement:true` на финализации). Шаги гасят собственные части резерва.
+
+## 4. Auth и доступ (§4, §25)
+
+- **better-auth** (email/password), drizzle-адаптер. Регистрация закрыта: bootstrap
+  создаёт admin один раз через `/api/setup` с `SETUP_CODE`; sign-up извне → 403.
+- Роли `user`/`admin` и `workspace_id` хранятся в нашей таблице `users`
+  (better-auth их не знает). `requireAdmin` защищает admin-API.
+- Cookie: HttpOnly, SameSite=Lax, `__Host-` префикс в production.
+
+## 5. Уведомления (§24)
+
+- Персистентность в БД + дедуп kind+entity+окно; UI — колокольчик/центр `/notifications`.
+- Доставка SSE: `LISTEN notifications` → `/api/notifications/stream` (фильтр по userId).
+- Внешние источники (Uptime Kuma, restic, cron) → внутренний webhook
+  `POST /api/internal/alerts` (shared secret) → notifications admin.
+
+## 6. Безопасность (§8, §28)
+
+- Секреты — только в `.env` (gitignore), master-key файл вне БД/git (0600), escrow offline.
+- `gitleaks` в CI и install-скриптах; license-check; import-graph; rules-manifest gate.
+- AES-256-GCM at-rest для credentials (порт донорского auth/crypto.ts), fail-closed.
+
+## 7. Правила и манифест (§17.22)
+
+`packages/core` содержит правила (id, impact, effort, severity, deps) и хелперы.
+`rules-manifest.json` (генерируется `pnpm --filter @seo/core build:manifest`):
+`core_helpers_version` + `shared_reachable_hash` + `rules[source_hash]` → `ruleset_version`.
+CI-gate: правка хелперов/правил без bump версии → падение.
+
+## 8. Миграции (§5.9, §23.10)
+
+Единый runner (`packages/db/src/migrate.ts`): advisory-lock (42424242,1),
+pre-flight для деструктивных (нет активных runs/jobs), авто-бэкап pg_dump,
+транзакции, журнал `schema_migrations`. Дымовые миграции (триггеры/seed) — отдельными
+SQL-файлами. `pnpm db:migrate`.
+
+## 9. Донаторы и лицензии
+
+См. `THIRD_PARTY_NOTICES.md` — пин SHA, путь в HEAD, attribution-заголовки, запись
+перед копированием кода (§0).

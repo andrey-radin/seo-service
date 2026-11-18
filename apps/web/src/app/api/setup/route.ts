@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { hasAnyUser, bootstrapAdmin, BootstrapError } from "@seo/db";
+import { getDb } from "@/lib/db";
+import { serverEnv } from "@/lib/server-env";
+
+export const dynamic = "force-dynamic";
+
+/** First-run bootstrap (§25): создать admin один раз, регистрация закрыта. */
+
+export async function GET() {
+  const hasUser = await hasAnyUser(getDb());
+  return NextResponse.json({ needed: !hasUser, setupConfigured: Boolean(serverEnv().SETUP_CODE) });
+}
+
+export async function POST(request: Request) {
+  if (await hasAnyUser(getDb())) {
+    return NextResponse.json({ error: "Bootstrap уже выполнен, регистрация закрыта" }, { status: 409 });
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    email?: string;
+    name?: string;
+    password?: string;
+    workspaceName?: string;
+    setupCode?: string;
+  } | null;
+
+  if (!body?.email || !body?.password) {
+    return NextResponse.json({ error: "email и password обязательны" }, { status: 400 });
+  }
+
+  const expected = serverEnv().SETUP_CODE;
+  if (!expected) {
+    return NextResponse.json({ error: "SETUP_CODE не настроен на сервере" }, { status: 500 });
+  }
+
+  try {
+    const result = await bootstrapAdmin(getDb(), {
+      email: body.email,
+      name: body.name ?? body.email.split("@")[0] ?? "Admin",
+      password: body.password,
+      workspaceName: body.workspaceName,
+      setupCode: body.setupCode ?? "",
+      expectedSetupCode: expected,
+    });
+    return NextResponse.json({ ok: true, userId: result.userId }, { status: 201 });
+  } catch (error) {
+    if (error instanceof BootstrapError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+}

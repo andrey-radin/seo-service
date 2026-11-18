@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials*.json
+service-account*.json
+secrets.json
+infra/keys/
+opencode.json
+
+# runtime data (owner PC, native deployment)
+data/
+evidence/
+reports-out/
+profiles/
+logs/
+backups/
+*.log
+
+# tooling
+coverage/
+.vercel/
+.DS_Store
+Thumbs.db

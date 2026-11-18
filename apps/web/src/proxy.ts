@@ -1,0 +1,44 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
+
+/**
+ * Защита маршрутов (§4). Публичные пути не требуют сессии; остальные
+ * перенаправляются на /login. Регистрация дополнительно закрыта в API-роутах.
+ */
+
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/setup",
+  "/api/auth",
+  "/api/healthz",
+  "/api/readyz",
+  "/_next",
+  "/favicon.ico",
+]);
+
+function isPublic(pathname: string): boolean {
+  for (const prefix of PUBLIC_PATHS) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return true;
+  }
+  return false;
+}
+
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (isPublic(pathname)) return NextResponse.next();
+
+  const sessionCookie = getSessionCookie(request);
+  if (!sessionCookie) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.searchParams.set("from", pathname);
+    return NextResponse.redirect(url);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

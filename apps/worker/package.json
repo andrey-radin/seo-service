@@ -1,0 +1,23 @@
+{
+  "name": "@seo/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "types": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx watch src/run.ts",
+    "start": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@seo/core": "workspace:*",
+    "@seo/db": "workspace:*",
+    "@seo/shared": "workspace:*",
+    "@seo/tools": "workspace:*",
+    "croner": "^11.0.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0"
+  }
+}

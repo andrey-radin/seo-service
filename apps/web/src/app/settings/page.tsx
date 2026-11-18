@@ -1,0 +1,43 @@
+import { requireUser } from "@/lib/session";
+import { serverEnv } from "@/lib/server-env";
+import AppShell from "@/components/app-shell";
+
+export const dynamic = "force-dynamic";
+
+/** Настройки: статус окружения и интеграций (без секретов). */
+export default async function SettingsPage() {
+  const user = await requireUser();
+  const env = serverEnv();
+
+  const integrations = [
+    { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
+    { name: "Yandex Cloud Wordstat", enabled: Boolean(env.YANDEX_CLOUD_WORDSTAT_API_KEY && env.YANDEX_CLOUD_WORDSTAT_FOLDER_ID) },
+    { name: "Google PSI", enabled: Boolean(env.GOOGLE_PSI_API_KEY) },
+    { name: "OpenCode GO", enabled: Boolean(env.OPENCODE_GO_BASE_URL) },
+  ];
+
+  return (
+    <AppShell>
+      <h1 className="text-xl font-semibold text-zinc-900">Настройки</h1>
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Интеграции</h2>
+        <ul className="mt-3 space-y-2">
+          {integrations.map((integration) => (
+            <li key={integration.name} className="flex items-center justify-between text-sm">
+              <span className="text-zinc-700">{integration.name}</span>
+              <span className={integration.enabled ? "text-emerald-600" : "text-zinc-400"}>
+                {integration.enabled ? "настроено" : "не настроено"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Учётная запись</h2>
+        <p className="mt-3 text-sm text-zinc-700">
+          {user.name} · {user.email} · {user.role}
+        </p>
+      </section>
+    </AppShell>
+  );
+}

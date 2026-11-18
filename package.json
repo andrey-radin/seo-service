@@ -1,0 +1,35 @@
+{
+  "name": "seo-service",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --workspace-concurrency=4 typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "gates": "pnpm typecheck && pnpm lint && pnpm test && pnpm gate:gitleaks && pnpm gate:license && pnpm gate:import-graph && pnpm gate:rules-manifest",
+    "gate:gitleaks": "node scripts/gitleaks.mjs",
+    "gate:license": "node scripts/license-check.mjs",
+    "gate:import-graph": "node scripts/import-graph.mjs",
+    "gate:rules-manifest": "pnpm --filter @seo/core build:manifest && git diff --exit-code packages/core/rules-manifest.json",
+    "db:generate": "pnpm --filter @seo/db generate",
+    "db:migrate": "pnpm --filter @seo/db migrate",
+    "web:dev": "pnpm --filter @seo/web dev",
+    "worker:dev": "pnpm --filter @seo/worker dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.20.5",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  }
+}
