@@ -12,7 +12,7 @@
 | [kamenarov/krawlify-app](https://github.com/kamenarov/krawlify-app) | MIT | не скопировано | — | парсинг/robots/sitemap/audit-правила, jsonld, finalize |
 | [danishashko/serpent](https://github.com/danishashko/serpent) | MIT | не скопировано | — | simhash, crawl-filters, llms-txt, ngrams, xlsx-writer, link equity, WCAG |
 | [AgricIDaniel/claude-seo](https://github.com/AgricIDaniel/claude-seo) | MIT | не скопировано | — | url_safety, page_checks, schema_ecommerce_validate (порт в TS) |
-| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | внутренний донор (proprietary) | integrat.+generators+security перенесено; прочее SHA записан | `459da797708478de471bed0727c92f5618e45cbb` | `.opencode/lib/{integrations(→@seo/integrations),generators(→@seo/reports),security(→@seo/shared/security),audit-store,pages,json-store}.ts`, `.opencode/skills/` (25), `.opencode/skills/wordstat/wordstat-api.js`, `.opencode/rules/audit-rules.*` |
+| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | внутренний донор (proprietary) | integrat.+generators+security+audit-rules/json-store перенесено | `459da797708478de471bed0727c92f5618e45cbb` | `.opencode/lib/{integrations(→@seo/integrations),generators(→@seo/reports),security(→@seo/shared/security),json-store(→@seo/shared/fs),audit-store,pages}.ts`, `.opencode/skills/` (25), `.opencode/skills/wordstat/wordstat-api.js`, `.opencode/rules/audit-rules.*` (→@seo/core config + @seo/shared audit contract + @seo/skills method) |
 
 ## Библиотеки
 

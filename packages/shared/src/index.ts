@@ -6,6 +6,8 @@ export * from "./contracts/enqueue";
 export * from "./contracts/integrations";
 export * from "./contracts/llm-cache";
 export * from "./contracts/neuro-session";
+export * from "./contracts/audit";
+export * from "./fs/atomic-json";
 export * from "./security/crypto";
 export * from "./security/passwords";
 export * from "./security/hmac";
