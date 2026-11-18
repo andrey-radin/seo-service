@@ -25,6 +25,6 @@ export function sanitizeOwnerName(raw: string): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "_")
-    .replace(/[^\p{L}\p{N}_.\-]+/gu, "")
+    .replace(/[^\p{L}\p{N}_.-]+/gu, "")
     .slice(0, 40);
 }

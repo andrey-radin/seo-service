@@ -26,18 +26,21 @@ describe("audit report contract", () => {
   };
 
   it("парсит валидный отчёт", () => {
-    expect(parseAuditReport(valid).points[0].issues[0].severity).toBe("high");
+    const firstIssue = parseAuditReport(valid).points[0]!.issues[0]!;
+    expect(firstIssue.severity).toBe("high");
   });
 
   it("отвергает недопустимый severity", () => {
-    const bad = { ...valid, points: [{ ...valid.points[0], issues: [{ ...valid.points[0].issues[0], severity: "urgent" }] }] };
+    const issue = valid.points[0]!.issues[0]!;
+    const bad = { ...valid, points: [{ ...valid.points[0], issues: [{ ...issue, severity: "urgent" }] }] };
     expect(() => parseAuditReport(bad)).toThrow();
   });
 
   it("отвергает >200 urls в issue", () => {
+    const issue = valid.points[0]!.issues[0]!;
     const bad = {
       ...valid,
-      points: [{ ...valid.points[0], issues: [{ ...valid.points[0].issues[0], urls: Array(201).fill("https://a.io/x") }] }],
+      points: [{ ...valid.points[0], issues: [{ ...issue, urls: Array(201).fill("https://a.io/x") }] }],
     };
     expect(() => parseAuditReport(bad)).toThrow();
   });
