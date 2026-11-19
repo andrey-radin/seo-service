@@ -152,6 +152,14 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `checks` | батч URL: статус, TTFB, redirect-цепочка по хопам, TLS, security-заголовки | `manifest.techChecks` |
 | `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула; `mode=zone_relevance` — распределение запросов по зонам и переоптимизация | `manifest.textAnalysis` / `manifest.zoneRelevance` |
 | `lemma` | лемматизация/дедуп/минус-слова и кластеризация фраз по маскам (`lemma`/`mask`) без SERP; `saveAsSet` пишет `keyword_sets`/`keywords` | `manifest.lemmaGroup` + `keyword_sets`/`keywords` |
+| `list_ops` | set-операции над списками строк/URL/фраз (`dedupe`/`intersect`/`difference`/`compare`/`normalize`), PSL и лемма-ключ | `manifest.listOps` + файл в `REPORTS_DIR/<run_id>/list-ops-<op>.txt` |
+
+`list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
+результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
+результат (100k строк в `runs.manifest` раздули бы jsonb), в манифест — статистика
+и preview. Нормализация вида значения решается по самому значению: абсолютный URL
+нормализуется `normalizeUrl`, домен при `psl=true` — через `registrableDomain`,
+обычная строка — trim/регистр/лемма-ключ.
 
 `generators` — чистые функции (`runGenerator` и его части) без сети: результат
 детерминирован по `input.params`, поэтому проверяется юнит-тестами, а в БД попадает

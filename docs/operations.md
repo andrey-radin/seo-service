@@ -364,6 +364,37 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   `save.reason`.
 - Фразы из одних стоп-слов уходят в `unclustered` и в набор не пишутся.
 
+### Работа со списками (`list_ops`, F-T1-03)
+
+Детерминированные set-операции над строками, URL и фразами: `dedupe`, `intersect`,
+`difference`, `compare`, `normalize`. Сети нет; полный результат — в файле,
+в `manifest.listOps` — статистика и preview (50 строк).
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool list_ops --op compare \
+  --left "a,b,c" --right "b,c,d" --lemmatize true \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `dedupe` сохраняет **исходное** написание первого вхождения; `normalize` отдаёт
+  нормализованное представление (без кавычек/регистра для строк, без tracking-параметров
+  для URL).
+- Абсолютный `http(s)`-URL нормализуется: хост в нижнем регистре, tracking-параметры
+  и fragment отбрасываются. **Путь остаётся регистрозависимым**: `/Page` и `/page` —
+  разные ресурсы, склеивать их молча нельзя.
+- `psl=true` сводит домен/URL к registrable domain по PSL; значение, которое PSL
+  не распознал, остаётся строкой, попадает в `stats.invalid` и в `warnings`.
+  Лемматизация для доменов не применяется.
+- `lemmatize=true` — русский baseline (§17.11) и влияет только на ключ сравнения;
+  сама выдача не переписывается леммами.
+- `compare` помечает строки префиксами: `+` появилось справа, `-` пропало, `=`
+  есть в обоих; статистика — в `stats.common/added/removed`.
+- Пустые значения после trim отбрасываются (в `notes` видно, сколько), а не считаются
+  дублями. Лимит — 100 000 строк на список.
+- Строка в файле — одно значение; переводы строк внутри значения заменяются пробелом,
+  чтобы файл остался построчным.
+
 ### Генераторы (`generators`, F-T1-15)
 
 Пять локальных генераторов: `robots`, `sitemap`, `jsonld`, `utm`, `snippet_preview`.

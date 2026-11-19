@@ -1,6 +1,7 @@
 import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
+import { createListOpsHandler } from "./list-ops";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
 import { createReportHandler } from "./report";
@@ -34,6 +35,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createTechChecksHandler(deps.store, deps.techChecks),
       createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
+      createListOpsHandler(deps.store),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
     );
@@ -87,6 +89,20 @@ export type {
   LemmaGroupHandlerOptions,
   PreparedPhrases,
 } from "./lemma-group";
+export {
+  createListOpsHandler,
+  computeListOps,
+  normalizeEntry,
+  writeListOpsResult,
+  LIST_OPS_LIMIT,
+  LIST_PREVIEW_LIMIT,
+} from "./list-ops";
+export type {
+  ListOpsOperation,
+  ListOpsInput,
+  ListOpsReport,
+  ListOpsStats,
+} from "./list-ops";
 export {
   auditAiBotAccess,
   evaluateBots,

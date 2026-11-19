@@ -28,6 +28,7 @@ const TOOLS = new Set([
   "text_analyzer",
   "zone_relevance",
   "lemma_group",
+  "list_ops",
   "generators",
 ]);
 
@@ -158,7 +159,17 @@ async function main(): Promise<void> {
                       .filter((value) => value.length > 0),
                     saveAsSet: flag("save", true),
                   }
-                : toolId === "generators"
+                : toolId === "list_ops"
+                  ? {
+                      operation: arg("op", "dedupe") ?? "dedupe",
+                      left: splitArg("left"),
+                      ...(arg("right") === undefined ? {} : { right: splitArg("right") }),
+                      lemmatize: flag("lemmatize", false),
+                      caseSensitive: flag("case", false),
+                      psl: flag("psl", false),
+                      trim: flag("trim", true),
+                    }
+                  : toolId === "generators"
                   ? generatorInput(url)
                   : {
                       url,
@@ -442,6 +453,7 @@ async function main(): Promise<void> {
                 warnings: generator.warnings,
               }
             : null,
+          listOps: manifest.listOps ?? null,
         },
         null,
         2,
