@@ -61,6 +61,16 @@ function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
+/**
+ * Леммы текста — тот же путь, что и в `analyzeText` (tokenize → lemma),
+ * вынесен отдельно, чтобы сравнение с корпусом считало ровно те же шинглы.
+ */
+export function textLemmas(text: string, minTokenLength = 2): string[] {
+  return tokenize(text)
+    .filter((token) => token.length >= minTokenLength)
+    .map((token) => lemmatizePhrase(token, { minLength: minTokenLength }).lemmas[0] ?? token);
+}
+
 export function splitSentences(text: string): string[] {
   return text
     .split(SENTENCE_SPLIT)
@@ -156,7 +166,7 @@ export function analyzeText(text: string, options: TextMetricsOptions = {}): Tex
   const minTokenLength = options.minTokenLength ?? 2;
 
   const tokens = tokenize(text).filter((token) => token.length >= minTokenLength);
-  const lemmas = tokens.map((token) => lemmatizePhrase(token, { minLength: minTokenLength }).lemmas[0] ?? token);
+  const lemmas = textLemmas(text, minTokenLength);
   const sentences = splitSentences(text);
   const words = tokens.length;
 

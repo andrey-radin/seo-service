@@ -137,6 +137,11 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 `mode=extra_categories`) — обработчик различает их по payload и для F-T2-16 честно
 бросает `handler_not_implemented`.
 
+| kind | Что делает | Куда пишет |
+|---|---|---|
+| `checks` | батч URL: статус, TTFB, redirect-цепочка по хопам, TLS, security-заголовки | `manifest.techChecks` |
+| `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула | `manifest.textAnalysis` |
+
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только
 последнее считается `unknown` — «разрешено по умолчанию» не выдаётся за явное правило.

@@ -36,6 +36,8 @@ pnpm worker:dev               # service-lane
   findings по правилам — `manifest.seoTags`; TDH по шаблону без LLM.
 - `tech_checks` (F-T1-12): статус, TTFB, redirect-цепочка, TLS и security-заголовки
   по списку URL — `manifest.techChecks` (unit-джоба `checks`).
+- `text_analyzer` (F-T1-08): метрики §17.11, облако лемм и сравнение с корпусом
+  краула — `manifest.textAnalysis` (unit-джоба `text_analysis`).
 
 Проверка среза (worker должен быть запущен):
 

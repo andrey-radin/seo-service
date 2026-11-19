@@ -3,6 +3,7 @@ import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
 import { createReportHandler } from "./report";
 import { createTechChecksHandler, type TechChecksHandlerOptions } from "./tech-checks";
+import { createTextAnalyzerHandler, type TextAnalyzerHandlerOptions } from "./text-analyzer";
 import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
 import { HandlerRegistry, type JobHandler } from "./types";
 import type { DomainStore } from "./store";
@@ -17,6 +18,7 @@ export interface RegistryDeps {
   crawl?: CrawlHandlerOptions;
   toolRun?: ToolRunHandlerOptions;
   techChecks?: TechChecksHandlerOptions;
+  textAnalyzer?: TextAnalyzerHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -26,6 +28,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createCrawlHandler(deps.store, deps.crawl),
       createToolRunHandler(deps.store, deps.toolRun),
       createTechChecksHandler(deps.store, deps.techChecks),
+      createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
       createReportHandler(deps.store),
     );
   }
@@ -46,6 +49,8 @@ export type {
   TechChecksSummary,
   TechChecksHandlerOptions,
 } from "./tech-checks";
+export { createTextAnalyzerHandler, analyzeTextSource, buildCloud, thresholdsFromConfig } from "./text-analyzer";
+export type { TextAnalyzerReport, TextCorpusReport, TextAnalyzerHandlerOptions } from "./text-analyzer";
 export {
   auditAiBotAccess,
   evaluateBots,

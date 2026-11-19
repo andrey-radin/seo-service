@@ -20,7 +20,7 @@ import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 loadDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
-const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags", "tech_checks"]);
+const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags", "tech_checks", "text_analyzer"]);
 
 function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -83,11 +83,18 @@ async function main(): Promise<void> {
               checkSsl: flag("ssl", true),
               checkHeaders: flag("headers", true),
             }
-          : {
-              url,
-              checkLlmsTxt: flag("llms", true),
-              fetchWithBotUa: flag("probe", false),
-            };
+          : toolId === "text_analyzer"
+            ? {
+                ...(arg("text") ? { text: arg("text") } : { url }),
+                shingleSize: Number(arg("shingle", "3")),
+                compareWithCrawl: flag("compare", false),
+                dropStopwords: flag("dropStopwords", false),
+              }
+            : {
+                url,
+                checkLlmsTxt: flag("llms", true),
+                fetchWithBotUa: flag("probe", false),
+              };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -179,6 +186,37 @@ async function main(): Promise<void> {
           }>;
         }
       | undefined;
+    const textAnalysis = manifest.textAnalysis as
+      | {
+          mode: "url" | "text";
+          source: { url: string; finalUrl: string | null; status: number | null } | null;
+          shingleSize: number;
+          dropStopwords: boolean;
+          thresholds: Record<string, number>;
+          flags: Record<string, boolean>;
+          metrics: {
+            words: number;
+            sentences: number;
+            charsWithSpaces: number;
+            charsWithoutSpaces: number;
+            uniqueLemmas: number;
+            classicNausea: number;
+            academicNausea: number;
+            wateriness: number;
+            spamminess: number;
+            internalUniqueness: number;
+          };
+          cloud: Array<{ lemma: string; count: number; share: number }>;
+          corpus: {
+            documents: number;
+            jaccardVsCorpus: number;
+            maxJaccardVsDocument: number;
+            closestUrl: string | null;
+            note: string | null;
+          } | null;
+          notes: string[];
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -219,6 +257,20 @@ async function main(): Promise<void> {
                 rows: tech.rows,
               }
             : null,
+          textAnalysis: textAnalysis
+            ? {
+                mode: textAnalysis.mode,
+                source: textAnalysis.source,
+                shingleSize: textAnalysis.shingleSize,
+                dropStopwords: textAnalysis.dropStopwords,
+                thresholds: textAnalysis.thresholds,
+                flags: textAnalysis.flags,
+                metrics: textAnalysis.metrics,
+                cloud: textAnalysis.cloud.slice(0, 15),
+                corpus: textAnalysis.corpus,
+                notes: textAnalysis.notes,
+              }
+            : null,
         },
         null,
         2,
@@ -239,6 +291,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "tech_checks" && !tech) {
       throw new Error("manifest.techChecks пуст");
+    }
+    if (toolId === "text_analyzer" && !textAnalysis) {
+      throw new Error("manifest.textAnalysis пуст");
     }
   } finally {
     await handle.close();

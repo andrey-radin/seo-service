@@ -222,6 +222,38 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
 - `renderJs: true` → browser-lane → `engine_unavailable`, как у остальных инструментов.
   `mode=extra_categories` (F-T2-16) честно не реализован и не имитируется.
 
+### Текстовые анализаторы (`text_analyzer`, F-T1-08)
+
+Тошнота, водность, частотность лемм, объём, облако, внутренняя уникальность.
+Ставится как unit-джоба `text_analysis`; исходник — страница или готовый текст.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool text_analyzer --url https://site.ru/page/ \
+  --shingle 3 --compare true --dropStopwords true \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+# готовый текст вместо страницы
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool text_analyzer --text "текст для анализа" \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Формулы — только `@seo/core/text` (§17.11), обработчик их не пересчитывает:
+  `classicNausea = f_max`, `academicNausea = sqrt(f_max)`, водность и заспамленность
+  как доли токенов, `internalUniqueness` — по шинглам самого текста (`--shingle 3..5`).
+- Пороги (`waterMax`, `nauseaMax`, `academicNauseaMax`, `spamMax`, `minInternalUniqueness`)
+  берутся из `scoring_config.thresholds`; фактически применённые — в `report.thresholds`,
+  флаги — в `report.flags`.
+- `--dropStopwords true` влияет только на **облако** (`report.cloud`), формулы и пороги
+  не трогает: иначе история метрик была бы несопоставима.
+- `--compare true` — сравнение с корпусом **реальных** страниц краула этого run
+  (`crawl_pages`), до 20 документов; результат в `report.corpus` (Jaccard с корпусом,
+  максимум с документом, ближайший URL). Нет страниц — `corpus.note` с причиной,
+  а не нули без объяснений. Для прямого `--text` сравнение не выполняется и это
+  написано в `notes`.
+- Не-HTML по `url` — ошибка `validation`, а не пустые метрики. `renderJs` → `engine_unavailable`.
+
 ### Ручная проверка среза
 
 ```bash
