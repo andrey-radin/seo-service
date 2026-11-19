@@ -8,6 +8,7 @@ import {
 } from "@seo/db";
 import { getDb } from "./db";
 import { serverEnv } from "./server-env";
+import { authCookiePrefix } from "./auth-cookie";
 
 /**
  * better-auth (§4, §8): credentials, закрытая регистрация, роли user/admin.
@@ -22,6 +23,29 @@ export class AuthConfigError extends Error {
 }
 
 let instance: ReturnType<typeof betterAuth> | null = null;
+
+/**
+ * trustedOrigins: APP_URL + localhost/127.0.0.1-эквивалент + явный список
+ * AUTH_TRUSTED_ORIGINS (LAN-адрес вроде http://192.168.1.193:3000, домен).
+ */
+function resolveTrustedOrigins(appUrl: string, extra: string | undefined): string[] {
+  const origins = new Set<string>([appUrl.replace(/\/+$/, "")]);
+  try {
+    const parsed = new URL(appUrl);
+    if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+      for (const host of ["localhost", "127.0.0.1"]) {
+        origins.add(`${parsed.protocol}//${host}${parsed.port ? `:${parsed.port}` : ""}`);
+      }
+    }
+  } catch {
+    // APP_URL уже провалидирован zod; сюда попадаем только при ручном вызове.
+  }
+  for (const item of (extra ?? "").split(",")) {
+    const origin = item.trim().replace(/\/+$/, "");
+    if (origin) origins.add(origin);
+  }
+  return [...origins];
+}
 
 export function getAuth(): ReturnType<typeof betterAuth> {
   if (instance) return instance;
@@ -55,10 +79,18 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
     },
-    trustedOrigins: [env.APP_URL],
+    trustedOrigins: resolveTrustedOrigins(env.APP_URL, env.AUTH_TRUSTED_ORIGINS),
     advanced: {
       useSecureCookies: env.NODE_ENV === "production",
-      cookiePrefix: env.NODE_ENV === "production" ? "__Host-seo" : "seo",
+      cookiePrefix: authCookiePrefix(env.NODE_ENV),
+      /**
+       * better-auth 1.7 проверяет Drizzle-схему при старте и ругается на
+       * `user.workspaceId` (NOT NULL, который сам auth не пишет). У нас это
+       * намеренно: пользователей создаёт bootstrapAdmin вместе с workspace,
+       * а sign-up закрыт в /api/auth/[...all] (§25). Проверку отключаем,
+       * чтобы не ослаблять схему мультитенантности.
+       */
+      database: { validateSchema: false },
       defaultCookieAttributes: {
         httpOnly: true,
         sameSite: "lax",

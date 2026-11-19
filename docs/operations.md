@@ -4,18 +4,29 @@
 
 ## 1. Установка
 
-1. **Зависимости**: Node >=22, pnpm (используйте `pnpm.cmd` на Windows), PostgreSQL,
-   gitleaks. Остальное: Caddy, restic, PM2 (только browser-worker).
+1. **Зависимости**: Node >=22, pnpm (используйте `pnpm.cmd` на Windows), PostgreSQL 18
+   (нативно; Docker не используется — §28 ТЗ), gitleaks. Остальное: restic, PM2
+   (только browser-worker).
 2. **Код**: `git clone <repo> && cd seo-service && pnpm install --frozen-lockfile`.
 3. **Окружение**: скопируйте `.env.example` → `.env`, заполните секреты
    (см. `docs/architecture.md §6`). Обязательные: `DATABASE_URL`, `BETTER_AUTH_SECRET`
    (32+ байт base64), `SETUP_CODE` (>=8 символов).
-4. **Master-key**: `infra/keys/master.key` (32 байта, chmod 600). Создаётся install-скриптом.
-   Сделайте offline-копию (escrow) у владельца.
+4. **Master-key**: `infra/keys/master.key` (32 байта base64, chmod 600). Создаётся при
+   первой генерации `.env`; держите offline-копию (escrow) у владельца.
 5. **Установка служб**: `infra/install-win.ps1` (Windows) или `sudo bash infra/install-linux.sh`.
 
-Службы always-on: PostgreSQL, Caddy, web, service-worker. browser-worker — через PM2
+Службы always-on: PostgreSQL, web, service-worker. browser-worker — через PM2
 в интерактивной пользовательской сессии (Task Scheduler at-logon / systemd user unit).
+
+### PostgreSQL 18 (Windows, нативно)
+
+- Установка по умолчанию: `C:\Program Files\PostgreSQL\18`, служба `postgresql-x64-18`,
+  данные — `C:\Program Files\PostgreSQL\18\data`.
+- Клиентские утилиты (`psql`, `pg_dump`, `pg_restore`, `createdb`) в PATH не попадают.
+  Runner миграций ищет их сам: `PG_BIN` → `C:\Program Files\PostgreSQL\<PG_MAJOR|18>\bin`
+  → `pg_dump` из PATH. Если PostgreSQL стоит в нестандартном каталоге, задайте `PG_BIN`.
+- Роль и БД под `.env.example`: `CREATE ROLE seo LOGIN PASSWORD 'seo' CREATEDB;`
+  и `CREATE DATABASE seo_service OWNER seo;` от суперпользователя (`postgres`).
 
 ## 2. Миграции БД
 
@@ -36,13 +47,18 @@ pnpm db:generate       # генерация новой миграции (drizzle
 
 ## 4. Доступ коллег (§23.2)
 
-Только браузер, только через один из каналов (в порядке приоритета):
-1. **Белый IP + Caddy + Let's Encrypt** — основной; обновите DNS A-запись и
-   `infra/Caddyfile` (домен).
-2. Cloudflare Tunnel (бесплатно; риск троттлинга в РФ).
-3. Tailscale Funnel.
+Текущая схема — **локальная сеть**: стенд развёрнут на ПК владельца, коллеги заходят
+браузером по LAN-адресу (`http://<LAN-IP>:3000`, например `http://192.168.1.193:3000`).
 
-VPN-клиенты у коллег не требуются.
+- `APP_URL` в `.env` — канонический адрес; дополнительные origin'ы (LAN-адрес, домен)
+  перечислите через запятую в `AUTH_TRUSTED_ORIGINS` — без этого better-auth отклонит
+  вход с `INVALID_ORIGIN`.
+- Порт 3000 должен быть разрешён в брандмауэре Windows для частной сети.
+- VPN-клиенты коллегам не нужны.
+
+Внешний доступ (белый IP + reverse-proxy с TLS, Cloudflare Tunnel, Tailscale Funnel)
+не используется и не обязателен: при необходимости добавляется позже как отдельный
+канал, без изменения приложения.
 
 ## 5. Бэкапы и DR (§23.3)
 

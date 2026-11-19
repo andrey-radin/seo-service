@@ -1,6 +1,41 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { z } from "zod";
 
 /** Валидация окружения. Fail-fast при старте web и worker (§8, §23). */
+
+/**
+ * Загружает .env-файлы до валидации окружения, не перетирая уже заданные
+ * переменные (приоритет у реального окружения). Возвращает загруженные пути.
+ */
+export function loadDotEnv(paths: readonly string[]): string[] {
+  const loaded: string[] = [];
+  for (const path of paths) {
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, "utf8");
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+      if (!match) continue;
+      const key = match[1]!;
+      if (process.env[key] !== undefined) continue;
+      let value = match[2]!.trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      process.env[key] = value;
+    }
+    loaded.push(path);
+  }
+  return loaded;
+}
+
+/** Кандидаты .env для процесса, запущенного из каталога пакета/приложения. */
+export function defaultDotEnvPaths(cwd = process.cwd()): string[] {
+  return [resolve(cwd, ".env"), resolve(cwd, "../../.env"), resolve(cwd, "../.env")];
+}
 
 const positiveInt = z.coerce.number().int().positive();
 
@@ -15,6 +50,8 @@ export const envSchema = z.object({
   ADMIN_EMAIL: z.email().optional(),
   SETUP_CODE: z.string().min(8).optional(),
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  /** Доп. origin'ы для cookie/CSRF (через запятую): LAN-адреса, домен. */
+  AUTH_TRUSTED_ORIGINS: z.string().optional(),
 
   EVIDENCE_DIR: z.string().min(1).default("./data/evidence"),
   REPORTS_DIR: z.string().min(1).default("./data/reports"),
@@ -51,6 +88,22 @@ export const envSchema = z.object({
   OPENCODE_GO_BASE_URL: z.url().default("http://127.0.0.1:4096"),
   OPENCODE_GO_MODEL: z.string().default("opencode-go/default"),
   LLM_MONTHLY_BUDGET_USD: z.coerce.number().min(0).default(10),
+
+  /**
+   * Адаптер A (§9.5): любой [OI]-совместимый inference API. При наличии
+   * LLM_BASE_URL используется он, иначе — OpenCode Go (адаптер B).
+   */
+  LLM_BASE_URL: z.url().optional(),
+  LLM_MODEL: z.string().optional(),
+  LLM_API_KEY: z.string().optional(),
+  LLM_TIMEOUT_MS: positiveInt.default(60_000),
+  LLM_PRICE_INPUT_PER_1M: z.coerce.number().min(0).default(0),
+  LLM_PRICE_OUTPUT_PER_1M: z.coerce.number().min(0).default(0),
+  LLM_SUPPORTS_JSON_SCHEMA: z
+    .enum(["0", "1", "true", "false"])
+    .default("false")
+    .transform((value) => value === "1" || value === "true"),
+  LLM_SESSION_ID: z.string().optional(),
 
   YANDEX_OAUTH_CLIENT_ID: z.string().optional(),
   YANDEX_OAUTH_CLIENT_SECRET: z.string().optional(),

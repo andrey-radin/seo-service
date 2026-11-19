@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { authCookiePrefix } from "./lib/auth-cookie";
 
 /**
  * Защита маршрутов (§4). Публичные пути не требуют сессии; остальные
@@ -9,6 +10,7 @@ import { getSessionCookie } from "better-auth/cookies";
 const PUBLIC_PATHS = new Set([
   "/login",
   "/setup",
+  "/api/setup",
   "/api/auth",
   "/api/healthz",
   "/api/readyz",
@@ -28,7 +30,9 @@ export function proxy(request: NextRequest) {
 
   if (isPublic(pathname)) return NextResponse.next();
 
-  const sessionCookie = getSessionCookie(request);
+  const sessionCookie = getSessionCookie(request, {
+    cookiePrefix: authCookiePrefix(process.env.NODE_ENV),
+  });
   if (!sessionCookie) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

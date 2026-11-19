@@ -1,5 +1,7 @@
+import { loadDotEnv, defaultDotEnvPaths } from "@seo/shared";
 import { main } from "./main";
 
+loadDotEnv(defaultDotEnvPaths());
 main().catch((error: unknown) => {
   process.stderr.write(
     `${JSON.stringify({

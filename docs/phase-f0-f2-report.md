@@ -37,22 +37,44 @@
 - Новые тесты по фазам: integrations 9, generators 11, security 9, audit-rules/atomic-json 4, audit-store 17 (итого 50 тестов переноса + 90 baseline).
 - `scripts/port-skills.mjs` — воспроизводимый перенос навыков (attribution после frontmatter/shebang, идемпотентный); `eslint.config.js` игнорирует `packages/skills/skills/**`.
 
-## 3. Отклонения без БД (зафиксированные ожидания к F3+)
+## 3. Проверка на реальном стенде (PostgreSQL 18, локально)
 
-- **PostgreSQL/psql/Docker на машине отсутствуют** ⇒ НЕ проверены: сгенерённые миграции, единый runner с advisor-lock/авто-бэкапом, better-auth runtime, contracts drizzle-zod.
-- Имплементация помечена как перенесённый код поверх контрактов; валидация БД-части — на этапе F3 после доступа к PG.
-- SSO-обвязка (better-auth) — только по контрактам; runtime-access не тестировался.
+Первоначальные ожидания «без БД» закрыты: стенд поднят на нативном PostgreSQL 18.7-2
+(Windows, служба `postgresql-x64-18`), Docker не используется (§28).
+
+Проверено фактически:
+
+- **Миграции**: единый runner применил `0000`, `0001`, `0100`, `0101`, `0102` с авто-бэкапом
+  `data/backups/pre-migrate-*.dump`; повторный запуск → `no pending migrations`.
+  В БД 78 таблиц, 4 триггера, 58 CHECK-констрейнтов, журнал `schema_migrations = 5`;
+  сиды: `regions=10`, `scoring_config=1`, `config_versions=2`.
+- **better-auth runtime**: bootstrap admin через `POST /api/setup` (201), sign-in 200,
+  cookie `seo.session_token`, `get-session` 200; защищённые страницы (`/`, `/tools`,
+  `/runs`, `/settings`) → 200; `GET /api/notifications` при анонимном доступе → 307 на `/login`.
+- **Worker**: heartbeat в `worker_heartbeats`, `GET /api/readyz` → 200 (`migrations: 5`,
+  живой service-lane).
+- **LLM (§9.5)**: адаптер A проверен на живом [OI]-совместимом API (plusvibe):
+  `GET /models` — 2 модели, `complete` и `completeStructured` — успешно. Бюджет и
+  коды ошибок покрыты тестами (16 тестов).
+
+Найденные и исправленные при проверке дефекты: `/api/setup` отсутствовал в публичных
+путях proxy (bootstrap был невозможен); proxy не передавал `cookiePrefix`; better-auth 1.7
+падал на схеме (`user.workspaceId`) — отключена только проверка схемы, мультитенантность
+не ослаблена (пользователей создаёт `bootstrapAdmin`, sign-up закрыт).
+
+Не проверено (вне доступа): Yandex Cloud (Wordstat/Search API v2) и браузерные
+сессии — остаются контрактами до появления аккаунта.
 
 ## 4. Go/No-Go — спики Appendix C
 
 | Спайк | Статус | Решение на фазу F3+ |
 |---|---|---|
-| OpenCode Go — модели/API/квоты (§9.5) | **No-Go до доступа** | Адаптер `LLMProvider` с честным статусом `provider_unavailable` (§28: не симулировать нейро-данные). «Go» после выдачи владельцем доступа/тест-ключа и проверки `/inference/v1/models`. |
+| OpenCode Go — модели/API/квоты (§9.5) | **No-Go (доступа нет), закрыто адаптером A** | OpenCode Go недоступен, поэтому LLM работает через [OI]-совместимый провайдер (plusvibe) — адаптер A: `LLM_BASE_URL`/`LLM_MODEL`/`LLM_API_KEY`. `listModels`, `complete`, `completeStructured` проверены live; бюджет и коды ошибок (`provider_unavailable`, `rate_limited`, `timeout`, `budget_exceeded`, `invalid_output`) реализованы и покрыты тестами. |
 | Yandex Cloud триал — Wordstat/Search API v2 (§11.2/§11.10) | **No-Go до аккаунта** | Сервисные адаптеры уже перенесены (SearchProvider/WordstatProvider + Zod-контракты). «Go» после создания каталога/ключей и подтверждения квот. Ключи — через ротацию, redact в логах. |
-| Канал доступа коллег (§23.2) | **No-Go до подтверждения владельца** | Рекомендация: **белый IP + Caddy + Let's Encrypt** (`infra/Caddyfile` готов); fallback Cloudflare Tunnel; опция Tailscale Funnel. «Go» после подтверждения white-IP+домена. |
+| Канал доступа коллег (§23.2) | **Go — локальная сеть** | Стенд развёрнут на ПК владельца; коллеги заходят по LAN (`http://<LAN-IP>:3000`). Белый IP/Caddy/Cloudflare/Tailscale не требуются. Доп. origin'ы — через `AUTH_TRUSTED_ORIGINS`. |
 
 ## 5. Что дальше
 
-1. F3+ сервис-слой: база и миграции, better-auth, croner/worker, crawler, serp, neuro, llm.
-2. Проверка миграций/runtime после доступа к PostgreSQL/Yandex-спайкам.
-3. Канал доступа — по подтверждению владельца (white-IP/домен).
+1. F3+ сервис-слой: crawler, serp, neuro, tools-пайплайны поверх рабочей БД.
+2. Worker-джобы end-to-end (постановка → обработка → результат) с `run_id`.
+3. Yandex Cloud — при появлении аккаунта; до тех пор интеграции остаются на контрактах.

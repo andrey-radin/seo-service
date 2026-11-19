@@ -1,8 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { Client } from "pg";
+import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
 
 /**
  * Единый миграционный runner (ТЗ §5.9, §23.6, §23.10).
@@ -60,17 +61,33 @@ async function assertNoActiveWork(client: Client): Promise<void> {
   }
 }
 
+/**
+ * pg_dump/pg_restore не всегда в PATH (особенно на Windows, где PostgreSQL
+ * ставится в Program Files). PG_BIN задаёт каталог с клиентскими утилитами;
+ * без него — стандартный путь установки на Windows, иначе просто "pg_dump".
+ */
+function pgTool(name: string): string {
+  const binDir = process.env.PG_BIN;
+  if (binDir) return join(binDir, process.platform === "win32" ? `${name}.exe` : name);
+  if (process.platform === "win32") {
+    const standard = `C:\\Program Files\\PostgreSQL\\${process.env.PG_MAJOR ?? "18"}\\bin\\${name}.exe`;
+    if (existsSync(standard)) return standard;
+  }
+  return name;
+}
+
 async function backupDatabase(databaseUrl: string): Promise<void> {
   if (process.env.SKIP_DB_BACKUP === "1") {
     log("WARNING: SKIP_DB_BACKUP=1 — backup skipped (dev only)");
     return;
   }
   const backupDir = process.env.BACKUP_DIR ?? "./data/backups";
+  mkdirSync(backupDir, { recursive: true });
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const target = join(backupDir, `pre-migrate-${timestamp}.dump`);
 
   await new Promise<void>((resolvePromise, rejectPromise) => {
-    const child = spawn("pg_dump", ["--format=custom", `--file=${target}`, databaseUrl], {
+    const child = spawn(pgTool("pg_dump"), ["--format=custom", `--file=${target}`, databaseUrl], {
       stdio: ["ignore", "inherit", "pipe"],
     });
     let stderr = "";
@@ -100,6 +117,7 @@ function checksum(content: string): string {
 }
 
 async function main(): Promise<void> {
+  loadDotEnv(defaultDotEnvPaths());
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL is required");
