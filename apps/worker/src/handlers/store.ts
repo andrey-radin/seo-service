@@ -8,6 +8,7 @@ import {
   insertCrawlPage,
   insertReportEvidenceRefs,
   listCrawlPages,
+  listExpiredEvidence,
   listFindings,
   recordEvidenceObject,
   releaseEvidenceObjects,
@@ -15,6 +16,7 @@ import {
   replaceReport,
   replaceScore,
   saveKeywordSet,
+  sumEvidenceBytes,
   updateRunManifest,
   type ActiveScoringConfig,
   type CrawlLinkRecord,
@@ -24,6 +26,7 @@ import {
   type DictionaryKind,
   type DictionaryRow,
   type EvidenceObjectRecord,
+  type EvidenceRow,
   type FindingRecord,
   type FindingRow,
   type KeywordInsert,
@@ -74,6 +77,10 @@ export interface DomainStore {
   ): Promise<number>;
   /** §7.6: удалить строки evidence (файлы удаляет вызывающий). */
   deleteEvidence(shas: readonly string[]): Promise<number>;
+  /** §7.6: кандидаты на GC — истёк expires_at и refcount = 0. */
+  listExpiredEvidence(now: Date, limit?: number): Promise<EvidenceRow[]>;
+  /** §7.6: суммарный объём evidence для алерта по диску. */
+  getEvidenceUsage(): Promise<{ objects: number; bytes: number }>;
 }
 
 export function createDbDomainStore(db: Database): DomainStore {
@@ -95,5 +102,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     releaseEvidence: (shas) => releaseEvidenceObjects(db, shas),
     insertReportEvidenceRefs: (reportId, refs) => insertReportEvidenceRefs(db, reportId, refs),
     deleteEvidence: (shas) => deleteEvidenceObjects(db, shas),
+    listExpiredEvidence: (now, limit) => listExpiredEvidence(db, now, limit),
+    getEvidenceUsage: () => sumEvidenceBytes(db),
   };
 }

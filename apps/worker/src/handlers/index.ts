@@ -1,4 +1,5 @@
 import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
+import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
@@ -21,6 +22,7 @@ export interface RegistryDeps {
   techChecks?: TechChecksHandlerOptions;
   textAnalyzer?: TextAnalyzerHandlerOptions;
   lemmaGroup?: LemmaGroupHandlerOptions;
+  evidenceGc?: EvidenceGcOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -32,6 +34,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createTechChecksHandler(deps.store, deps.techChecks),
       createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
+      createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
     );
   }
@@ -43,6 +46,8 @@ export { createCrawlHandler } from "./crawl";
 export type { CrawlHandlerOptions } from "./crawl";
 export { createPipelineHandler } from "./pipeline";
 export { createReportHandler } from "./report";
+export { createEvidenceGcHandler, runEvidenceGc, DEFAULT_EVIDENCE_MAX_BYTES } from "./evidence-gc";
+export type { EvidenceGcReport, EvidenceGcUsage, EvidenceGcOptions, EvidenceGcInput } from "./evidence-gc";
 export { createToolRunHandler } from "./tool-run";
 export type { ToolRunHandlerOptions } from "./tool-run";
 export {

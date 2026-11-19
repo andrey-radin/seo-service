@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
 import { evidenceObjects, reportEvidenceRefs } from "../schema/index";
@@ -151,6 +151,17 @@ export async function listExpiredEvidence(
     )
     .limit(limit);
   return rows;
+}
+
+/** Суммарный объём evidence (алерт по диску, §7.6). */
+export async function sumEvidenceBytes(
+  db: Database,
+): Promise<{ objects: number; bytes: number }> {
+  const rows = await db
+    .select({ objects: count(), bytes: sql<string>`coalesce(sum(${evidenceObjects.size}), 0)` })
+    .from(evidenceObjects);
+  const row = rows[0];
+  return { objects: Number(row?.objects ?? 0), bytes: Number(row?.bytes ?? 0) };
 }
 
 /**

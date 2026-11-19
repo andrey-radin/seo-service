@@ -127,6 +127,10 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   `crawl_pages.evidence_ref` и `findings.evidence_refs`, `report_render` связывает
   отчёты через `report_evidence_refs`; `evidence_complete` считают триггеры §5.8,
   а не код. Приёмник инжектится (`CrawlHandlerOptions.evidence`, `null` — не писать).
+- **Уборка (§7.6)**: `evidence_gc` — отдельная service-джоба, не шаг аудита.
+  Удаляет объекты с истёкшим `expires_at` и `refcount = 0`, сначала файл, потом
+  строку; путь вне корня CAS не трогает, а пишет в `warnings`. Отчёт — в
+  `manifest.evidenceGc`. Триггер §5.8 сам помечает refs недоступными.
 
 ### Tool-обработчики `tool_run`
 

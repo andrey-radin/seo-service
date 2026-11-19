@@ -161,9 +161,34 @@ SELECT section, count(*) FROM report_evidence_refs r
   JOIN reports p ON p.id = r.report_id WHERE p.run_id = '<run>' GROUP BY section;
 ```
 
-`evidence_gc` (удаление по `expires_at` при `refcount = 0`) ещё не реализован:
-срок хранения уже пишется в `expires_at`, но уборку запускать пока нечем —
-диск растёт на размер сохранённых страниц (≈0,2 МБ на страницу, gzip).
+### Уборка evidence (`evidence_gc`, §7.6)
+
+`evidence_gc` — unit-джоба service-lane: удаляет объекты, у которых истёк `expires_at`
+и `refcount = 0`. Запускать вручную или по расписанию (cron/планировщик):
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
+  --user <admin-uuid> --workspace <workspace-uuid> \
+  [--dry true] [--limit 500] [--max-bytes 21474836480]
+```
+
+- Порядок удаления — **сначала файл, потом строка**. Если процесс упадёт между
+  шагами, останется строка без файла: повторный GC её доберёт и посчитает
+  `filesMissing`, восстанавливать нечего.
+- `refcount > 0` и неистёкший `expires_at` — не кандидаты: живой отчёт не теряет
+  доказательства, пока на объект кто-то ссылается.
+- Путь из БД, выходящий за корень `EVIDENCE_DIR`, не удаляется наугад —
+  попадает в `warnings`.
+- Отчёт прогона — в `runs.manifest.evidenceGc`: `scanned`, `deleted`, `filesRemoved`,
+  `filesMissing`, `bytesFreed`, `usage` (`objects`, `bytes`, `maxBytes`, `overLimit`),
+  `notes`, `warnings`. `dryRun=true` считает то же самое, но ничего не трогает.
+- `usage.overLimit` — алерт по диску (по умолчанию 20 GiB, переопределяется
+  `--max-bytes`/`payload.maxBytes`); GC при этом всё равно не удаляет живые объекты.
+- Удаление строки срабатывает триггер §5.8: `report_evidence_refs.evidence_available`
+  становится `false`, `reports.evidence_complete` пересчитывается — отчёт честно
+  показывает, что данные удалены по политике хранения.
+- `--limit` ограничивает пачку за прогон; если `scanned === limit`, запустите GC
+  повторно (в `notes` будет явная пометка).
 
 ### Доступность для нейроботов (`ai_bot_access`, F-T1-16)
 

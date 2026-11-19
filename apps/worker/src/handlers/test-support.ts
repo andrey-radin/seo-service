@@ -232,6 +232,29 @@ export function createMemoryStore(
       }
       return deleted;
     },
+    async listExpiredEvidence(now: Date, limit = 500) {
+      return [...state.evidence.values()]
+        .filter(
+          (entry) =>
+            entry.expiresAt !== null &&
+            entry.expiresAt.getTime() <= now.getTime() &&
+            entry.refcount <= 0,
+        )
+        .slice(0, limit)
+        .map((entry) => ({
+          sha256: entry.sha256,
+          kind: entry.kind,
+          size: entry.size,
+          path: entry.path,
+          refcount: entry.refcount,
+          expiresAt: entry.expiresAt,
+        }));
+    },
+    async getEvidenceUsage() {
+      let bytes = 0;
+      for (const entry of state.evidence.values()) bytes += entry.size;
+      return { objects: state.evidence.size, bytes };
+    },
   };
 
   return { store, state };

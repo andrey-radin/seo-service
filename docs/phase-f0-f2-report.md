@@ -478,14 +478,53 @@ Run `7c238886` (`quick_audit`, `www.postgresql.org`, limit 100):
 - выборочная проверка bundle: `set-cookie`/`authorization` = `[redacted]`,
   цепочка редиректов `…/download/snapshots` → `…/download/snapshots/`.
 
-### Ограничение
-
-`evidence_gc` (§7.6) ещё не реализован: `expires_at` пишется (+90 дней), но уборку
-запускать нечем — диск растёт примерно на 0,2 МБ на страницу (gzip). Это следующий шаг;
-удаление файла и строки должно идти «сначала диск, потом строка», чтобы повторный GC
-мог добрать остаток.
-
 ### Проверки
 
 `pnpm gates` — зелёные, **384 теста** (32 файла). Добавлено: `cas.test.ts` (5),
 `page.test.ts` (4), плюс evidence-кейсы в `crawl.test.ts` и `report.test.ts`.
+
+## 16. §7.6 — Уборка evidence (`evidence_gc`)
+
+После §15 диск растёт на ≈0,2 МБ на страницу, а срок хранения только писался в
+`expires_at` — убирать было нечем. `evidence_gc` — отдельная unit-джоба service-lane,
+не шаг аудита: её ставят вручную или по расписанию.
+
+- **Порядок «сначала файл, потом строка»** осознанный. Падение между шагами оставляет
+  строку без файла — повторный GC её доберёт (`filesMissing`, восстанавливать нечего).
+  Обратный порядок оставлял бы файл, на который уже никто не ссылается, навсегда:
+  метаданных для его поиска больше нет.
+- Кандидаты — только `expires_at <= now() AND refcount <= 0`. Живой отчёт не теряет
+  доказательства, пока на объект есть ссылка; повторный краул того же контента
+  поднимает `refcount` и продлевает жизнь объекту.
+- Путь из БД, выходящий за корень CAS, **не удаляется наугад**: строка остаётся,
+  причина уходит в `warnings`. `locate` из CAS — единственный источник истины о том,
+  где лежит файл.
+- `dryRun` считает ровно то же, что реальный прогон (`filesRemoved`, `bytesFreed`,
+  `deleted` = 0), поэтому «сколько освободится» можно проверить до удаления.
+- `limit` (по умолчанию 500) ограничивает пачку; при `scanned === limit` в `notes`
+  появляется требование запустить GC повторно. `maxBytes` (по умолчанию 20 GiB) —
+  порог алерта: `usage.overLimit` не заставляет GC удалять живые объекты.
+- Отчёт — `runs.manifest.evidenceGc` (`checkedAt`, `dryRun`, `scanned`, `deleted`,
+  `filesRemoved`, `filesMissing`, `bytesFreed`, `usage`, `notes`, `warnings`).
+- Удаление строки поднимает триггер §5.8: `report_evidence_refs.evidence_available`
+  становится `false`, `reports.evidence_complete` пересчитывается — отчёт честно
+  показывает «данные удалены по политике хранения», а не молча рисует пустую ссылку.
+- `DomainStore` получил `listExpiredEvidence` и `getEvidenceUsage`; в `packages/db`
+  это `listExpiredEvidence` и `sumEvidenceBytes` (агрегат для алерта по диску).
+
+### E2E
+
+Подготовлен реальный объект: файл в CAS + строка `evidence_objects` с `refcount = 0`
+и `expires_at` на 10 дней в прошлом (рядом с 100 объектами run-а `7c238886`).
+
+- `--dry true`, run `2fba2ee4`: `scanned=1`, `deleted=0`, `filesRemoved=1`,
+  `bytesFreed=216`, `usage.objects=101`; в `notes` — пометка про dryRun, файл на месте.
+- реальный прогон, run `b757505a`: `scanned=1`, `deleted=1`, `filesRemoved=1`,
+  `filesMissing=0`, `bytesFreed=216`, `usage.objects=100`, `bytes=20 637 715` —
+  остальные 100 объектов не тронуты, файл с диска исчез.
+- триггер проверен в транзакции с `ROLLBACK`: после `DELETE` строка refs получила
+  `evidence_available=false`, оба отчёта run-а — `evidence_complete=false`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **392 теста** (33 файла). Добавлено: `evidence-gc.test.ts` (8).

@@ -31,7 +31,8 @@ pnpm worker:dev               # service-lane
 - Отчёты: два CSV + Markdown в `REPORTS_DIR/<run_id>/`; sitemap-сверка — в `manifest.sitemap`.
 - Evidence (§7.2): страница сохраняется в CAS `data/evidence/xx/<sha>.json.gz`
   (html + redacted headers + redirect-цепочка, `evidence_objects` с refcount),
-  `reports.evidence_complete` считают триггеры §5.8; GC по retention — ещё впереди.
+  `reports.evidence_complete` считают триггеры §5.8; уборка по retention —
+  `evidence_gc` (`manifest.evidenceGc`).
 - `ai_bot_access` (F-T1-16): robots-политика для AI-ботов по справочнику `ai_bots`,
   валидация `llms.txt` и покрытие по краулу — в `manifest.aiBotAccess`.
 - `site_structure` (F-T1-11): древо сайта по папкам/страницам — в `manifest.siteStructure`.
@@ -76,6 +77,9 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   --tool generators --gen robots --domain site.ru \
   --allow "/" --disallow "/admin/" --sitemaps "https://site.ru/sitemap.xml" \
   --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
+  --user <admin-uuid> --workspace <workspace-uuid> --dry true
 ```
 
 `renderJs: true` пока честно даёт `engine_unavailable` — рендер JS не реализован.
