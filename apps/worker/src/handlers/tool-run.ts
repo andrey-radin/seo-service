@@ -1,18 +1,21 @@
 import { JobError, urlDedupKey } from "@seo/shared";
 import { AI_BOTS_SEED } from "@seo/db";
 import { fetchPage } from "@seo/crawler";
+import { RULES } from "@seo/core";
 import {
   auditAiBotAccess,
   resolveBotList,
   type AiBotAccessReport,
 } from "./ai-bot-access";
+import { auditSeoTags } from "./seo-tags";
+import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
 /**
- * tool_run (§15): sitemap_audit (F-T1-13) и ai_bot_access (F-T1-16).
- * Результат run-scoped и пишется в runs.manifest: отдельной таблицы для
- * tool-результатов §5.2 не предусматривает.
+ * tool_run (§15): sitemap_audit (F-T1-13), ai_bot_access (F-T1-16) и
+ * seo_tags (F-T1-10). Результат run-scoped и пишется в runs.manifest:
+ * отдельной таблицы для tool-результатов §5.2 не предусматривает.
  */
 
 const MAX_SITEMAPS = 20;
@@ -233,6 +236,54 @@ export function createToolRunHandler(
           llmsTxtFound: report.llmsTxt?.found ?? null,
           llmsTxtValid: report.llmsTxt?.valid ?? null,
         });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "seo_tags") {
+        if (ctx.job.lane === "browser") {
+          throw new JobError(
+            "engine_unavailable",
+            "seo_tags: рендер JS (browser lane) ещё не реализован — запустите без renderJs",
+          );
+        }
+
+        const rawUrls = ctx.job.payload.urls;
+        const urls = Array.isArray(rawUrls)
+          ? rawUrls.filter((value): value is string => typeof value === "string" && value.length > 0)
+          : [];
+        if (urls.length === 0) {
+          throw new JobError("validation", "tool_run: seo_tags требует непустой payload.urls");
+        }
+
+        const template = payloadString(ctx.job.payload, "template");
+        const scoring = await store.getActiveScoringConfig();
+        const result = await auditSeoTags(
+          {
+            urls,
+            template,
+            generate: payloadFlag(ctx.job.payload, "generate", false),
+            thresholds: scoring?.thresholds ?? {},
+          },
+          { loader, timeoutMs },
+        );
+
+        await store.replaceFindings(
+          ctx.job.runId,
+          RULES.map((rule) => rule.id),
+          toFindingRecords(result.findings),
+        );
+        await store.updateRunManifest(ctx.job.runId, { seoTags: result.report });
+
+        ctx.log.info("seo tags finished", {
+          urls: result.report.urlCount,
+          checked: result.report.checked,
+          failed: result.report.failed,
+          findings: result.report.findingsCount,
+          duplicateTitles: result.report.duplicates.titles.length,
+          duplicateDescriptions: result.report.duplicates.descriptions.length,
+          generated: result.report.generation.rows.length,
+        });
+
         return { completeness: 1 };
       }
 

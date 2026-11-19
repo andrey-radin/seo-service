@@ -58,6 +58,88 @@ describe("sitemap helpers", () => {
   });
 });
 
+describe("createToolRunHandler (seo_tags)", () => {
+  function tagsLoader(pages: Record<string, string>): Loader {
+    return (async (url: string) => {
+      const body = pages[url];
+      if (body === undefined) throw new Error(`ECONNREFUSED ${url}`);
+      return {
+        url,
+        finalUrl: url,
+        status: 200,
+        ok: true,
+        depth: 0,
+        headers: { "content-type": "text/html" },
+        contentType: "text/html",
+        charset: "utf-8",
+        body,
+        bytes: Buffer.byteLength(body),
+        truncated: false,
+        ttfbMs: 1,
+        redirects: [],
+      };
+    }) as Loader;
+  }
+
+  const page = (title: string) =>
+    `<html><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`;
+
+  it("пишет таблицу в manifest.seoTags и findings по правилам", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: {
+        toolId: "seo_tags",
+        urls: ["https://site.test/", "https://site.test/a"],
+        generate: true,
+        template: "{title} — купить",
+      },
+    });
+
+    const handler = createToolRunHandler(store, {
+      fetchPageImpl: tagsLoader({
+        "https://site.test/": page("Главная"),
+        "https://site.test/a": page("Главная"),
+      }),
+    });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = state.manifests.get(job.runId)?.seoTags as Record<string, unknown>;
+    expect(report.urlCount).toBe(2);
+    expect(report.checked).toBe(2);
+    expect((report.rows as unknown[]).length).toBe(2);
+    const duplicates = report.duplicates as { titles: Array<{ count: number }> };
+    expect(duplicates.titles[0]?.count).toBe(2);
+    const generation = report.generation as { rows: Array<{ title: string }> };
+    expect(generation.rows[0]?.title).toBe("Главная — купить");
+
+    // Правила §17.22 отработали по каждой странице: findings попали в стор.
+    expect(state.findings.length).toBeGreaterThan(0);
+    expect(new Set(state.findings.map((finding) => finding.ruleId)).has("description_missing")).toBe(
+      true,
+    );
+  });
+
+  it("без payload.urls падает validation", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({ kind: "tool_run", payload: { toolId: "seo_tags" } });
+    const handler = createToolRunHandler(store, { fetchPageImpl: tagsLoader({}) });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("browser lane честно engine_unavailable (рендер JS не реализован)", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({
+      kind: "tool_run",
+      lane: "browser",
+      payload: { toolId: "seo_tags", urls: ["https://site.test/"] },
+    });
+    const handler = createToolRunHandler(store, { fetchPageImpl: tagsLoader({}) });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
+  });
+});
+
 describe("createToolRunHandler (ai_bot_access)", () => {
   it("пишет отчёт в manifest.aiBotAccess, беря ботов из справочника БД", async () => {
     const { store, state } = createMemoryStore({

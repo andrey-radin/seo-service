@@ -32,6 +32,8 @@ pnpm worker:dev               # service-lane
 - `ai_bot_access` (F-T1-16): robots-политика для AI-ботов по справочнику `ai_bots`,
   валидация `llms.txt` и покрытие по краулу — в `manifest.aiBotAccess`.
 - `site_structure` (F-T1-11): древо сайта по папкам/страницам — в `manifest.siteStructure`.
+- `seo_tags` (F-T1-10): Title/Description/H1 списка URL, ширины сниппета, дубли и
+  findings по правилам — `manifest.seoTags`; TDH по шаблону без LLM.
 
 Проверка среза (worker должен быть запущен):
 

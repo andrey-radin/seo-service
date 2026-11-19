@@ -186,3 +186,46 @@ Run `3098f695-93be-4094-8626-b644789fb8ac`, `https://www.postgresql.org/`, `limi
 `pnpm gates` — зелёные, **257 тестов** (24 файла). Добавлено: `site-structure.test.ts`
 (5) и crawl (+6: `mode=site_structure`, scope, `crawlScopeFor`, отсутствие manifest
 у обычного краула).
+
+## 9. F-T1-10 — SEO-теги списка URL
+
+Инструмент `seo_tags` (`tool_run`) берёт список URL и отдаёт таблицу TDH, дубли и findings.
+
+- Строка таблицы: `title`/`titlePx`, `description`/`descriptionPx` (ширина — тем же
+  `approximatePixelWidth`, что и в правилах), `h1`/`h1Count`, `status`, `error`,
+  `issues` (id сработавших правил §17.22). Список дедуплицируется, fragment срезается,
+  допустимы только `http(s)`.
+- Findings пишутся теми же 14 правилами, что и в крауле (`title_length`,
+  `description_missing`, `h1_missing`, …) — новых правил не появилось.
+- Дубли Title/Description — свойство списка, а не страницы: правило §17.22 одностраничное,
+  поэтому дубли живут в `manifest.seoTags.duplicates` (значение, количество, URL).
+- Генератор TDH детерминированный: первая строка `template` — Title, вторая — Description,
+  плейсхолдеры `{title}` `{description}` `{h1}` `{path}` `{host}`. Без шаблона — `note`
+  «нужен template», **LLM-генерация (F4) не имитируется**. Проблемы шаблона (пустой H1,
+  длина вне `thresholds`) — в `generation.rows[].issues`.
+- `renderJs` в browser-lane честно даёт `engine_unavailable`, как и `crawl`.
+
+### Найденный и исправленный дефект (важный для всего краулера)
+
+E2E показал `redirect for …/about: more than 5 redirects` там, где сайт отдаёт
+`301 /about → /about/`. Причина: `normalizeUrl` по умолчанию срезает хвостовой слэш,
+поэтому цель редиректа возвращалась к исходному пути и цикл был бесконечным.
+Теперь `fetchPage` нормализует цель редиректа с `trailingSlash` по фактическому
+`Location`; регрессия закрыта тестом `fetch.test.ts`. После фикса и `seo_tags`,
+и `ai_bot_access` видят реальные ответы (`llms.txt` → 404 вместо «петли»).
+
+### E2E на живом сайте
+
+Run `78609a3f-595e-4020-9983-ad7dfe9a9f03`, `postgresql.org` (`/`, `/about/`, `/download/`):
+
+- статус `done`; 3 из 3 страниц проверены, ошибок 0, findings 11;
+- `/`: title 441px, description 326px (правило `description_length` — вне 400–990),
+  `canonical_missing`, `schema_missing`;
+- `/about/` и `/download/`: `title_length` (142px и 174px), `description_missing`,
+  `canonical_missing`, `schema_missing`;
+- генерация: 3 строки по шаблону `PostgreSQL`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **277 тестов** (25 файлов). Добавлено: `seo-tags.test.ts` (16),
+tool-run `seo_tags` (+3, всего 12), fetch `redirect`-регрессия (+1, всего 12).

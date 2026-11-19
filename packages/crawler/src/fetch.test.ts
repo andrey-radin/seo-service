@@ -81,6 +81,22 @@ describe("fetchPage", () => {
     ]);
   });
 
+  it("redirect на путь со слэшем не превращается в цикл (/about → /about/)", async () => {
+    const transport = mapTransport({
+      "https://site.test/about": response("", { status: 301, headers: { location: "/about/" } }),
+      "https://site.test/about/": response("<html>about</html>"),
+    });
+
+    const page = await fetchPage("https://site.test/about", {
+      transport,
+      resolveHost: resolvePublic,
+    });
+
+    expect(page.status).toBe(200);
+    expect(page.finalUrl).toBe("https://site.test/about/");
+    expect(page.redirects).toEqual(["https://site.test/about/"]);
+  });
+
   it("падает при превышении лимита redirect'ов", async () => {
     const transport: Transport = async (url) =>
       response("", { status: 302, headers: { location: `${url}/loop` } });

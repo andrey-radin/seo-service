@@ -20,7 +20,7 @@ import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 loadDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
-const TOOLS = new Set(["ai_bot_access", "site_structure"]);
+const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags"]);
 
 function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -64,11 +64,20 @@ async function main(): Promise<void> {
           includeSubdomains: flag("subdomains", false),
           ...(arg("folder") ? { folderPath: arg("folder") } : {}),
         }
-      : {
-          url,
-          checkLlmsTxt: flag("llms", true),
-          fetchWithBotUa: flag("probe", false),
-        };
+      : toolId === "seo_tags"
+        ? {
+            urls: (arg("urls") ?? url)
+              .split(",")
+              .map((value) => value.trim())
+              .filter((value) => value.length > 0),
+            generate: flag("generate", false),
+            ...(arg("template") ? { template: arg("template") } : {}),
+          }
+        : {
+            url,
+            checkLlmsTxt: flag("llms", true),
+            fetchWithBotUa: flag("probe", false),
+          };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -117,6 +126,17 @@ async function main(): Promise<void> {
     const structure = manifest.siteStructure as
       | { origin: string | null; urlCount: number; folderCount: number; maxDepth: number }
       | undefined;
+    const tags = manifest.seoTags as
+      | {
+          urlCount: number;
+          checked: number;
+          failed: number;
+          findingsCount: number;
+          rows: Array<{ url: string; status: number | null; title: string | null; titlePx: number | null; issues: string[] }>;
+          duplicates: { titles: Array<{ count: number }>; descriptions: Array<{ count: number }> };
+          generation: { rows: Array<{ title: string; issues: string[] }>; note: string | null };
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -134,6 +154,19 @@ async function main(): Promise<void> {
                 maxDepth: structure.maxDepth,
               }
             : null,
+          seoTags: tags
+            ? {
+                urlCount: tags.urlCount,
+                checked: tags.checked,
+                failed: tags.failed,
+                findingsCount: tags.findingsCount,
+                duplicateTitles: tags.duplicates.titles.length,
+                duplicateDescriptions: tags.duplicates.descriptions.length,
+                generated: tags.generation.rows.length,
+                generationNote: tags.generation.note,
+                rows: tags.rows,
+              }
+            : null,
         },
         null,
         2,
@@ -148,6 +181,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "site_structure" && !structure) {
       throw new Error("manifest.siteStructure пуст");
+    }
+    if (toolId === "seo_tags" && !tags) {
+      throw new Error("manifest.seoTags пуст");
     }
   } finally {
     await handle.close();

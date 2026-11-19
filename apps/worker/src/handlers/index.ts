@@ -48,6 +48,8 @@ export type {
   LlmsTxtCoverage,
   LlmsTxtReport,
 } from "./ai-bot-access";
+export { auditSeoTags, generateTags, duplicateTags } from "./seo-tags";
+export type { SeoTagRow, SeoTagsReport } from "./seo-tags";
 export { createNotImplementedHandler } from "./default";
 export { createDbDomainStore } from "./store";
 export type { DomainStore } from "./store";

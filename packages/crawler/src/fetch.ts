@@ -274,7 +274,12 @@ export async function fetchPage(
       }
       let next: string;
       try {
-        next = normalizeUrl(new URL(location, current).toString());
+        const resolved = new URL(location, current);
+        // Хвостовой слэш обязан сохраниться: /about → 301 /about/ это не цикл,
+        // а нормальное поведение сайта. normalizeUrl без флага его срезает.
+        next = normalizeUrl(resolved.toString(), {
+          trailingSlash: resolved.pathname.endsWith("/") && resolved.pathname !== "/",
+        });
       } catch (error) {
         throw new CrawlFetchError("redirect", current, error);
       }

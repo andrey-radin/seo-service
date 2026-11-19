@@ -170,6 +170,30 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
 - Кодировка/SSRF/robots — те же, что у краула: это тот же обход, а не второй транспорт.
 - Результат — `runs.manifest.siteStructure`; страницы по-прежнему в `crawl_pages`.
 
+### SEO-теги списка URL (`seo_tags`, F-T1-10)
+
+Выгружает Title/Description/H1 по списку адресов (≤1000), считает ширину сниппета,
+находит дубли и сработавшие правила §17.22.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool seo_tags \
+  --urls https://site.ru/,https://site.ru/about/ \
+  --generate true --template "PostgreSQL" \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Таблица строк — `manifest.seoTags.rows`: `title`/`titlePx`, `description`/`descriptionPx`,
+  `h1`, `h1Count`, `status`, `error`, `issues` (id сработавших правил).
+- Дубли ищутся по нормализованному значению (регистр/пробелы) и живут в
+  `manifest.seoTags.duplicates`: правило §17.22 одностраничное, поэтому дубли — свойство списка.
+- Findings по пустым/длинам пишутся в `findings` теми же 14 правилами, что и краул.
+- `generate=true` + `template` — детерминированный генератор TDH: первая строка шаблона —
+  Title, вторая (опц.) — Description; плейсхолдеры `{title}` `{description}` `{h1}` `{path}` `{host}`.
+  Без шаблона строк генерации нет, в `note` прямо сказано, что нужен `template`;
+  **LLM-генерация (F4) не имитируется**.
+- Пустой H1 в шаблоне и выход длины за `scoring_config.thresholds` попадают в `generation.rows[].issues`.
+
 ### Ручная проверка среза
 
 ```bash
