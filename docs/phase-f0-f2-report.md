@@ -125,3 +125,36 @@ gitleaks, license, import-graph, rules-gate (`helpers=1.0.3`, `ruleset=ca151000a
 
 Новое в тестах: crawler 32 (robots 12, fetch 11, crawl 9), ssrf 10, обработчики
 worker-а 17 (crawl 8, tool-run 6, report 3).
+
+## 7. F-T1-16 — доступность для нейроботов
+
+Инструмент `ai_bot_access` добавлен в ту же ветку `tool_run` и живёт на реальном
+транспорте краулера, без симуляции.
+
+### Как устроено
+
+- Справочник ботов — `dictionaries(kind='ai_bots')` (последняя версия, репозиторий
+  `packages/db/src/repos/dictionaries.ts`); нет строки — фолбэк `AI_BOTS_SEED` (13 ботов).
+- `@seo/crawler/robots`: `robotsDecision` теперь возвращает не только `allowed`/`rule`,
+  но и группу, по которой принято решение (`specific` | `wildcard` | `none`).
+  Это убирает подмену понятий: бот, не упомянутый в robots.txt, наследует `*` по
+  стандарту, и `unknown` остаётся только для `none` («политика не заявлена»).
+- `llms.txt` валидируется по llmstxt.org: H1, сводка `>`, markdown-ссылки, лимит
+  размера `scoring_config.thresholds.llmsTxtMaxBytes`. Покрытие считается по путям
+  краула, если `crawl_pages` у run-а уже есть.
+- Отчёт — `runs.manifest.aiBotAccess`; пробные GET с UA каждого бота (`fetchWithBotUa`)
+  по умолчанию выключены.
+
+### E2E на живом сайте
+
+Run `1160e1b8-35fd-4d65-8d4b-28a65aeebf91`, `https://www.postgresql.org/`:
+
+- статус `done`; `robotsFound=true`, 13 ботов, `allowedCount=13`, `blockedCount=0`,
+  `unknownCount=0` — все по группе `*` (сайт закрывает подпапки, а не корень);
+- `llms.txt` отсутствует: редирект-петля, отчёт честно пишет `found=false` и причину;
+- `llmsTxtCoverage=null` — в этом run-е не было краула.
+
+### Проверки
+
+`pnpm gates` — зелёные, **246 тестов** (23 файла). Добавлено: `ai-bot-access.test.ts`
+(18), tool-run (+3, всего 9), robots (+3, всего 15, включая `selectGroupMatch`).

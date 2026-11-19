@@ -29,12 +29,18 @@ pnpm worker:dev               # service-lane
 - Факты и 14 правил §17.22 — в `@seo/core`; результаты в `crawl_pages`, `crawl_links`,
   `findings`, `scores` (SEO-скор по конфигу из БД).
 - Отчёты: два CSV + Markdown в `REPORTS_DIR/<run_id>/`; sitemap-сверка — в `manifest.sitemap`.
+- `ai_bot_access` (F-T1-16): robots-политика для AI-ботов по справочнику `ai_bots`,
+  валидация `llms.txt` и покрытие по краулу — в `manifest.aiBotAccess`.
 
 Проверка среза (worker должен быть запущен):
 
 ```bash
 pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
   --url https://www.postgresql.org/ --limit 100 \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
+  --url https://www.postgresql.org/ \
   --user <admin-uuid> --workspace <workspace-uuid>
 ```
 

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   isAllowedByRobots,
   parseRobots,
+  robotsDecision,
   robotsPath,
   robotsUrlFor,
   selectGroup,
+  selectGroupMatch,
 } from "./robots";
 
 const SAMPLE = `# комментарий
@@ -84,6 +86,37 @@ describe("isAllowedByRobots", () => {
   it("без подходящей группы разрешает всё", () => {
     const strict = parseRobots("User-agent: GoogleBot\nDisallow: /");
     expect(isAllowedByRobots(strict, "https://site.test/", "MyBot")).toBe(true);
+  });
+});
+
+describe("selectGroupMatch / robotsDecision", () => {
+  const file = parseRobots(SAMPLE);
+
+  it("различает свою группу бота, `*` и отсутствие группы", () => {
+    expect(selectGroupMatch(file, "TekartSeoBot/1.0").kind).toBe("specific");
+    expect(selectGroupMatch(file, "UnknownBot/1.0").kind).toBe("wildcard");
+    expect(selectGroupMatch(parseRobots(""), "bot").kind).toBe("none");
+  });
+
+  it("решение сопровождается правилом и группой", () => {
+    expect(robotsDecision(file, "https://site.test/admin", "UnknownBot")).toMatchObject({
+      allowed: false,
+      group: "wildcard",
+      rule: { allow: false, pattern: "/admin" },
+    });
+    expect(robotsDecision(file, "https://site.test/", "TekartSeoBot")).toMatchObject({
+      allowed: false,
+      group: "specific",
+      rule: { allow: false, pattern: "/" },
+    });
+  });
+
+  it("правило не совпало — разрешено с null-правилом", () => {
+    expect(robotsDecision(file, "https://site.test/blog", "UnknownBot")).toMatchObject({
+      allowed: true,
+      group: "wildcard",
+      rule: null,
+    });
   });
 });
 

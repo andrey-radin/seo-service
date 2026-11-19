@@ -129,6 +129,30 @@ pnpm db:generate       # генерация новой миграции (drizzle
 - Записи в `reports` (`format='csv'`, `path`). DOCX/XLSX/PDF — отдельным шагом позже.
 - Результат sitemap-сверки живёт в `runs.manifest.sitemap` (своей таблицы §5.2 не даёт).
 
+### Доступность для нейроботов (`ai_bot_access`, F-T1-16)
+
+Проверяет, что `robots.txt` разрешает AI-ботам, и валиден ли `llms.txt`.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
+  --url https://www.postgresql.org/ \
+  --user <admin-uuid> --workspace <workspace-uuid> [--llms true] [--probe false]
+```
+
+- Список ботов — `dictionaries(kind='ai_bots')` (последняя версия); нет строки —
+  фолбэк `AI_BOTS_SEED` из `@seo/db`.
+- Для каждого бота: `allowed`, правило, определившее решение (`rule`), и группа —
+  своя у бота (`specific`), общая `*` (`wildcard`) или никакой (`none`).
+  `unknownCount` считает только `group='none'`: это честное «бот в robots.txt не упомянут»,
+  а не «разрешено по умолчанию».
+- `--probe` (`fetchWithBotUa`) делает GET стартового URL с UA каждого бота: статус или
+  текст ошибки попадает в `probeStatus`/`probeError`; по умолчанию выключено,
+  чтобы не создавать лишнюю нагрузку на чужой сайт.
+- `llms.txt` ищется на origin, валидируется по llmstxt.org (H1, сводка `>`, ссылки,
+  лимит размера из `scoring_config.thresholds.llmsTxtMaxBytes`, по умолчанию 100 000 Б).
+  Поле `llmsTxtCoverage` заполняется, только если в run уже есть `crawl_pages`.
+- Отчёт целиком — в `runs.manifest.aiBotAccess` (своей таблицы §5.2 у tool-результата нет).
+
 ### Ручная проверка среза
 
 ```bash

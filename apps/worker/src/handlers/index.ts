@@ -36,6 +36,18 @@ export { createPipelineHandler } from "./pipeline";
 export { createReportHandler } from "./report";
 export { createToolRunHandler } from "./tool-run";
 export type { ToolRunHandlerOptions } from "./tool-run";
+export {
+  auditAiBotAccess,
+  evaluateBots,
+  llmsTxtCoverage,
+  validateLlmsTxt,
+} from "./ai-bot-access";
+export type {
+  AiBotAccessReport,
+  BotDecision,
+  LlmsTxtCoverage,
+  LlmsTxtReport,
+} from "./ai-bot-access";
 export { createNotImplementedHandler } from "./default";
 export { createDbDomainStore } from "./store";
 export type { DomainStore } from "./store";

@@ -1,12 +1,18 @@
 import { JobError, urlDedupKey } from "@seo/shared";
+import { AI_BOTS_SEED } from "@seo/db";
 import { fetchPage } from "@seo/crawler";
+import {
+  auditAiBotAccess,
+  resolveBotList,
+  type AiBotAccessReport,
+} from "./ai-bot-access";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
 /**
- * tool_run (§15): реализован sitemap_audit — реальная сверка sitemap.xml
- * с результатами краула. Результат run-scoped и пишется в manifest.sitemap
- * (отдельной таблицы для tool-результатов §5.2 не предусматривает).
+ * tool_run (§15): sitemap_audit (F-T1-13) и ai_bot_access (F-T1-16).
+ * Результат run-scoped и пишется в runs.manifest: отдельной таблицы для
+ * tool-результатов §5.2 не предусматривает.
  */
 
 const MAX_SITEMAPS = 20;
@@ -162,6 +168,46 @@ async function auditSitemap(
   };
 }
 
+function payloadString(payload: Record<string, unknown>, key: string): string | null {
+  const value = payload[key];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function payloadFlag(payload: Record<string, unknown>, key: string, fallback: boolean): boolean {
+  const value = payload[key];
+  return typeof value === "boolean" ? value : fallback;
+}
+
+async function runAiBotAccess(
+  ctx: JobContext,
+  store: DomainStore,
+  loader: typeof fetchPage,
+  timeoutMs: number,
+): Promise<AiBotAccessReport> {
+  const url = payloadString(ctx.job.payload, "url");
+  if (!url) {
+    throw new JobError("validation", "tool_run: ai_bot_access требует payload.url");
+  }
+
+  const dictionary = await store.getDictionary("ai_bots");
+  const bots = resolveBotList(dictionary?.entries, AI_BOTS_SEED);
+  const scoring = await store.getActiveScoringConfig();
+  const crawled = await store.listCrawlPages(ctx.job.runId);
+  const crawlUrls = crawled.map((page) => page.finalUrl ?? page.url);
+
+  return auditAiBotAccess(
+    {
+      url,
+      checkLlmsTxt: payloadFlag(ctx.job.payload, "checkLlmsTxt", true),
+      fetchWithBotUa: payloadFlag(ctx.job.payload, "fetchWithBotUa", false),
+      bots,
+      crawlUrls,
+      llmsTxtMaxBytes: scoring?.thresholds.llmsTxtMaxBytes,
+    },
+    { loader, timeoutMs },
+  );
+}
+
 export function createToolRunHandler(
   store: DomainStore,
   handlerOptions: ToolRunHandlerOptions = {},
@@ -175,6 +221,21 @@ export function createToolRunHandler(
 
     async handle(ctx: JobContext): Promise<HandlerResult> {
       const toolId = ctx.job.payload.toolId;
+
+      if (toolId === "ai_bot_access") {
+        const report = await runAiBotAccess(ctx, store, loader, timeoutMs);
+        await store.updateRunManifest(ctx.job.runId, { aiBotAccess: report });
+        ctx.log.info("ai bot access finished", {
+          origin: report.origin,
+          robotsFound: report.robotsFound,
+          blocked: report.blockedCount,
+          unknown: report.unknownCount,
+          llmsTxtFound: report.llmsTxt?.found ?? null,
+          llmsTxtValid: report.llmsTxt?.valid ?? null,
+        });
+        return { completeness: 1 };
+      }
+
       if (toolId !== "sitemap_audit") {
         throw new JobError(
           "validation",

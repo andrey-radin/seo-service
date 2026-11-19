@@ -27,6 +27,8 @@ export interface MemoryStoreState {
   reports: Array<ReportRecord & { runId: string }>;
   manifests: Map<string, Record<string, unknown>>;
   clearedRuns: string[];
+  /** Справочники §5.2, которые «есть в БД» (kind → entries). */
+  dictionaries: Map<string, unknown>;
 }
 
 export interface MemoryStore {
@@ -35,7 +37,7 @@ export interface MemoryStore {
 }
 
 export function createMemoryStore(
-  overrides: Partial<Pick<MemoryStoreState, "findings" | "scores">> = {},
+  overrides: Partial<Pick<MemoryStoreState, "findings" | "scores" | "dictionaries">> = {},
 ): MemoryStore {
   const state: MemoryStoreState = {
     pages: new Map(),
@@ -45,6 +47,7 @@ export function createMemoryStore(
     reports: [],
     manifests: new Map(),
     clearedRuns: [],
+    dictionaries: overrides.dictionaries ?? new Map(),
   };
 
   const store: DomainStore = {
@@ -126,6 +129,11 @@ export function createMemoryStore(
     },
     async updateRunManifest(runId, patch) {
       state.manifests.set(runId, { ...(state.manifests.get(runId) ?? {}), ...patch });
+    },
+    async getDictionary(kind) {
+      const entries = state.dictionaries.get(kind);
+      if (entries === undefined) return null;
+      return { kind, version: "1.0.0", entries };
     },
   };
 

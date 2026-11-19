@@ -22,11 +22,16 @@ export {
 export {
   isAllowedByRobots,
   parseRobots,
+  robotsDecision,
   robotsPath,
   robotsUrlFor,
   selectGroup,
+  selectGroupMatch,
+  type RobotsDecision,
   type RobotsFile,
   type RobotsGroup,
+  type RobotsGroupKind,
+  type RobotsGroupMatch,
   type RobotsRule,
 } from "./robots";
 export { extractLinks } from "./links";

@@ -58,6 +58,65 @@ describe("sitemap helpers", () => {
   });
 });
 
+describe("createToolRunHandler (ai_bot_access)", () => {
+  it("пишет отчёт в manifest.aiBotAccess, беря ботов из справочника БД", async () => {
+    const { store, state } = createMemoryStore({
+      dictionaries: new Map([
+        ["ai_bots", ["GPTBot", "ClaudeBot"]],
+      ]),
+    });
+    seedPage(state, { url: "https://site.test/" });
+
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "ai_bot_access", url: "https://site.test/", checkLlmsTxt: true },
+    });
+
+    const loader = loaderFor({
+      "https://site.test/robots.txt": ["User-agent: GPTBot", "Disallow: /"].join("\n"),
+      "https://site.test/llms.txt": "# Site\n> Сводка.\n- [Главная](https://site.test/)\n",
+    });
+
+    const handler = createToolRunHandler(store, { fetchPageImpl: loader });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = state.manifests.get(job.runId)?.aiBotAccess as Record<string, unknown>;
+    expect(report.origin).toBe("https://site.test");
+    expect(report.robotsFound).toBe(true);
+    expect(report.bots).toHaveLength(2);
+    expect(report.blockedCount).toBe(1);
+    expect(report.llmsTxt).toMatchObject({ found: true, valid: true });
+    expect(report.llmsTxtCoverage).toEqual({ crawlUrls: 1, listed: 1, missing: 0 });
+  });
+
+  it("без справочника в БД использует AI_BOTS_SEED (13 ботов)", async () => {
+    const { store, state } = createMemoryStore();
+    seedPage(state, { url: "https://site.test/" });
+
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "ai_bot_access", url: "https://site.test/" },
+    });
+
+    const handler = createToolRunHandler(store, {
+      fetchPageImpl: loaderFor({ "https://site.test/robots.txt": "User-agent: *\nAllow: /\n" }),
+    });
+    await handler.handle(ctx);
+
+    const report = state.manifests.get(job.runId)?.aiBotAccess as Record<string, unknown>;
+    expect(report.bots).toHaveLength(13);
+    expect(report.unknownCount).toBe(0);
+  });
+
+  it("без payload.url падает validation", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({ kind: "tool_run", payload: { toolId: "ai_bot_access" } });
+    const handler = createToolRunHandler(store, { fetchPageImpl: loaderFor({}) });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
 describe("createToolRunHandler (sitemap_audit)", () => {
   it("читает robots+sitemap, сверяет с crawl_pages и пишет manifest", async () => {
     const { store, state } = createMemoryStore();

@@ -87,6 +87,18 @@ export function parseRobots(text: string): RobotsFile {
 
 /** Группа для нашего UA: самое длинное совпадение, иначе `*`. */
 export function selectGroup(file: RobotsFile, userAgent: string): RobotsGroup | null {
+  return selectGroupMatch(file, userAgent).group;
+}
+
+/** Откуда взялась группа: своя у бота, общая `*` или никакой (бот не упомянут). */
+export type RobotsGroupKind = "specific" | "wildcard" | "none";
+
+export interface RobotsGroupMatch {
+  group: RobotsGroup | null;
+  kind: RobotsGroupKind;
+}
+
+export function selectGroupMatch(file: RobotsFile, userAgent: string): RobotsGroupMatch {
   const ua = userAgent.toLowerCase();
   let best: RobotsGroup | null = null;
   let bestLength = 0;
@@ -99,8 +111,9 @@ export function selectGroup(file: RobotsFile, userAgent: string): RobotsGroup | 
       }
     }
   }
-  if (best) return best;
-  return file.groups.find((group) => group.agents.includes("*")) ?? null;
+  if (best) return { group: best, kind: "specific" };
+  const wildcard = file.groups.find((group) => group.agents.includes("*")) ?? null;
+  return wildcard ? { group: wildcard, kind: "wildcard" } : { group: null, kind: "none" };
 }
 
 /** path+query: robots-правила матчатся по пути, а не по полному URL. */
@@ -113,30 +126,51 @@ export function robotsPath(rawUrl: string): string {
   }
 }
 
+export interface RobotsDecision {
+  allowed: boolean;
+  /** Правило, определившее решение (для отчёта «почему заблокирован»). */
+  rule: RobotsRule | null;
+  /** Какая группа дала решение: своя у бота, `*` или никакой. */
+  group: RobotsGroupKind;
+}
+
+/**
+ * Решение по URL для конкретного UA вместе с правилом, которое его определило.
+ * Нет файла/группы/правил — разрешено, `rule: null` (честно: «не заявлено»).
+ */
+export function robotsDecision(
+  file: RobotsFile | null,
+  rawUrl: string,
+  userAgent: string,
+): RobotsDecision {
+  if (!file) return { allowed: true, rule: null, group: "none" };
+  const match = selectGroupMatch(file, userAgent);
+  const group = match.group;
+  if (!group || group.rules.length === 0) {
+    return { allowed: true, rule: null, group: match.kind };
+  }
+
+  const path = robotsPath(rawUrl);
+  let best: RobotsRule | null = null;
+  for (const rule of group.rules) {
+    if (!rule.regex.test(path)) continue;
+    const longer = best === null || rule.pattern.length > best.pattern.length;
+    const sameLengthAllowWins =
+      best !== null && rule.pattern.length === best.pattern.length && rule.allow;
+    if (longer || sameLengthAllowWins) best = rule;
+  }
+  if (!best) return { allowed: true, rule: null, group: match.kind };
+  return { allowed: best.allow, rule: best, group: match.kind };
+}
+
 export function isAllowedByRobots(
   file: RobotsFile | null,
   rawUrl: string,
   userAgent: string,
 ): boolean {
-  if (!file) return true;
-  const group = selectGroup(file, userAgent);
-  if (!group || group.rules.length === 0) return true;
-
-  const path = robotsPath(rawUrl);
-  let allowed = true;
-  let bestLength = -1;
-  for (const rule of group.rules) {
-    if (!rule.regex.test(path)) continue;
-    if (
-      rule.pattern.length > bestLength ||
-      (rule.pattern.length === bestLength && rule.allow)
-    ) {
-      allowed = rule.allow;
-      bestLength = rule.pattern.length;
-    }
-  }
-  return allowed;
+  return robotsDecision(file, rawUrl, userAgent).allowed;
 }
+
 
 export function robotsUrlFor(rawUrl: string): string {
   const url = new URL(rawUrl);

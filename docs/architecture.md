@@ -117,6 +117,19 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 - **Идемпотентность**: повторная попытка стирает прошлые результаты своего run
   (страницы, ссылки, findings перечисленных правил, SEO-скор) и пишет заново.
 - **Артефакты**: CSV + Markdown на диске (`REPORTS_DIR/<run_id>/`), строки в `reports`;
-  tool-результаты без своей таблицы §5.2 — в `runs.manifest` (например, `manifest.sitemap`).
+  tool-результаты без своей таблицы §5.2 — в `runs.manifest` (например, `manifest.sitemap`,
+  `manifest.aiBotAccess`).
 - **Lane**: `crawl` с `renderJs: true` уходит в browser-lane и пока честно возвращает
   `engine_unavailable` — рендеринг JS не реализован (§28: без симуляции).
+
+### Tool-обработчики `tool_run`
+
+| toolId | Что делает | Куда пишет |
+|---|---|---|
+| `sitemap_audit` | robots → sitemap/index → сверка с `crawl_pages` | `manifest.sitemap` |
+| `ai_bot_access` | robots-политика для AI-ботов (справочник `ai_bots`) + валидация `llms.txt` + покрытие по краулу | `manifest.aiBotAccess` |
+
+`ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
+бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только
+последнее считается `unknown` — «разрешено по умолчанию» не выдаётся за явное правило.
+Пробные GET с UA бота (`fetchWithBotUa`) по умолчанию выключены.
