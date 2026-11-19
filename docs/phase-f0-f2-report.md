@@ -78,3 +78,50 @@
 1. F3+ сервис-слой: crawler, serp, neuro, tools-пайплайны поверх рабочей БД.
 2. Worker-джобы end-to-end (постановка → обработка → результат) с `run_id`.
 3. Yandex Cloud — при появлении аккаунта; до тех пор интеграции остаются на контрактах.
+
+## 6. F3 — вертикальный срез аудита (коммит `49b105c`)
+
+Цель фазы: один сквозной путь на живом сайте — постановка run → реальный обход →
+факты и правила → БД → скор → отчёты на диске.
+
+### Что реализовано
+
+| Слой | Содержимое |
+|---|---|
+| `packages/crawler` | `node:http(s)`-транспорт: SSRF на каждом hop, DNS-pinning (`lookup` с `all:true`), ручные redirect'ы (лимит 5), TTFB, лимит тела, `decodeBody` для cp1251/koi8-r; `robots.txt` (группы, longest-match, `*`/`$`, crawl-delay); извлечение ссылок; BFS-обход (scope, дедуп, `maxDepth`, отмена, `onPage`/`onError`) |
+| `packages/core` | Факты страницы (`extractPageFacts`) остаются в `@seo/core` — краулер отдаёт «сырой» ответ, правила §17.22 считаются детерминированно |
+| `packages/db` | `repos/crawl.ts` (страницы/ссылки/findings/scores/reports, replace-семантика для ретраев), `repos/scoring.ts`, `updateRunManifest`; `failDependentJobs` пересчитывает статус run |
+| `apps/worker` | Порт `DomainStore` (обработчики не знают SQL), `handlers/crawl.ts`, `handlers/tool-run.ts` (`sitemap_audit`), `handlers/report.ts` (2 CSV + Markdown) |
+| `@seo/shared` | `CRAWL_*` в env; фикс SSRF: IP-литерал проверяется только при `isIP() !== 0` |
+
+Идемпотентность: повторная попытка unit-джобы очищает результаты прошлой попытки
+(`clearCrawlResults`) и пишет заново — дублей страниц/находок нет.
+
+### E2E на живом сайте
+
+Run `ee1cfb6d-d650-4b19-849b-689a6a509f52`, `https://www.postgresql.org/`, `limit=100`:
+
+- статус `done`; 100 страниц в `crawl_pages`, 7879 ссылок в `crawl_links`;
+- 309 находок по 14 правилам, SEO-скор **47** (конфиг `1.0.0`);
+- два CSV-отчёта + Markdown-сводка в `apps/worker/data/reports/<run_id>/`;
+- `manifest.sitemap`: sitemap найден, `urlCount=29699`, `crawledCount=100`, `inBoth=100`,
+  `onlyInSitemap=29599` (ожидаемо: краул ограничен сотней страниц).
+
+### Найденные и исправленные при проверке дефекты
+
+- `ERR_INVALID_IP_ADDRESS: undefined` — Node ≥20 с `autoSelectFamily` зовёт `lookup`
+  с `{ all: true }` и ждёт массив; DNS-pinning отдавал одиночный адрес.
+- `UPDATE runs ... updated_at` падал: в таблице нет такого столбца → `updateRunManifest`
+  обновляет только `manifest`.
+- Run зависал в `running` после каскадного `dependency_failed` — `failDependentJobs`
+  теперь вызывает `recomputeRunStatus`.
+- SSRF блокировал любой домен: проверка IP применялась к hostname. Теперь IP-литерал
+  проверяется сразу, домен — по резолву (`assertResolvedAddresses`), fail-closed.
+
+### Проверки
+
+`pnpm gates` — зелёные: typecheck (15 пакетов), lint, **test = 222** (22 файла),
+gitleaks, license, import-graph, rules-gate (`helpers=1.0.3`, `ruleset=ca151000a2f0`).
+
+Новое в тестах: crawler 32 (robots 12, fetch 11, crawl 9), ssrf 10, обработчики
+worker-а 17 (crawl 8, tool-run 6, report 3).

@@ -96,3 +96,27 @@ SQL-файлами. `pnpm db:migrate`.
 
 См. `THIRD_PARTY_NOTICES.md` — пин SHA, путь в HEAD, attribution-заголовки, запись
 перед копированием кода (§0).
+
+## 10. Вертикальный срез аудита (F3)
+
+Путь одного `quick_audit`-run:
+
+```
+tool quick_audit → pipeline_orchestrator (head-джоба)
+   → crawl        (service-lane, @seo/crawler)
+   → tool_run     sitemap_audit
+   → report_render
+```
+
+- **Разделение ответственности**: `@seo/crawler` — только транспорт и обход
+  (FetchResult: статус, заголовки, байты, TTFB, charset). Извлечение фактов
+  (`extractPageFacts`) и правила живут в `@seo/core` — краулер не зависит от парсера.
+- **Порт `DomainStore`** (`apps/worker/src/handlers/store.ts`): обработчики не видят
+  SQL. `createDbDomainStore` — продовый адаптер, тесты подменяют стором в памяти
+  (`test-support.ts`), как `WorkerQueue` для очереди.
+- **Идемпотентность**: повторная попытка стирает прошлые результаты своего run
+  (страницы, ссылки, findings перечисленных правил, SEO-скор) и пишет заново.
+- **Артефакты**: CSV + Markdown на диске (`REPORTS_DIR/<run_id>/`), строки в `reports`;
+  tool-результаты без своей таблицы §5.2 — в `runs.manifest` (например, `manifest.sitemap`).
+- **Lane**: `crawl` с `renderJs: true` уходит в browser-lane и пока честно возвращает
+  `engine_unavailable` — рендеринг JS не реализован (§28: без симуляции).

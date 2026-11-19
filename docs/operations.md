@@ -96,3 +96,54 @@ pnpm db:generate       # генерация новой миграции (drizzle
 
 - Patches: `pnpm up --latest --filter` ежемесячно; мажоры — только между фазами (§23.6).
 - Раскатка: стоп → миграция (с авто-бэкапом) → старт. Проверка `/readyz`.
+
+## 10. Аудит сайта: краулер и отчёты (§11.2, §16, §17.22)
+
+Вертикальный срез F3 работает на живом сайте: `quick_audit` → `crawl` → `sitemap_audit` →
+`report_render`. Джобы ставит `pipeline_orchestrator`, все результаты привязаны к `run_id`.
+
+### Переменные краулера
+
+| Переменная | По умолчанию | Смысл |
+|---|---|---|
+| `CRAWL_USER_AGENT` | `seo-service-crawler/0.1` | UA для страниц и `robots.txt` (группа выбирается по нему) |
+| `CRAWL_MAX_DEPTH` | `5` | Глубина BFS от стартовой страницы |
+| `CRAWL_TIMEOUT_MS` | `20000` | Таймаут одного запроса |
+| `CRAWL_MAX_BYTES` | `2097152` | Лимит тела ответа (дальше — `truncated`, страница не парсится) |
+| `REPORTS_DIR` | `./data/reports` | Куда писать CSV/Markdown (подкаталог на каждый `run_id`) |
+
+### Что соблюдается по умолчанию
+
+- `robots.txt` читается один раз на origin и соблюдается (longest-match `Allow`/`Disallow`,
+  `*`/`$`); запрет старта → джоба падает `no_rights`, а не «пустой отчёт».
+- SSRF-политика (§8) на каждом hop, включая redirect'ы: private/LAN/metadata блокируются,
+  DNS-pinning — коннект только на проверенный адрес.
+- Кодировка определяется до метрик (`cp1251`/`koi8-r` поддержаны).
+- Только `http(s)`; обход не выходит за scope домена, дедуп по нормализованному URL.
+
+### Отчёты
+
+- `data/reports/<run_id>/quick_audit-pages.csv` — URL, статус, глубина, title, слова, TTFB.
+- `data/reports/<run_id>/quick_audit-findings.csv` — правило, важность, URL, сообщение, data.
+- `data/reports/<run_id>/quick_audit-summary.md` — сводка: скор, вклад правил, sitemap.
+- Записи в `reports` (`format='csv'`, `path`). DOCX/XLSX/PDF — отдельным шагом позже.
+- Результат sitemap-сверки живёт в `runs.manifest.sitemap` (своей таблицы §5.2 не даёт).
+
+### Ручная проверка среза
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
+  --url https://www.example.org/ --limit 100 \
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 300
+```
+
+Скрипт ставит run, ждёт терминального статуса и печатает фактические строки
+`crawl_pages`/`crawl_links`/`findings`/`scores`/`reports` и `manifest.sitemap`.
+
+### Ограничения, которые нельзя путать с поломками
+
+- `renderJs: true` уходит в browser-lane и честно падает `engine_unavailable`:
+  рендер JS не реализован. Аудиты запускайте без `renderJs`.
+- `example.com` не годится для проверки ссылок — на нём нет `<a>`.
+- `quick_audit` требует `limit` ≥ 100 (схема инструмента).
+- Медленный сайт + `limit` 5000 на dev-машине: смотрите `CONCURRENCY_CRAWL`.

@@ -20,6 +20,27 @@ pnpm worker:dev               # service-lane
 Требуется PostgreSQL 18 нативно; Docker/K8s/Redis не используются (см. §28 ТЗ).
 Клиентские утилиты PostgreSQL на Windows ищутся автоматически (или задайте `PG_BIN`/`PG_MAJOR`).
 
+## Что уже работает (F3)
+
+Сквозной аудит на живом сайте: `quick_audit` → `crawl` → `sitemap_audit` → `report_render`.
+
+- Реальный обход (`@seo/crawler`): SSRF на каждом hop, DNS-pinning, `robots.txt`,
+  scope/дедуп/глубина, cp1251/koi8-r, TTFB.
+- Факты и 14 правил §17.22 — в `@seo/core`; результаты в `crawl_pages`, `crawl_links`,
+  `findings`, `scores` (SEO-скор по конфигу из БД).
+- Отчёты: два CSV + Markdown в `REPORTS_DIR/<run_id>/`; sitemap-сверка — в `manifest.sitemap`.
+
+Проверка среза (worker должен быть запущен):
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
+  --url https://www.postgresql.org/ --limit 100 \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+`renderJs: true` пока честно даёт `engine_unavailable` — рендер JS не реализован.
+Подробности: `docs/operations.md §10`, `docs/architecture.md §10`.
+
 LLM (§9.5): адаптер A работает с любым [OI]-совместимым API — задайте `LLM_BASE_URL`,
 `LLM_MODEL`, `LLM_API_KEY` (например, plusvibe `https://plusvibeapi.ru/v1`).
 Без `LLM_BASE_URL` используется OpenCode Go (`OPENCODE_GO_BASE_URL`, localhost).
@@ -27,8 +48,9 @@ LLM (§9.5): адаптер A работает с любым [OI]-совмест
 
 ## Документы
 
-- `docs/operations.md` — деплой, бэкапы, DR, сессии, капча, инциденты.
+- `docs/operations.md` — деплой, бэкапы, DR, сессии, капча, инциденты, краулер/отчёты (§10).
 - `docs/users.md` — инструкция для коллег.
-- `docs/architecture.md` — границы процессов, очередь, evidence, решения.
+- `docs/architecture.md` — границы процессов, очередь, evidence, срез F3 (§10).
+- `docs/phase-f0-f2-report.md` — отчёт F0–F2 и раздел F3 (§6).
 - `docs/spikes/` — спайки Appendix C (go/no-go до зависимой реализации).
 - `THIRD_PARTY_NOTICES.md` — донорский код и лицензии.
