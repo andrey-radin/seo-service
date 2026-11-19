@@ -8,7 +8,7 @@ import {
   mapTransport,
   resolvePublic,
 } from "./test-support";
-import { createCrawlHandler } from "./crawl";
+import { createCrawlHandler, crawlScopeFor } from "./crawl";
 
 describe("createCrawlHandler", () => {
   it("обходит сайт, пишет страницы/ссылки/находки/скор", async () => {
@@ -115,5 +115,94 @@ describe("createCrawlHandler", () => {
     });
     const handler = createCrawlHandler(store, { transport: mapTransport({}) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "cancelled" });
+  });
+
+  it("mode=site_structure пишет дерево в manifest и уважает scope=folder", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      payload: { url: "https://site.test/docs", limit: 10, mode: "site_structure", scope: "folder" },
+    });
+    const transport = mapTransport({
+      "https://site.test/robots.txt": htmlResponse("", {
+        headers: { "content-type": "text/plain" },
+      }),
+      "https://site.test/docs": fullPage(
+        "Документация",
+        '<a href="/docs/a">A</a><a href="/docs/b">B</a><a href="/blog/c">C</a>',
+      ),
+      "https://site.test/docs/a": fullPage("A"),
+      "https://site.test/docs/b": fullPage("B"),
+      "https://site.test/blog/c": fullPage("C"),
+    });
+
+    const handler = createCrawlHandler(store, { transport, resolveHost: resolvePublic });
+    await handler.handle(ctx);
+
+    expect([...state.pages.values()].map((row) => row.url)).toEqual([
+      "https://site.test/docs",
+      "https://site.test/docs/a",
+      "https://site.test/docs/b",
+    ]);
+
+    const structure = state.manifests.get(job.runId)?.siteStructure as Record<string, unknown>;
+    expect(structure.urlCount).toBe(3);
+    expect(structure.origin).toBe("https://site.test");
+    const tree = structure.tree as { children: Array<Record<string, unknown>> };
+    expect(tree.children.map((node) => node.name)).toEqual(["docs"]);
+    expect(tree.children[0]?.pageCount).toBe(3);
+  });
+
+  it("обычный краул не пишет manifest.siteStructure", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      payload: { url: "https://site.test/", limit: 5 },
+    });
+    const transport = mapTransport({
+      "https://site.test/robots.txt": htmlResponse("", {
+        headers: { "content-type": "text/plain" },
+      }),
+      "https://site.test/": fullPage("Главная"),
+    });
+    const handler = createCrawlHandler(store, { transport, resolveHost: resolvePublic });
+    await handler.handle(ctx);
+    expect(state.manifests.get(job.runId)).toBeUndefined();
+  });
+});
+
+describe("crawlScopeFor", () => {
+  it("по умолчанию домен без поддоменов", () => {
+    expect(crawlScopeFor({}, "https://site.test/")).toEqual({
+      kind: "domain",
+      startUrl: "https://site.test/",
+      includeSubdomains: false,
+    });
+  });
+
+  it("subdomain и includeSubdomains передаются как есть", () => {
+    expect(crawlScopeFor({ scope: "subdomain" }, "https://sub.site.test/")).toEqual({
+      kind: "subdomain",
+      startUrl: "https://sub.site.test/",
+    });
+    expect(crawlScopeFor({ includeSubdomains: true }, "https://site.test/")).toMatchObject({
+      kind: "domain",
+      includeSubdomains: true,
+    });
+  });
+
+  it("folder берёт folderPath из payload либо из path стартового URL", () => {
+    expect(
+      crawlScopeFor({ scope: "folder", folderPath: "/docs/" }, "https://site.test/docs/a"),
+    ).toMatchObject({ kind: "folder", folderPath: "/docs/" });
+
+    expect(crawlScopeFor({ scope: "folder" }, "https://site.test/docs/a")).toMatchObject({
+      kind: "folder",
+      folderPath: "/docs",
+    });
+  });
+
+  it("корень сайта не даёт folderPath", () => {
+    const spec = crawlScopeFor({ scope: "folder" }, "https://site.test/");
+    expect(spec.kind).toBe("folder");
+    expect("folderPath" in spec).toBe(false);
   });
 });

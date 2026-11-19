@@ -1,12 +1,17 @@
 /**
- * E2E-смоук F-T1-16: ai_bot_access на реальном сайте.
+ * E2E-смоук одиночного tool-инструмента на реальном сайте.
  *
  * Запуск (worker уже работает в service-lane):
- *   pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
- *     --url https://www.postgresql.org/ --user <uuid> --workspace <uuid>
+ *   pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+ *     --tool site_structure --url https://www.postgresql.org/ --limit 50 \
+ *     --user <uuid> --workspace <uuid>
  *
- * Ставит tool_run ai_bot_access, ждёт терминального статуса run и печатает
- * runs.manifest.aiBotAccess (боты, robots-правила, llms.txt).
+ *   pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+ *     --tool ai_bot_access --url https://www.postgresql.org/ --llms true \
+ *     --user <uuid> --workspace <uuid>
+ *
+ * Ставит tool_run через enqueueRun, ждёт терминального статуса run и печатает
+ * то, что инструмент положил в runs.manifest.
  */
 import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
@@ -15,6 +20,7 @@ import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 loadDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
+const TOOLS = new Set(["ai_bot_access", "site_structure"]);
 
 function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -35,16 +41,34 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  const toolId = arg("tool", "site_structure") ?? "site_structure";
+  if (!TOOLS.has(toolId)) {
+    throw new Error(`--tool должен быть одним из: ${[...TOOLS].join(", ")}`);
+  }
+
   const url = arg("url") ?? "https://example.com/";
   const userId = arg("user") ?? process.env.E2E_USER_ID;
   const workspaceId = arg("workspace") ?? process.env.E2E_WORKSPACE_ID;
-  const timeoutSec = Number(arg("timeout", "120"));
-  const checkLlmsTxt = flag("llms", true);
-  const fetchWithBotUa = flag("probe", false);
+  const timeoutSec = Number(arg("timeout", "180"));
 
   if (!userId || !workspaceId) {
     throw new Error("нужны --user <uuid> и --workspace <uuid> (или E2E_USER_ID/E2E_WORKSPACE_ID)");
   }
+
+  const input =
+    toolId === "site_structure"
+      ? {
+          url,
+          limit: Number(arg("limit", "5000")),
+          scope: arg("scope", "domain"),
+          includeSubdomains: flag("subdomains", false),
+          ...(arg("folder") ? { folderPath: arg("folder") } : {}),
+        }
+      : {
+          url,
+          checkLlmsTxt: flag("llms", true),
+          fetchWithBotUa: flag("probe", false),
+        };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -52,20 +76,20 @@ async function main(): Promise<void> {
   const db = handle.db;
 
   try {
-    const plan = buildToolUnits(
-      "ai_bot_access",
-      { url, checkLlmsTxt, fetchWithBotUa },
-      { projectId: null, region: "213", device: "desktop" },
-    );
+    const plan = buildToolUnits(toolId, input, {
+      projectId: null,
+      region: "213",
+      device: "desktop",
+    });
 
     const enqueued = await enqueueRun(
       db,
       { userId, workspaceId, role: "admin" },
       {
         kind: "tool",
-        toolId: "ai_bot_access",
+        toolId,
         initiatedBy: userId,
-        manifest: { inputParams: { url, checkLlmsTxt, fetchWithBotUa } },
+        manifest: { inputParams: input },
         units: plan.units,
       },
       {
@@ -76,7 +100,7 @@ async function main(): Promise<void> {
     );
 
     process.stdout.write(
-      `${JSON.stringify({ stage: "enqueued", runId: enqueued.runId, units: enqueued.unitCount })}\n`,
+      `${JSON.stringify({ stage: "enqueued", toolId, runId: enqueued.runId, units: enqueued.unitCount })}\n`,
     );
 
     const deadline = Date.now() + timeoutSec * 1000;
@@ -89,16 +113,42 @@ async function main(): Promise<void> {
     }
 
     const run = await getRunJobContext(db, enqueued.runId);
-    const report = run?.manifest.aiBotAccess ?? null;
+    const manifest = run?.manifest ?? {};
+    const structure = manifest.siteStructure as
+      | { origin: string | null; urlCount: number; folderCount: number; maxDepth: number }
+      | undefined;
 
     process.stdout.write(
-      `${JSON.stringify({ stage: "finished", runId: enqueued.runId, status, aiBotAccess: report }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          stage: "finished",
+          toolId,
+          runId: enqueued.runId,
+          status,
+          aiBotAccess: manifest.aiBotAccess ?? null,
+          siteStructure: structure
+            ? {
+                origin: structure.origin,
+                urlCount: structure.urlCount,
+                folderCount: structure.folderCount,
+                maxDepth: structure.maxDepth,
+              }
+            : null,
+        },
+        null,
+        2,
+      )}\n`,
     );
 
     if (status !== "done") {
       throw new Error(`run завершился со статусом ${status}`);
     }
-    if (!report) throw new Error("manifest.aiBotAccess пуст");
+    if (toolId === "ai_bot_access" && !manifest.aiBotAccess) {
+      throw new Error("manifest.aiBotAccess пуст");
+    }
+    if (toolId === "site_structure" && !structure) {
+      throw new Error("manifest.siteStructure пуст");
+    }
   } finally {
     await handle.close();
   }

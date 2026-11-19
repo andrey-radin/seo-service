@@ -17,10 +17,12 @@ import {
   CrawlAbortedError,
   CrawlFetchError,
   crawlSite,
+  type CrawlScopeSpec,
   type FetchResult,
   type Transport,
 } from "@seo/crawler";
 import type { CrawlLinkRecord } from "@seo/db";
+import { buildSiteTree } from "./site-structure";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -51,6 +53,42 @@ function payloadLimit(payload: Record<string, unknown>): number {
     throw new JobError("validation", "crawl: payload.limit должен быть положительным числом");
   }
   return Math.min(MAX_PAGES_CEILING, Math.floor(value));
+}
+
+function folderOf(rawUrl: string): string | undefined {
+  try {
+    const pathname = new URL(rawUrl).pathname;
+    const lastSlash = pathname.lastIndexOf("/");
+    return lastSlash > 0 ? pathname.slice(0, lastSlash) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Scope обхода из payload (§18.6): domain (по умолчанию), subdomain, folder.
+ * `url_list` для структуры сайта не используется — обход списка делает другой шаг.
+ */
+export function crawlScopeFor(
+  payload: Record<string, unknown>,
+  startUrl: string,
+): CrawlScopeSpec {
+  const scope = payloadString(payload, "scope");
+  const includeSubdomains = payload.includeSubdomains === true;
+
+  if (scope === "subdomain") {
+    return { kind: "subdomain", startUrl };
+  }
+  if (scope === "folder") {
+    const folderPath = payloadString(payload, "folderPath") ?? folderOf(startUrl);
+    return {
+      kind: "folder",
+      startUrl,
+      includeSubdomains,
+      ...(folderPath ? { folderPath } : {}),
+    };
+  }
+  return { kind: "domain", startUrl, includeSubdomains };
 }
 
 function isHtmlPage(page: FetchResult): boolean {
@@ -178,6 +216,8 @@ export function createCrawlHandler(
       const url = payloadString(job.payload, "url");
       if (!url) throw new JobError("validation", "crawl: payload.url обязателен");
       const limit = payloadLimit(job.payload);
+      const scope = crawlScopeFor(job.payload, url);
+      const siteStructureMode = payloadString(job.payload, "mode") === "site_structure";
 
       const run = await ctx.queue.getRun(job.runId);
       if (!run) throw new JobError("validation", `run ${job.runId} not found`);
@@ -201,7 +241,7 @@ export function createCrawlHandler(
       let summary;
       try {
         summary = await crawlSite(
-          { kind: "domain", startUrl: url },
+          scope,
           {
             limit,
             maxDepth: env.CRAWL_MAX_DEPTH,
@@ -295,6 +335,24 @@ export function createCrawlHandler(
         breakdown: score.breakdown as unknown as Record<string, unknown>,
         scoringVersion,
       });
+
+      if (siteStructureMode) {
+        const rows = await store.listCrawlPages(job.runId);
+        const structure = buildSiteTree(
+          rows.map((row) => ({
+            url: row.url,
+            finalUrl: row.finalUrl,
+            status: row.status,
+          })),
+        );
+        await store.updateRunManifest(job.runId, { siteStructure: structure });
+        log.info("site structure built", {
+          origin: structure.origin,
+          folders: structure.folderCount,
+          maxDepth: structure.maxDepth,
+          urls: structure.urlCount,
+        });
+      }
 
       log.info("crawl finished", {
         pages: summary.pages.length,

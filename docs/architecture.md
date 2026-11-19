@@ -128,6 +128,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 |---|---|---|
 | `sitemap_audit` | robots → sitemap/index → сверка с `crawl_pages` | `manifest.sitemap` |
 | `ai_bot_access` | robots-политика для AI-ботов (справочник `ai_bots`) + валидация `llms.txt` + покрытие по краулу | `manifest.aiBotAccess` |
+| `site_structure` (crawl, `mode`) | обход со scope → дерево по pathname: папки, страницы, глубины, `ownPages`/`pageCount` | `manifest.siteStructure` |
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

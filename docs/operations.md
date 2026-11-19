@@ -134,8 +134,8 @@ pnpm db:generate       # генерация новой миграции (drizzle
 Проверяет, что `robots.txt` разрешает AI-ботам, и валиден ли `llms.txt`.
 
 ```bash
-pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
-  --url https://www.postgresql.org/ \
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool ai_bot_access --url https://www.postgresql.org/ \
   --user <admin-uuid> --workspace <workspace-uuid> [--llms true] [--probe false]
 ```
 
@@ -152,6 +152,23 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
   лимит размера из `scoring_config.thresholds.llmsTxtMaxBytes`, по умолчанию 100 000 Б).
   Поле `llmsTxtCoverage` заполняется, только если в run уже есть `crawl_pages`.
 - Отчёт целиком — в `runs.manifest.aiBotAccess` (своей таблицы §5.2 у tool-результата нет).
+
+### Структура сайта (`site_structure`, F-T1-11)
+
+Инструмент ставит `crawl` с `mode=site_structure` и дополнительно строит дерево.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool site_structure --url https://www.postgresql.org/ --limit 40 \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Scope: `--scope domain|subdomain|folder`, `--subdomains true`, `--folder /docs/`
+  (для `folder` путь берётся из payload или из каталога стартового URL).
+- Дерево строится по `pathname` без query/fragment: `ownPages` — сколько URL легло
+  на узел, `pageCount` — сколько страниц в поддереве, `folderCount` — узлы с ветками.
+- Кодировка/SSRF/robots — те же, что у краула: это тот же обход, а не второй транспорт.
+- Результат — `runs.manifest.siteStructure`; страницы по-прежнему в `crawl_pages`.
 
 ### Ручная проверка среза
 

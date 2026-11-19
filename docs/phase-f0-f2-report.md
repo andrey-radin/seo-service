@@ -158,3 +158,31 @@ Run `1160e1b8-35fd-4d65-8d4b-28a65aeebf91`, `https://www.postgresql.org/`:
 
 `pnpm gates` — зелёные, **246 тестов** (23 файла). Добавлено: `ai-bot-access.test.ts`
 (18), tool-run (+3, всего 9), robots (+3, всего 15, включая `selectGroupMatch`).
+
+## 8. F-T1-11 — структура сайта
+
+Инструмент `site_structure` использует тот же обход (`crawl` с `mode=site_structure`),
+но после записи страниц строит дерево и кладёт его в `runs.manifest.siteStructure`.
+
+- Scope из payload (§18.6): `domain` (по умолчанию), `subdomain`, `folder`
+  (`folderPath` из payload или каталог стартового URL). Раньше обработчик всегда
+  ходил `{kind:"domain"}` — теперь `subdomain`/`folder` действительно ограничивают обход.
+- Узел дерева: `name`, `path`, `depth`, `ownPages` (сколько URL легло на узел,
+  query-варианты не плодят ветки), `pageCount` (страниц в поддереве), `pageUrl`
+  первой страницы, `status`, `children` (сортированы по имени).
+- Сводка: `origin`, `urlCount`, `folderCount` (узлы с ветками), `maxDepth`.
+- Битый URL не ломает отчёт; пустой краул даёт пустое дерево, а не выдуманные данные.
+
+### E2E на живом сайте
+
+Run `3098f695-93be-4094-8626-b644789fb8ac`, `https://www.postgresql.org/`, `limit=40`:
+
+- статус `done`; 40 страниц, `folderCount=8`, `maxDepth=3`;
+- верхняя ветка `/docs` → `/docs/{15..19,current}` → страницы релизов;
+- `folderCount` считает реальные узлы с детьми (проверено по jsonb в `runs.manifest`).
+
+### Проверки
+
+`pnpm gates` — зелёные, **257 тестов** (24 файла). Добавлено: `site-structure.test.ts`
+(5) и crawl (+6: `mode=site_structure`, scope, `crawlScopeFor`, отсутствие manifest
+у обычного краула).

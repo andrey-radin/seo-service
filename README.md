@@ -31,6 +31,7 @@ pnpm worker:dev               # service-lane
 - Отчёты: два CSV + Markdown в `REPORTS_DIR/<run_id>/`; sitemap-сверка — в `manifest.sitemap`.
 - `ai_bot_access` (F-T1-16): robots-политика для AI-ботов по справочнику `ai_bots`,
   валидация `llms.txt` и покрытие по краулу — в `manifest.aiBotAccess`.
+- `site_structure` (F-T1-11): древо сайта по папкам/страницам — в `manifest.siteStructure`.
 
 Проверка среза (worker должен быть запущен):
 
@@ -39,8 +40,12 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
   --url https://www.postgresql.org/ --limit 100 \
   --user <admin-uuid> --workspace <workspace-uuid>
 
-pnpm --filter @seo/worker exec tsx scripts/e2e-ai-bot-access.ts \
-  --url https://www.postgresql.org/ \
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool ai_bot_access --url https://www.postgresql.org/ \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool site_structure --url https://www.postgresql.org/ --limit 40 \
   --user <admin-uuid> --workspace <workspace-uuid>
 ```
 
