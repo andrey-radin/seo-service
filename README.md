@@ -38,6 +38,8 @@ pnpm worker:dev               # service-lane
   по списку URL — `manifest.techChecks` (unit-джоба `checks`).
 - `text_analyzer` (F-T1-08): метрики §17.11, облако лемм и сравнение с корпусом
   краула — `manifest.textAnalysis` (unit-джоба `text_analysis`).
+- `zone_relevance` (F-T1-09): распределение запросов по зонам (Title/Description/H1/H2/текст)
+  и признаки переоптимизации — `manifest.zoneRelevance`.
 
 Проверка среза (worker должен быть запущен):
 

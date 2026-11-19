@@ -49,8 +49,10 @@ export type {
   TechChecksSummary,
   TechChecksHandlerOptions,
 } from "./tech-checks";
-export { createTextAnalyzerHandler, analyzeTextSource, buildCloud, thresholdsFromConfig } from "./text-analyzer";
+export { createTextAnalyzerHandler, analyzeTextSource, buildCloud, thresholdsFromConfig, pageZones } from "./text-analyzer";
 export type { TextAnalyzerReport, TextCorpusReport, TextAnalyzerHandlerOptions } from "./text-analyzer";
+export { analyzeZoneRelevance, ZONES, ZONE_RELEVANCE_LIMITS } from "./zone-relevance";
+export type { ZoneRelevanceReport, ZoneQueryStats, ZoneName } from "./zone-relevance";
 export {
   auditAiBotAccess,
   evaluateBots,

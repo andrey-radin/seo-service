@@ -254,6 +254,29 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   написано в `notes`.
 - Не-HTML по `url` — ошибка `validation`, а не пустые метрики. `renderJs` → `engine_unavailable`.
 
+### Релевантность зон (`zone_relevance`, F-T1-09)
+
+Как запрос распределён по зонам документа и есть ли признаки переоптимизации.
+Тот же unit-kind `text_analysis`, различается по `mode`.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool zone_relevance --url https://site.ru/page/ \
+  --queries "пластиковые окна,монтаж окон" \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Зоны: `title`, `description`, `h1`, `h2`, `body` (весь текст страницы, включая
+  заголовки — разделение по DOM не выполняется, это сказано в `notes`).
+- По каждому запросу: `lemmas` (без стоп-слов), `coverage` (доля лемм запроса в зоне),
+  `occurrences`, `densityPct` (на 100 лемм зоны), `phraseMatch` (полное вхождение),
+  `topZone`, а также признаки переоптимизации: `titleRepeats`, `h1Repeats`,
+  `densityHigh` (плотность в тексте выше `zoneDensityMax`, по умолчанию 5 %).
+- Пороги — из `scoring_config.thresholds`; применённые значения в `thresholds`.
+- `useSerpMedian` честно игнорируется: SERP-медианы конкурентов (F-T2) не собираются,
+  причина пишется в `notes` — подменять пороги «средним по выдаче» нельзя.
+- Запрос из одних стоп-слов пропускается с объяснением, а не даёт нулевое покрытие.
+
 ### Ручная проверка среза
 
 ```bash

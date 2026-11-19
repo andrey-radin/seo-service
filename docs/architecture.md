@@ -140,7 +140,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | kind | Что делает | Куда пишет |
 |---|---|---|
 | `checks` | батч URL: статус, TTFB, redirect-цепочка по хопам, TLS, security-заголовки | `manifest.techChecks` |
-| `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула | `manifest.textAnalysis` |
+| `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула; `mode=zone_relevance` — распределение запросов по зонам и переоптимизация | `manifest.textAnalysis` / `manifest.zoneRelevance` |
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

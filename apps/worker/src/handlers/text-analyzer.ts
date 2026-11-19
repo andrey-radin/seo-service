@@ -13,6 +13,7 @@ import {
 import { JobError, RU_STOPWORDS } from "@seo/shared";
 import { fetchPage } from "@seo/crawler";
 import { mapWithConcurrency } from "./concurrency";
+import { analyzeZoneRelevance, type ZoneTexts } from "./zone-relevance";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -278,6 +279,87 @@ function payloadString(payload: Record<string, unknown>, key: string): string | 
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/** Факты страницы → зоны для F-T1-09 (title/description/h1/h2/body). */
+export function pageZones(facts: {
+  title: string | null;
+  description: string | null;
+  h1: readonly string[];
+  h2: readonly string[];
+  text: string;
+}): ZoneTexts {
+  return {
+    title: facts.title ?? "",
+    description: facts.description ?? "",
+    h1: facts.h1.join(" "),
+    h2: facts.h2.join(" "),
+    body: facts.text,
+  };
+}
+
+async function handleZoneRelevance(
+  payload: Record<string, unknown>,
+  ctx: JobContext,
+  store: DomainStore,
+  options: TextAnalyzerHandlerOptions,
+  loader: typeof fetchPage,
+): Promise<HandlerResult> {
+  const url = payloadString(payload, "url");
+  if (!url) {
+    throw new JobError("validation", "zone_relevance: нужен payload.url");
+  }
+
+  const rawQueries = payload.queries;
+  const queries = Array.isArray(rawQueries)
+    ? rawQueries.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
+  if (queries.length === 0) {
+    throw new JobError("validation", "zone_relevance: нужен непустой payload.queries");
+  }
+
+  const page = await loader(url, {
+    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    maxBytes: MAX_BYTES,
+  });
+  if (!isHtml(page.contentType)) {
+    throw new JobError(
+      "validation",
+      `zone_relevance: ${page.finalUrl || url} — не HTML (${page.contentType ?? "unknown"})`,
+    );
+  }
+
+  const facts = extractPageFacts(page.body, page.finalUrl || url, {
+    ttfbMs: page.ttfbMs,
+    contentType: page.contentType,
+  });
+
+  const scoring = await store.getActiveScoringConfig();
+  const report = analyzeZoneRelevance({
+    source: {
+      url,
+      finalUrl: page.finalUrl || url,
+      status: page.status,
+      contentType: page.contentType,
+    },
+    zones: pageZones(facts),
+    queries,
+    thresholds: thresholdsFromConfig(scoring?.thresholds),
+    ...(typeof scoring?.thresholds?.zoneDensityMax === "number"
+      ? { zoneDensityMax: scoring.thresholds.zoneDensityMax }
+      : {}),
+    useSerpMedian: payload.useSerpMedian === true,
+  });
+
+  await store.updateRunManifest(ctx.job.runId, { zoneRelevance: report });
+
+  ctx.log.info("zone relevance finished", {
+    queries: report.queries.length,
+    densityHigh: report.queries.filter((query) => query.densityHigh).length,
+    titleRepeats: report.queries.filter((query) => query.titleRepeats.length > 0).length,
+  });
+
+  return { completeness: 1 };
+}
+
 /**
  * Обработчик kind `text_analysis` (F-T1-08). Результат — `manifest.textAnalysis`:
  * отдельной таблицы под него §5.2 не предусматривает.
@@ -301,6 +383,11 @@ export function createTextAnalyzerHandler(
       }
 
       const { payload } = ctx.job;
+
+      if (payload.mode === "zone_relevance") {
+        return handleZoneRelevance(payload, ctx, store, options, loader);
+      }
+
       const url = payloadString(payload, "url");
       const text = payloadString(payload, "text");
       if ((url === null) === (text === null)) {

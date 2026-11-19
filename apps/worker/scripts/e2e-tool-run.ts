@@ -20,7 +20,14 @@ import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 loadDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
-const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags", "tech_checks", "text_analyzer"]);
+const TOOLS = new Set([
+  "ai_bot_access",
+  "site_structure",
+  "seo_tags",
+  "tech_checks",
+  "text_analyzer",
+  "zone_relevance",
+]);
 
 function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -90,11 +97,20 @@ async function main(): Promise<void> {
                 compareWithCrawl: flag("compare", false),
                 dropStopwords: flag("dropStopwords", false),
               }
-            : {
-                url,
-                checkLlmsTxt: flag("llms", true),
-                fetchWithBotUa: flag("probe", false),
-              };
+            : toolId === "zone_relevance"
+              ? {
+                  url,
+                  queries: (arg("queries") ?? "")
+                    .split(",")
+                    .map((value) => value.trim())
+                    .filter((value) => value.length > 0),
+                  useSerpMedian: flag("serpMedian", false),
+                }
+              : {
+                  url,
+                  checkLlmsTxt: flag("llms", true),
+                  fetchWithBotUa: flag("probe", false),
+                };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -217,6 +233,26 @@ async function main(): Promise<void> {
           notes: string[];
         }
       | undefined;
+    const zoneRelevance = manifest.zoneRelevance as
+      | {
+          mode: string;
+          source: { url: string; finalUrl: string; status: number };
+          zones: Record<string, { chars: number; lemmas: number }>;
+          queries: Array<{
+            lemmas: string[];
+            coverage: Record<string, number>;
+            occurrences: Record<string, number>;
+            densityPct: Record<string, number>;
+            topZone: string | null;
+            titleRepeats: string[];
+            h1Repeats: string[];
+            densityHigh: boolean;
+          }>;
+          page: { metrics: { words: number; wateriness: number; classicNausea: number }; flags: Record<string, boolean> };
+          thresholds: Record<string, number>;
+          notes: string[];
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -271,6 +307,17 @@ async function main(): Promise<void> {
                 notes: textAnalysis.notes,
               }
             : null,
+          zoneRelevance: zoneRelevance
+            ? {
+                mode: zoneRelevance.mode,
+                source: zoneRelevance.source,
+                zones: zoneRelevance.zones,
+                queries: zoneRelevance.queries,
+                page: zoneRelevance.page,
+                thresholds: zoneRelevance.thresholds,
+                notes: zoneRelevance.notes,
+              }
+            : null,
         },
         null,
         2,
@@ -294,6 +341,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "text_analyzer" && !textAnalysis) {
       throw new Error("manifest.textAnalysis пуст");
+    }
+    if (toolId === "zone_relevance" && !zoneRelevance) {
+      throw new Error("manifest.zoneRelevance пуст");
     }
   } finally {
     await handle.close();
