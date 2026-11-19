@@ -28,6 +28,7 @@ const TOOLS = new Set([
   "text_analyzer",
   "zone_relevance",
   "lemma_group",
+  "generators",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -36,6 +37,42 @@ function arg(name: string, fallback?: string): string | undefined {
   const inline = process.argv.find((value) => value.startsWith(`--${name}=`));
   if (inline) return inline.slice(name.length + 3);
   return fallback;
+}
+
+function splitArg(name: string): string[] {
+  return (arg(name) ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+/** Параметры генераторов читаются теми же флагами, что и в остальных инструментах. */
+function generatorInput(defaultUrl: string): Record<string, unknown> {
+  const kind = arg("gen", "robots") ?? "robots";
+  const domain = arg("domain") ?? new URL(defaultUrl).hostname;
+  const params =
+    kind === "robots"
+      ? { allow: splitArg("allow"), disallow: splitArg("disallow"), sitemaps: splitArg("sitemaps") }
+      : kind === "sitemap"
+        ? { urls: splitArg("urls").length > 0 ? splitArg("urls") : [defaultUrl] }
+        : kind === "jsonld"
+          ? { type: arg("type", "Organization"), data: JSON.parse(arg("data", "{}") ?? "{}") }
+          : kind === "utm"
+            ? {
+                url: arg("url") ?? defaultUrl,
+                source: arg("source", "seo-service"),
+                medium: arg("medium", "referral"),
+                campaign: arg("campaign", "e2e"),
+                ...(arg("content") ? { content: arg("content") } : {}),
+                ...(arg("term") ? { term: arg("term") } : {}),
+              }
+            : {
+                title: arg("title", "Проверка превью"),
+                description: arg("description", "Описание страницы для превью сниппета"),
+                url: arg("url") ?? defaultUrl,
+              };
+
+  return { kind, domain, params };
 }
 
 function flag(name: string, fallback: boolean): boolean {
@@ -121,11 +158,13 @@ async function main(): Promise<void> {
                       .filter((value) => value.length > 0),
                     saveAsSet: flag("save", true),
                   }
-                : {
-                    url,
-                    checkLlmsTxt: flag("llms", true),
-                    fetchWithBotUa: flag("probe", false),
-                  };
+                : toolId === "generators"
+                  ? generatorInput(url)
+                  : {
+                      url,
+                      checkLlmsTxt: flag("llms", true),
+                      fetchWithBotUa: flag("probe", false),
+                    };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -294,6 +333,29 @@ async function main(): Promise<void> {
           notes: string[];
         }
       | undefined;
+    const generator = manifest.generators as
+      | {
+          kind: string;
+          domain: string;
+          output: string | null;
+          preview: {
+            title: string;
+            description: string;
+            url: string;
+            titlePx: number;
+            titleMaxPx: number;
+            descriptionPx: number;
+            descriptionMaxPx: number;
+            titleTruncated: boolean;
+            descriptionTruncated: boolean;
+            titleTooLong: boolean;
+            descriptionTooLong: boolean;
+            breadcrumbs: Array<{ name: string; url: string | null }>;
+          } | null;
+          notes: string[];
+          warnings: string[];
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -370,6 +432,16 @@ async function main(): Promise<void> {
                 notes: lemmaGroup.notes,
               }
             : null,
+          generators: generator
+            ? {
+                kind: generator.kind,
+                domain: generator.domain,
+                output: generator.output,
+                preview: generator.preview,
+                notes: generator.notes,
+                warnings: generator.warnings,
+              }
+            : null,
         },
         null,
         2,
@@ -399,6 +471,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "lemma_group" && !lemmaGroup) {
       throw new Error("manifest.lemmaGroup пуст");
+    }
+    if (toolId === "generators" && !generator) {
+      throw new Error("manifest.generators пуст");
     }
   } finally {
     await handle.close();

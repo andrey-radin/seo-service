@@ -7,15 +7,20 @@ import {
   resolveBotList,
   type AiBotAccessReport,
 } from "./ai-bot-access";
+import {
+  isGeneratorKind,
+  runGenerator,
+  type GeneratorThresholds,
+} from "./generators";
 import { auditSeoTags } from "./seo-tags";
 import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
 /**
- * tool_run (§15): sitemap_audit (F-T1-13), ai_bot_access (F-T1-16) и
- * seo_tags (F-T1-10). Результат run-scoped и пишется в runs.manifest:
- * отдельной таблицы для tool-результатов §5.2 не предусматривает.
+ * tool_run (§15): sitemap_audit (F-T1-13), ai_bot_access (F-T1-16),
+ * seo_tags (F-T1-10) и generators (F-T1-15). Результат run-scoped и пишется
+ * в runs.manifest: отдельной таблицы для tool-результатов §5.2 не предусматривает.
  */
 
 const MAX_SITEMAPS = 20;
@@ -284,6 +289,38 @@ export function createToolRunHandler(
           generated: result.report.generation.rows.length,
         });
 
+        return { completeness: 1 };
+      }
+
+      if (toolId === "generators") {
+        const kind = ctx.job.payload.kind;
+        if (!isGeneratorKind(kind)) {
+          throw new JobError("validation", "tool_run: generators требует payload.kind (robots|sitemap|jsonld|utm|snippet_preview)");
+        }
+        const domain = payloadString(ctx.job.payload, "domain");
+        if (!domain) {
+          throw new JobError("validation", "tool_run: generators требует payload.domain");
+        }
+        const rawParams = ctx.job.payload.params;
+        const params =
+          rawParams !== null && typeof rawParams === "object" && !Array.isArray(rawParams)
+            ? (rawParams as Record<string, unknown>)
+            : {};
+
+        const scoring = await store.getActiveScoringConfig();
+        const thresholds: GeneratorThresholds = {
+          titleMaxPx: scoring?.thresholds.titleMaxPx ?? 580,
+          descriptionMaxPx: scoring?.thresholds.descriptionMaxPx ?? 990,
+        };
+
+        const report = runGenerator({ kind, domain, params, thresholds });
+        await store.updateRunManifest(ctx.job.runId, { generators: report });
+        ctx.log.info("generator finished", {
+          kind,
+          domain,
+          warnings: report.warnings.length,
+          truncated: report.preview?.titleTruncated ?? null,
+        });
         return { completeness: 1 };
       }
 

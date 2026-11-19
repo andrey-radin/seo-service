@@ -303,6 +303,43 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   `save.reason`.
 - Фразы из одних стоп-слов уходят в `unclustered` и в набор не пишутся.
 
+### Генераторы (`generators`, F-T1-15)
+
+Пять локальных генераторов: `robots`, `sitemap`, `jsonld`, `utm`, `snippet_preview`.
+Сетевых вызовов нет — на вход идёт `params`, на выход `manifest.generators`.
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool generators --gen robots --domain site.test \
+  --allow "/" --disallow "/admin/,/search/" --sitemaps "https://site.test/sitemap.xml" \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool generators --gen snippet_preview --domain site.ru \
+  --url https://site.ru/catalog/okna/ --title "..." --description "..." \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `robots`: группы из `params.groups` (`userAgent`, `allow`, `disallow`, `crawlDelay`)
+  либо одна политика `User-agent: *` из корневых `allow`/`disallow`; `sitemaps`
+  принимаются только абсолютными http(s). Путь без ведущего `/` не додумывается —
+  строка отбрасывается с предупреждением.
+- `sitemap`: `params.urls` — строки или объекты `{loc, lastmod, changefreq, priority}`;
+  URL вне `domain`, не http(s), невалидные `changefreq`/`priority` отбрасываются
+  с предупреждениями, `loc` экранируется. Нет ни одного валидного URL — `validation`,
+  а не пустой `<urlset>`. Лимит — 50 000 URL.
+- `jsonld`: `params.type` + `params.data`. Обязательные поля известных типов
+  (`Organization`, `WebSite`, `BreadcrumbList`, `Article`, `Product`, `FAQPage`,
+  `LocalBusiness`) проверяются: недостающие не досочиняются — `validation`.
+- `utm`: обязательны `url` (абсолютный http(s)), `source`, `medium`, `campaign`;
+  `term`/`content` — по желанию. Существующие в URL `utm_*` перезаписываются,
+  остальные query-параметры сохраняются.
+- `snippet_preview`: `title`/`description` обрезаются по пиксельной ширине
+  (`scoring_config.thresholds.titleMaxPx` / `descriptionMaxPx`, дефолты 580/990)
+  с многоточием; исходная ширина и флаги `titleTruncated`/`titleTooLong` — в отчёте.
+  Крошки берутся из `params.breadcrumbs`, а если их нет — из pathname с пометкой
+  в `notes` (подписи не нормализуются).
+
 ### Ручная проверка среза
 
 ```bash

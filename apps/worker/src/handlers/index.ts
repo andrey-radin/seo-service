@@ -45,6 +45,25 @@ export { createPipelineHandler } from "./pipeline";
 export { createReportHandler } from "./report";
 export { createToolRunHandler } from "./tool-run";
 export type { ToolRunHandlerOptions } from "./tool-run";
+export {
+  runGenerator,
+  generateRobots,
+  generateSitemap,
+  generateJsonLd,
+  buildUtmUrl,
+  buildSnippetPreview,
+  GENERATOR_KINDS,
+  GENERATOR_LIMITS,
+  UTM_FIELDS,
+} from "./generators";
+export type {
+  GeneratorKind,
+  GeneratorReport,
+  GeneratorThresholds,
+  SnippetPreview,
+  RobotsGroupInput,
+  SitemapEntry,
+} from "./generators";
 export { createTechChecksHandler, auditTechChecks, followChain } from "./tech-checks";
 export type {
   TechCheckRow,

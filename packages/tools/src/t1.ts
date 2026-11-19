@@ -440,11 +440,11 @@ export const generators = defineTool({
     domain: z.string().min(1).max(255),
     params: z.record(z.string(), z.unknown()).default({}),
   }),
-  buildUnits() {
+  buildUnits(input) {
     return [
       {
         kind: "tool_run",
-        payload: { toolId: "generators" },
+        payload: { toolId: "generators", ...input },
         laneContext: {},
         costEstimate: 0,
       },

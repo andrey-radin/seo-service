@@ -42,6 +42,8 @@ pnpm worker:dev               # service-lane
   и признаки переоптимизации — `manifest.zoneRelevance`.
 - `lemma_group` (F-T1-06): дедуп, минус-слова и кластеризация фраз по маскам лемм без
   SERP — `manifest.lemmaGroup`; `saveAsSet` пишет `keyword_sets`/`keywords`.
+- `generators` (F-T1-15): robots.txt, sitemap.xml, JSON-LD, UTM-ссылка и превью
+  сниппета по `params` — локально и детерминированно, `manifest.generators`.
 
 Проверка среза (worker должен быть запущен):
 
@@ -65,6 +67,11 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   --tool lemma_group --phrases "пластиковые окна,монтаж пластиковых окон" \
   --project <project-uuid> \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool generators --gen robots --domain site.ru \
+  --allow "/" --disallow "/admin/" --sitemaps "https://site.ru/sitemap.xml" \
   --user <admin-uuid> --workspace <workspace-uuid>
 ```
 

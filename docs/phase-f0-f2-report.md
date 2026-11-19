@@ -395,3 +395,42 @@ Run `1cdc3c5c-5f02-4768-b817-e6fded3f25f0`, проект `ca4b1080…` (`www.pos
 ### Проверки
 
 `pnpm gates` — зелёные, **346 тестов** (29 файлов). Добавлено: `lemma-group.test.ts` (16).
+
+## 14. F-T1-15 — Генераторы
+
+`generators` — ветка `tool_run`, отличающаяся по `payload.kind`. Всё считается локально
+и детерминированно по `params`: сетевых вызовов нет, поэтому инструмент не зависит от
+доступности сайта и не может «додумать» данные, которых ему не передали.
+
+- `robots`: группы из `params.groups` либо одна политика `User-agent: *` из корневых
+  `allow`/`disallow`. Путь без ведущего `/` не исправляется — строка отбрасывается
+  с предупреждением (иначе можно молча сгенерировать нерабочий `Disallow`).
+  `Sitemap` принимается только абсолютным http(s).
+- `sitemap`: `loc` экранируется, домен сверяется с `domain` (учитывается `www.`),
+  невалидные `changefreq`/`priority` отбрасываются с предупреждениями. Нет ни одного
+  валидного URL — `validation`, а не пустой `<urlset>`, который потом примут за валидный
+  sitemap. Лимит 50 000 URL фиксируется предупреждением.
+- `jsonld`: обязательные поля известных schema.org-типов проверяются, недостающие
+  **не досочиняются** — `validation`. Разметка с выдуманными `name`/`url` хуже
+  отсутствия разметки, и это осознанное решение, а не пробел.
+- `utm`: обязательны `url`/`source`/`medium`/`campaign`; существующие `utm_*`
+  перезаписываются, прочие query-параметры сохраняются.
+- `snippet_preview`: пиксельная ширина по `approximatePixelWidth` из `@seo/core`,
+  пороги из `scoring_config.thresholds` (`titleMaxPx` 580 / `descriptionMaxPx` 990),
+  обрезка с многоточием и флагами `*Truncated`/`*TooLong`. Крошки из `params`,
+  а без них — из pathname с прямой пометкой в `notes`, что подписи не нормализованы.
+
+`buildToolUnits` для `generators` передаёт `kind`/`domain`/`params` в payload unit-а —
+раньше карточка отдавала только `toolId`, и параметры терялись.
+
+### E2E
+
+- `robots`: run `e714afc5`, `--disallow "/admin/,cart"` — в выводе `Disallow: /admin/`
+  и `Sitemap: https://site.test/sitemap.xml`, `cart` отброшен предупреждением.
+- `snippet_preview`: run `0c36c6a4` на `https://www.postgresql.org/about/` —
+  `titlePx=891 > 580`, `descriptionPx=1517 > 990`, оба обрезаны с `…`; крошки
+  `www.postgresql.org → about` построены из pathname, ограничение записано в `notes`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **372 теста** (30 файлов). Добавлено: `generators.test.ts` (26).
