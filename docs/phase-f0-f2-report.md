@@ -434,3 +434,58 @@ Run `1cdc3c5c-5f02-4768-b817-e6fded3f25f0`, проект `ca4b1080…` (`www.pos
 ### Проверки
 
 `pnpm gates` — зелёные, **372 теста** (30 файлов). Добавлено: `generators.test.ts` (26).
+
+## 15. §7.2 — Evidence и воспроизводимость
+
+До этого шага `evidence_objects` и `report_evidence_refs` существовали только в схеме:
+отчёты честно писали `evidence_complete = false`, а «Пересчитать» (§7.4) было не из чего
+делать. Теперь каждая страница краула сохраняется в CAS.
+
+- `apps/worker/src/evidence/cas.ts` — content-addressed storage: sha256, раскладка
+  `xx/<sha>.json.gz`, атомарная запись (tmp + rename), повторный `put` того же контента
+  файл не перезаписывает. `locate` проверяет, что путь из БД не выходит за корень.
+- `apps/worker/src/evidence/page.ts` — bundle страницы: `url`, `finalUrl`, `status`,
+  `rendered`, `charset`, `contentType`, `bytes`, `truncated`, `ttfbMs`, `redirects`,
+  `headers`, `html` (+ `htmlTruncated`). `headers` и `redirects` проходят
+  `redactHeaders`/`redactUrl` из `@seo/shared` — Cookie/Set-Cookie/Authorization и
+  секретные query-параметры в evidence не попадают (§8).
+- **sha256 считается по исходному JSON, а не по gzip**: иначе один и тот же HTML с
+  другим уровнем сжатия давал бы разные ключи. Один объект на страницу — одна ссылка
+  на страницу и одна на findings, поэтому `refcount` остаётся честным счётчиком.
+- `evidence_objects.refcount` повышается при каждом сохранении; `clearCrawlResults`
+  снимает ссылки удаляемых страниц/findings, иначе перекраул навсегда оставил бы
+  `refcount > 0` и объект нельзя было бы убрать по retention.
+- `crawl_pages.evidence_ref` и `findings.evidence_refs` заполняются в крауле;
+  `report_render` пишет `report_evidence_refs` (`section` `pages`/`findings`).
+  `reports.evidence_complete` кодом **не** выставляется — его считают триггеры §5.8,
+  поэтому флаг не может разойтись с реальным наличием данных.
+- Сбой записи evidence не роняет аудит: страница сохраняется без ссылки, в лог уходит
+  `evidence write failed`, счётчик `evidenceFailures` — в `crawl finished`. Врать
+  «evidence есть» при ошибке дисковой записи нельзя, но и терять весь аудит — тоже.
+- Приёмник инжектится (`CrawlHandlerOptions.evidence`): `null` — не писать (тесты на
+  правила и структуру), по умолчанию — CAS в `EVIDENCE_DIR`.
+
+### E2E
+
+Run `7c238886` (`quick_audit`, `www.postgresql.org`, limit 100):
+
+- `done`: 100 страниц, 8826 ссылок, 291 находка, скор 34;
+- `evidence_objects`: 100 объектов, 20 637 715 байт на диске, `refcount` = 1 у всех;
+- `crawl_pages`: 100 из 100 строк с `evidence_ref`;
+- `report_evidence_refs`: 100 refs в секции `pages`, 90 — в `findings`
+  (только URL, у которых есть находки);
+- оба отчёта получили `evidence_complete = true` — через триггеры, не из кода;
+- выборочная проверка bundle: `set-cookie`/`authorization` = `[redacted]`,
+  цепочка редиректов `…/download/snapshots` → `…/download/snapshots/`.
+
+### Ограничение
+
+`evidence_gc` (§7.6) ещё не реализован: `expires_at` пишется (+90 дней), но уборку
+запускать нечем — диск растёт примерно на 0,2 МБ на страницу (gzip). Это следующий шаг;
+удаление файла и строки должно идти «сначала диск, потом строка», чтобы повторный GC
+мог добрать остаток.
+
+### Проверки
+
+`pnpm gates` — зелёные, **384 теста** (32 файла). Добавлено: `cas.test.ts` (5),
+`page.test.ts` (4), плюс evidence-кейсы в `crawl.test.ts` и `report.test.ts`.

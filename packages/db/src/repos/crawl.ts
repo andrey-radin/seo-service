@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
-import { crawlLinks, crawlPages, findings, reports, scores } from "../schema/index";
+import { crawlLinks, crawlPages, evidenceObjects, findings, reports, scores } from "../schema/index";
 
 /**
  * Персистентность краула и результатов аудита (§5.3, §17.22).
@@ -92,12 +92,16 @@ export interface ScoreRecord {
 /**
  * Очистка результатов предыдущей попытки того же run: страницы, ссылки,
  * findings перечисленных правил и SEO-скор.
+ *
+ * Вместе со строками снимаются ссылки на evidence (§7.2): иначе перекраул
+ * навсегда оставлял бы refcount больше нуля и GC не смог бы удалить объект.
  */
 export async function clearCrawlResults(
   db: Database,
   runId: string,
   ruleIds: readonly string[],
 ): Promise<void> {
+  const refs = await collectEvidenceRefs(db, runId, ruleIds);
   await db.transaction(async (txc) => {
     const tx = txc as unknown as Database;
     await tx.delete(crawlLinks).where(eq(crawlLinks.runId, runId));
@@ -110,7 +114,44 @@ export async function clearCrawlResults(
     await tx
       .delete(scores)
       .where(and(eq(scores.runId, runId), eq(scores.kind, "seo")));
+    if (refs.length > 0) {
+      for (const chunk of chunkArray(refs, INSERT_CHUNK)) {
+        await tx
+          .update(evidenceObjects)
+          .set({ refcount: sql`greatest(${evidenceObjects.refcount} - 1, 0)` })
+          .where(inArray(evidenceObjects.sha256, chunk));
+      }
+    }
   });
+}
+
+/** Уникальные sha256, на которые ссылаются страницы и findings этого run-а. */
+async function collectEvidenceRefs(
+  db: Database,
+  runId: string,
+  ruleIds: readonly string[],
+): Promise<string[]> {
+  const pageRows = await db
+    .select({ sha: crawlPages.evidenceRef })
+    .from(crawlPages)
+    .where(eq(crawlPages.runId, runId));
+  const findingRows =
+    ruleIds.length > 0
+      ? await db
+          .select({ refs: findings.evidenceRefs })
+          .from(findings)
+          .where(and(eq(findings.runId, runId), inArray(findings.ruleId, [...ruleIds])))
+      : [];
+  const shas = new Set<string>();
+  for (const row of pageRows) {
+    if (row.sha) shas.add(row.sha);
+  }
+  for (const row of findingRows) {
+    for (const sha of row.refs ?? []) {
+      if (sha) shas.add(sha);
+    }
+  }
+  return [...shas];
 }
 
 export async function replaceFindings(
@@ -174,6 +215,8 @@ export interface CrawlPageRow {  id: string;
   status: number | null;
   depth: number;
   rendered: boolean;
+  /** §7.2: sha256 evidence-объекта страницы в CAS. */
+  evidenceRef: string | null;
   meta: Record<string, unknown>;
 }
 
@@ -198,6 +241,7 @@ export async function listCrawlPages(
       status: crawlPages.status,
       depth: crawlPages.depth,
       rendered: crawlPages.rendered,
+      evidenceRef: crawlPages.evidenceRef,
       meta: crawlPages.meta,
     })
     .from(crawlPages)
@@ -211,6 +255,8 @@ export interface FindingRow {
   ruleId: string;
   severity: string;
   url: string | null;
+  /** §7.2: sha256 evidence-объектов, на которых построена находка. */
+  evidenceRefs: string[];
   data: Record<string, unknown>;
 }
 
@@ -221,6 +267,7 @@ export async function listFindings(db: Database, runId: string): Promise<Finding
       ruleId: findings.ruleId,
       severity: findings.severity,
       url: findings.url,
+      evidenceRefs: findings.evidenceRefs,
       data: findings.data,
     })
     .from(findings)

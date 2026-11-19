@@ -103,9 +103,9 @@ SQL-файлами. `pnpm db:migrate`.
 
 ```
 tool quick_audit → pipeline_orchestrator (head-джоба)
-   → crawl        (service-lane, @seo/crawler)
+   → crawl        (service-lane, @seo/crawler)  + evidence в CAS
    → tool_run     sitemap_audit
-   → report_render
+   → report_render                              + report_evidence_refs
 ```
 
 - **Разделение ответственности**: `@seo/crawler` — только транспорт и обход
@@ -121,6 +121,12 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   `manifest.aiBotAccess`).
 - **Lane**: `crawl` с `renderJs: true` уходит в browser-lane и пока честно возвращает
   `engine_unavailable` — рендеринг JS не реализован (§28: без симуляции).
+- **Evidence (§7.2)**: `apps/worker/src/evidence` — CAS `sha256 → data/evidence/xx/<sha>.json.gz`
+  (bundle: html + redacted headers + redirect chain + final_url + rendered) и запись в
+  `evidence_objects` с `refcount`/`expires_at`. `crawl` кладёт sha в
+  `crawl_pages.evidence_ref` и `findings.evidence_refs`, `report_render` связывает
+  отчёты через `report_evidence_refs`; `evidence_complete` считают триггеры §5.8,
+  а не код. Приёмник инжектится (`CrawlHandlerOptions.evidence`, `null` — не писать).
 
 ### Tool-обработчики `tool_run`
 

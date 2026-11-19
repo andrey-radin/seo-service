@@ -5,8 +5,10 @@ import type {
   CrawlLinkRecord,
   CrawlPageRecord,
   CrawlPageRow,
+  EvidenceObjectRecord,
   FindingRecord,
   FindingRow,
+  ReportEvidenceRefRecord,
   ReportRecord,
   ScoreRecord,
   ScoreRow,
@@ -37,6 +39,20 @@ export interface MemoryStoreState {
     phrases: string[];
     lemmaKeys: Array<string | null>;
   }>;
+  /** §7.2: CAS-объекты evidence (sha256 → метаданные и refcount). */
+  evidence: Map<
+    string,
+    {
+      sha256: string;
+      kind: string;
+      size: number;
+      path: string;
+      refcount: number;
+      expiresAt: Date | null;
+    }
+  >;
+  /** §5.8: связи отчёт → evidence. */
+  reportEvidenceRefs: Array<{ reportId: string; sha256: string; section: string }>;
 }
 
 export interface MemoryStore {
@@ -57,6 +73,8 @@ export function createMemoryStore(
     clearedRuns: [],
     dictionaries: overrides.dictionaries ?? new Map(),
     keywordSets: [],
+    evidence: new Map(),
+    reportEvidenceRefs: [],
   };
 
   const store: DomainStore = {
@@ -86,6 +104,7 @@ export function createMemoryStore(
         status: page.status ?? null,
         depth: page.depth ?? 0,
         rendered: page.rendered ?? false,
+        evidenceRef: page.evidenceRef ?? null,
         meta: page.meta ?? {},
       });
       return id;
@@ -100,6 +119,7 @@ export function createMemoryStore(
         ruleId: entry.ruleId,
         severity: entry.severity,
         url: entry.url ?? null,
+        evidenceRefs: entry.evidenceRefs ?? [],
         data: entry.data ?? {},
       }));
       return entries.length;
@@ -164,6 +184,54 @@ export function createMemoryStore(
       });
       return { setId: randomUUID(), inserted: phrases.length };
     },
+    async recordEvidence(record: EvidenceObjectRecord) {
+      const existing = state.evidence.get(record.sha256);
+      if (existing) {
+        existing.refcount += 1;
+        return { sha256: record.sha256, refcount: existing.refcount, reused: true };
+      }
+      state.evidence.set(record.sha256, {
+        sha256: record.sha256,
+        kind: record.kind,
+        size: record.size,
+        path: record.path,
+        refcount: 1,
+        expiresAt: record.expiresAt ?? null,
+      });
+      return { sha256: record.sha256, refcount: 1, reused: false };
+    },
+    async releaseEvidence(shas: readonly string[]) {
+      let released = 0;
+      for (const sha of new Set(shas)) {
+        const entry = state.evidence.get(sha);
+        if (!entry) continue;
+        entry.refcount = Math.max(0, entry.refcount - 1);
+        released += 1;
+      }
+      return released;
+    },
+    async insertReportEvidenceRefs(reportId: string, refs: readonly ReportEvidenceRefRecord[]) {
+      let inserted = 0;
+      for (const ref of refs) {
+        const exists = state.reportEvidenceRefs.some(
+          (entry) =>
+            entry.reportId === reportId &&
+            entry.sha256 === ref.sha256 &&
+            entry.section === ref.section,
+        );
+        if (exists) continue;
+        state.reportEvidenceRefs.push({ reportId, sha256: ref.sha256, section: ref.section });
+        inserted += 1;
+      }
+      return inserted;
+    },
+    async deleteEvidence(shas: readonly string[]) {
+      let deleted = 0;
+      for (const sha of new Set(shas)) {
+        if (state.evidence.delete(sha)) deleted += 1;
+      }
+      return deleted;
+    },
   };
 
   return { store, state };
@@ -181,6 +249,7 @@ export function seedPage(
     status: page.status ?? 200,
     depth: page.depth ?? 0,
     rendered: page.rendered ?? false,
+    evidenceRef: page.evidenceRef ?? null,
     meta: page.meta ?? {},
   });
 }
@@ -192,6 +261,7 @@ export interface TestJobOptions {
   runStatus?: string;
   manifest?: Record<string, unknown>;
   reportsDir?: string;
+  evidenceDir?: string;
 }
 
 export function createTestContext(options: TestJobOptions = {}): {
@@ -236,6 +306,7 @@ export function createTestContext(options: TestJobOptions = {}): {
     env: parseEnv({
       DATABASE_URL: "postgres://test",
       REPORTS_DIR: options.reportsDir ?? "C:/Temp/opencode/handler-reports",
+      EVIDENCE_DIR: options.evidenceDir ?? "C:/Temp/opencode/handler-evidence",
     }),
   };
   return { ctx, job, controller };

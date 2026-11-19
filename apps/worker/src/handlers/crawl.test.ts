@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Transport } from "@seo/crawler";
 import {
   createMemoryStore,
@@ -46,6 +48,70 @@ describe("createCrawlHandler", () => {
     const stored = [...state.pages.values()][0];
     expect(stored?.meta.title).toBe("Главная");
     expect(typeof stored?.meta.wordCount).toBe("number");
+  });
+
+  it("пишет evidence страниц и связывает findings", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx } = createTestContext({
+      payload: { url: "https://site.test/", limit: 10 },
+    });
+    const transport = mapTransport({
+      "https://site.test/robots.txt": htmlResponse("", {
+        headers: { "content-type": "text/plain" },
+      }),
+      "https://site.test/": htmlResponse(fullPage("Главная"), {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "set-cookie": "session=secret",
+          authorization: "Bearer secret",
+        },
+      }),
+    });
+
+    const handler = createCrawlHandler(store, { transport, resolveHost: resolvePublic });
+    await handler.handle(ctx);
+
+    const pages = [...state.pages.values()];
+    expect(pages).toHaveLength(1);
+    const sha = pages[0]?.evidenceRef;
+    expect(sha).toBeTruthy();
+
+    const object = state.evidence.get(sha!);
+    expect(object).toBeDefined();
+    expect(object?.kind).toBe("page");
+    expect(object?.refcount).toBe(1);
+    expect(object?.path).toBe(`${sha!.slice(0, 2)}/${sha!}.json.gz`);
+    expect(object?.expiresAt).toBeInstanceOf(Date);
+
+    // Файл реально лежит в EVIDENCE_DIR и не выходит за его пределы.
+    const absolute = resolve(ctx.env.EVIDENCE_DIR, object!.path);
+    expect(existsSync(absolute)).toBe(true);
+
+    // Все находки по этой странице ссылаются на её evidence.
+    expect(state.findings.length).toBeGreaterThan(0);
+    expect(state.findings.every((finding) => finding.evidenceRefs.includes(sha!))).toBe(true);
+  });
+
+  it("не пишет evidence при evidence=null", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx } = createTestContext({ payload: { url: "https://site.test/", limit: 5 } });
+    const transport = mapTransport({
+      "https://site.test/robots.txt": htmlResponse("", {
+        headers: { "content-type": "text/plain" },
+      }),
+      "https://site.test/": fullPage("Главная"),
+    });
+
+    const handler = createCrawlHandler(store, {
+      transport,
+      resolveHost: resolvePublic,
+      evidence: null,
+    });
+    await handler.handle(ctx);
+
+    expect(state.evidence.size).toBe(0);
+    expect([...state.pages.values()][0]?.evidenceRef).toBeNull();
+    expect(state.findings.every((finding) => finding.evidenceRefs.length === 0)).toBe(true);
   });
 
   it("требует payload.url", async () => {

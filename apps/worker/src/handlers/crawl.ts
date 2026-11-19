@@ -22,6 +22,10 @@ import {
   type Transport,
 } from "@seo/crawler";
 import type { CrawlLinkRecord } from "@seo/db";
+import {
+  createPageEvidenceSinkFromDir,
+  type PageEvidenceSink,
+} from "../evidence/page";
 import { buildSiteTree } from "./site-structure";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -39,6 +43,11 @@ export interface CrawlHandlerOptions {
   transport?: Transport;
   resolveHost?: (hostname: string) => Promise<readonly string[]>;
   internalAllowlist?: readonly string[];
+  /**
+   * §7.2: приёмник evidence. `null` — не писать (тесты на правила/структуру),
+   * по умолчанию CAS в `EVIDENCE_DIR` и запись в `evidence_objects`.
+   */
+  evidence?: PageEvidenceSink | null;
 }
 
 function payloadString(payload: Record<string, unknown>, key: string): string | undefined {
@@ -181,18 +190,36 @@ function errorClassFor(error: unknown): ErrorClassCode {
   return "network_error";
 }
 
-export function toFindingRecords(findings: readonly RuleFinding[]): Array<{
+export function toFindingRecords(
+  findings: readonly RuleFinding[],
+  evidenceByUrl?: ReadonlyMap<string, string>,
+): Array<{
   ruleId: string;
   severity: RuleFinding["severity"];
   url: string;
+  evidenceRefs: string[];
   data: Record<string, unknown>;
 }> {
-  return findings.map((finding) => ({
-    ruleId: finding.ruleId,
-    severity: finding.severity,
-    url: finding.url,
-    data: { ...finding.data, message: finding.message },
-  }));
+  return findings.map((finding) => {
+    const evidenceRef = evidenceByUrl?.get(finding.url);
+    return {
+      ruleId: finding.ruleId,
+      severity: finding.severity,
+      url: finding.url,
+      evidenceRefs: evidenceRef ? [evidenceRef] : [],
+      data: { ...finding.data, message: finding.message },
+    };
+  });
+}
+
+function evidenceSinkFor(
+  handlerOptions: CrawlHandlerOptions,
+  store: DomainStore,
+  env: { EVIDENCE_DIR: string },
+): PageEvidenceSink | null {
+  if (handlerOptions.evidence === null) return null;
+  if (handlerOptions.evidence) return handlerOptions.evidence;
+  return createPageEvidenceSinkFromDir({ evidenceDir: env.EVIDENCE_DIR, recorder: store });
 }
 
 export function createCrawlHandler(
@@ -234,6 +261,9 @@ export function createCrawlHandler(
       const ruleContext: RuleContext = { crawlablePages: 1, thresholds };
 
       const findings: RuleFinding[] = [];
+      const evidenceByUrl = new Map<string, string>();
+      const evidenceSink = evidenceSinkFor(handlerOptions, store, env);
+      let evidenceFailures = 0;
       let htmlPages = 0;
       let storedLinks = 0;
       let firstError: unknown = null;
@@ -262,12 +292,33 @@ export function createCrawlHandler(
               const facts = html ? pageFacts(page) : null;
               if (facts) htmlPages += 1;
 
+              // §7.2: evidence пишется до строки crawl_pages — иначе при сбое записи
+              // страница осталась бы со ссылкой в никуда.
+              let evidenceRef: string | null = null;
+              if (evidenceSink) {
+                try {
+                  const object = await evidenceSink.record(page);
+                  evidenceRef = object?.sha256 ?? null;
+                } catch (error) {
+                  evidenceFailures += 1;
+                  ctx.log.warn("evidence write failed", {
+                    url: page.url,
+                    error: error instanceof Error ? error.message : String(error),
+                  });
+                }
+              }
+              if (evidenceRef) {
+                evidenceByUrl.set(page.url, evidenceRef);
+                evidenceByUrl.set(page.finalUrl, evidenceRef);
+              }
+
               await store.insertCrawlPage(job.runId, {
                 url: page.url,
                 finalUrl: page.finalUrl,
                 status: page.status,
                 depth: page.depth,
                 rendered: false,
+                evidenceRef,
                 meta: {
                   contentType: page.contentType,
                   charset: page.charset,
@@ -319,7 +370,7 @@ export function createCrawlHandler(
         throw new JobError(errorClassFor(firstError), `crawl: ${message}`);
       }
 
-      await store.replaceFindings(job.runId, ruleIds, toFindingRecords(findings));
+      await store.replaceFindings(job.runId, ruleIds, toFindingRecords(findings, evidenceByUrl));
 
       const score = computeSeoScore({
         crawlablePages: htmlPages > 0 ? htmlPages : summary.pages.length,
@@ -359,6 +410,8 @@ export function createCrawlHandler(
         htmlPages,
         links: storedLinks,
         findings: findings.length,
+        evidence: evidenceByUrl.size,
+        evidenceFailures,
         score: score.value,
         errors: summary.errors.length,
         blockedByRobots: summary.blockedByRobots.length,

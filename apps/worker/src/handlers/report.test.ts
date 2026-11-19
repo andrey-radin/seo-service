@@ -35,6 +35,7 @@ describe("createReportHandler", () => {
         ruleId: "h1_missing",
         severity: "critical",
         url: "https://site.test/about",
+        evidenceRefs: ["e1"],
         data: { message: "Нет H1", count: 1 },
       },
       {
@@ -42,6 +43,7 @@ describe("createReportHandler", () => {
         ruleId: "thin_content",
         severity: "warning",
         url: "https://site.test/about",
+        evidenceRefs: [],
         data: { message: "Мало текста" },
       },
     ];
@@ -120,6 +122,42 @@ describe("createReportHandler", () => {
     ]);
     expect(state.reports.every((report) => report.format === "csv")).toBe(true);
     expect(state.reports.every((report) => report.path !== null)).toBe(true);
+
+    // §5.8: находка с evidence попала в связи отчёта, страница без evidence — нет.
+    expect(state.reportEvidenceRefs).toEqual([
+      expect.objectContaining({ sha256: "e1", section: "findings" }),
+    ]);
+  });
+
+  it("связывает evidence страниц и находок с соответствующими отчётами", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    seedPage(state, { url: "https://site.test/", evidenceRef: "sha-page" });
+    state.findings = [
+      {
+        id: "f1",
+        ruleId: "h1_missing",
+        severity: "critical",
+        url: "https://site.test/",
+        evidenceRefs: ["sha-page", "sha-extra"],
+        data: { message: "Нет H1" },
+      },
+    ];
+
+    const { ctx } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "quick_audit" },
+      reportsDir,
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const bySection = (section: string) =>
+      state.reportEvidenceRefs.filter((ref) => ref.section === section).map((ref) => ref.sha256);
+    expect(bySection("pages")).toEqual(["sha-page"]);
+    expect(bySection("findings").sort()).toEqual(["sha-extra", "sha-page"]);
+    // Флаг evidence_complete руками не выставляется: в БД его считают триггеры §5.8.
+    expect(state.reports.every((report) => report.evidenceComplete === false)).toBe(true);
   });
 
   it("без данных краула отчёт не строится", async () => {

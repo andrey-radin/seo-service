@@ -1,12 +1,16 @@
 import {
   clearCrawlResults,
+  deleteEvidenceObjects,
   getActiveScoringConfig,
   getDictionary,
   getScore,
   insertCrawlLinks,
   insertCrawlPage,
+  insertReportEvidenceRefs,
   listCrawlPages,
   listFindings,
+  recordEvidenceObject,
+  releaseEvidenceObjects,
   replaceFindings,
   replaceReport,
   replaceScore,
@@ -19,9 +23,12 @@ import {
   type Database,
   type DictionaryKind,
   type DictionaryRow,
+  type EvidenceObjectRecord,
   type FindingRecord,
   type FindingRow,
   type KeywordInsert,
+  type RecordedEvidence,
+  type ReportEvidenceRefRecord,
   type ReportRecord,
   type SavedKeywordSet,
   type ScoreRecord,
@@ -56,6 +63,17 @@ export interface DomainStore {
     source?: "manual" | "import" | "suggest" | "wordstat" | "webmaster" | "gsc" | "competitor";
     keywords: readonly KeywordInsert[];
   }): Promise<SavedKeywordSet>;
+  /** §7.2: зарегистрировать evidence в CAS (дедуп по sha256, refcount +1). */
+  recordEvidence(record: EvidenceObjectRecord): Promise<RecordedEvidence>;
+  /** §7.2: снять ссылки (перекраул run-а), refcount не уходит в минус. */
+  releaseEvidence(shas: readonly string[]): Promise<number>;
+  /** §5.8: привязать evidence к отчёту; evidence_complete пересчитывают триггеры. */
+  insertReportEvidenceRefs(
+    reportId: string,
+    refs: readonly ReportEvidenceRefRecord[],
+  ): Promise<number>;
+  /** §7.6: удалить строки evidence (файлы удаляет вызывающий). */
+  deleteEvidence(shas: readonly string[]): Promise<number>;
 }
 
 export function createDbDomainStore(db: Database): DomainStore {
@@ -73,5 +91,9 @@ export function createDbDomainStore(db: Database): DomainStore {
     updateRunManifest: (runId, patch) => updateRunManifest(db, runId, patch),
     getDictionary: (kind) => getDictionary(db, kind),
     saveKeywordSet: (input) => saveKeywordSet(db, input),
+    recordEvidence: (record) => recordEvidenceObject(db, record),
+    releaseEvidence: (shas) => releaseEvidenceObjects(db, shas),
+    insertReportEvidenceRefs: (reportId, refs) => insertReportEvidenceRefs(db, reportId, refs),
+    deleteEvidence: (shas) => deleteEvidenceObjects(db, shas),
   };
 }

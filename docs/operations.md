@@ -129,6 +129,42 @@ pnpm db:generate       # генерация новой миграции (drizzle
 - Записи в `reports` (`format='csv'`, `path`). DOCX/XLSX/PDF — отдельным шагом позже.
 - Результат sitemap-сверки живёт в `runs.manifest.sitemap` (своей таблицы §5.2 не даёт).
 
+### Evidence (§7.2, §7.6)
+
+Каждая обойдённая страница сохраняется в content-addressed storage — из неё потом
+можно пересчитать правила без сети («Пересчитать» в §7.4).
+
+- Файл: `data/evidence/<2 первых символа sha>/<sha256>.json.gz` — gzip от JSON-bundle
+  (`url`, `finalUrl`, `status`, `rendered`, `charset`, `contentType`, `bytes`,
+  `truncated`, `ttfbMs`, `redirects`, `headers`, `html`).
+- `sha256` считается **по исходному (не сжатому) JSON**, поэтому один и тот же HTML
+  даёт один и тот же ключ; файл с тем же sha не перезаписывается.
+- `headers` и `redirects` проходят redaction (§8): `Set-Cookie`/`Cookie`/
+  `Authorization` и секретные query-параметры не сохраняются даже внутри evidence.
+- `evidence_objects`: `sha256`, `kind='page'`, `size` (байт на диске), `path`,
+  `refcount`, `expires_at` (по умолчанию +90 дней). Повторный краул того же
+  контента повышает `refcount`, а не создаёт файл.
+- Строка `crawl_pages.evidence_ref` = sha256 evidence страницы; `findings.evidence_refs`
+  ссылаются на неё же. `clearCrawlResults` снимает `refcount` при перекрауле run-а.
+- Отчёт связывается с evidence через `report_evidence_refs` (`section` `pages` /
+  `findings`). `reports.evidence_complete` **не выставляется кодом** — его считают
+  триггеры §5.8, поэтому расхождение флага с реальным наличием данных невозможно.
+- Ошибка записи evidence не убивает аудит: страница сохраняется без ссылки, а в лог
+  уходит `evidence write failed` и счётчик `evidenceFailures` в `crawl finished`.
+
+Проверка после аудита:
+
+```sql
+SELECT count(*) AS objects, sum(size) AS bytes, min(refcount), max(refcount) FROM evidence_objects;
+SELECT count(*) FILTER (WHERE evidence_ref IS NOT NULL) FROM crawl_pages WHERE run_id = '<run>';
+SELECT section, count(*) FROM report_evidence_refs r
+  JOIN reports p ON p.id = r.report_id WHERE p.run_id = '<run>' GROUP BY section;
+```
+
+`evidence_gc` (удаление по `expires_at` при `refcount = 0`) ещё не реализован:
+срок хранения уже пишется в `expires_at`, но уборку запускать пока нечем —
+диск растёт на размер сохранённых страниц (≈0,2 МБ на страницу, gzip).
+
 ### Доступность для нейроботов (`ai_bot_access`, F-T1-16)
 
 Проверяет, что `robots.txt` разрешает AI-ботам, и валиден ли `llms.txt`.

@@ -26,7 +26,7 @@ opencode.json
 
 # runtime data (owner PC, native deployment)
 data/
-evidence/
+/evidence/
 reports-out/
 profiles/
 logs/

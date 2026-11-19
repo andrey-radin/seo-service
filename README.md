@@ -29,6 +29,9 @@ pnpm worker:dev               # service-lane
 - Факты и 14 правил §17.22 — в `@seo/core`; результаты в `crawl_pages`, `crawl_links`,
   `findings`, `scores` (SEO-скор по конфигу из БД).
 - Отчёты: два CSV + Markdown в `REPORTS_DIR/<run_id>/`; sitemap-сверка — в `manifest.sitemap`.
+- Evidence (§7.2): страница сохраняется в CAS `data/evidence/xx/<sha>.json.gz`
+  (html + redacted headers + redirect-цепочка, `evidence_objects` с refcount),
+  `reports.evidence_complete` считают триггеры §5.8; GC по retention — ещё впереди.
 - `ai_bot_access` (F-T1-16): robots-политика для AI-ботов по справочнику `ai_bots`,
   валидация `llms.txt` и покрытие по краулу — в `manifest.aiBotAccess`.
 - `site_structure` (F-T1-11): древо сайта по папкам/страницам — в `manifest.siteStructure`.

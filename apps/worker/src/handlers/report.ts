@@ -273,6 +273,19 @@ export function createReportHandler(store: DomainStore): JobHandler {
         evidenceComplete: false,
       });
 
+      // §5.8: evidence_complete считают триггеры по refs. Здесь только связи:
+      // флаг руками не выставляется, иначе он разойдётся с реальным наличием данных.
+      const pageRefs = pages
+        .map((page) => page.evidenceRef)
+        .filter((sha): sha is string => typeof sha === "string" && sha.length > 0)
+        .map((sha) => ({ sha256: sha, section: "pages" }));
+      const findingRefs = findings
+        .flatMap((finding) => finding.evidenceRefs ?? [])
+        .filter((sha) => sha.length > 0)
+        .map((sha) => ({ sha256: sha, section: "findings" }));
+      const pagesLinked = await store.insertReportEvidenceRefs(pagesReportId, pageRefs);
+      const findingsLinked = await store.insertReportEvidenceRefs(findingsReportId, findingRefs);
+
       ctx.log.info("report rendered", {
         host,
         pages: pages.length,
@@ -280,6 +293,7 @@ export function createReportHandler(store: DomainStore): JobHandler {
         score: score?.value ?? null,
         pagesReportId,
         findingsReportId,
+        evidenceRefs: { pages: pagesLinked, findings: findingsLinked },
         summaryPath,
       });
 
