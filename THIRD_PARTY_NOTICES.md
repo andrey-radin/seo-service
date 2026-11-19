@@ -12,7 +12,7 @@
 | [kamenarov/krawlify-app](https://github.com/kamenarov/krawlify-app) | MIT | не скопировано | — | парсинг/robots/sitemap/audit-правила, jsonld, finalize |
 | [danishashko/serpent](https://github.com/danishashko/serpent) | MIT | не скопировано | — | simhash, crawl-filters, llms-txt, ngrams, xlsx-writer, link equity, WCAG |
 | [AgricIDaniel/claude-seo](https://github.com/AgricIDaniel/claude-seo) | MIT | не скопировано | — | url_safety, page_checks, schema_ecommerce_validate (порт в TS) |
-| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | внутренний донор (proprietary) | integrat.+generators+security+audit-rules/json-store перенесено | `459da797708478de471bed0727c92f5618e45cbb` | `.opencode/lib/{integrations(→@seo/integrations),generators(→@seo/reports),security(→@seo/shared/security),json-store(→@seo/shared/fs),audit-store,pages}.ts`, `.opencode/skills/` (25), `.opencode/skills/wordstat/wordstat-api.js`, `.opencode/rules/audit-rules.*` (→@seo/core config + @seo/shared audit contract + @seo/skills method) |
+| [andreyradin2017-beep/seo-center](https://github.com/andreyradin2017-beep/seo-center) | внутренний донор (proprietary) | integrat.+generators+security+audit-rules/json-store+audit-store перенесено | `459da797708478de471bed0727c92f5618e45cbb` | `.opencode/lib/{integrations(→@seo/integrations),generators(→@seo/reports),security(→@seo/shared/security),json-store(→@seo/shared/fs),audit-store(→@seo/core),pages}.ts`, `.opencode/skills/` (25), `.opencode/skills/wordstat/wordstat-api.js`, `.opencode/rules/audit-rules.*` (→@seo/core config + @seo/shared audit contract + @seo/skills method) |
 
 ## Библиотеки
 
@@ -34,6 +34,7 @@ Unlicense, CC0-1.0, BlueOak-1.0.0, Python-2.0, Artistic-2.0). Запрещены
 Пути «что берём» сверены с HEAD `main` на дату выше.
 
 Не копировать из seo-center (по §0/§28 и решению):
+- `.opencode/lib/pages.ts` (серверный рендер HTML-панели донора; в монорепо заменяется `apps/web`);
 - `.opencode/plugin/seo-ui.ts` (UI-монолит);
 - `.opencode/skills/seo-center-backup/scripts/backup.ps1` (собственный runner бэкапов заменяет restic);
 - `.opencode/tools/seo_collect/site_collect.py` (полный коллектор под конкретный стек; берутся только
