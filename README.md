@@ -40,6 +40,8 @@ pnpm worker:dev               # service-lane
   краула — `manifest.textAnalysis` (unit-джоба `text_analysis`).
 - `zone_relevance` (F-T1-09): распределение запросов по зонам (Title/Description/H1/H2/текст)
   и признаки переоптимизации — `manifest.zoneRelevance`.
+- `lemma_group` (F-T1-06): дедуп, минус-слова и кластеризация фраз по маскам лемм без
+  SERP — `manifest.lemmaGroup`; `saveAsSet` пишет `keyword_sets`/`keywords`.
 
 Проверка среза (worker должен быть запущен):
 
@@ -58,6 +60,11 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
 
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   --tool tech_checks --urls https://www.postgresql.org/,https://www.postgresql.org/about/ \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool lemma_group --phrases "пластиковые окна,монтаж пластиковых окон" \
+  --project <project-uuid> \
   --user <admin-uuid> --workspace <workspace-uuid>
 ```
 

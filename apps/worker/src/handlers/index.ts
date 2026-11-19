@@ -1,4 +1,5 @@
 import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
+import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
 import { createReportHandler } from "./report";
@@ -19,6 +20,7 @@ export interface RegistryDeps {
   toolRun?: ToolRunHandlerOptions;
   techChecks?: TechChecksHandlerOptions;
   textAnalyzer?: TextAnalyzerHandlerOptions;
+  lemmaGroup?: LemmaGroupHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -29,6 +31,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createToolRunHandler(deps.store, deps.toolRun),
       createTechChecksHandler(deps.store, deps.techChecks),
       createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
+      createLemmaGroupHandler(deps.store, deps.lemmaGroup),
       createReportHandler(deps.store),
     );
   }
@@ -53,6 +56,13 @@ export { createTextAnalyzerHandler, analyzeTextSource, buildCloud, thresholdsFro
 export type { TextAnalyzerReport, TextCorpusReport, TextAnalyzerHandlerOptions } from "./text-analyzer";
 export { analyzeZoneRelevance, ZONES, ZONE_RELEVANCE_LIMITS } from "./zone-relevance";
 export type { ZoneRelevanceReport, ZoneQueryStats, ZoneName } from "./zone-relevance";
+export { createLemmaGroupHandler, preparePhrases, buildLemmaGroupReport } from "./lemma-group";
+export type {
+  LemmaGroupReport,
+  LemmaGroupStats,
+  LemmaGroupHandlerOptions,
+  PreparedPhrases,
+} from "./lemma-group";
 export {
   auditAiBotAccess,
   evaluateBots,

@@ -29,6 +29,14 @@ export interface MemoryStoreState {
   clearedRuns: string[];
   /** Справочники §5.2, которые «есть в БД» (kind → entries). */
   dictionaries: Map<string, unknown>;
+  /** Сохранённые наборы фраз (F-T1-06): projectId, имя, фразы. */
+  keywordSets: Array<{
+    projectId: string;
+    name: string;
+    source: string;
+    phrases: string[];
+    lemmaKeys: Array<string | null>;
+  }>;
 }
 
 export interface MemoryStore {
@@ -48,6 +56,7 @@ export function createMemoryStore(
     manifests: new Map(),
     clearedRuns: [],
     dictionaries: overrides.dictionaries ?? new Map(),
+    keywordSets: [],
   };
 
   const store: DomainStore = {
@@ -134,6 +143,26 @@ export function createMemoryStore(
       const entries = state.dictionaries.get(kind);
       if (entries === undefined) return null;
       return { kind, version: "1.0.0", entries };
+    },
+    async saveKeywordSet(input) {
+      const seen = new Set<string>();
+      const phrases: string[] = [];
+      const lemmaKeys: Array<string | null> = [];
+      input.keywords.forEach((entry) => {
+        const key = entry.phrase.trim().toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        phrases.push(entry.phrase);
+        lemmaKeys.push(entry.lemmaKey ?? null);
+      });
+      state.keywordSets.push({
+        projectId: input.projectId,
+        name: input.name,
+        source: input.source ?? "manual",
+        phrases,
+        lemmaKeys,
+      });
+      return { setId: randomUUID(), inserted: phrases.length };
     },
   };
 

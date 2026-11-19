@@ -27,6 +27,7 @@ const TOOLS = new Set([
   "tech_checks",
   "text_analyzer",
   "zone_relevance",
+  "lemma_group",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -106,11 +107,25 @@ async function main(): Promise<void> {
                     .filter((value) => value.length > 0),
                   useSerpMedian: flag("serpMedian", false),
                 }
-              : {
-                  url,
-                  checkLlmsTxt: flag("llms", true),
-                  fetchWithBotUa: flag("probe", false),
-                };
+              : toolId === "lemma_group"
+                ? {
+                    ...(arg("project") ? { projectId: arg("project") } : {}),
+                    phrases: (arg("phrases") ?? "")
+                      .split(",")
+                      .map((value) => value.trim())
+                      .filter((value) => value.length > 0),
+                    method: arg("method", "lemma"),
+                    minusWords: (arg("minus") ?? "")
+                      .split(",")
+                      .map((value) => value.trim())
+                      .filter((value) => value.length > 0),
+                    saveAsSet: flag("save", true),
+                  }
+                : {
+                    url,
+                    checkLlmsTxt: flag("llms", true),
+                    fetchWithBotUa: flag("probe", false),
+                  };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -253,6 +268,32 @@ async function main(): Promise<void> {
           notes: string[];
         }
       | undefined;
+    const lemmaGroup = manifest.lemmaGroup as
+      | {
+          method: "lemma" | "mask";
+          stats: {
+            totalPhrases: number;
+            uniquePhrases: number;
+            duplicates: number;
+            excluded: number;
+            clustered: number;
+            unclustered: number;
+            clusterCount: number;
+            largestCluster: number;
+          };
+          clusters: Array<{ mask: string; leaderPhrase: string; phrases: string[] }>;
+          unclustered: string[];
+          excludedByMinus: string[];
+          save: {
+            requested: boolean;
+            saved: boolean;
+            setId: string | null;
+            inserted: number;
+            reason: string | null;
+          };
+          notes: string[];
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -318,6 +359,17 @@ async function main(): Promise<void> {
                 notes: zoneRelevance.notes,
               }
             : null,
+          lemmaGroup: lemmaGroup
+            ? {
+                method: lemmaGroup.method,
+                stats: lemmaGroup.stats,
+                clusters: lemmaGroup.clusters,
+                unclustered: lemmaGroup.unclustered,
+                excludedByMinus: lemmaGroup.excludedByMinus,
+                save: lemmaGroup.save,
+                notes: lemmaGroup.notes,
+              }
+            : null,
         },
         null,
         2,
@@ -344,6 +396,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "zone_relevance" && !zoneRelevance) {
       throw new Error("manifest.zoneRelevance пуст");
+    }
+    if (toolId === "lemma_group" && !lemmaGroup) {
+      throw new Error("manifest.lemmaGroup пуст");
     }
   } finally {
     await handle.close();

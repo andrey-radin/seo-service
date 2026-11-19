@@ -10,6 +10,7 @@ import {
   replaceFindings,
   replaceReport,
   replaceScore,
+  saveKeywordSet,
   updateRunManifest,
   type ActiveScoringConfig,
   type CrawlLinkRecord,
@@ -20,7 +21,9 @@ import {
   type DictionaryRow,
   type FindingRecord,
   type FindingRow,
+  type KeywordInsert,
   type ReportRecord,
+  type SavedKeywordSet,
   type ScoreRecord,
   type ScoreRow,
 } from "@seo/db";
@@ -46,6 +49,13 @@ export interface DomainStore {
   replaceReport(runId: string, report: ReportRecord): Promise<string>;
   updateRunManifest(runId: string, patch: Record<string, unknown>): Promise<void>;
   getDictionary(kind: DictionaryKind): Promise<DictionaryRow | null>;
+  /** F-T1-06: сохранить набор фраз (keyword_sets + keywords). */
+  saveKeywordSet(input: {
+    projectId: string;
+    name: string;
+    source?: "manual" | "import" | "suggest" | "wordstat" | "webmaster" | "gsc" | "competitor";
+    keywords: readonly KeywordInsert[];
+  }): Promise<SavedKeywordSet>;
 }
 
 export function createDbDomainStore(db: Database): DomainStore {
@@ -62,5 +72,6 @@ export function createDbDomainStore(db: Database): DomainStore {
     replaceReport: (runId, report) => replaceReport(db, runId, report),
     updateRunManifest: (runId, patch) => updateRunManifest(db, runId, patch),
     getDictionary: (kind) => getDictionary(db, kind),
+    saveKeywordSet: (input) => saveKeywordSet(db, input),
   };
 }

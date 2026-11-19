@@ -130,7 +130,6 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `ai_bot_access` | robots-политика для AI-ботов (справочник `ai_bots`) + валидация `llms.txt` + покрытие по краулу | `manifest.aiBotAccess` |
 | `site_structure` (crawl, `mode`) | обход со scope → дерево по pathname: папки, страницы, глубины, `ownPages`/`pageCount` | `manifest.siteStructure` |
 | `seo_tags` | Title/Description/H1 по списку URL, ширина сниппета, дубли, 14 правил §17.22; детерминированный TDH по шаблону (LLM — F4) | `manifest.seoTags` + `findings` |
-| `tech_checks` (kind `checks`) | батч URL: статус, TTFB, размер, redirect-цепочка по хопам, TLS-сертификат, security-заголовки | `manifest.techChecks` |
 
 `tech_checks` приходит не как `tool_run`, а как unit-джоба `checks` (так его собирает
 `buildToolUnits`). Тот же kind использует `extra_audit_categories` (F-T2-16,
@@ -141,6 +140,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 |---|---|---|
 | `checks` | батч URL: статус, TTFB, redirect-цепочка по хопам, TLS, security-заголовки | `manifest.techChecks` |
 | `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула; `mode=zone_relevance` — распределение запросов по зонам и переоптимизация | `manifest.textAnalysis` / `manifest.zoneRelevance` |
+| `lemma` | лемматизация/дедуп/минус-слова и кластеризация фраз по маскам (`lemma`/`mask`) без SERP; `saveAsSet` пишет `keyword_sets`/`keywords` | `manifest.lemmaGroup` + `keyword_sets`/`keywords` |
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только
