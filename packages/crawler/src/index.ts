@@ -4,6 +4,7 @@ export type {
   CrawlSummary,
   FetchPolicyOptions,
   FetchResult,
+  TlsInfo,
   Transport,
   TransportRequestOptions,
   TransportResponse,

@@ -229,3 +229,55 @@ Run `78609a3f-595e-4020-9983-ad7dfe9a9f03`, `postgresql.org` (`/`, `/about/`, `/
 
 `pnpm gates` — зелёные, **277 тестов** (25 файлов). Добавлено: `seo-tags.test.ts` (16),
 tool-run `seo_tags` (+3, всего 12), fetch `redirect`-регрессия (+1, всего 12).
+
+## 10. F-T1-12 — Технические проверки URL
+
+`tech_checks` — батч-проверка адресов: статус, TTFB, размер, redirect-цепочка, TLS и
+security-заголовки. Приходит не как `tool_run`, а как unit-джоба `checks` (так его
+собирает `buildToolUnits`), поэтому обработчик отдельный — `createTechChecksHandler`.
+
+- Тот же kind `checks` уже занят `extra_audit_categories` (F-T2-16, `mode=extra_categories`).
+  Обработчик различает payload: `urls` → tech_checks, `mode` → `handler_not_implemented`
+  (F-T2-16 не имитируется).
+- Цепочка снимается по хопам: каждый шаг — отдельный `fetchPage(..., { maxRedirects: 0 })`,
+  поэтому в отчёте видны статус, `Location` и TTFB **каждого** перехода, а не только финала.
+  `followRedirects=false` — один запрос, редирект остаётся результатом с метриками.
+- TLS читается из сокета (`readTls` в `packages/crawler/fetch.ts`): `authorized`,
+  `authorizationError`, `validFrom/To`, `daysRemaining`, `subject`, `issuer`, `protocol`.
+  Поля прокинуты через `TransportResponse`/`FetchResult` и **не выдумываются**, если
+  транспорт их не отдал (тогда в issue честное «нет данных сертификата»).
+- Security-заголовки: HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy` — построчно в `rows[].securityHeaders`, сводка отсутствующих —
+  `summary.missingHeaders`.
+- Пороги фиксированы константой `TECH_CHECK_LIMITS` и переопределяемы из
+  `scoring_config.thresholds` (`ttfbWarnMs`, `tlsWarningDays`); фактически применённые
+  значения всегда в `report.options`, чтобы отчёт не зависел от «магии в коде».
+- `renderJs` в browser-lane → `engine_unavailable`.
+
+### Найденный и исправленный дефект №2 (тот же класс, что в §9)
+
+Тестовый E2E на `/about` дал ложный «redirect-цикл», хотя `curl` отдаёт
+`GET /about/ → 200`. Причина: `fetchPage` нормализовал **стартовый** URL и срезал
+хвостовой слэш, поэтому запрос `/about/` фактически уходил на `/about` → 301 → `/about/`.
+Фикс: стартовый URL нормализуется с `trailingSlash` по исходному пути (`fetch.ts`);
+дедуп страниц по-прежнему делает `urlDedupKey`, который слэш не значим. Регрессия —
+тест «запрошенный хвостовой слэш уходит на сервер как есть».
+
+### E2E на живом сайте
+
+Run `19312072-a1ef-4740-a0b4-d9059d4bb9ef`, `postgresql.org`
+(`/`, `/about`, `http://www.postgresql.org/`):
+
+- статус `done`; 3 из 3 проверено, ошибок 0, циклов 0;
+- `/about`: цепочка `301 → /about/ → 200`, 1 переход — ровно то, что отдаёт сайт;
+- `http://…/`: цепочка `301 → https://…/ → 200`, финал https, TLS `TLSv1.3`,
+  Let's Encrypt, 40 дней до истечения;
+- TTFB: средний 165 мс, максимум 220 мс — медленных нет;
+- отсутствуют `referrer-policy` и `x-content-type-options` на всех 3 страницах;
+  HSTS/CSP/`X-Frame-Options` на `/` есть.
+
+### Проверки
+
+`pnpm gates` — зелёные, **301 тест** (26 файлов). Добавлено: `tech-checks.test.ts` (19:
+цепочка, цикл, лимит хопов, TLS-проблемы, security-заголовки, обработчик),
+fetch (+5: `readTls` ×3, `maxRedirects: 0`, стартовый хвостовой слэш).

@@ -34,6 +34,8 @@ pnpm worker:dev               # service-lane
 - `site_structure` (F-T1-11): древо сайта по папкам/страницам — в `manifest.siteStructure`.
 - `seo_tags` (F-T1-10): Title/Description/H1 списка URL, ширины сниппета, дубли и
   findings по правилам — `manifest.seoTags`; TDH по шаблону без LLM.
+- `tech_checks` (F-T1-12): статус, TTFB, redirect-цепочка, TLS и security-заголовки
+  по списку URL — `manifest.techChecks` (unit-джоба `checks`).
 
 Проверка среза (worker должен быть запущен):
 
@@ -48,6 +50,10 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
 
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   --tool site_structure --url https://www.postgresql.org/ --limit 40 \
+  --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool tech_checks --urls https://www.postgresql.org/,https://www.postgresql.org/about/ \
   --user <admin-uuid> --workspace <workspace-uuid>
 ```
 

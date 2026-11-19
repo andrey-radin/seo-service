@@ -3,6 +3,22 @@
  * Краулер отдаёт «сырой» ответ; факты страницы считает @seo/core (детерминированно).
  */
 
+/** TLS-параметры соединения (§11.2, tech_checks): только для https. */
+export interface TlsInfo {
+  /** Сертификат прошёл проверку цепочки/хоста (node socket.authorized). */
+  authorized: boolean | null;
+  /** Причина отказа проверки (authorizationError), null — ошибки нет. */
+  authorizationError: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  /** Дней до истечения сертификата на момент запроса; <0 — просрочен. */
+  daysRemaining: number | null;
+  subject: string | null;
+  issuer: string | null;
+  /** Фактический протокол (TLSv1.2/TLSv1.3). */
+  protocol: string | null;
+}
+
 export interface FetchResult {
   /** Запрошенный URL (после нормализации). */
   url: string;
@@ -25,6 +41,8 @@ export interface FetchResult {
   ttfbMs: number;
   /** Цепочка редиректов (без стартового URL). */
   redirects: string[];
+  /** TLS последнего соединения (только https и только реальный транспорт). */
+  tls?: TlsInfo;
 }
 
 /** Запрос к транспорту: уже прошедший SSRF-проверку URL + проверенный адрес. */
@@ -44,6 +62,8 @@ export interface TransportResponse {
   truncated: boolean;
   /** Время до заголовков ответа, мс. */
   ttfbMs: number;
+  /** TLS-параметры соединения (https; в фейковом транспорте может отсутствовать). */
+  tls?: TlsInfo;
 }
 
 /** Транспорт: по умолчанию node:http(s) с DNS-pinning; в тестах подменяется. */

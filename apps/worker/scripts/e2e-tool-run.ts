@@ -20,7 +20,7 @@ import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 loadDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
-const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags"]);
+const TOOLS = new Set(["ai_bot_access", "site_structure", "seo_tags", "tech_checks"]);
 
 function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -73,11 +73,21 @@ async function main(): Promise<void> {
             generate: flag("generate", false),
             ...(arg("template") ? { template: arg("template") } : {}),
           }
-        : {
-            url,
-            checkLlmsTxt: flag("llms", true),
-            fetchWithBotUa: flag("probe", false),
-          };
+        : toolId === "tech_checks"
+          ? {
+              urls: (arg("urls") ?? url)
+                .split(",")
+                .map((value) => value.trim())
+                .filter((value) => value.length > 0),
+              followRedirects: flag("redirects", true),
+              checkSsl: flag("ssl", true),
+              checkHeaders: flag("headers", true),
+            }
+          : {
+              url,
+              checkLlmsTxt: flag("llms", true),
+              fetchWithBotUa: flag("probe", false),
+            };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
@@ -137,6 +147,38 @@ async function main(): Promise<void> {
           generation: { rows: Array<{ title: string; issues: string[] }>; note: string | null };
         }
       | undefined;
+    const tech = manifest.techChecks as
+      | {
+          urlCount: number;
+          checked: number;
+          failed: number;
+          options: { followRedirects: boolean; checkSsl: boolean; checkHeaders: boolean };
+          summary: {
+            statusOk: number;
+            statusError: number;
+            https: number;
+            http: number;
+            redirectsTotal: number;
+            tlsIssues: number;
+            slow: number;
+            missingHeaders: Record<string, number>;
+            averageTtfbMs: number | null;
+            maxTtfbMs: number | null;
+          };
+          rows: Array<{
+            url: string;
+            finalUrl: string | null;
+            status: number | null;
+            ok: boolean;
+            ttfbMs: number | null;
+            redirectCount: number;
+            tls: { daysRemaining: number | null; protocol: string | null; issues: string[] } | null;
+            securityHeaders: Array<{ name: string; present: boolean }> | null;
+            issues: string[];
+            error: string | null;
+          }>;
+        }
+      | undefined;
 
     process.stdout.write(
       `${JSON.stringify(
@@ -167,6 +209,16 @@ async function main(): Promise<void> {
                 rows: tags.rows,
               }
             : null,
+          techChecks: tech
+            ? {
+                urlCount: tech.urlCount,
+                checked: tech.checked,
+                failed: tech.failed,
+                options: tech.options,
+                summary: tech.summary,
+                rows: tech.rows,
+              }
+            : null,
         },
         null,
         2,
@@ -184,6 +236,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "seo_tags" && !tags) {
       throw new Error("manifest.seoTags пуст");
+    }
+    if (toolId === "tech_checks" && !tech) {
+      throw new Error("manifest.techChecks пуст");
     }
   } finally {
     await handle.close();

@@ -194,6 +194,34 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   **LLM-генерация (F4) не имитируется**.
 - Пустой H1 в шаблоне и выход длины за `scoring_config.thresholds` попадают в `generation.rows[].issues`.
 
+### Технические проверки URL (`tech_checks`, F-T1-12)
+
+Батч-проверка адресов: код ответа, TTFB, размер, redirect-цепочка по хопам,
+TLS-сертификат и security-заголовки. Ставится через `kind: checks` (не `tool_run`).
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
+  --tool tech_checks \
+  --urls https://site.ru/,https://site.ru/about \
+  --redirects true --ssl true --headers true \
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Цепочка снимается вручную: каждый хоп — отдельный GET с `maxRedirects: 0`, поэтому
+  в `manifest.techChecks.rows[].redirects` видно статус и цель каждого перехода.
+  `--redirects false` — один запрос, и 301/302 остаётся результатом (метрики есть).
+- TLS-поля (`authorized`, `validTo`, `daysRemaining`, `subject`, `issuer`, `protocol`)
+  берутся из TLS-сокета; в отчёте `tls.issues`: просрочен, истекает ≤ `tlsWarningDays`
+  (по умолчанию 30), не прошёл проверку. Для `http://` TLS нет — это не ошибка, а
+  отдельный issue «HTTP без HTTPS».
+- Security-заголовки: HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy` — в `rows[].securityHeaders`, сводка отсутствующих — в
+  `summary.missingHeaders`.
+- Порог «медленного» TTFB — `thresholds.ttfbWarnMs` из `scoring_config` (по умолчанию 1500 мс);
+  фактически применённые лимиты всегда в `manifest.techChecks.options`.
+- `renderJs: true` → browser-lane → `engine_unavailable`, как у остальных инструментов.
+  `mode=extra_categories` (F-T2-16) честно не реализован и не имитируется.
+
 ### Ручная проверка среза
 
 ```bash

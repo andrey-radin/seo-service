@@ -7,6 +7,8 @@ import {
   type RuleFinding,
 } from "@seo/core";
 import type { fetchPage } from "@seo/crawler";
+import { mapWithConcurrency } from "./concurrency";
+import { DEFAULT_MAX_URLS, uniqueUrls } from "./urls";
 
 /**
  * F-T1-10 «SEO-теги списка URL»: Title/Description/H1 по списку адресов,
@@ -82,31 +84,11 @@ export interface SeoTagsDeps {
   maxUrls?: number;
 }
 
-const DEFAULT_MAX_URLS = 1_000;
 const MAX_CONCURRENCY = 3;
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_BYTES = 2 * 1024 * 1024;
 
-export function uniqueUrls(urls: readonly string[], limit = DEFAULT_MAX_URLS): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const raw of urls) {
-    if (result.length >= limit) break;
-    let url: URL;
-    try {
-      url = new URL(raw);
-    } catch {
-      continue;
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-    url.hash = "";
-    const href = url.toString();
-    if (seen.has(href)) continue;
-    seen.add(href);
-    result.push(href);
-  }
-  return result;
-}
+export { DEFAULT_MAX_URLS, uniqueUrls } from "./urls";
 
 export function normalizedTagValue(value: string | null): string | null {
   if (!value) return null;
@@ -282,27 +264,6 @@ export function generateTags(
 
 function findingRuleIds(findings: readonly RuleFinding[], url: string): string[] {
   return findings.filter((finding) => finding.url === url).map((finding) => finding.ruleId);
-}
-
-async function mapWithConcurrency<T, R>(
-  items: readonly T[],
-  limit: number,
-  worker: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let cursor = 0;
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= items.length) return;
-      const item = items[index];
-      if (item === undefined) return;
-      results[index] = await worker(item, index);
-    }
-  });
-  await Promise.all(runners);
-  return results;
 }
 
 export interface SeoTagsAuditResult {

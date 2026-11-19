@@ -6,6 +6,7 @@ import {
   CrawlFetchError,
   DEFAULT_MAX_REDIRECTS,
   fetchPage,
+  readTls,
 } from "./fetch";
 import type { Transport, TransportResponse } from "./types";
 
@@ -120,6 +121,47 @@ describe("fetchPage", () => {
       fetchPage("https://site.test/0", { transport, resolveHost: resolvePublic }),
     ).rejects.toBeInstanceOf(CrawlFetchError);
     expect(hops).toBe(DEFAULT_MAX_REDIRECTS + 1);
+  });
+
+  it("запрошенный хвостовой слэш уходит на сервер как есть, а не срезается", async () => {
+    const requested: string[] = [];
+    const transport: Transport = async (url) => {
+      requested.push(url);
+      return response("<html>about</html>");
+    };
+
+    const page = await fetchPage("https://site.test/about/", {
+      transport,
+      resolveHost: resolvePublic,
+    });
+
+    expect(requested).toEqual(["https://site.test/about/"]);
+    expect(page.url).toBe("https://site.test/about/");
+    expect(page.status).toBe(200);
+
+    const bare = await fetchPage("https://site.test/about", {
+      transport,
+      resolveHost: resolvePublic,
+    });
+    expect(requested[1]).toBe("https://site.test/about");
+    expect(bare.url).toBe("https://site.test/about");
+  });
+
+  it("maxRedirects=0 не следует за редиректом, а отдаёт его как результат", async () => {
+    const transport = mapTransport({
+      "https://site.test/a": response("", { status: 301, headers: { location: "/b/" } }),
+    });
+
+    const page = await fetchPage("https://site.test/a", {
+      transport,
+      resolveHost: resolvePublic,
+      maxRedirects: 0,
+    });
+
+    expect(page.status).toBe(301);
+    expect(page.headers["location"]).toBe("/b/");
+    expect(page.finalUrl).toBe("https://site.test/a");
+    expect(page.redirects).toEqual([]);
   });
 
   it("блокирует localhost на уровне SSRF", async () => {
@@ -251,5 +293,57 @@ describe("fetchPage: node-транспорт", () => {
     expect(seenHosts).toEqual(["pinned.test"]);
     expect(page.status).toBe(200);
     expect(page.body).toContain("pinned");
+  });
+});
+
+describe("readTls", () => {
+  function socket(cert: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+    return {
+      authorized: true,
+      authorizationError: null,
+      getProtocol: () => "TLSv1.3",
+      getPeerCertificate: () => cert,
+      ...overrides,
+    };
+  }
+
+  it("вытаскивает срок, subject/issuer и протокол", () => {
+    const validTo = new Date(Date.now() + 10 * 86_400_000).toUTCString();
+    const info = readTls(
+      socket({
+        valid_from: "Sep  1 00:00:00 2026 GMT",
+        valid_to: validTo,
+        subject: { CN: "site.test" },
+        issuer: { O: "Some CA" },
+      }),
+    );
+
+    expect(info).toMatchObject({
+      authorized: true,
+      authorizationError: null,
+      subject: "site.test",
+      issuer: "Some CA",
+      protocol: "TLSv1.3",
+    });
+    expect(info?.daysRemaining).toBeGreaterThanOrEqual(9);
+    expect(info?.validTo).toBe(validTo);
+  });
+
+  it("сообщает причину отказа проверки сертификата", () => {
+    const info = readTls(
+      socket(
+        { valid_to: "Dec 30 23:59:59 2026 GMT", subject: { CN: "x" }, issuer: { CN: "y" } },
+        { authorized: false, authorizationError: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" },
+      ),
+    );
+
+    expect(info?.authorized).toBe(false);
+    expect(info?.authorizationError).toBe("UNABLE_TO_VERIFY_LEAF_SIGNATURE");
+  });
+
+  it("без сертификата (не-TLS сокет) возвращает undefined", async () => {
+    expect(readTls(undefined)).toBeUndefined();
+    expect(readTls({})).toBeUndefined();
+    expect(readTls(socket({}))).toBeUndefined();
   });
 });

@@ -13,6 +13,7 @@ import {
 import type {
   FetchPolicyOptions,
   FetchResult,
+  TlsInfo,
   Transport,
   TransportResponse,
 } from "./types";
@@ -75,6 +76,49 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** TLS-метаданные соединения: сертификат, срок, протокол (для tech_checks §11.2). */
+export function readTls(socket: unknown): TlsInfo | undefined {
+  const tlsSocket = socket as
+    | {
+        authorized?: boolean;
+        authorizationError?: string | null;
+        getPeerCertificate?: (detailed?: boolean) => Record<string, unknown>;
+        getProtocol?: () => string | null;
+      }
+    | undefined;
+  if (!tlsSocket || typeof tlsSocket.getPeerCertificate !== "function") return undefined;
+
+  let cert: Record<string, unknown>;
+  try {
+    cert = tlsSocket.getPeerCertificate(false) ?? {};
+  } catch {
+    return undefined;
+  }
+  // Пустой объект — сертификат не получен; не выдумываем «всё хорошо».
+  if (!cert || Object.keys(cert).length === 0) return undefined;
+
+  const validToRaw = typeof cert.valid_to === "string" ? cert.valid_to : null;
+  const validToDate = validToRaw ? new Date(validToRaw) : null;
+  const daysRemaining =
+    validToDate && !Number.isNaN(validToDate.getTime())
+      ? Math.floor((validToDate.getTime() - Date.now()) / 86_400_000)
+      : null;
+
+  const subject = cert.subject as { CN?: string } | undefined;
+  const issuer = cert.issuer as { O?: string; CN?: string } | undefined;
+
+  return {
+    authorized: typeof tlsSocket.authorized === "boolean" ? tlsSocket.authorized : null,
+    authorizationError: tlsSocket.authorizationError ? String(tlsSocket.authorizationError) : null,
+    validFrom: typeof cert.valid_from === "string" ? cert.valid_from : null,
+    validTo: validToRaw,
+    daysRemaining,
+    subject: subject?.CN ?? null,
+    issuer: issuer?.O ?? issuer?.CN ?? null,
+    protocol: typeof tlsSocket.getProtocol === "function" ? tlsSocket.getProtocol() : null,
+  };
+}
+
 /** Транспорт по умолчанию: node:http(s) с пиннингом адреса и таймаутом. */
 export function createNodeTransport(): Transport {
   return (rawUrl, options) =>
@@ -132,6 +176,7 @@ export function createNodeTransport(): Transport {
         },
         (res) => {
           const ttfbMs = Math.max(0, Math.round(performance.now() - started));
+          const tls = url.protocol === "https:" ? readTls(res.socket) : undefined;
           const chunks: Buffer[] = [];
           let size = 0;
           let truncated = false;
@@ -144,6 +189,7 @@ export function createNodeTransport(): Transport {
                 body: Buffer.concat(chunks),
                 truncated,
                 ttfbMs,
+                ...(tls ? { tls } : {}),
               }),
             );
           };
@@ -220,7 +266,13 @@ export async function fetchPage(
 
   let startUrl: string;
   try {
-    startUrl = normalizeUrl(rawUrl);
+    const parsed = new URL(rawUrl.trim());
+    // Запрошенный путь отправляем как есть: срезанный слэш (/about → /about/)
+    // сайт встречает 301-ем обратно, и обход зацикливается. Дедуп страниц
+    // делает urlDedupKey, а не транспорт.
+    startUrl = normalizeUrl(rawUrl, {
+      trailingSlash: parsed.pathname.endsWith("/") && parsed.pathname !== "/",
+    });
   } catch (error) {
     throw new CrawlFetchError("invalid_url", rawUrl, error);
   }
@@ -264,7 +316,9 @@ export async function fetchPage(
     }
 
     const location = response.headers["location"];
-    if (REDIRECT_STATUSES.has(response.status) && location) {
+    // maxRedirects === 0 — «не следовать»: редирект отдаётся как результат,
+    // а не превращается в ошибку (tech_checks снимает цепочку по шагам).
+    if (REDIRECT_STATUSES.has(response.status) && location && maxRedirects > 0) {
       if (hop === maxRedirects) {
         throw new CrawlFetchError(
           "redirect",
@@ -305,6 +359,7 @@ export async function fetchPage(
       truncated: response.truncated,
       ttfbMs: response.ttfbMs,
       redirects,
+      ...(response.tls ? { tls: response.tls } : {}),
     };
   }
 

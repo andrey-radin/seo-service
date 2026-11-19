@@ -2,6 +2,7 @@ import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
 import { createReportHandler } from "./report";
+import { createTechChecksHandler, type TechChecksHandlerOptions } from "./tech-checks";
 import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
 import { HandlerRegistry, type JobHandler } from "./types";
 import type { DomainStore } from "./store";
@@ -15,6 +16,7 @@ export interface RegistryDeps {
   store: DomainStore;
   crawl?: CrawlHandlerOptions;
   toolRun?: ToolRunHandlerOptions;
+  techChecks?: TechChecksHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -23,6 +25,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
     builtins.push(
       createCrawlHandler(deps.store, deps.crawl),
       createToolRunHandler(deps.store, deps.toolRun),
+      createTechChecksHandler(deps.store, deps.techChecks),
       createReportHandler(deps.store),
     );
   }
@@ -36,6 +39,13 @@ export { createPipelineHandler } from "./pipeline";
 export { createReportHandler } from "./report";
 export { createToolRunHandler } from "./tool-run";
 export type { ToolRunHandlerOptions } from "./tool-run";
+export { createTechChecksHandler, auditTechChecks, followChain } from "./tech-checks";
+export type {
+  TechCheckRow,
+  TechChecksReport,
+  TechChecksSummary,
+  TechChecksHandlerOptions,
+} from "./tech-checks";
 export {
   auditAiBotAccess,
   evaluateBots,
