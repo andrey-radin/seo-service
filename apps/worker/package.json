@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@seo/core": "workspace:*",
+    "@seo/crawler": "workspace:*",
     "@seo/db": "workspace:*",
     "@seo/shared": "workspace:*",
     "@seo/tools": "workspace:*",

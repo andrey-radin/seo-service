@@ -624,8 +624,23 @@ export async function getRunJobContext(
   };
 }
 
-/** Флаг кооперативной отмены: обработчик проверяет его между unit-of-work. */
-export async function isJobCancelRequested(db: Database, jobId: string): Promise<boolean> {
+/**
+ * Дописать run-scoped результат шага в manifest (например, sitemap-аудит).
+ * Отдельной таблицы для tool-результатов §5.2 не предусматривает.
+ */
+export async function updateRunManifest(
+  db: Database,
+  runId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await db.execute(sql`
+    UPDATE runs
+    SET manifest = manifest || ${JSON.stringify(patch)}::jsonb
+    WHERE id = ${runId}
+  `);
+}
+
+/** Флаг кооперативной отмены: обработчик проверяет его между unit-of-work. */export async function isJobCancelRequested(db: Database, jobId: string): Promise<boolean> {
   const result = await db.execute<{ cancelRequested: boolean }>(sql`
     SELECT cancel_requested AS "cancelRequested" FROM jobs WHERE id = ${jobId}
   `);
@@ -662,7 +677,7 @@ export async function failDependentJobs(
   runId: string,
   failedJobId: string,
 ): Promise<string[]> {
-  return db.transaction(async (txc) => {
+  const failed = await db.transaction(async (txc) => {
     const tx = txc as unknown as Database;
     const runResult = await tx.execute<{ initiatedBy: string; creditDate: string }>(sql`
       SELECT initiated_by AS "initiatedBy",
@@ -704,6 +719,12 @@ export async function failDependentJobs(
 
     return updated.rows.map((row) => row.id);
   });
+
+  // Зависимые джобы не проходят finalizeUnit: без пересчёта run остался бы
+  // «running» после того, как он фактически терминален (§6).
+  if (failed.length > 0) await recomputeRunStatus(db, runId);
+
+  return failed;
 }
 
 export type FinalizeStatus = "done" | "failed" | "dead" | "cancelled";

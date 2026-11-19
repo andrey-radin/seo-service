@@ -1,6 +1,6 @@
 import { createDb } from "@seo/db";
 import { loadConfig } from "./config";
-import { buildRegistry } from "./handlers/index";
+import { buildRegistry, createDbDomainStore } from "./handlers/index";
 import { createLogger } from "./logger";
 import { createDbQueue } from "./ports";
 import { Worker } from "./worker";
@@ -33,7 +33,7 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {
   const worker = new Worker({
     queue,
     config,
-    registry: buildRegistry(),
+    registry: buildRegistry([], { store: createDbDomainStore(handle.db) }),
     logger,
   });
 

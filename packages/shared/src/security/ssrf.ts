@@ -2,6 +2,7 @@
  * SSRF-защита для ВСЕХ outbound-запросов (ТЗ §8):
  * блок private/LAN/link-local/metadata, DNS-pinning, повторная проверка каждого redirect.
  */
+import { isIP } from "node:net";
 
 export class SsrfError extends Error {
   constructor(message: string) {
@@ -146,7 +147,10 @@ export function assertOutboundHttpUrl(rawUrl: string, options: UrlPolicyOptions 
   if (!ports.includes(port)) {
     throw new SsrfError(`Blocked port: ${port}`);
   }
-  if (isBlockedIp(url.hostname) && !allowed) {
+  // IP-литерал в URL проверяем сразу; доменные имена валидируются по
+  // резолву (assertResolvedAddresses), иначе любой hostname был бы «unknown».
+  const ipLiteral = url.hostname.replace(/^\[|\]$/g, "");
+  if (isIP(ipLiteral) !== 0 && isBlockedIp(ipLiteral) && !allowed) {
     throw new SsrfError(`Blocked IP literal: ${url.hostname}`);
   }
   return url;

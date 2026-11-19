@@ -70,6 +70,12 @@ export const envSchema = z.object({
   CONCURRENCY_CRAWL: positiveInt.default(2),
   CONCURRENCY_LLM: positiveInt.default(2),
   CONCURRENCY_REPORTS: positiveInt.default(2),
+
+  /** Краулер (§11.2): вежливость, лимиты тела/глубины/таймаута. */
+  CRAWL_USER_AGENT: z.string().min(1).default("seo-service-crawler/0.1"),
+  CRAWL_MAX_DEPTH: positiveInt.max(50).default(5),
+  CRAWL_TIMEOUT_MS: positiveInt.default(20_000),
+  CRAWL_MAX_BYTES: positiveInt.default(2 * 1024 * 1024),
   CONCURRENCY_SERP_PER_ENGINE: positiveInt.default(1),
   CONCURRENCY_NEURO_PER_ENGINE: positiveInt.default(1),
   BROWSER_SESSIONS_MAX: positiveInt.default(3),

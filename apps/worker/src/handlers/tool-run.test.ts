@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import type { fetchPage } from "@seo/crawler";
+import { createMemoryStore, createTestContext, seedPage } from "./test-support";
+import { createToolRunHandler, diffSitemapWithCrawl, sitemapLocs } from "./tool-run";
+
+type Loader = typeof fetchPage;
+
+function loaderFor(pages: Record<string, string>): Loader {
+  return (async (url: string) => {
+    const body = pages[url];
+    if (body === undefined) {
+      return {
+        url,
+        finalUrl: url,
+        status: 404,
+        ok: false,
+        depth: 0,
+        headers: { "content-type": "text/plain" },
+        contentType: "text/plain",
+        charset: "utf-8",
+        body: "not found",
+        bytes: 9,
+        truncated: false,
+        ttfbMs: 1,
+        redirects: [],
+      };
+    }
+    return {
+      url,
+      finalUrl: url,
+      status: 200,
+      ok: true,
+      depth: 0,
+      headers: {},
+      contentType: "application/xml",
+      charset: "utf-8",
+      body,
+      bytes: Buffer.byteLength(body),
+      truncated: false,
+      ttfbMs: 1,
+      redirects: [],
+    };
+  }) as Loader;
+}
+
+describe("sitemap helpers", () => {
+  it("извлекает <loc> и раскрывает HTML-сущности", () => {
+    const xml = `<urlset><url><loc>https://site.test/a?x=1&amp;y=2</loc></url></urlset>`;
+    expect(sitemapLocs(xml)).toEqual(["https://site.test/a?x=1&y=2"]);
+  });
+
+  it("считает пересечение с краулом по нормализованному URL", () => {
+    const diff = diffSitemapWithCrawl(
+      ["https://site.test/a/", "https://site.test/b"],
+      ["https://site.test/a", "https://site.test/c"],
+    );
+    expect(diff).toEqual({ inBoth: 1, onlyInSitemap: 1, onlyInCrawl: 1 });
+  });
+});
+
+describe("createToolRunHandler (sitemap_audit)", () => {
+  it("читает robots+sitemap, сверяет с crawl_pages и пишет manifest", async () => {
+    const { store, state } = createMemoryStore();
+    seedPage(state, { url: "https://site.test/" });
+    seedPage(state, { url: "https://site.test/about" });
+
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "sitemap_audit" },
+    });
+
+    const loader = loaderFor({
+      "https://site.test/robots.txt": "User-agent: *\nSitemap: https://site.test/sitemap.xml\n",
+      "https://site.test/sitemap.xml":
+        `<urlset><url><loc>https://site.test/</loc></url>` +
+        `<url><loc>https://site.test/about</loc></url>` +
+        `<url><loc>https://site.test/old</loc></url></urlset>`,
+    });
+
+    const handler = createToolRunHandler(store, { fetchPageImpl: loader });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const manifest = state.manifests.get(job.runId);
+    const sitemap = manifest?.sitemap as Record<string, unknown>;
+    expect(sitemap.origin).toBe("https://site.test");
+    expect(sitemap.found).toBe(true);
+    expect(sitemap.urlCount).toBe(3);
+    expect(sitemap.crawledCount).toBe(2);
+    expect(sitemap.inBoth).toBe(2);
+    expect(sitemap.onlyInSitemap).toBe(1);
+    expect(sitemap.onlyInCrawl).toBe(0);
+  });
+
+  it("раскрывает sitemapindex на дочерние карты", async () => {
+    const { store, state } = createMemoryStore();
+    seedPage(state, { url: "https://site.test/" });
+
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "sitemap_audit" },
+    });
+
+    const loader = loaderFor({
+      "https://site.test/sitemap.xml":
+        `<sitemapindex><sitemap><loc>https://site.test/sitemap-1.xml</loc></sitemap></sitemapindex>`,
+      "https://site.test/sitemap-1.xml": `<urlset><url><loc>https://site.test/</loc></url></urlset>`,
+    });
+
+    const handler = createToolRunHandler(store, { fetchPageImpl: loader });
+    await handler.handle(ctx);
+
+    const sitemap = state.manifests.get(job.runId)?.sitemap as Record<string, unknown>;
+    expect(sitemap.urlCount).toBe(1);
+    expect(sitemap.sitemaps).toEqual([
+      "https://site.test/sitemap.xml",
+      "https://site.test/sitemap-1.xml",
+    ]);
+  });
+
+  it("без краула sitemap_audit не запускается", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({ kind: "tool_run", payload: { toolId: "sitemap_audit" } });
+    const handler = createToolRunHandler(store, { fetchPageImpl: loaderFor({}) });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("неизвестный toolId отвергается", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({ kind: "tool_run", payload: { toolId: "wordstat" } });
+    const handler = createToolRunHandler(store, { fetchPageImpl: loaderFor({}) });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+});

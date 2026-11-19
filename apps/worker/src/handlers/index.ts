@@ -1,15 +1,41 @@
+import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
+import { createReportHandler } from "./report";
+import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
 import { HandlerRegistry, type JobHandler } from "./types";
+import type { DomainStore } from "./store";
 
-/** Набор обработчиков F1: orchestrator пайплайнов + честная заглушка. */
-export function buildRegistry(extra: readonly JobHandler[] = []): HandlerRegistry {
-  return new HandlerRegistry(
-    [...extra, createPipelineHandler()],
-    createNotImplementedHandler(),
-  );
+/**
+ * Набор обработчиков: orchestrator пайплайнов всегда, доменные обработчики —
+ * когда worker получил доменный стор (main.ts), поверх них — инъекции тестов.
+ */
+
+export interface RegistryDeps {
+  store: DomainStore;
+  crawl?: CrawlHandlerOptions;
+  toolRun?: ToolRunHandlerOptions;
+}
+
+export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
+  const builtins: JobHandler[] = [createPipelineHandler()];
+  if (deps) {
+    builtins.push(
+      createCrawlHandler(deps.store, deps.crawl),
+      createToolRunHandler(deps.store, deps.toolRun),
+      createReportHandler(deps.store),
+    );
+  }
+  return new HandlerRegistry([...extra, ...builtins], createNotImplementedHandler());
 }
 
 export * from "./types";
+export { createCrawlHandler } from "./crawl";
+export type { CrawlHandlerOptions } from "./crawl";
 export { createPipelineHandler } from "./pipeline";
+export { createReportHandler } from "./report";
+export { createToolRunHandler } from "./tool-run";
+export type { ToolRunHandlerOptions } from "./tool-run";
 export { createNotImplementedHandler } from "./default";
+export { createDbDomainStore } from "./store";
+export type { DomainStore } from "./store";

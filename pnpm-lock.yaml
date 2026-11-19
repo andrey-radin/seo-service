@@ -260,6 +260,9 @@ importers:
       '@seo/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@seo/crawler':
+        specifier: workspace:*
+        version: link:../../packages/crawler
       '@seo/db':
         specifier: workspace:*
         version: link:../../packages/db
