@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { indexChecks } from "../schema/index";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { domainFacts, indexChecks, mirrorsCache } from "../schema/index";
 import type { Database } from "../client";
 
 /**
@@ -84,4 +84,115 @@ export async function listLatestIndexChecks(
     });
   }
   return latest;
+}
+
+/**
+ * F-T2-06: `domain_facts` (§5.5) — одна строка на домен, upsert.
+ *
+ * `null` не затирает уже известное значение: если прогон не смог получить ИКС,
+ * SSL или whois, прежний факт остаётся, а не превращается в «н/д» навсегда.
+ * `checkedAt` обновляется всегда — по нему видно, когда домен проверяли.
+ */
+export interface DomainFactRecord {
+  domain: string;
+  iks?: number | null;
+  iksCheckedAt?: Date | null;
+  ssl?: boolean | null;
+  whoisCreated?: Date | null;
+  firstIndexedHint?: Date | null;
+  checkedAt?: Date;
+}
+
+export async function saveDomainFacts(
+  db: Database,
+  records: readonly DomainFactRecord[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  const checkedAt = new Date();
+  await db
+    .insert(domainFacts)
+    .values(
+      records.map((record) => ({
+        domain: record.domain,
+        iks: record.iks ?? null,
+        iksCheckedAt: record.iksCheckedAt ?? null,
+        ssl: record.ssl ?? null,
+        whoisCreated: record.whoisCreated ?? null,
+        firstIndexedHint: record.firstIndexedHint ?? null,
+        checkedAt: record.checkedAt ?? checkedAt,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: domainFacts.domain,
+      set: {
+        iks: sql`coalesce(excluded.iks, ${domainFacts.iks})`,
+        iksCheckedAt: sql`coalesce(excluded.iks_checked_at, ${domainFacts.iksCheckedAt})`,
+        ssl: sql`coalesce(excluded.ssl, ${domainFacts.ssl})`,
+        whoisCreated: sql`coalesce(excluded.whois_created, ${domainFacts.whoisCreated})`,
+        firstIndexedHint: sql`coalesce(excluded.first_indexed_hint, ${domainFacts.firstIndexedHint})`,
+        checkedAt: sql`excluded.checked_at`,
+      },
+    });
+  return records.length;
+}
+
+export interface DomainFactRow {
+  domain: string;
+  iks: number | null;
+  iksCheckedAt: Date | null;
+  ssl: boolean | null;
+  whoisCreated: Date | null;
+  firstIndexedHint: Date | null;
+  checkedAt: Date;
+}
+
+/** Факты по доменам (для отчёта/UI); без списка — все известные. */
+export async function listDomainFacts(
+  db: Database,
+  domains?: readonly string[],
+): Promise<DomainFactRow[]> {
+  const where =
+    domains && domains.length > 0 ? inArray(domainFacts.domain, [...domains]) : undefined;
+  const query = db.select().from(domainFacts);
+  const rows = where ? await query.where(where) : await query;
+  return rows.map((row) => ({
+    domain: row.domain,
+    iks: row.iks,
+    iksCheckedAt: row.iksCheckedAt,
+    ssl: row.ssl,
+    whoisCreated: row.whoisCreated,
+    firstIndexedHint: row.firstIndexedHint,
+    checkedAt: row.checkedAt,
+  }));
+}
+
+/** F-T2-06: `mirrors_cache` — варианты домена и главное зеркало. */
+export interface DomainMirrorsRecord {
+  domain: string;
+  variants: readonly string[];
+  mainMirror: string | null;
+  checkedAt?: Date;
+}
+
+export async function saveDomainMirrors(
+  db: Database,
+  record: DomainMirrorsRecord,
+): Promise<void> {
+  const checkedAt = record.checkedAt ?? new Date();
+  await db
+    .insert(mirrorsCache)
+    .values({
+      domain: record.domain,
+      variants: [...record.variants],
+      mainMirror: record.mainMirror,
+      checkedAt,
+    })
+    .onConflictDoUpdate({
+      target: mirrorsCache.domain,
+      set: {
+        variants: sql`excluded.variants`,
+        mainMirror: sql`excluded.main_mirror`,
+        checkedAt: sql`excluded.checked_at`,
+      },
+    });
 }

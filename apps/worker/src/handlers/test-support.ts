@@ -7,6 +7,8 @@ import type {
   CrawlPageRecord,
   CrawlPageRow,
   EvidenceObjectRecord,
+  DomainFactRecord,
+  DomainMirrorsRecord,
   FindingRecord,
   FindingRow,
   IndexCheckRecord,
@@ -82,6 +84,10 @@ export interface MemoryStoreState {
   competitorSnapshots: Array<Record<string, unknown>>;
   /** F-T2-05: проверки индексации. */
   indexChecks: Array<Record<string, unknown>>;
+  /** F-T2-06: факты по доменам (ключ — registrable domain). */
+  domainFacts: Map<string, DomainFactRecord>;
+  /** F-T2-06: зеркала домена. */
+  domainMirrors: Map<string, DomainMirrorsRecord>;
 }
 
 export interface MemoryStore {
@@ -113,6 +119,8 @@ export function createMemoryStore(
     projectCompetitors: new Map(),
     competitorSnapshots: [],
     indexChecks: [],
+    domainFacts: new Map(),
+    domainMirrors: new Map(),
   };
 
   const store: DomainStore = {
@@ -419,6 +427,27 @@ export function createMemoryStore(
         });
       }
       return records.length;
+    },
+    async saveDomainFacts(records: readonly DomainFactRecord[]) {
+      for (const record of records) {
+        const prev = state.domainFacts.get(record.domain);
+        state.domainFacts.set(record.domain, {
+          domain: record.domain,
+          iks: record.iks ?? prev?.iks ?? null,
+          iksCheckedAt: record.iksCheckedAt ?? prev?.iksCheckedAt ?? null,
+          ssl: record.ssl ?? prev?.ssl ?? null,
+          whoisCreated: record.whoisCreated ?? prev?.whoisCreated ?? null,
+          firstIndexedHint: record.firstIndexedHint ?? prev?.firstIndexedHint ?? null,
+          checkedAt: record.checkedAt ?? new Date(),
+        });
+      }
+      return records.length;
+    },
+    async saveDomainMirrors(record: DomainMirrorsRecord) {
+      state.domainMirrors.set(record.domain, {
+        ...record,
+        checkedAt: record.checkedAt ?? new Date(),
+      });
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();

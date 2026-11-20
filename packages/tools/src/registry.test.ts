@@ -116,6 +116,27 @@ describe("tool unit builders", () => {
     expect(plan.units[0]!.payload.query).toBeUndefined();
   });
 
+  it("bulk_site_analysis: одна unit-джоба, index входит в смету отдельно", () => {
+    const withoutIndex = buildToolUnits(
+      "bulk_site_analysis",
+      { domains: ["a.com", "b.com", "c.com"], checks: ["domain_facts", "ssl"] },
+      CTX,
+    );
+    expect(withoutIndex.units).toHaveLength(1);
+    expect(withoutIndex.units[0]!.kind).toBe("domain_fact_check");
+    // tech.url (0.1) × 3, без платного SERP.
+    expect(withoutIndex.creditsTotal).toBeCloseTo(0.3, 5);
+
+    const withIndex = buildToolUnits(
+      "bulk_site_analysis",
+      { domains: ["a.com", "b.com", "c.com"], checks: ["ssl", "index"] },
+      CTX,
+    );
+    // tech.url × 3 + serp.query × 3: оценка индексации платная и видна в смете.
+    expect(withIndex.creditsTotal).toBeGreaterThan(withoutIndex.creditsTotal);
+    expect(withIndex.units[0]!.costEstimate).toBe(withIndex.creditsTotal);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

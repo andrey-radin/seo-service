@@ -3,6 +3,7 @@ import {
   createCompetitorDiscoveryHandler,
 } from "./competitors";
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
+import { createDomainFactsHandler, type DomainFactsHandlerOptions } from "./domain-facts";
 import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
@@ -31,6 +32,7 @@ export interface RegistryDeps {
   evidenceGc?: EvidenceGcOptions;
   serp?: SerpHandlerOptions;
   indexing?: IndexingHandlerOptions;
+  domainFacts?: DomainFactsHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -48,6 +50,10 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createIndexingHandler(deps.store, {
         ...(deps.serp ? { serp: deps.serp } : {}),
         ...deps.indexing,
+      }),
+      createDomainFactsHandler(deps.store, {
+        ...(deps.serp ? { serp: deps.serp } : {}),
+        ...deps.domainFacts,
       }),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
@@ -183,3 +189,14 @@ export type {
   IndexSubmitRowReport,
   IndexingHandlerOptions,
 } from "./indexing";
+export {
+  DOMAIN_FACT_LIMITS,
+  createDomainFactsHandler,
+  prepareDomains,
+} from "./domain-facts";
+export type {
+  DomainFactCheck,
+  DomainFactRowReport,
+  DomainFactsHandlerOptions,
+  DomainFactsReport,
+} from "./domain-facts";

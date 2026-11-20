@@ -769,3 +769,60 @@ SERP-слой вынесен в отдельный пакет `packages/serp` (�
 `pnpm gates` — зелёные, **497 тестов** (40 файлов). Добавлено:
 `packages/integrations/src/indexing.test.ts` (11),
 `apps/worker/src/handlers/indexing.test.ts` (19).
+
+## 21. F-T2-06 — массовый анализ списка сайтов
+
+### Что сделано
+
+- `packages/integrations/src/domain-facts.ts` — `lookupRdapRegistration`
+  (дата регистрации) и `lookupWaybackFirstCapture` (первая копия CDX).
+- `apps/worker/src/handlers/domain-facts.ts` — обработчик kind-а
+  `domain_fact_check`: `prepareDomains`, SSL по TLS-сокету, зеркала, оценка
+  индексации через `site:`, лимиты `DOMAIN_FACT_LIMITS`.
+- `packages/db/src/repos/analytics.ts` — `saveDomainFacts` (upsert), `listDomainFacts`,
+  `saveDomainMirrors`.
+- Порт `DomainStore` + memory-стор, регистрация в `buildRegistry`, e2e-поддержка
+  `bulk_site_analysis`.
+- `packages/tools/src/t2.ts`: лимит доменов поднят до 500 (§F-T2-06), смета
+  учитывает платный `index` отдельной строкой.
+
+### Решения, которые стоит помнить
+
+- **ИКС не измеряется.** Публичного API нет (§11.10), поэтому `iks` всегда `null`,
+  а в отчёте и `notes` стоит пометка «н/д». Подставлять «оценку ИКС» нельзя.
+- **SSL — по TLS-сокету, а не по «сайт открылся».** `authorized` даёт `true`/
+  `false`; если TLS-метаданных нет, различаем «сайт отвечает по http» и
+  «сертификат недоступен», но не выдаём `true`.
+- **Дата регистрации — RDAP.** 404 — домен не найден в RDAP, это `null` с
+  пояснением, а не ошибка джобы. Реестры без RDAP тоже дают `null`.
+- **Wayback — подсказка о возрасте, а не про индексацию.** `firstIndexedHint`
+  назван так в схеме §5.5, но доказывает только наличие архивной копии.
+- **`index` — та же честная логика, что в F-T2-05.** Найденный домен в
+  `site:`-выдаче доказывает индексацию, отсутствие — нет (`unknown`).
+  SERP-бюджет ограничен (100 запросов), лишние домены получают `unknown` с
+  причиной, а не молчание.
+- **Зеркало — по финальному URL.** «Оба варианта ответили 200» не значит, что
+  они зеркала; главным считается тот, куда реально привёл redirect.
+- **`domain_facts` — upsert с сохранением известного.** `null` не затирает
+  прежнее значение (иначе один неудачный прогон обнулил бы историю), но
+  `checked_at` обновляется всегда.
+- **Деградация видна в отчёте.** Строка без единого факта считается `degraded`,
+  `completeness` падает — «н/д» не маскируется под успех.
+
+### E2E (реальные RDAP/Wayback/TLS, `index` — на фикстурах)
+
+- run `8e272023` (`bulk_site_analysis`, `example.com` + `www.postgresql.org`,
+  checks `domain_facts,ssl,mirrors,index`): `degraded=0`, `persisted=2`.
+  - `example.com`: `ssl=true` (`TLSv1.3`, `SSL Corporation`), `whoisCreated=1995-08-14`,
+    `firstIndexedHint=2002-01-20`, `mirror=example.com`, `indexHint=found`.
+  - `postgresql.org`: `ssl=true` (`Let's Encrypt`), `whoisCreated=1996-10-22`,
+    `firstIndexedHint=1996-12-30`, `mirror=www.postgresql.org`, `indexHint=found`.
+- В БД: 2 строки `domain_facts` (`iks` = NULL, `checked_at=2026-11-20`) и 2 строки
+  `mirrors_cache` с вариантами `[domain, www.domain]`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **520 тестов** (42 файла). Добавлено:
+`packages/integrations/src/domain-facts.test.ts` (7),
+`apps/worker/src/handlers/domain-facts.test.ts` (15) и тест сметы
+`bulk_site_analysis` в `packages/tools/src/registry.test.ts`.

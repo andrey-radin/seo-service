@@ -157,6 +157,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `competitor_discovery` | discovery конкурентов по объединению фраз: `queries_seen`, top3/10/50, `V(d)`, SoV, Jaccard-близость, `co_visibility`, `site_type`, `direct_competitor` | `manifest.competitors` + `competitor_positions` + `competitor_candidates` + `competitor_snapshots` |
 | `index_check` | индексация URL: `gsc_inspection` (свой домен), `webmaster` (честный `unknown`), `serp_site` (`site:`-оценка с `approximate`) | `manifest.indexCheck` + `index_checks` |
 | `index_submit` | отправка на переобход: `indexnow` (только с key-файлом на домене), `webmaster` (квота до отправки), `gsc` (честный отказ) | `manifest.indexSubmit` |
+| `domain_fact_check` | массовый анализ доменов: SSL по TLS, дата регистрации (RDAP), первая копия (Wayback), оценка индексации `site:`, зеркало; ИКС — «н/д» | `manifest.domainFacts` + `domain_facts` + `mirrors_cache` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -229,6 +230,24 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 `prepareIndexUrls` нормализует URL (`normalizeUrl`: utm срезаются, fragment
 убирается), дедуп по `urlDedupKey`, мусор уходит в `invalid` с причиной и в
 `index_checks` не пишется.
+
+`domain_fact_check` (F-T2-06) — массовая проверка доменов (§5.5, §11.10):
+
+- SSL считается по реальному TLS-сокету (`fetchPage` → `tls`): `authorized`
+  решает `true`/`false`, отсутствие TLS — `null` с причиной. «Сайт открылся» не
+  равно «сертификат валиден».
+- Дата регистрации — RDAP (`rdap.org`, bootstrap-редиректор). 404 — домен не
+  найден, это `null` + пояснение, а не ошибка.
+- `first_indexed_hint` — первая копия в Wayback CDX. Это подсказка о возрасте
+  сайта, а не подтверждение индексации поисковиком.
+- `index` — `site:<domain>` с той же логикой, что в F-T2-05: найденный домен
+  доказывает индексацию, отсутствие — нет (`unknown`). SERP-бюджет ограничен.
+- `mirrors` — варианты `domain` / `www.domain`; главное зеркало определяется по
+  финальному URL, а не по «оба ответили 200».
+- **ИКС не измеряется**: публичного API нет (§11.10), `iks` остаётся `null` с
+  пометкой в отчёте и `notes`. Подставлять «оценку» нельзя.
+- `domain_facts` — upsert: `null` не затирает уже известный факт, `checkedAt`
+  обновляется всегда.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

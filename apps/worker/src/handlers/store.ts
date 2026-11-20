@@ -22,6 +22,8 @@ import {
   replaceScore,
   saveCompetitorSnapshot,
   saveDiscoveryPositions,
+  saveDomainFacts,
+  saveDomainMirrors,
   saveIndexChecks,
   saveKeywordSet,
   saveSerpCache,
@@ -37,6 +39,8 @@ import {
   type Database,
   type DictionaryKind,
   type DictionaryRow,
+  type DomainFactRecord,
+  type DomainMirrorsRecord,
   type EvidenceObjectRecord,
   type EvidenceRow,
   type FindingRecord,
@@ -127,6 +131,10 @@ export interface DomainStore {
   saveCompetitorSnapshot(input: SaveCompetitorSnapshotInput): Promise<string>;
   /** F-T2-05: результаты проверки индексации (append-only). */
   saveIndexChecks(records: readonly IndexCheckRecord[]): Promise<number>;
+  /** F-T2-06: факты по доменам (upsert, null не затирает известное). */
+  saveDomainFacts(records: readonly DomainFactRecord[]): Promise<number>;
+  /** F-T2-06: зеркала домена. */
+  saveDomainMirrors(record: DomainMirrorsRecord): Promise<void>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -162,6 +170,8 @@ export function createDbDomainStore(db: Database): DomainStore {
     listProjectCompetitors: (projectId) => listProjectCompetitors(db, projectId),
     saveCompetitorSnapshot: (input) => saveCompetitorSnapshot(db, input),
     saveIndexChecks: (records) => saveIndexChecks(db, records),
+    saveDomainFacts: (records) => saveDomainFacts(db, records),
+    saveDomainMirrors: (record) => saveDomainMirrors(db, record),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

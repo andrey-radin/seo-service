@@ -36,6 +36,7 @@ const TOOLS = new Set([
   "competitors_discovery",
   "index_check",
   "index_submit",
+  "bulk_site_analysis",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -143,6 +144,15 @@ function indexInput(
   };
 }
 
+function bulkInput(url: string): Record<string, unknown> {
+  const domains = splitArg("domains");
+  const checks = splitArg("checks");
+  return {
+    domains: domains.length > 0 ? domains : [url],
+    checks: checks.length > 0 ? checks : ["domain_facts", "ssl"],
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -236,7 +246,9 @@ async function main(): Promise<void> {
                     ? competitorInput()
                     : toolId === "index_check" || toolId === "index_submit"
                       ? indexInput(toolId, url)
-                      : toolId === "serp_position_check" ||
+                      : toolId === "bulk_site_analysis"
+                        ? bulkInput(url)
+                        : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -535,6 +547,7 @@ async function main(): Promise<void> {
           competitors: manifest.competitors ?? null,
           indexCheck: manifest.indexCheck ?? null,
           indexSubmit: manifest.indexSubmit ?? null,
+          domainFacts: manifest.domainFacts ?? null,
         },
         null,
         2,
@@ -585,6 +598,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "index_submit" && !manifest.indexSubmit) {
       throw new Error("manifest.indexSubmit пуст");
+    }
+    if (toolId === "bulk_site_analysis" && !manifest.domainFacts) {
+      throw new Error("manifest.domainFacts пуст");
     }
   } finally {
     await handle.close();

@@ -231,18 +231,22 @@ export const bulkSiteAnalysis = defineTool({
   titleRu: "Быстрый анализ списка сайтов",
   descriptionRu: "Пакетная проверка списка доменов: доступность, ИКС, SSL, зеркала.",
   schema: z.object({
-    domains: z.array(z.string().min(1).max(255)).min(1).max(200),
+    domains: z.array(z.string().min(1).max(255)).min(1).max(500),
     checks: z
       .array(z.enum(["domain_facts", "mirrors", "ssl", "index"]))
       .default(["domain_facts", "ssl"]),
   }),
   buildUnits(input) {
+    // `index` — платная SERP-оценка, поэтому входит в смету отдельной строкой.
+    const serpQueries = input.checks.includes("index") ? input.domains.length : 0;
     return [
       {
         kind: "domain_fact_check",
         payload: { domains: input.domains, checks: input.checks },
         laneContext: {},
-        costEstimate: creditsFor("tech.url", input.domains.length),
+        costEstimate:
+          creditsFor("tech.url", input.domains.length) +
+          (serpQueries > 0 ? creditsFor("serp.query", serpQueries) : 0),
       },
     ];
   },

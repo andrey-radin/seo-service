@@ -585,6 +585,30 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 история сохраняется). Результат отправки — `manifest.indexSubmit` (`submitted`/
 `refused`/`failed`, `batches`, `keyLocation`).
 
+### Массовый анализ доменов (`bulk_site_analysis`, F-T2-06)
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool bulk_site_analysis `
+  --domains "https://example.com/,www.postgresql.org" `
+  --checks "domain_facts,ssl,mirrors,index" `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `domain_facts` — RDAP (дата регистрации) и Wayback (первая копия). Оба
+  источника бесплатные и публичные; недоступность даёт `null` + причину.
+- `ssl` — реальный TLS-сокет: `authorized=true/false`, отсутствие TLS — `null`.
+- `index` — `site:<domain>` (оценка, не подтверждение). Тратит SERP-кредиты,
+  бюджет ограничен; в смете инструмента это отдельная строка.
+- `mirrors` — `domain` / `www.domain`; главное зеркало — по финальному URL.
+- **ИКС — «н/д».** Публичного API нет (§11.10), значение не симулируется:
+  `iks=null` и пометка в `notes`.
+
+Результат — `manifest.domainFacts`: `rows[]` (`ssl`, `whoisCreated`,
+`firstIndexedHint`, `indexHint`, `mirror`, `errors`), `degraded`, `persisted`.
+Строки пишутся в `domain_facts` (upsert: `null` не затирает известное),
+зеркала — в `mirrors_cache`.
+
 ### Ручная проверка среза
 
 ```bash
