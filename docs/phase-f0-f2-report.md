@@ -957,3 +957,67 @@ memory-сторе (12 сценариев).
 `apps/worker/src/handlers/cluster-by-top.test.ts` (16) и два теста
 сметы/валидации `cluster_by_top` в `packages/tools/src/registry.test.ts`.
 
+## 24. F-T2-09 — анализ спроса (интент)
+
+### Что сделано
+
+- `packages/core/src/semantics/query-analysis.ts` — `classifyIntent`,
+  `commerciality`, `analyzeGeo`, `themeWords`, `hasCommercialSignal`.
+- `packages/db/src/repos/semantics.ts` — `saveQueryMetrics` (upsert
+  `query_metrics` по `(keyword_id, region)`).
+- `apps/worker/src/handlers/query-analysis.ts` — обработчик kind-а
+  `query_analysis`: сбор TOP-10 по основному и второму региону через
+  `collectSerpTarget`, метрики, тематический словарь, запись `query_metrics`.
+- `packages/tools`: схема `query_analysis` расширена (`phrases`,
+  `compareRegion`, `device`, `engine`, `serpMethod`), смета — по фразам × регионы.
+- Порт `DomainStore` + memory-стор, регистрация в `buildRegistry`, e2e
+  `--tool query_analysis --keyword-set ... --compare-region 2`.
+
+### Решения, которые стоит помнить
+
+- **Интент — правило, а не LLM.** `useLlmFallback` отклоняется ошибкой входа:
+  ответ модели нечем проверить, а выдуманный интент хуже честного `unknown`.
+  Ничья разрешается фиксированным порядком `transactional > commercial >
+  navigational > informational`.
+- **Гео-метрики требуют второй выдачи.** Конкурентность, геозависимость и
+  локализация — это одна и та же мера §17.2 (overlap TOP-10 двух регионов).
+  Без `compareRegion` они `null` с пометкой, а не 0 и не «средние».
+- **Делитель overlap — `min(10, длина выдачи)`.** При TOP из 3 результатов
+  фиксированный делитель 10 превратил бы полное совпадение в «0.3 = средняя
+  конкурентность». Это отступление от буквы §17.2 зафиксировано в тесте.
+- **Коммерциализация — из основного региона.** Вторая выдача нужна для гео, а
+  не для усреднения «коммерческости»; усреднение размывало бы оба сигнала.
+  Отсутствующий компонент (нет рекламы / нет сниппетов) не подменяется нулём —
+  вес перераспределяется на имеющийся.
+- **Сезонность не считается.** Динамики Wordstat по месяцам в системе нет,
+  поэтому `seasonality` всегда `null` с пометкой в `notes`; «оценка на глаз»
+  запрещена.
+- **`query_metrics` пишется только для фраз набора.** Таблица ссылается на
+  `keywords.id`; метрики по фразам вне набора остаются в отчёте с пометкой,
+  а не отбрасываются молча.
+- **`query_analysis` всегда в service-lane**, поэтому метод SERP фиксируется
+  как `cloud` в самом обработчике: у джобы нет разрешённого `job.method`.
+
+### E2E
+
+- run `ba73619f` (`query_analysis`, `example.com`, набор из 3 фраз «seo»,
+  регионы 213 vs 2): `status=done`, `analysed=3`, `unavailable=0`,
+  `cached=6` (выдача уже была в кэше), `persisted=3`.
+  - «seo audit» — `intent=unknown` (в фразе нет маркеров), `competition=25`,
+    `localization=local`, `commerciality=27`;
+  - «seo services» — `intent=commercial`, `competition=100`,
+    `localization=federal`;
+  - «seo pricing» — `intent=transactional`, `competition=0`,
+    `localization=local`, `commerciality=60`.
+- В БД: 3 строки `query_metrics` (213), `intent` = `commercial` /
+  `transactional` / `null`, `commerciality` 27/33/60, `competition` 25/100/0.
+- `seasonality: null` и пометка «сезонность не считается» в `notes`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **606 тестов** (47 файлов). Добавлено 36 тестов:
+`packages/core/src/semantics/query-analysis.test.ts` (19),
+`apps/worker/src/handlers/query-analysis.test.ts` (14) и три теста
+сметы/валидации `query_analysis` в `packages/tools/src/registry.test.ts`.
+
+

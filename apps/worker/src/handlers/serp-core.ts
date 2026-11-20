@@ -61,6 +61,12 @@ export interface SerpHandlerOptions {
   cloud?: CloudSerpOptions;
   /** Фикстуры для тестов/e2e (в обычном запуске отсутствуют). */
   fixtures?: SerpFixtureMap;
+  /**
+   * Принудительный метод сбора. Нужен kind-ам, которые всегда идут в
+   * service-lane (`query_analysis`): у них `job.method` не разрешается, а SERP
+   * всё равно собирается через облако, а не через браузер.
+   */
+  method?: SerpCacheMethod;
   cacheTtlMs?: number;
   maxQueries?: number;
   /** Инъекция времени для проверки TTL. */
@@ -238,7 +244,7 @@ export async function collectSerpTarget(
 
   const selection = selectSerpProvider({
     request,
-    method: methodOf(ctx.job),
+    method: options.method ?? methodOf(ctx.job),
     ...(options.cloud ? { cloud: options.cloud } : {}),
     ...(options.fixtures ? { fixtures: options.fixtures } : {}),
   });

@@ -167,6 +167,54 @@ describe("tool unit builders", () => {
     ).toThrow(ToolInputError);
   });
 
+  it("query_analysis: смета по фразам и числу регионов", () => {
+    const oneRegion = buildToolUnits(
+      "query_analysis",
+      { projectId: PROJECT, phrases: ["a", "b", "c"], region: "213" },
+      CTX,
+    );
+    expect(oneRegion.units[0]!.kind).toBe("query_analysis");
+    expect(oneRegion.units[0]!.costEstimate).toBe(3);
+
+    const twoRegions = buildToolUnits(
+      "query_analysis",
+      { projectId: PROJECT, phrases: ["a", "b", "c"], region: "213", compareRegion: "2" },
+      CTX,
+    );
+    expect(twoRegions.units[0]!.costEstimate).toBe(6);
+  });
+
+  it("query_analysis: набор без phrases считает смету по ctx.keywordSetSize", () => {
+    const plan = buildToolUnits(
+      "query_analysis",
+      { projectId: PROJECT, keywordSetId: randomUUID(), region: "213" },
+      { ...CTX, keywordSetSize: 4 },
+    );
+    expect(plan.units[0]!.costEstimate).toBe(4);
+    expect(() =>
+      buildToolUnits(
+        "query_analysis",
+        { projectId: PROJECT, keywordSetId: randomUUID(), region: "213" },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
+  it("query_analysis: LLM-fallback интента не реализован — явная ошибка", () => {
+    expect(() =>
+      buildToolUnits(
+        "query_analysis",
+        {
+          projectId: PROJECT,
+          phrases: ["a"],
+          region: "213",
+          useLlmFallback: true,
+        },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

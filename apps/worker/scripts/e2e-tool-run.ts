@@ -39,6 +39,7 @@ const TOOLS = new Set([
   "bulk_site_analysis",
   "cannibalization",
   "cluster_by_top",
+  "query_analysis",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -178,6 +179,27 @@ function clusterInput(): Record<string, unknown> {
   };
 }
 
+function queryAnalysisInput(): Record<string, unknown> {
+  const phrases = arg("phrases");
+  return {
+    projectId: arg("project") ?? "",
+    ...(arg("keyword-set") === undefined ? {} : { keywordSetId: arg("keyword-set") }),
+    ...(phrases === undefined
+      ? {}
+      : {
+          phrases: phrases
+            .split(",")
+            .map((value) => value.trim())
+            .filter((value) => value.length > 0),
+        }),
+    region: arg("region", "213"),
+    ...(arg("compare-region") === undefined ? {} : { compareRegion: arg("compare-region") }),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    serpMethod: arg("method", "auto"),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -277,7 +299,9 @@ async function main(): Promise<void> {
                           ? cannibalizationInput()
                           : toolId === "cluster_by_top"
                             ? clusterInput()
-                            : toolId === "serp_position_check" ||
+                            : toolId === "query_analysis"
+                              ? queryAnalysisInput()
+                              : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -299,12 +323,16 @@ async function main(): Promise<void> {
       : undefined;
 
   try {
-    // F-T2-08: смета по числу фраз набора — набор разрешается до постановки.
+    // F-T2-08/F-T2-09: смета по числу фраз набора — набор разрешается до постановки.
     const keywordSetId = arg("keyword-set");
-    const keywordSetSize =
-      toolId === "cluster_by_top" && keywordSetId && arg("project")
-        ? (await listKeywordsBySet(db, keywordSetId, arg("project")!, 1_001)).length
-        : undefined;
+    const needsSetSize =
+      keywordSetId !== undefined &&
+      arg("project") !== undefined &&
+      (toolId === "cluster_by_top" ||
+        (toolId === "query_analysis" && arg("phrases") === undefined));
+    const keywordSetSize = needsSetSize
+      ? (await listKeywordsBySet(db, keywordSetId!, arg("project")!, 1_001)).length
+      : undefined;
 
     const plan = buildToolUnits(toolId, input, {
       projectId: arg("project") ?? null,
@@ -588,6 +616,7 @@ async function main(): Promise<void> {
           domainFacts: manifest.domainFacts ?? null,
           cannibalization: manifest.cannibalization ?? null,
           clusterByTop: manifest.clusterByTop ?? null,
+          queryAnalysis: manifest.queryAnalysis ?? null,
         },
         null,
         2,
@@ -647,6 +676,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "cluster_by_top" && !manifest.clusterByTop) {
       throw new Error("manifest.clusterByTop пуст");
+    }
+    if (toolId === "query_analysis" && !manifest.queryAnalysis) {
+      throw new Error("manifest.queryAnalysis пуст");
     }
   } finally {
     await handle.close();

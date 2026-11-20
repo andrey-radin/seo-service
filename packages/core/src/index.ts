@@ -10,3 +10,4 @@ export * from "./todo/priority";
 export * from "./clustering/index";
 export * from "./linking/pagerank";
 export * from "./linking/cannibalization";
+export * from "./semantics/query-analysis";

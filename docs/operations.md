@@ -667,6 +667,38 @@ keywordIds/phrases), `unclustered`, `status`, `cached`, `unavailable`,
 (`clustered`/`unclustered`). Повторный прогон заменяет прошлый результат той же
 комбинации `(project, set, method, region, engine)`, дублей не появляется.
 
+### Анализ спроса (`query_analysis`, F-T2-09)
+
+Метрики по фразам: интент, коммерциализация, конкурентность, геозависимость,
+локализация и тематический словарь. Фразы берутся из `phrases` или из набора
+`keywordSetId`; смета — 1 кредит `serp.query` на фразу и регион.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool query_analysis --project <project-uuid> `
+  --keyword-set <set-uuid> --region 213 --compare-region 2 `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Интент — правило-эвристика по маркерам (`transactional` > `commercial` >
+  `navigational` > `informational`). `useLlmFallback` отклоняется: LLM-ответ
+  нечем проверить, поэтому флаг возвращает ошибку входа.
+- Коммерциализация — `0.6 × доля коммерческих сниппетов TOP + 0.4 × реклама`
+  (реклама нормируется по 3 блокам). Считается по выдаче основного региона.
+- Конкурентность/геозависимость/локализация требуют `--compare-region`: это
+  overlap TOP-10 двух регионов (§17.2). Без второго региона поля `null`, а
+  причина — в `notes`.
+- Сезонность не считается: динамики Wordstat по месяцам в системе нет.
+- Выдача недоступна по всем фразам — `source_unavailable`; частично — метрики
+  по фразе `null` и `completeness < 1`.
+
+Результат — `manifest.queryAnalysis`: `rows[]` (`intent`, `commerciality`,
+`competition`, `competitionLevel`, `overlap`, `geoDependence`, `localization`,
+`themeWords`, `frequency`, `regions`), `analysed`, `unavailable`, `cached`,
+`seasonality` (всегда `null`), `persisted`, `notes`. Метрики пишутся в
+`query_metrics` (upsert по `keyword_id` + `region`) только для фраз, найденных
+в наборе: таблица ссылается на `keywords.id`.
+
 ### Ручная проверка среза
 
 ```bash

@@ -40,6 +40,28 @@
     ],
     "features": { "ads": 0 }
   },
+  "yandex|2|desktop|seo audit": {
+    "organic": [
+      { "url": "https://spb.test/1", "title": "SEO в Петербурге", "snippet": "Заказать аудит" },
+      { "url": "https://www.example.com/seo", "title": "Example SEO services", "snippet": "Our main landing" },
+      { "url": "https://spb.test/2", "title": "Аудит сайта", "snippet": "Стоимость аудита" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|2|desktop|seo services": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "SEO услуги под ключ" },
+      { "url": "https://www.postgresql.org/services", "title": "Services", "snippet": "Our services" },
+      { "url": "https://www.example.com/seo", "title": "Example SEO services", "snippet": "Our main landing" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|2|desktop|seo pricing": {
+    "organic": [
+      { "url": "https://spb.test/3", "title": "Цены на SEO", "snippet": "Купить пакет от 20 000 ₽" }
+    ],
+    "features": { "ads": 0 }
+  },
   "yandex|213|desktop|no match": {
     "organic": [{ "url": "https://other.test/only", "title": "Only competitor" }],
     "features": { "ads": 0 }

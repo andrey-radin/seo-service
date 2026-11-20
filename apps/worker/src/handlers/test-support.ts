@@ -16,6 +16,7 @@ import type {
   KeywordRow,
   KeywordTargetRow,
   PositionSnapshotRow,
+  QueryMetricRecord,
   ReplaceClustersInput,
   ReplaceClustersResult,
   ReportEvidenceRefRecord,
@@ -129,6 +130,8 @@ export interface MemoryStoreState {
   }>;
   /** F-T2-08: элементы кластеров. */
   clusterItems: Array<{ clusterId: string; keywordId: string; status: string }>;
+  /** F-T2-09: query_metrics (ключ keywordId|region). */
+  queryMetrics: QueryMetricRecord[];
 }
 
 export interface MemoryStore {
@@ -170,6 +173,7 @@ export function createMemoryStore(
     wordstatFrequencies: [],
     clusters: [],
     clusterItems: [],
+    queryMetrics: [],
   };
 
   const store: DomainStore = {
@@ -574,6 +578,20 @@ export function createMemoryStore(
         }
       }
       return { clusters: input.clusters.length, items };
+    },
+    async saveQueryMetrics(rows: readonly QueryMetricRecord[]) {
+      for (const row of rows) {
+        const index = state.queryMetrics.findIndex(
+          (existing) =>
+            existing.keywordId === row.keywordId && existing.region === row.region,
+        );
+        if (index >= 0) {
+          state.queryMetrics[index] = { ...row };
+        } else {
+          state.queryMetrics.push({ ...row });
+        }
+      }
+      return rows.length;
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();

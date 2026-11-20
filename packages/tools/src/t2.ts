@@ -328,22 +328,51 @@ export const queryAnalysis = defineTool({
   id: "query_analysis",
   specId: "F-T2-09",
   tier: "T2",
-  titleRu: "Анализ запроса",
-  descriptionRu: "Интент, коммерциализация, геозависимость, локализация, конкуренция.",
-  schema: z.object({
-    projectId: uuidSchema,
-    keywordSetId: uuidSchema,
-    region: regionSchema,
-    useLlmFallback: z.boolean().default(false),
-    llmModel: z.string().max(120).optional(),
-  }),
-  buildUnits(input) {
+  titleRu: "Анализ спроса (интент)",
+  descriptionRu:
+    "Интент, коммерциализация, геозависимость, локализация, конкурентность и тематический словарь по фразам.",
+  schema: z
+    .object({
+      projectId: uuidSchema,
+      /** Явный список фраз; если не задан — берутся фразы набора. */
+      phrases: phrasesSchema(200).optional(),
+      keywordSetId: uuidSchema.optional(),
+      region: regionSchema,
+      /** Второй регион для overlap TOP-10 (§17.2); без него гео-метрики = null. */
+      compareRegion: regionSchema.optional(),
+      device: deviceSchema,
+      engine: serpEngineSchema.default("yandex"),
+      serpMethod: methodSchema.default("auto"),
+      useLlmFallback: z.boolean().default(false),
+      llmModel: z.string().max(120).optional(),
+    })
+    .refine((input) => (input.phrases?.length ?? 0) > 0 || input.keywordSetId !== undefined, {
+      message: "нужен phrases или keywordSetId",
+    }),
+  buildUnits(input, ctx) {
+    if (input.useLlmFallback) {
+      throw new ToolInputError("query_analysis", [
+        "LLM-fallback интента не реализован: интент считается правилами (уберите useLlmFallback)",
+      ]);
+    }
+    // Фразы из набора разрешаются до постановки запуска: без их числа
+    // резерв SERP посчитать нельзя, а «бесплатный» старт недопустим.
+    const phraseCount = input.phrases?.length ?? ctx.keywordSetSize;
+    if (phraseCount === undefined) {
+      throw new ToolInputError("query_analysis", [
+        "нужно число фраз набора (ctx.keywordSetSize): набор разрешается до постановки запуска",
+      ]);
+    }
+    if (phraseCount < 1) {
+      throw new ToolInputError("query_analysis", ["список фраз пуст"]);
+    }
+    const regions = input.compareRegion ? 2 : 1;
     return [
       {
         kind: "query_analysis",
         payload: input,
         laneContext: {},
-        costEstimate: input.useLlmFallback ? creditsFor("llm.call", 1) : 0,
+        costEstimate: creditsFor("serp.query", phraseCount * regions),
       },
     ];
   },

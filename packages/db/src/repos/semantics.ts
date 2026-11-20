@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
+import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
-import { keywordSets, keywords } from "../schema/index";
+import { keywordSets, keywords, queryMetrics } from "../schema/index";
 
 /**
  * Наборы ключевых фраз (§5.4): F-T1-06 сохраняет результат лемма-группировки
@@ -64,4 +66,64 @@ export async function saveKeywordSet(
 
     return { setId: set.id, inserted };
   });
+}
+
+export interface QueryMetricRecord {
+  keywordId: string;
+  region: string;
+  intent: string | null;
+  /** 0..1: выдача меняется от региона. */
+  geoDependence: number | null;
+  localization: string | null;
+  /** 0..100. */
+  commerciality: number | null;
+  /** 0..100, §17.2. */
+  competition: number | null;
+  themeWords: readonly string[];
+  checkedAt: Date;
+}
+
+/**
+ * F-T2-09: upsert `query_metrics` по ключу `(keyword_id, region)`.
+ * Повторный анализ той же фразы в том же регионе обновляет строку, а не
+ * добавляет вторую: `query_metrics_pk` — уникальный индекс.
+ */
+export async function saveQueryMetrics(
+  db: Database,
+  rows: readonly QueryMetricRecord[],
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let written = 0;
+  for (const chunk of chunkArray(rows, CHUNK)) {
+    const inserted = await db
+      .insert(queryMetrics)
+      .values(
+        chunk.map((row) => ({
+          keywordId: row.keywordId,
+          region: row.region,
+          intent: row.intent,
+          geoDependence: row.geoDependence,
+          localization: row.localization,
+          commerciality: row.commerciality,
+          competition: row.competition,
+          themeWords: [...row.themeWords],
+          checkedAt: row.checkedAt,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [queryMetrics.keywordId, queryMetrics.region],
+        set: {
+          intent: sql`excluded.intent`,
+          geoDependence: sql`excluded.geo_dependence`,
+          localization: sql`excluded.localization`,
+          commerciality: sql`excluded.commerciality`,
+          competition: sql`excluded.competition`,
+          themeWords: sql`excluded.theme_words`,
+          checkedAt: sql`excluded.checked_at`,
+        },
+      })
+      .returning({ id: queryMetrics.keywordId });
+    written += inserted.length;
+  }
+  return written;
 }

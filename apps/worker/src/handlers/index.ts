@@ -4,6 +4,7 @@ import {
   type CannibalizationHandlerOptions,
 } from "./cannibalization";
 import { createClusterByTopHandler } from "./cluster-by-top";
+import { createQueryAnalysisHandler } from "./query-analysis";
 import {
   createCompetitorDiscoveryHandler,
 } from "./competitors";
@@ -64,6 +65,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createCannibalizationHandler(deps.store, deps.cannibalization),
       createClusterByTopHandler(deps.store, deps.serp),
+      createQueryAnalysisHandler(deps.store, deps.serp),
       createReportHandler(deps.store),
     );
   }
@@ -223,3 +225,9 @@ export {
   createClusterByTopHandler,
 } from "./cluster-by-top";
 export type { ClusterByTopCluster, ClusterByTopReport } from "./cluster-by-top";
+export { QUERY_ANALYSIS_LIMITS, createQueryAnalysisHandler } from "./query-analysis";
+export type {
+  QueryAnalysisRegionState,
+  QueryAnalysisReport,
+  QueryAnalysisRow,
+} from "./query-analysis";

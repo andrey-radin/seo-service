@@ -160,6 +160,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `domain_fact_check` | массовый анализ доменов: SSL по TLS, дата регистрации (RDAP), первая копия (Wayback), оценка индексации `site:`, зеркало; ИКС — «н/д» | `manifest.domainFacts` + `domain_facts` + `mirrors_cache` |
 | `cannibalization` | конфликты URL по запросам (`multi_url`, `ranking_switch`, `multi_target`) + рекомендации перелинковки по графу краула | `manifest.cannibalization` + `todo_tasks` |
 | `cluster_by_top` | кластеры набора фраз по пересечению TOP-10 (`soft`/`hard`), лидер по частотности Wordstat; фразы без ТОП — bucket `unclustered` | `manifest.clusterByTop` + `clusters`/`cluster_items` |
+| `query_analysis` | интент (эвристика), коммерциализация по TOP+рекламе, конкурентность/геозависимость по overlap двух регионов, тематический словарь | `manifest.queryAnalysis` + `query_metrics` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -284,6 +285,26 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 - `clusters` — строка на кластер (а не на прогон), `cluster_items.status`
   различает `clustered` и `unclustered`. Повторный прогон перезаписывает
   результат по ключу `(project, set, method, region, engine)`.
+
+`query_analysis` (F-T2-09, §17.2–17.3) — метрики спроса по фразам:
+
+- Интент — правило-эвристика по маркерам фразы (`transactional` > `commercial` >
+  `navigational` > `informational` при ничьей). LLM-fallback не используется:
+  ответ модели нечем проверить, поэтому флаг `useLlmFallback` отклоняется.
+- Коммерциализация 0..100 = `0.6 × доля коммерческих сниппетов TOP + 0.4 ×
+  вклад рекламы` (реклама нормируется по 3 блокам). Если компонента нет, вес
+  перераспределяется, а не подменяется нулём.
+- Конкурентность и геозависимость — одна и та же мера §17.2: overlap TOP-10
+  двух регионов. `competition = overlap × 100`, `geoDependence = 1 − overlap`,
+  `localization` = `local` / `regional` / `federal` по тем же порогам 0.3/0.7.
+  При короткой выдаче (<10 результатов) делитель — фактическая длина, иначе
+  три одинаковых URL дали бы «0.3 = средняя конкурентность».
+- Без `compareRegion` гео-метрики остаются `null` с пометкой: второй выдачи нет.
+- Тематический словарь — леммы заголовков/сниппетов TOP без стоп-слов (частота
+  ≥2), детерминированный порядок «частота, затем алфавит».
+- Сезонность не считается: динамики Wordstat по месяцам в системе нет.
+- `query_metrics` пишется только для фраз, найденных в `keywordSetId`: таблица
+  ссылается на `keywords.id`; остальные метрики остаются в отчёте с пометкой.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только
