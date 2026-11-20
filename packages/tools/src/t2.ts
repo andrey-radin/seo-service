@@ -482,14 +482,32 @@ export const htmlEditor = defineTool({
   specId: "F-T2-13",
   tier: "T2",
   titleRu: "Визуальный HTML-редактор",
-  descriptionRu: "Правка страницы с превью и сохранением патча в evidence.",
-  schema: z.object({
-    projectId: uuidSchema,
-    url: z.url().max(2048),
-    html: z.string().min(1).max(5 * 1024 * 1024),
-  }),
-  buildUnits(input) {
-    return [{ kind: "tool_run", payload: { toolId: "html_editor", ...input }, laneContext: {}, costEstimate: 0 }];
+  descriptionRu: "Очистка HTML по whitelist тегов и атрибутов: XSS, Word-мусор, опасные URL.",
+  schema: z
+    .object({
+      projectId: uuidSchema.optional(),
+      url: z.url().max(2048).optional(),
+      html: z.string().min(1).max(5 * 1024 * 1024).optional(),
+      text: z.string().min(1).max(5 * 1024 * 1024).optional(),
+    })
+    .refine((value) => Boolean(value.html) !== Boolean(value.text), {
+      message: "exactly one of html|text is required",
+    }),
+  buildUnits(input, ctx) {
+    return [
+      {
+        kind: "tool_run",
+        payload: {
+          toolId: "html_editor",
+          projectId: input.projectId ?? ctx.projectId,
+          url: input.url ?? null,
+          html: input.html ?? null,
+          text: input.text ?? null,
+        },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
   },
 });
 

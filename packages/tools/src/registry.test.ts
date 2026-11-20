@@ -321,6 +321,31 @@ describe("tool unit builders", () => {
     ).toThrow(ToolInputError);
   });
 
+  it("html_editor: нулевая смета и ровно один вход (html|text)", () => {
+    const plan = buildToolUnits(
+      "html_editor",
+      { html: "<p onclick=\"x\">a</p>" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("tool_run");
+    expect(plan.units[0]!.costEstimate).toBe(0);
+    expect(plan.units[0]!.payload).toMatchObject({
+      toolId: "html_editor",
+      html: "<p onclick=\"x\">a</p>",
+      text: null,
+      url: null,
+    });
+
+    const textPlan = buildToolUnits("html_editor", { text: "просто текст" }, CTX);
+    expect(textPlan.units[0]!.payload.html).toBeNull();
+
+    expect(() => buildToolUnits("html_editor", {}, CTX)).toThrow(ToolInputError);
+    expect(() =>
+      buildToolUnits("html_editor", { html: "<p>a</p>", text: "a" }, CTX),
+    ).toThrow(ToolInputError);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

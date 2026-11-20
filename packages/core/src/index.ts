@@ -6,6 +6,7 @@ export * from "./helpers/version";
 export * from "./rules/index";
 export * from "./scoring/seo-score";
 export * from "./scoring/optimization";
+export * from "./html/sanitize";
 export * from "./text/metrics";
 export * from "./text/copywriting";
 export * from "./todo/priority";

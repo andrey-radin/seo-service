@@ -13,6 +13,7 @@
  * Ставит tool_run через enqueueRun, ждёт терминального статуса run и печатает
  * то, что инструмент положил в runs.manifest.
  */
+import { readFileSync } from "node:fs";
 import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
 import { createDb, enqueueRun, getRunJobContext, listKeywordsBySet } from "@seo/db";
@@ -43,6 +44,7 @@ const TOOLS = new Set([
   "competitor_semantics",
   "optimization_score",
   "copywriting_brief",
+  "html_editor",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -255,6 +257,18 @@ function copywritingInput(): Record<string, unknown> {
   };
 }
 
+function htmlEditorInput(url: string): Record<string, unknown> {
+  const fromFile = arg("html-file");
+  const html = fromFile ? readFileSync(fromFile, "utf8") : arg("html");
+  const text = arg("text");
+  return {
+    ...(arg("project") ? { projectId: arg("project") } : {}),
+    url: arg("url") ?? url,
+    ...(html ? { html } : {}),
+    ...(text ? { text } : {}),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -362,7 +376,9 @@ async function main(): Promise<void> {
                                   ? optimizationScoreInput(url)
                                   : toolId === "copywriting_brief"
                                     ? copywritingInput()
-                                    : toolId === "serp_position_check" ||
+                                    : toolId === "html_editor"
+                                      ? htmlEditorInput(url)
+                                      : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -681,6 +697,7 @@ async function main(): Promise<void> {
           competitorSemantics: manifest.competitorSemantics ?? null,
           optimizationScore: manifest.optimizationScore ?? null,
           copywritingBrief: manifest.copywritingBrief ?? null,
+          htmlEditor: manifest.htmlEditor ?? null,
         },
         null,
         2,
@@ -752,6 +769,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "copywriting_brief" && !manifest.copywritingBrief) {
       throw new Error("manifest.copywritingBrief пуст");
+    }
+    if (toolId === "html_editor" && !manifest.htmlEditor) {
+      throw new Error("manifest.htmlEditor пуст");
     }
   } finally {
     await handle.close();

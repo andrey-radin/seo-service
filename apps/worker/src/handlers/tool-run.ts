@@ -12,6 +12,7 @@ import {
   runGenerator,
   type GeneratorThresholds,
 } from "./generators";
+import { buildHtmlEditorReport } from "./html-editor";
 import { auditSeoTags } from "./seo-tags";
 import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
@@ -289,6 +290,20 @@ export function createToolRunHandler(
           generated: result.report.generation.rows.length,
         });
 
+        return { completeness: 1 };
+      }
+
+      if (toolId === "html_editor") {
+        const report = buildHtmlEditorReport(ctx.job.payload);
+        await store.updateRunManifest(ctx.job.runId, { htmlEditor: report });
+        ctx.log.info("html editor finished", {
+          mode: report.mode,
+          changed: report.changed,
+          removedTags: report.removedTags.length,
+          removedAttributes: report.removedAttributes.length,
+          blockedUrls: report.blockedUrls.length,
+          outputBytes: report.outputBytes,
+        });
         return { completeness: 1 };
       }
 

@@ -141,6 +141,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `site_structure` (crawl, `mode`) | обход со scope → дерево по pathname: папки, страницы, глубины, `ownPages`/`pageCount` | `manifest.siteStructure` |
 | `seo_tags` | Title/Description/H1 по списку URL, ширина сниппета, дубли, 14 правил §17.22; детерминированный TDH по шаблону (LLM — F4) | `manifest.seoTags` + `findings` |
 | `generators` | локальные генераторы `robots`/`sitemap`/`jsonld`/`utm`/`snippet_preview` по `params`; без сети и без выдуманных полей | `manifest.generators` |
+| `html_editor` | очистка HTML по whitelist тегов/атрибутов: XSS, Word-мусор (`o:p`, `mso-*`), опасные схемы URL; вход — HTML или текст | `manifest.htmlEditor` |
 
 `tech_checks` приходит не как `tool_run`, а как unit-джоба `checks` (так его собирает
 `buildToolUnits`). Тот же kind использует `extra_audit_categories` (F-T2-16,
@@ -364,6 +365,24 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   с `format=docx`; в `manifest.copywritingBrief` — числа и путь к файлу.
 - LLM не вызывается: отчёт детерминирован, недоступные данные помечаются
   (`null`/`unavailable` + `notes`), а не подменяются нулём.
+
+`html_editor` (F-T2-13, §15) — санитайзер с whitelist, а не «экранирование на глаз»:
+
+- `@seo/core/html/sanitize` разбирает вход потоково: `>` внутри кавычек и
+  незакрытые теги не ломают разбор, как это делает `<[^>]+>`.
+- Разрешены только теги из списка и атрибуты из списка (+ `aria-*`, `role`);
+  `on*`, `style`, `class` и прочее удаляются и считаются. Опасные блоки
+  (`script`, `style`, `iframe`, `svg`, `math`, `object`, …) удаляются вместе
+  с содержимым; неизвестные теги разворачиваются, содержимое остаётся.
+- URL-атрибуты (`href`/`src`/`cite`) проверяются после раскрытия сущностей и
+  удаления управляющих символов: `&#106;avascript:` и `java\tscript:` — одна
+  и та же блокировка. Разрешены `http(s)`, `mailto`, `tel`, `ftp` и
+  относительные ссылки; `data:`/`javascript:`/`vbscript:` — нет.
+- Режим `text` экранирует вход и делит его на абзацы: `<b>` из текста остаётся
+  текстом. `html` и `text` взаимоисключающие — иначе непонятно, что чистить.
+- Результат идемпотентен и детерминирован; в `manifest.htmlEditor` — очищенный
+  HTML, объёмы, `changed` и счётчики удалённого. Сеть не используется,
+  кредитов 0; в БД отдельных таблиц нет.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

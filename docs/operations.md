@@ -790,6 +790,32 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 в `reports(format=docx)`; документ детерминирован (фиксированные даты ZIP),
 поэтому его можно сверять побайтно.
 
+### Очистка HTML (`html_editor`, F-T2-13)
+
+Инструмент принимает HTML (включая вставку из Word) или текст и отдаёт
+разметку, прошедшую whitelist тегов и атрибутов. Сети нет, кредитов 0.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool html_editor --project <project-uuid> `
+  --html-file C:\Temp\opencode\html-editor-input.html `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `--html "<p>…</p>"` или `--html-file <путь>` — входная разметка; `--text "..."`
+  — чистый текст (экранируется, абзацы по пустой строке). `--html` и `--text`
+  одновременно — ошибка валидации.
+- `--url` опционален и только подписывает результат; страница не читается.
+- Разрешены `p`, `h1`–`h6`, списки, таблицы, `a`, `img`, `strong`/`em`, `code`
+  и т.п.; атрибуты — `href`/`src`/`alt`/`title`/`colspan`/`aria-*`. `on*`,
+  `style`, `class`, `javascript:`/`data:` вырезаются.
+- `script`/`style`/`iframe`/`svg`/`math` удаляются вместе с содержимым;
+  незнакомые теги (`o:p` из Word) разворачиваются — текст остаётся.
+
+Результат — `manifest.htmlEditor`: `html` (очищенная разметка), `mode`,
+`changed`, `inputBytes`/`outputBytes`, `removedTags[]`, `removedAttributes[]`,
+`blockedUrls[]`, `notes`. Отдельных таблиц в БД нет: результат run-scoped.
+
 ### Ручная проверка среза
 
 ```bash

@@ -273,3 +273,80 @@ describe("createToolRunHandler (sitemap_audit)", () => {
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
   });
 });
+
+describe("createToolRunHandler (html_editor)", () => {
+  it("чистит HTML по whitelist и пишет manifest.htmlEditor без сети", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: {
+        toolId: "html_editor",
+        projectId: "72914112-a36c-4110-b855-bc16c1cc0239",
+        url: "https://site.test/page",
+        html: '<p onclick="x()">Текст<script>alert(1)</script></p><a href="javascript:1">x</a>',
+      },
+    });
+
+    const handler = createToolRunHandler(store, { fetchPageImpl: loaderFor({}) });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = state.manifests.get(job.runId)?.htmlEditor as Record<string, unknown>;
+    expect(report.mode).toBe("html");
+    expect(report.changed).toBe(true);
+    expect(report.html).toBe("<p>Текст</p><a>x</a>");
+    expect(report.blockedUrls).toEqual(["javascript:1"]);
+    expect(report.removedTags).toEqual([{ name: "script", count: 1 }]);
+    expect(report.removedAttributes).toEqual([
+      { name: "href", count: 1 },
+      { name: "onclick", count: 1 },
+    ]);
+    expect(report.url).toBe("https://site.test/page");
+    expect(report.textChars).toBe("Текст x".length);
+  });
+
+  it("режим текста: экранирует разметку и делит на абзацы", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "html_editor", text: "первый <b>\n\nвторой" },
+    });
+
+    await createToolRunHandler(store, { fetchPageImpl: loaderFor({}) }).handle(ctx);
+
+    const report = state.manifests.get(job.runId)?.htmlEditor as Record<string, unknown>;
+    expect(report.mode).toBe("text");
+    expect(report.html).toBe("<p>первый &lt;b&gt;</p><p>второй</p>");
+    expect(report.notes).toContain(
+      "вход — текст: разметка экранирована, пустая строка стала абзацем",
+    );
+  });
+
+  it("чистый HTML не помечается как изменённый", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "html_editor", html: "<p>уже чисто</p>" },
+    });
+
+    await createToolRunHandler(store, { fetchPageImpl: loaderFor({}) }).handle(ctx);
+
+    const report = state.manifests.get(job.runId)?.htmlEditor as Record<string, unknown>;
+    expect(report.changed).toBe(false);
+    expect(report.notes).toContain("разметка уже соответствовала whitelist — изменений нет");
+  });
+
+  it("html+text одновременно, пустой вход и битый URL — validation", async () => {
+    const { store } = createMemoryStore();
+    const handler = createToolRunHandler(store, { fetchPageImpl: loaderFor({}) });
+
+    for (const payload of [
+      { toolId: "html_editor", html: "<p>a</p>", text: "a" },
+      { toolId: "html_editor" },
+      { toolId: "html_editor", html: "<p>a</p>", url: "ftp://site.test/" },
+    ]) {
+      const { ctx } = createTestContext({ kind: "tool_run", payload });
+      await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+    }
+  });
+});
