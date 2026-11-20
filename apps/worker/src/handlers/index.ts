@@ -22,6 +22,7 @@ import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
+import { createNeuroCheckHandler, type NeuroHandlerOptions } from "./neuro-check";
 import { createSubdomainsHandler, type SubdomainsHandlerOptions } from "./subdomains";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
@@ -61,6 +62,7 @@ export interface RegistryDeps {
   subdomains?: SubdomainsHandlerOptions;
   extraAudit?: ExtraAuditOptions;
   filters?: FiltersHandlerOptions;
+  neuro?: NeuroHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -102,6 +104,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createSubdomainsHandler(deps.store, deps.subdomains),
       createExtraAuditHandler(deps.store, deps.extraAudit),
       createFiltersHandler(deps.store, deps.filters),
+      createNeuroCheckHandler(deps.store, deps.neuro),
       createReportHandler(deps.store),
     );
   }
@@ -333,3 +336,10 @@ export type {
   FiltersReport,
   FiltersCheckEntry,
 } from "./filters-check";
+export { createNeuroCheckHandler, NEURO_CHECK_LIMITS } from "./neuro-check";
+export type {
+  NeuroCheckEntry,
+  NeuroCheckReport,
+  NeuroHandlerOptions,
+  NeuroSessionReport,
+} from "./neuro-check";

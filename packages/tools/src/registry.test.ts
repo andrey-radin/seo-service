@@ -357,8 +357,33 @@ describe("tool unit builders", () => {
       },
       CTX,
     );
+    // Сессия резолвится на (purpose, engine, scope), поэтому движок — отдельный
+    // unit: один запуск не должен тянуть одну сессию на все движки (§13.2).
+    expect(plan.units).toHaveLength(2);
+    expect(plan.units.map((unit) => unit.neuroEngine)).toEqual(["chatgpt", "yandex"]);
+    expect(plan.units.map((unit) => unit.payload.engines)).toEqual([["chatgpt"], ["yandex"]]);
+    expect(plan.units.map((unit) => unit.payload.engine)).toEqual(["chatgpt", "yandex"]);
+    expect(plan.units.every((unit) => unit.costEstimate === 4)).toBe(true);
+    expect(plan.creditsTotal).toBe(8);
+  });
+
+  it("neuro_spot_check: набор без списка промптов резервирует по верхней границе", () => {
+    const plan = buildToolUnits(
+      "neuro_spot_check",
+      { projectId: PROJECT, promptSetId: PROJECT, engines: ["yandex"], region: "213" },
+      CTX,
+    );
     expect(plan.units).toHaveLength(1);
-    expect(plan.units[0]!.costEstimate).toBe(8);
+    // §13.4: ≤20 промптов на движок. Не зная размер набора, резерв берём по 20,
+    // а не по 1: «бесплатный» запуск обходил бы кредиты (§28.19).
+    expect(plan.units[0]!.costEstimate).toBe(40);
+
+    const withSize = buildToolUnits(
+      "neuro_spot_check",
+      { projectId: PROJECT, promptSetId: PROJECT, engines: ["yandex"], region: "213" },
+      { ...CTX, promptSetSize: 5 },
+    );
+    expect(withSize.units[0]!.costEstimate).toBe(10);
   });
 
   it("uses the run project as fallback in payloads", () => {

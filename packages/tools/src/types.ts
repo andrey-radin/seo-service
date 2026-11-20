@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { JobKind, LaneContextInput, UnitSpecInput } from "@seo/shared";
+import type { Engine, JobKind, LaneContextInput, UnitSpecInput } from "@seo/shared";
 
 /** Контракт инструмента (§15): Zod-схема входа + сборка unit-джоб. */
 
@@ -15,6 +15,11 @@ export interface ToolUnitDraft {
   dependsOn?: number[];
   /** Порядковый номер unit внутри запуска (для fan-out инструментов). */
   unitIndex?: number;
+  /**
+   * `neuro_check`: движок unit-джобы. Сессия резолвится при постановке на
+   * (purpose, engine, scope), поэтому движок обязан быть у каждого unit (§13.2).
+   */
+  neuroEngine?: Engine;
 }
 
 export interface ToolBuildContext {
@@ -32,6 +37,11 @@ export interface ToolBuildContext {
    * резерв не посчитать, и инструмент не должен стартовать «бесплатно».
    */
   keywordSetSize?: number;
+  /**
+   * Число промптов в наборе `promptSetId` (F-T2-18). Без него смета берёт
+   * верхнюю границу §13.4 (20), чтобы не резервировать «бесплатный» запуск.
+   */
+  promptSetSize?: number;
 }
 
 export interface ToolDefinition<S extends z.ZodType = z.ZodType> {

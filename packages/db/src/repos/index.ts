@@ -7,6 +7,7 @@ export * from "./crawl";
 export * from "./dictionaries";
 export * from "./evidence";
 export * from "./linking";
+export * from "./neuro";
 export * from "./semantics";
 export * from "./serp";
 export * from "./scoring";

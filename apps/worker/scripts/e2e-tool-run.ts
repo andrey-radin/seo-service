@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
-import { createDb, enqueueRun, getRunJobContext, listKeywordsBySet } from "@seo/db";
+import { createDb, enqueueRun, getRunJobContext, listKeywordsBySet, listNeuroPrompts } from "@seo/db";
 
 loadDotEnv(defaultDotEnvPaths());
 
@@ -48,6 +48,7 @@ const TOOLS = new Set([
   "mirrors_subdomains",
   "extra_audit_categories",
   "yandex_filters",
+  "neuro_spot_check",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -300,6 +301,20 @@ function yandexFiltersInput(): Record<string, unknown> {
   };
 }
 
+function neuroSpotCheckInput(): Record<string, unknown> {
+  const prompts = splitArg("prompts");
+  const engines = splitArg("engines");
+  const promptSetId = arg("prompt-set");
+  return {
+    projectId: arg("project") ?? "",
+    engines: engines.length > 0 ? engines : ["yandex"],
+    ...(prompts.length > 0 ? { prompts } : {}),
+    ...(promptSetId ? { promptSetId } : {}),
+    region: arg("region", "213"),
+    language: arg("lang", "ru"),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -415,7 +430,9 @@ async function main(): Promise<void> {
                                           ? extraAuditInput()
                                           : toolId === "yandex_filters"
                                             ? yandexFiltersInput()
-                                            : toolId === "serp_position_check" ||
+                                            : toolId === "neuro_spot_check"
+                                              ? neuroSpotCheckInput()
+                                              : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -448,11 +465,21 @@ async function main(): Promise<void> {
       ? (await listKeywordsBySet(db, keywordSetId!, arg("project")!, 1_001)).length
       : undefined;
 
+    // F-T2-18: смета по числу промптов набора — набор разрешается до постановки.
+    const promptSetId = arg("prompt-set");
+    const promptSetSize =
+      toolId === "neuro_spot_check" &&
+      promptSetId !== undefined &&
+      splitArg("prompts").length === 0
+        ? (await listNeuroPrompts(db, promptSetId, 20)).length
+        : undefined;
+
     const plan = buildToolUnits(toolId, input, {
       projectId: arg("project") ?? null,
       region: "213",
       device: "desktop",
       ...(keywordSetSize === undefined ? {} : { keywordSetSize }),
+      ...(promptSetSize === undefined ? {} : { promptSetSize }),
     });
 
     const enqueued = await enqueueRun(
@@ -739,6 +766,7 @@ async function main(): Promise<void> {
           subdomains: manifest.subdomains ?? null,
           extraAudit: manifest.extraAudit ?? null,
           filters: manifest.filters ?? null,
+    neuroCheck: manifest.neuroCheck ?? null,
         },
         null,
         2,
@@ -828,6 +856,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "yandex_filters" && !manifest.filters) {
       throw new Error("manifest.filters пуст");
+    }
+    if (toolId === "neuro_spot_check" && !manifest.neuroCheck) {
+      throw new Error("manifest.neuroCheck пуст");
     }
   } finally {
     await handle.close();

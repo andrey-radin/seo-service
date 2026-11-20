@@ -882,6 +882,50 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - Результат: `manifest.filters`, `filter_checks` (append-only), до 3 задач в
   `todo_tasks` по сработавшим признакам с силой ≥ 0.5.
 
+### Нейро-проверка (`neuro_spot_check`, F-T2-18)
+
+Разовый spot-check появляемости сайта/бренда в нейроответах шести движков
+(§13.1): Яндекс Нейро, Google AI Overview, ChatGPT, Perplexity, DeepSeek, Qwen.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool neuro_spot_check --project <project-uuid> `
+  --engines yandex,perplexity `
+  --prompts "кто делает seo в Москве,лучшие агентства" `
+  --region 213 --lang ru `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 1200
+```
+
+- **Нужны живые сессии.** Перед запуском создайте нейро-сессию в Admin UI
+  (`browser_sessions`, `purpose=neuro`, `engine=<движок>`). Без сессии запуск
+  падает с `session_missing` (кредиты возвращаются) — выдумывать ответ нельзя.
+- **Нужен `playwright-core`.** Пакет подключается динамически: если его нет,
+  проверки получают `unavailable` с инструкцией, а не падают при импорте.
+  Живой браузер идёт headed persistent profile из `browser_sessions`; прокси не
+  используются (§28.15).
+- `--prompts a,b` — до 20 промптов на движок; `--prompt-set <uuid>` берёт
+  набор из БД. Без набора промпты складываются в набор проекта `ad-hoc`.
+- `--engines` — до 6 движков. Для каждого резолвится своя сессия
+  (`project` → `workspace`, обратного fallback нет).
+- Pacing 20–60 с между запросами, растёт после отказа: движки не любят
+  пачки запросов, а капча обнуляет весь запуск.
+- Статусы `login_required`, `captcha`, `unavailable`, `no_answer` пишутся в
+  `ai_checks` и видны в `manifest.neuroCheck`, но запуск не роняют. В метрики
+  (доля упоминаний, доля цитирований, средняя позиция источника) входят только
+  `ok`; при нуле `ok` — `null` («н/д»), а не 0%.
+- Упоминания считаются по леммам: «Аврора» и «Аврору» — одно упоминание.
+  Evidence: `neuro_answer` (html + text + links) и `neuro_screenshot` (PNG).
+- Кредиты: 2 за проверку (`neuro.check`), то есть `движки × промпты`.
+- **browser-worker требует `BROWSER_VOLUME_ENCRYPTED=1`** (§28.42): без него
+  воркер падает на старте, а джобы остаются в `queued`. Флаг ставится после
+  принятия риска `profile_encryption_risk`; на локальном стенде профили лежат
+  в `C:\Temp`.
+- **Кириллица в `--prompts` под PowerShell 5.1** ломается, если `.ps1` сохранён
+  без BOM: аргументы приходят mojibake и попадают в `neuro_prompts`. Сохраняйте
+  скрипт в UTF-8 **с BOM** (`[System.IO.File]::WriteAllText($p,$c,(New-Object
+  System.Text.UTF8Encoding($true)))`) либо передавайте набор через
+  `--prompt-set`.
+
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
 Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →

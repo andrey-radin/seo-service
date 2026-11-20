@@ -1,8 +1,13 @@
+import type { Engine } from "@seo/shared";
 import {
   appendRunManifestItem,
   clearCrawlResults,
+  createNeuroPromptSet,
   deleteEvidenceObjects,
+  findNeuroPromptSet,
+  findNeuroSession,
   findSerpCache,
+  getNeuroPromptSet,
   getActiveScoringConfig,
   getDictionary,
   getLatestCrawlGraph,
@@ -17,6 +22,7 @@ import {
   listFilterChecks,
   listFindings,
   listKeywordsBySet,
+  listNeuroPrompts,
   listPositionSnapshots,
   listProjectCompetitors,
   listProjectKeywordTargets,
@@ -31,6 +37,7 @@ import {
   replacePageScores,
   replaceReport,
   replaceScore,
+  saveAiChecks,
   saveCompetitorSnapshot,
   saveDiscoveryPositions,
   saveDomainFacts,
@@ -45,8 +52,10 @@ import {
   sumEvidenceBytes,
   updateRunManifest,
   upsertCompetitorCandidates,
+  upsertNeuroPrompts,
   upsertTodoTasks,
   type ActiveScoringConfig,
+  type AiCheckRecord,
   type CompetitorCandidateRecord,
   type CrawlGraphRow,
   type CrawlLinkRecord,
@@ -71,6 +80,10 @@ import {
   type ListFilterChecksQuery,
   type ListPositionSnapshotsInput,
   type ListWordstatFrequenciesInput,
+  type NeuroPromptRecord,
+  type NeuroPromptRow,
+  type NeuroPromptSetRecord,
+  type NeuroPromptSetRow,
   type PositionSnapshotRow,
   type ProjectCompetitorRow,
   type QueryMetricRecord,
@@ -79,6 +92,7 @@ import {
   type ReplaceClustersResult,
   type ReportEvidenceRefRecord,
   type ReportRecord,
+  type ResolvedSession,
   type SavedKeywordSet,
   type SaveCompetitorSnapshotInput,
   type SaveDiscoveryPositionsInput,
@@ -193,6 +207,22 @@ export interface DomainStore {
     projectId: string,
     query?: ListFilterChecksQuery,
   ): Promise<FilterCheckRow[]>;
+  /** F-T2-18 §13.2: резолв нейро-сессии (project → workspace, без fallback). */
+  findNeuroSession(
+    projectId: string | null,
+    engine: Engine,
+  ): Promise<ResolvedSession | { missing: true }>;
+  /** F-T2-18: набор промптов проекта по имени (`ad-hoc` создаётся по запросу). */
+  findNeuroPromptSet(projectId: string, name: string): Promise<NeuroPromptSetRow | null>;
+  getNeuroPromptSet(setId: string): Promise<NeuroPromptSetRow | null>;
+  createNeuroPromptSet(record: NeuroPromptSetRecord): Promise<string>;
+  upsertNeuroPrompts(
+    setId: string,
+    prompts: readonly NeuroPromptRecord[],
+  ): Promise<NeuroPromptRow[]>;
+  listNeuroPrompts(setId: string, limit?: number): Promise<NeuroPromptRow[]>;
+  /** F-T2-18: append-only база проверок (§13.6). */
+  saveAiChecks(records: readonly AiCheckRecord[]): Promise<number>;
   /** F-T2-07: срезы позиций проекта за окно. */
   listPositionSnapshots(input: ListPositionSnapshotsInput): Promise<PositionSnapshotRow[]>;
   /** F-T2-07: назначенные целевые URL проекта. */
@@ -251,6 +281,13 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveDomainFacts: (records) => saveDomainFacts(db, records),
     saveDomainMirrors: (record) => saveDomainMirrors(db, record),
     saveSubdomains: (records) => saveSubdomains(db, records),
+    findNeuroSession: (projectId, engine) => findNeuroSession(db, projectId, engine),
+    findNeuroPromptSet: (projectId, name) => findNeuroPromptSet(db, projectId, name),
+    getNeuroPromptSet: (setId) => getNeuroPromptSet(db, setId),
+    createNeuroPromptSet: (record) => createNeuroPromptSet(db, record),
+    upsertNeuroPrompts: (setId, prompts) => upsertNeuroPrompts(db, setId, prompts),
+    listNeuroPrompts: (setId, limit) => listNeuroPrompts(db, setId, limit),
+    saveAiChecks: (records) => saveAiChecks(db, records),
     listTrafficDaily: (projectId, query) => listTrafficDaily(db, projectId, query),
     listWebmasterDaily: (projectId, query) => listWebmasterDaily(db, projectId, query),
     listDomainFacts: (domains) => listDomainFacts(db, domains),

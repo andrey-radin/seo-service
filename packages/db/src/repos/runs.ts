@@ -147,24 +147,38 @@ export async function enqueueRun(
   const degradations: string[] = [];
 
   // 1) Нейро-сессия резолвится ДО создания run (без fallback, без автосоздания).
-  let neuroSessionId: string | null = null;
+  //    Движков в запуске может быть несколько (§13.3: prompt × engine), поэтому
+  //    сессия резолвится на unit: у каждого neuro_check свой `neuroEngine`.
+  const neuroSessionByEngine = new Map<string, string>();
   let neuroSessionScope: "project" | "workspace" | undefined;
   const needsNeuroSession =
     parsed.kind === "neuro" || parsed.units.some((unit) => unit.kind === "neuro_check");
   if (needsNeuroSession) {
-    if (!parsed.neuroEngine) {
-      throw new EnqueueValidationError("neuroEngine is required for neuro checks");
+    const engines = new Set<string>();
+    for (const unit of parsed.units) {
+      if (parsed.kind !== "neuro" && unit.kind !== "neuro_check") continue;
+      const engine = unit.neuroEngine ?? parsed.neuroEngine;
+      if (!engine) {
+        throw new EnqueueValidationError("neuroEngine is required for neuro checks");
+      }
+      engines.add(engine);
     }
-    const found = await findNeuroSession(db, parsed.projectId ?? null, parsed.neuroEngine);
-    if ("missing" in found) {
-      throw new EnqueueValidationError(
-        "Сессия не настроена. Создайте её в настройках (session_missing)",
-      );
-    }
-    neuroSessionId = found.session.id;
-    neuroSessionScope = found.scope;
-    if (!found.session.volumeEncrypted) {
-      degradations.push("session_volume_not_encrypted");
+    if (engines.size === 0 && parsed.neuroEngine) engines.add(parsed.neuroEngine);
+
+    for (const engine of engines) {
+      const found = await findNeuroSession(db, parsed.projectId ?? null, engine as never);
+      if ("missing" in found) {
+        throw new EnqueueValidationError(
+          `Сессия не настроена (${engine}). Создайте её в настройках (session_missing)`,
+        );
+      }
+      neuroSessionByEngine.set(engine, found.session.id);
+      // Достаточно одной workspace-сессии, чтобы требовать общий аккаунт.
+      if (found.scope === "workspace") neuroSessionScope = "workspace";
+      else neuroSessionScope ??= "project";
+      if (!found.session.volumeEncrypted) {
+        degradations.push("session_volume_not_encrypted");
+      }
     }
   }
 
@@ -195,7 +209,17 @@ export async function enqueueRun(
     ...parsed.manifest,
     serpMethod: runMethod,
     ...(parsed.neuroEngine ? { neuroEngine: parsed.neuroEngine } : {}),
-    ...(neuroSessionId ? { sessionId: neuroSessionId } : {}),
+    ...(neuroSessionByEngine.size === 1
+      ? { sessionId: [...neuroSessionByEngine.values()][0] }
+      : {}),
+    ...(neuroSessionByEngine.size > 1
+      ? {
+          neuroSessions: [...neuroSessionByEngine.entries()].map(([engine, sessionId]) => ({
+            engine,
+            sessionId,
+          })),
+        }
+      : {}),
     ...(degradations.length > 0 ? { degradations } : {}),
     creditDate,
   };
@@ -247,14 +271,17 @@ export async function enqueueRun(
           method: method ?? undefined,
           renderJs: unit.laneContext.renderJs,
         });
+        const unitEngine = unit.neuroEngine ?? parsed.neuroEngine;
+        const unitSessionId =
+          unitEngine && (unit.kind === "neuro_check" || parsed.kind === "neuro")
+            ? neuroSessionByEngine.get(unitEngine)
+            : undefined;
         return {
           runId,
           kind: unit.kind,
           payload: {
             ...unit.payload,
-            ...(neuroSessionId && (unit.kind === "neuro_check" || parsed.kind === "neuro")
-              ? { sessionId: neuroSessionId }
-              : {}),
+            ...(unitSessionId ? { sessionId: unitSessionId } : {}),
           },
           lane,
           method,

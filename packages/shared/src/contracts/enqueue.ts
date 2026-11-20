@@ -31,6 +31,12 @@ export const unitSpecSchema = z.object({
   laneContext: laneContextSchema.default({}),
   /** Уже разрешённый метод (cloud|browser). auto запрещён на уровне unit. */
   method: z.enum(["cloud", "browser"]).optional(),
+  /**
+   * Для `neuro_check`: движок, под который резолвится сессия (§13.2).
+   * Несколько движков в одном запуске — по unit на движок, иначе пришлось бы
+   * резолвить одну сессию на всех.
+   */
+  neuroEngine: engineSchema.optional(),
   unitIndex: z.int().min(0).optional(),
   /** Индексы unit-джоб ЭТОГО run, от которых зависит выполнение. */
   dependsOn: z.array(z.int().min(0)).optional(),

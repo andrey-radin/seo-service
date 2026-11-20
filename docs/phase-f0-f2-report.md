@@ -1657,6 +1657,125 @@ kind не был добавлен в `ALWAYS_SERVICE` (`packages/shared/src/lane
 `packages/shared/src/text/lemmas.ts`), манифест перегенерирован: **35 правил**,
 `ruleset=19e4b88fa46d`.
 
+## 33. F-T2-18 — нейро-проверка (spot-check, §13)
+
+### Что сделано
+
+- **Пакет `packages/neuro`** — чистый домен без БД и Node-only:
+  - `types.ts` — `NeuroEngine` (6 движков §13.1), `NeuroSnapshot`,
+    `NeuroTransport`, `NeuroCheckResult`, `NEURO_LIMITS`, статусы
+    `ok | login_required | captcha | unavailable | no_answer`;
+  - `engines.ts` — `NEURO_PROFILES` (точка входа, селекторы, свои домены,
+    маркеры логина/капчи), `NEURO_PROFILE_VERSION = "1.0.0"`, `entryUrl`,
+    `isUsablePrompt`;
+  - `parsers.ts` — `parseAnswer`, `parseNeuroAnswer`, `extractSources`
+    (свои домены движка отбрасываются, дубли/якоря схлопываются),
+    `countNeedle` (по леммам, домены — строкой), `detectFanout`
+    (experimental), `clientDomainOf`, `htmlToText`;
+  - `metrics.ts` — `summarizeSpot`: доля упоминаний, доля цитирований,
+    средняя позиция источника, всегда с пометкой «по нашим проверкам»;
+  - `transport.ts` — `createPlaywrightTransport` (динамический
+    `playwright-core`, headed persistent profile) и
+    `createUnavailableTransport` (честный отказ).
+- **Репозиторий** `packages/db/src/repos/neuro.ts`: `findNeuroPromptSet`,
+  `getNeuroPromptSet`, `createNeuroPromptSet`, `upsertNeuroPrompts`
+  (только отсутствующие по тексту), `listNeuroPrompts`, `saveAiChecks`
+  (append-only), `listAiChecks` (join через наборы, фильтры по набору/движку/
+  дате).
+- **Evidence** `apps/worker/src/evidence/neuro.ts`: два объекта на проверку —
+  `neuro_answer` (JSON: html + text + links + finalUrl, лимиты 2 МБ /
+  200 тыс. символов) и `neuro_screenshot` (PNG без gzip). Скриншот отдельно,
+  чтобы base64 не раздувал тот же ответ.
+- **Стор** `DomainStore`: резолв нейро-сессии (`findNeuroSession`), наборы
+  промптов и `saveAiChecks`; в тестах — стор в памяти с теми же полями.
+- **Обработчик** `apps/worker/src/handlers/neuro-check.ts`
+  (`kind: "neuro_check"`, browser-lane, кредиты 2/проверка): резолв сессии по
+  движку (`project` → `workspace`, без обратного fallback), список промптов
+  ≤ 20 на движок, pacing 20–60 с (растёт при отказах), запись evidence и
+  `ai_checks`, `manifest.neuroCheck` + метрики spot.
+- **Инструмент** `neuro_spot_check` (`packages/tools/src/t2.ts`): `projectId`,
+  `promptSetId?`, `prompts?` ≤ 20, `engines` ≤ 6, `region`, `language`.
+- **E2E-флаг** `--tool neuro_spot_check --project --engines --prompts
+  --prompt-set --region --lang`, вывод — `manifest.neuroCheck`.
+
+### Решения
+
+- **Нет сессии — `session_missing`, а не «пустой ответ».** Если ни для одного
+  запрошенного движка нет `browser_sessions`, запуск падает с
+  `session_missing` (spend policy возвращает кредиты). Частичное отсутствие —
+  пометка в `notes`, остальные движки проверяются.
+- **Движок — отдельный unit.** Сессия резолвится на `(purpose, engine, scope)`,
+  поэтому `neuro_spot_check` строит по unit-джобе на движок, а в
+  `unitSpecSchema` появилось поле `neuroEngine`. Иначе один unit с
+  `engines: [...]` тянул бы одну сессию на все движки и нарушал §13.2.
+  В payload unit дополнительно кладётся `engine` — для группировки очереди и
+  лимита «1 запрос на движок».
+- **Статус сессии проверяется на входе.** `expired`/`login_required` →
+  `session_login_required`, `captcha` → `captcha_timeout`: unit падает честно,
+  остальные движки идут своими unit-джобами. Если сессия была переразрешена
+  после постановки, в `notes` пишется расхождение с `payload.sessionId`.
+- **Статусы отказа не роняют запуск.** `login_required`, `captcha`,
+  `unavailable`, `no_answer` пишутся в `ai_checks` отдельной строкой с
+  причиной, но **не входят в знаменатель** метрик: доля упоминаний считается
+  только по `ok`. Ноль `ok` → `null` («н/д»), а не 0%.
+- **Упоминания считаются по леммам.** «Аврора» и «Аврору» — одно упоминание;
+  иначе бренд в косвенном падеже терялся бы. Для доменов (`aurora.ru`)
+  сравнение строковое с границами слова: лемматизация к ним неприменима.
+- **`login_required`/`captcha` — по URL и маркерам, но с оговоркой по длине.**
+  «Войти» в футере нормальной страницы не должно превращать ответ в логин-стену,
+  поэтому маркеры логина срабатывают только на коротком тексте (< 200
+  символов), капчи — < 400. URL `/login`, `/sign_in`, `/sorry`, `/captcha`
+  проверяются всегда.
+- **Никакой симуляции (§28.8).** Если транспорт не отдал снимок, `ai_checks`
+  пишется без `answerRef`/`screenshotRef` и с нулевыми упоминаниями. Метрики
+  не достраиваются «по похожим запускам».
+- **Playwright подключается динамически.** `packages/neuro` не тянет
+  `playwright-core` статически: без пакета транспорт отвечает `unavailable` с
+  инструкцией, а не падает при импорте. Живой браузер — только browser-lane
+  (§28.28), прокси не используются (§28.15).
+- **Разовый список промптов живёт в наборе `ad-hoc`.** Если `promptSetId` не
+  задан, промпты из payload добавляются в набор проекта `ad-hoc`; бренд без
+  явного значения считается по домену, и это отмечается в `notes`. Дубли по
+  тексту не создаются.
+- **Регион и язык наследуются от набора**, payload может их переопределить.
+
+### E2E
+
+Живой прогон выполнен на локальном стенде (browser-worker с
+`BROWSER_VOLUME_ENCRYPTED=1` — риск `profile_encryption_risk` принят, §28.42):
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool neuro_spot_check --project 72914112-... `
+  --engines yandex --prompts "кто делает seo в Москве" `
+  --region 213 --lang ru --user <uuid> --workspace <uuid> --timeout 180
+```
+
+Результат run-а `6ef30adf-6272-43a0-a759-dcadc06c44bc`: `status=done`,
+`manifest.neuroCheck` заполнен (сессия `7ecd0026-…`, scope `project`, статус
+`active`), каждая проверка — `status=unavailable` с честной причиной
+«браузерный транспорт не подключён: установите playwright-core», метрики
+`mentionRate`/`citationRate` = `null`, а не 0%. `ai_checks` получил строки с
+`answer_ref = NULL` и нулевыми упоминаниями — симуляции ответа нет (§28.8).
+
+Два ранних run-а (`0bc32bef-…`, `f1db7188-…`), зависших в `queued` из-за
+упавшего browser-worker, доведены тем же воркером до `done`; резервы
+освобождены (нулевое списание — без ledger-строки `spend`, по политике
+settle). Ветка `session_missing` проверена отдельно до создания сессии:
+постановка падает на `enqueueRun`, кредиты не резервируются.
+
+Проверка логики — на фикстурах движков в `neuro-check.test.ts` (10) и
+`packages/neuro/src/parsers.test.ts` (19).
+
+### Проверки
+
+`pnpm gates` — зелёные, **838 тестов** (71 файл). Новые файлы:
+`packages/neuro/src/parsers.test.ts` (19),
+`apps/worker/src/handlers/neuro-check.test.ts` (10).
+`CORE_HELPERS_VERSION` поднят до **1.0.9**: правки в `packages/shared`
+(`unitSpecSchema.neuroEngine`) меняют хэш, манифест перегенерирован —
+**35 правил**, `ruleset=f566fb17105a`.
+
 
 
 

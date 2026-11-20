@@ -188,7 +188,8 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `llm_interpret` | нарратив по агрегатам прогона (скор, находки, техпроверки, интеграции, TO DO); ошибка провайдера → `status=unavailable` и fact-only | `manifest.llm` |
 | `mirrors_check` | зеркала домена `http/https × www/non-www`: реальный ответ, цепочка редиректов, sha256 тела для склейки, robots/sitemap origin; главное зеркало — правилом (https + www-префикс входа) | `manifest.mirrors` + `mirrors_cache` + `findings` (`https_missing`/`http_status_error`) + `reports(xlsx)` |
 | `subdomains_enum` | поддомены из Certificate Transparency (crt.sh, `%.domain`) → дедуп по apex → DNS-резолв; `indexed` всегда `null`; недоступность crt.sh — `source_unavailable` | `manifest.subdomains` + `subdomains_cache` + `reports(xlsx)` |
-| `filters_check` | панель признаков §17.4: ББ-текст и переоптимизация по evidence последнего краула, падение трафика (медиана 4 недель по дням недели) и YoY ≥12 мес, падение показов, ИКС=0; SERP-выпадение честно `unavailable` без провайдера; вердикт «признаки X (уверенность N%)», дедуп 7 дней | `manifest.filters` + `filter_checks` + `todo_tasks` |
+| `filters_check` | панель признаков §17.4: ББ-текст и переоптимизация по evidence последнего краула, падение трафика (медиана 4 недель по дням недели) и YoY ≥12 мес, падение показа, ИКС=0; SERP-выпадение честно `unavailable` без провайдера; вердикт «признаки X (уверенность N%)», дедуп 7 дней | `manifest.filters` + `filter_checks` + `todo_tasks` |
+| `neuro_check` | нейро spot-check §13: живые сессии `browser_sessions` по 6 движкам, ≤20 промптов на движок, pacing 20–60 с; разбор ответа (sources, brand/domain/competitor mentions по леммам, fanout), evidence `neuro_answer` + `neuro_screenshot`; нет сессии — `session_missing`, отказ движка — `login_required`/`captcha`/`unavailable`/`no_answer` без падения запуска | `manifest.neuroCheck` + `ai_checks` |
 
 `mirrors_check` (F-T2-15, §17.5) — четыре варианта строятся из одного apex
 (`buildMirrorVariants`), каждый проверяется настоящим HTTP-запросом, а не
@@ -216,6 +217,19 @@ crt.sh — `source_unavailable`, а не пустой список: «источ
 §17.17: та формула нормирована на 10% покрытия и на a11y/perf всегда даёт 0.
 Контраст и полевые LCP/CLS/INP честно не проверяются — это записано в
 `manifest.extraAudit.notes`, а не выдано за результат.
+
+`neuro_check` (F-T2-18, §13) — единственный kind, который всегда идёт в
+browser-lane: проверка идёт живой сессией из `browser_sessions`, а не HTTP-запросом
+(§28.28). Сессия резолвится по движку в порядке `project` → `workspace`; обратный
+fallback запрещён (§28.58), при отсутствии — `session_missing` и возврат кредитов.
+Так как сессия принадлежит `(purpose, engine, scope)`, инструмент строит по
+unit-джобе на движок (`unitSpecSchema.neuroEngine`), а не одну на все.
+Домен `packages/neuro` не знает про БД и Playwright: транспорт подключает
+`playwright-core` динамически и при отсутствии пакета отдаёт `unavailable`.
+Упоминания считаются по леммам («Аврора»/«Аврору» — одно), домены — строкой с
+границами слова. Метрики spot считаются только по `ok`; `login_required`, `captcha`,
+`unavailable` и `no_answer` пишутся в `ai_checks` отдельными строками и в
+знаменатель не входят — при нуле `ok` значения `null`, а не 0%.
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный

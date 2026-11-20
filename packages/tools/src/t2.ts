@@ -636,15 +636,21 @@ export const neuroSpotCheck = defineTool({
     region: regionSchema,
     language: z.string().min(2).max(10).default("ru"),
   }),
-  buildUnits(input) {
-    return [
-      {
-        kind: "neuro_check",
-        payload: { ...input, engines: input.engines },
-        laneContext: {},
-        costEstimate: creditsFor("neuro.check", input.engines.length * (input.prompts?.length ?? 1)),
-      },
-    ];
+  buildUnits(input, ctx) {
+    // §13.3: сессия резолвится на (purpose, engine, scope), поэтому каждый
+    // движок — отдельный unit со своим `neuroEngine`; иначе один запуск
+    // тянул бы одну сессию на все движки.
+    // §13.4: ≤20 промптов на движок. Если набор задан без списка промптов,
+    // смета берёт верхнюю границу — резерв per-run, лишнее вернётся при done.
+    const promptCount = input.prompts?.length ?? ctx.promptSetSize ?? 20;
+    return input.engines.map((engine) => ({
+      kind: "neuro_check" as const,
+      // `engine` — для группировки очереди и лимита «1 запрос/движок» (§13.4).
+      payload: { ...input, engine, engines: [engine] },
+      neuroEngine: engine,
+      laneContext: {},
+      costEstimate: creditsFor("neuro.check", promptCount),
+    }));
   },
 });
 

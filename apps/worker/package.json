@@ -16,6 +16,7 @@
     "@seo/db": "workspace:*",
     "@seo/integrations": "workspace:*",
     "@seo/llm": "workspace:*",
+    "@seo/neuro": "workspace:*",
     "@seo/reports": "workspace:*",
     "@seo/serp": "workspace:*",
     "@seo/shared": "workspace:*",

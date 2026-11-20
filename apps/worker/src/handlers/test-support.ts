@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { parseEnv } from "@seo/shared";
 import type {
+  AiCheckRecord,
+  BrowserSessionRow,
   ClaimedJob,
   CompetitorCandidateRecord,
   CrawlLinkRecord,
@@ -19,12 +21,17 @@ import type {
   KeywordRow,
   KeywordTargetRow,
   ListFilterChecksQuery,
+  NeuroPromptRecord,
+  NeuroPromptRow,
+  NeuroPromptSetRecord,
+  NeuroPromptSetRow,
   PositionSnapshotRow,
   QueryMetricRecord,
   ReplaceClustersInput,
   ReplaceClustersResult,
   ReportEvidenceRefRecord,
   ReportRecord,
+  ResolvedSession,
   SaveCompetitorSnapshotInput,
   SaveDiscoveryPositionsInput,
   ScoreRecord,
@@ -42,6 +49,7 @@ import type {
   WebmasterDailyRow,
   WordstatFrequencyRow,
 } from "@seo/db";
+import type { Engine } from "@seo/shared";
 import type { Transport, TransportResponse } from "@seo/crawler";
 import { silentLogger } from "../logger";
 import type { WorkerQueue } from "../ports";
@@ -147,6 +155,14 @@ export interface MemoryStoreState {
   clusterItems: Array<{ clusterId: string; keywordId: string; status: string }>;
   /** F-T2-09: query_metrics (ключ keywordId|region). */
   queryMetrics: QueryMetricRecord[];
+  /** F-T2-18: наборы промптов нейро-проверок. */
+  neuroPromptSets: NeuroPromptSetRow[];
+  /** F-T2-18: промпты наборов. */
+  neuroPrompts: NeuroPromptRow[];
+  /** F-T2-18: append-only база проверок. */
+  aiChecks: Array<AiCheckRecord & { id: string; checkedAt: Date }>;
+  /** F-T2-18: браузерные сессии (§13.2), включая нейро. */
+  browserSessions: BrowserSessionRow[];
 }
 
 export interface MemoryStore {
@@ -193,6 +209,10 @@ export function createMemoryStore(
     clusters: [],
     clusterItems: [],
     queryMetrics: [],
+    neuroPromptSets: [],
+    neuroPrompts: [],
+    aiChecks: [],
+    browserSessions: [],
   };
 
   const store: DomainStore = {
@@ -610,6 +630,79 @@ export function createMemoryStore(
             (row.url !== null && query.urls.includes(row.url)),
         )
         .sort((left, right) => right.checkedAt.getTime() - left.checkedAt.getTime());
+    },
+    async findNeuroSession(projectId: string | null, engine: Engine): Promise<ResolvedSession | { missing: true }> {
+      const candidates = state.browserSessions.filter(
+        (session) => session.purpose === "neuro" && session.engine === engine,
+      );
+      if (projectId !== null) {
+        const projectScoped = candidates.find((session) => session.projectId === projectId);
+        if (projectScoped) return { session: projectScoped, scope: "project" };
+      }
+      const workspaceScoped = candidates.find((session) => session.projectId === null);
+      if (workspaceScoped) return { session: workspaceScoped, scope: "workspace" };
+      return { missing: true };
+    },
+    async findNeuroPromptSet(projectId: string, name: string) {
+      return (
+        state.neuroPromptSets.find(
+          (set) => set.projectId === projectId && set.name === name,
+        ) ?? null
+      );
+    },
+    async getNeuroPromptSet(setId: string) {
+      return state.neuroPromptSets.find((set) => set.id === setId) ?? null;
+    },
+    async createNeuroPromptSet(record: NeuroPromptSetRecord) {
+      const id = randomUUID();
+      state.neuroPromptSets.push({
+        id,
+        projectId: record.projectId,
+        name: record.name,
+        brand: record.brand,
+        domain: record.domain,
+        competitors: [...(record.competitors ?? [])],
+        region: record.region ?? null,
+        language: record.language ?? "ru",
+      });
+      return id;
+    },
+    async upsertNeuroPrompts(setId: string, prompts: readonly NeuroPromptRecord[]) {
+      const existing = state.neuroPrompts.filter((prompt) => prompt.setId === setId);
+      const byText = new Set(existing.map((prompt) => prompt.text));
+      let nextPriority = existing.length;
+      for (const prompt of prompts) {
+        const text = prompt.text.trim();
+        if (byText.has(text)) continue;
+        state.neuroPrompts.push({
+          id: randomUUID(),
+          setId,
+          text,
+          intentTag: prompt.intentTag ?? null,
+          priority: prompt.priority ?? nextPriority,
+        });
+        byText.add(text);
+        nextPriority += 1;
+      }
+      return state.neuroPrompts
+        .filter((prompt) => prompt.setId === setId)
+        .sort((left, right) => left.priority - right.priority || left.text.localeCompare(right.text));
+    },
+    async listNeuroPrompts(setId: string, limit = 20) {
+      return state.neuroPrompts
+        .filter((prompt) => prompt.setId === setId)
+        .sort((left, right) => left.priority - right.priority || left.text.localeCompare(right.text))
+        .slice(0, limit);
+    },
+    async saveAiChecks(records: readonly AiCheckRecord[]) {
+      for (const record of records) {
+        state.aiChecks.push({
+          ...record,
+          id: randomUUID(),
+          checkedAt: record.checkedAt ?? new Date(),
+        });
+      }
+      return records.length;
     },
     async listPositionSnapshots(input) {
       const now = input.now ?? new Date();
