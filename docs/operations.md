@@ -758,6 +758,38 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 `medians`, `serp`, `findings`, `notes`), `pairs`, `scored`, `failed`,
 `medianPages`, `notes`.
 
+### ТЗ на SEO-копирайтинг (`copywriting_brief`, F-T2-12)
+
+Инструмент собирает ТОП-10 по каждому запросу, читает страницы выдачи
+(краул-lite, один GET на URL) и отдаёт ТЗ: термины по tf-idf, структуру H2,
+рекомендуемый объём и подсветки из сниппетов. Смета — 1 кредит `serp.query`
+за запрос + 0.1 `crawl.page` × 100 страниц на джобу.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool copywriting_brief --project <project-uuid> `
+  --queries "postgresql documentation,postgresql backup" `
+  --our-url https://www.postgresql.org/docs/ `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `--queries "a,b"` (или `--query "..."`) — до 10 запросов; `--depth` — глубина
+  ТОП (по умолчанию 10).
+- `--our-url` опционален: без него колонка «У нас /1000» и `underused` остаются
+  `null`. Если наша страница не читается, это тоже пометка в `notes`, а не ноль.
+- Порог терминов — `coverage ≥ 40%` ТОП, кластеров H2 — `≥ 30%`, объём —
+  медиана ТОП ±20%. Недоступная выдача или непрочитанные страницы помечаются;
+  если не прочитано ни одной страницы — `source_unavailable`.
+- Google в service-lane — `engine_unavailable`; `renderJs: true` — тоже
+  (browser-lane не реализован).
+
+Результат — `manifest.copywritingBrief`: `queries[]` (`query`, `serp`,
+`documents`, `volume`, `headings`, `terms`, `highlights`, `notes`), `ourUrl`,
+`document` (`format=docx`, `path`, `bytes`), `notes`. Файл
+`REPORTS_DIR/<run_id>/copywriting-brief.docx` дополнительно регистрируется
+в `reports(format=docx)`; документ детерминирован (фиксированные даты ZIP),
+поэтому его можно сверять побайтно.
+
 ### Ручная проверка среза
 
 ```bash

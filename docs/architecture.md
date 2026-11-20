@@ -163,6 +163,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `query_analysis` | интент (эвристика), коммерциализация по TOP+рекламе, конкурентность/геозависимость по overlap двух регионов, тематический словарь | `manifest.queryAnalysis` + `query_metrics` |
 | `competitor_semantics` | краул сайта конкурента (≤500 страниц) → n-граммы title/H1/анкоров по леммам → кандидаты фраз; частоты из кэша Wordstat; `saveAsSet` пишет набор | `manifest.competitorSemantics` + `keyword_sets`/`keywords` |
 | `optimization_score` | per-page скор URL×запрос: покрытие Title/H1/H2/body, текстовые метрики §17.11, опционально медиана ТОП-10; рекомендации и находки теми же 14 правилами §17.22 | `manifest.optimizationScore` + `scores(kind=optimization, scope=page)` + `findings` |
+| `tz_copywriting` | ТЗ копирайтеру по ТОП-10: tf-idf по леммам (термины у ≥40% ТОП), кластеры H2 (≥30%), объём «медиана ±20%», подсветки из сниппетов; опц. наш URL для `underused` | `manifest.copywritingBrief` + `reports(format=docx)` + файл `copywriting-brief.docx` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -345,6 +346,24 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   в общий `findings` теми же `rule_id`, без новых правил.
 - Рекомендации детерминированные (по недобранным проверкам), LLM-нарратив не
   вызывается: в ТЗ он опционален, а выдуманный текст хуже его отсутствия.
+
+`tz_copywriting` (F-T2-12, §17.7) — ТЗ копирайтеру из ТОП-10:
+
+- Формулы в `@seo/core/text/copywriting`: `tf(t,d)=count/|terms(d)|`,
+  `idf=ln(1+N/df)`, `tfidf=Σ_d tf × idf`; в ТЗ идут термины с `df/N ≥ 0.4`.
+  «Недоиспользован» — наша доля (вхождений на 1000 слов) ниже медианной доли
+  ТОП; без `ourUrl` поле `underused` равно `null`, а не `false`.
+- Структура — кластеры H2 по маске лемм (словоформы склеиваются), порог
+  `coverage ≥ 0.3`; объём — медиана слов ТОП ±20%; подсветки — из `snippets`,
+  дедуп без учёта регистра и ё/е.
+- `@seo/reports` получил минимальный OOXML-писатель (`buildDocx`) без внешних
+  зависимостей: ZIP на `node:zlib`, части `[Content_Types].xml`, `_rels`,
+  `word/document.xml`, `word/styles.xml`. Даты DOS фиксированы, поэтому
+  одинаковый документ даёт одинаковые байты (golden-тест).
+- Файл `REPORTS_DIR/<run_id>/copywriting-brief.docx` регистрируется в `reports`
+  с `format=docx`; в `manifest.copywritingBrief` — числа и путь к файлу.
+- LLM не вызывается: отчёт детерминирован, недоступные данные помечаются
+  (`null`/`unavailable` + `notes`), а не подменяются нулём.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

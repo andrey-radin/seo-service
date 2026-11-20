@@ -269,6 +269,9 @@ importers:
       '@seo/integrations':
         specifier: workspace:*
         version: link:../../packages/integrations
+      '@seo/reports':
+        specifier: workspace:*
+        version: link:../../packages/reports
       '@seo/serp':
         specifier: workspace:*
         version: link:../../packages/serp

@@ -1,4 +1,5 @@
-import { lemma, normalizeWord, RU_STOPWORDS, tokenize } from "@seo/shared";
+import { lemma, normalizeWord, tokenize } from "@seo/shared";
+import { isStopword } from "../text/stopwords";
 
 /**
  * F-T2-10 «Семантика конкурента» (§17.8): n-граммы из title/H1/анкоров →
@@ -77,22 +78,6 @@ function sourceTexts(document: NgramDocument): Array<{ source: NgramSource; text
     if (anchor) result.push({ source: "anchor", text: anchor });
   }
   return result;
-}
-
-/** Английские служебные слова: tittle/H1 конкурента часто на английском. */
-const EN_STOPWORDS: ReadonlySet<string> = new Set([
-  "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "how", "in", "is",
-  "it", "more", "new", "of", "on", "or", "our", "that", "the", "this", "to", "was",
-  "we", "what", "why", "with", "you", "your", "all", "about", "into", "over", "out",
-]);
-
-function isStopword(token: string, stem: string): boolean {
-  return (
-    RU_STOPWORDS.has(token) ||
-    RU_STOPWORDS.has(stem) ||
-    EN_STOPWORDS.has(token) ||
-    EN_STOPWORDS.has(stem)
-  );
 }
 
 /**

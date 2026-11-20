@@ -15,6 +15,7 @@
     "@seo/crawler": "workspace:*",
     "@seo/db": "workspace:*",
     "@seo/integrations": "workspace:*",
+    "@seo/reports": "workspace:*",
     "@seo/serp": "workspace:*",
     "@seo/shared": "workspace:*",
     "@seo/tools": "workspace:*",

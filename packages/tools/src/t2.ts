@@ -462,6 +462,8 @@ export const copywritingBrief = defineTool({
     engine: serpEngineSchema.default("yandex"),
     method: methodSchema.default("auto"),
     topDepth: depthSchema(10, 10).default(10),
+    /** Наш URL: без него колонка «недоиспользован» остаётся null. */
+    ourUrl: z.url().max(2048).optional(),
   }),
   buildUnits(input) {
     return [

@@ -7,6 +7,7 @@ export * from "./rules/index";
 export * from "./scoring/seo-score";
 export * from "./scoring/optimization";
 export * from "./text/metrics";
+export * from "./text/copywriting";
 export * from "./todo/priority";
 export * from "./clustering/index";
 export * from "./linking/pagerank";

@@ -1153,5 +1153,74 @@ memory-сторе (12 сценариев).
 `CORE_HELPERS_VERSION` не менялся: правила, `helpers` и `shared` не тронуты,
 rules-manifest остался прежним.
 
+## 27. F-T2-12 — ТЗ на SEO-копирайтинг (ТОП-10 → docx)
+
+### Что сделано
+
+- `packages/core/src/text/copywriting.ts` — формулы §17.7: `tf`, `idf`,
+  `tfidf`, покрытие термина, «недоиспользован» по доле на 1000 слов, кластеры
+  H2 по маске лемм, медиана объёма ±20%, подсветки из сниппетов. Служебные
+  слова вынесены в `text/stopwords.ts` (RU из `@seo/shared` + EN), чтобы
+  «the»/«for» не попадали в LSI-термины; числа и диапазоны вида `1996-2026`
+  терминами не считаются.
+- `packages/reports/src/docx.ts` — минимальный OOXML-писатель без внешних
+  зависимостей: ZIP на `node:zlib` (свой CRC32, фиксированная дата DOS),
+  части `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`,
+  `word/_rels/document.xml.rels`, `word/styles.xml`. Поддерживаются заголовки
+  1–3, абзацы, маркированные строки и таблицы с рамкой.
+- `apps/worker/src/handlers/copywriting.ts` — обработчик kind-а
+  `tz_copywriting`: SERP по каждому запросу → краул-lite страниц ТОП (один GET,
+  пул 4) → термины/структура/объём/подсветки → `.docx` в
+  `REPORTS_DIR/<run_id>` и строка `reports(format=docx)`.
+- `packages/tools`: у `copywriting_brief` появился `ourUrl`, смета —
+  `serp.query × queries + crawl.page × 100`; `laneContext` передаёт метод,
+  если он не `auto`.
+- Регистрация в `buildRegistry`, e2e `--tool copywriting_brief`,
+  документация (architecture, operations).
+
+### Решения, которые стоит помнить
+
+- **DOCX без библиотеки.** Тянуть `docx`/`officegen` ради одного отчёта —
+  лишняя зависимость в supply-chain и лицензионном gate. Пять XML-частей и
+  deflate из `node:zlib` дают валидный файл, который открывает Word, а
+  фиксированные даты ZIP делают байты воспроизводимыми.
+- **`underused` — `null`, а не `false`.** Без `ourUrl` сравнивать не с чем;
+  `false` означал бы «у нас достаточно», чего мы не проверяли. То же правило
+  для недоступной нашей страницы: пометка в `notes`, а не тихий ноль.
+- **Термины — только `coverage ≥ 0.4`.** §17.7: термин должен быть у ≥40%
+  ТОП. Остальные считаются, но в ТЗ не идут; их число пишется в `notes`,
+  чтобы «пусто» не выглядело как «корпус пуст».
+- **Структура — кластеры по леммам, а не по строкам.** «Монтаж пластиковых
+  штор» и «монтажа пластиковые шторы» — один кластер; иначе порог 30% не
+  набирается из-за словоформ.
+- **Краул-lite, без записи в `crawl_pages`.** Читаются только страницы выдачи
+  (до 10), это не аудит чужого сайта; в БД попадают только отчёт и docx.
+- **Метод фиксируется при постановке.** `tz_copywriting` входит в
+  `needsMethod`: при `method=auto` без облачного ключа джоба уходит в
+  browser-lane и service-worker её не возьмёт. Для service-lane запускайте
+  с `--method cloud` (см. operations).
+
+### E2E
+
+- `--tool copywriting_brief --method cloud` на `www.postgresql.org` с
+  фикстурой выдачи и `ourUrl=/docs/current/index.html`: run `fcf64573`,
+  статус `done`, `provider=fixture:serp:yandex`, 4 страницы ТОП прочитаны,
+  термины с `underused` (например, `documentation`), docx 3444 байта.
+- Файл проверен независимо: Windows `Expand-Archive` разбирает его как ZIP,
+  `word/document.xml` и `word/styles.xml` парсятся как XML (175 абзацев,
+  1 таблица), в `reports` лежит `copywriting_brief|docx|...|f`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **674 теста** (54 файла). Добавлено 25 тестов:
+`packages/reports/src/docx.test.ts` (4),
+`packages/core/src/text/copywriting.test.ts` (13),
+`apps/worker/src/handlers/copywriting.test.ts` (6) и два теста
+`copywriting_brief` в `packages/tools/src/registry.test.ts`.
+`CORE_HELPERS_VERSION` не менялся: правила, `helpers` и `shared` не тронуты;
+служебные слова лежат в `packages/core/src/text/stopwords.ts`, поэтому
+`shared_reachable_hash` прежний.
+
+
 
 

@@ -42,6 +42,7 @@ const TOOLS = new Set([
   "query_analysis",
   "competitor_semantics",
   "optimization_score",
+  "copywriting_brief",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -239,6 +240,21 @@ function optimizationScoreInput(url: string): Record<string, unknown> {
   };
 }
 
+function copywritingInput(): Record<string, unknown> {
+  const queries = splitArg("queries");
+  const single = arg("query");
+  return {
+    projectId: arg("project") ?? "",
+    queries: queries.length > 0 ? queries : [single ?? "seo audit"],
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    method: arg("method", "auto"),
+    topDepth: Number(arg("depth", "10")),
+    ...(arg("our-url") ? { ourUrl: arg("our-url") } : {}),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -344,7 +360,9 @@ async function main(): Promise<void> {
                                 ? competitorSemanticsInput()
                                 : toolId === "optimization_score"
                                   ? optimizationScoreInput(url)
-                                  : toolId === "serp_position_check" ||
+                                  : toolId === "copywriting_brief"
+                                    ? copywritingInput()
+                                    : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -662,6 +680,7 @@ async function main(): Promise<void> {
           queryAnalysis: manifest.queryAnalysis ?? null,
           competitorSemantics: manifest.competitorSemantics ?? null,
           optimizationScore: manifest.optimizationScore ?? null,
+          copywritingBrief: manifest.copywritingBrief ?? null,
         },
         null,
         2,
@@ -730,6 +749,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "optimization_score" && !manifest.optimizationScore) {
       throw new Error("manifest.optimizationScore пуст");
+    }
+    if (toolId === "copywriting_brief" && !manifest.copywritingBrief) {
+      throw new Error("manifest.copywritingBrief пуст");
     }
   } finally {
     await handle.close();

@@ -5,6 +5,7 @@ import {
 } from "./cannibalization";
 import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
+import { createCopywritingHandler, type CopywritingHandlerOptions } from "./copywriting";
 import {
   createOptimizationScoreHandler,
   type OptimizationScoreHandlerOptions,
@@ -47,6 +48,7 @@ export interface RegistryDeps {
   cannibalization?: CannibalizationHandlerOptions;
   competitorSemantics?: CrawlHandlerOptions;
   optimizationScore?: OptimizationScoreHandlerOptions;
+  copywriting?: CopywritingHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -77,6 +79,10 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createOptimizationScoreHandler(deps.store, {
         ...(deps.serp ? { serp: deps.serp } : {}),
         ...deps.optimizationScore,
+      }),
+      createCopywritingHandler(deps.store, {
+        ...(deps.serp ? { serp: deps.serp } : {}),
+        ...deps.copywriting,
       }),
       createReportHandler(deps.store),
     );
@@ -264,3 +270,14 @@ export type {
   OptimizationScoreRow,
   OptimizationSerpSummary,
 } from "./optimization-score";
+export {
+  COPYWRITING_LIMITS,
+  buildCopywritingDocx,
+  createCopywritingHandler,
+} from "./copywriting";
+export type {
+  CopywritingBriefReport,
+  CopywritingHandlerOptions,
+  CopywritingQueryBrief,
+  CopywritingSerpSummary,
+} from "./copywriting";

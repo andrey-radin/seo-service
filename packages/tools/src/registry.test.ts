@@ -282,6 +282,45 @@ describe("tool unit builders", () => {
     expect(withoutMedian.units[0]!.costEstimate).toBe(0.1);
   });
 
+  it("copywriting_brief: SERP по запросам + краул ТОП в одной unit-джобе", () => {
+    const plan = buildToolUnits(
+      "copywriting_brief",
+      {
+        projectId: PROJECT,
+        queries: ["монтаж штор", "шторы под ключ"],
+        region: "213",
+        ourUrl: "https://site.test/shtory",
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("tz_copywriting");
+    // 1 кредит за SERP × 2 запроса + 0.1 за страницу × 100 страниц краула.
+    expect(plan.units[0]!.costEstimate).toBe(12);
+    expect(plan.units[0]!.payload).toMatchObject({
+      ourUrl: "https://site.test/shtory",
+      topDepth: 10,
+    });
+    expect(plan.units[0]!.laneContext).toEqual({});
+  });
+
+  it("copywriting_brief: без нашего URL работает, битый URL отклоняется", () => {
+    const plan = buildToolUnits(
+      "copywriting_brief",
+      { projectId: PROJECT, queries: ["монтаж штор"], region: "213" },
+      CTX,
+    );
+    expect(plan.units[0]!.payload.ourUrl).toBeUndefined();
+
+    expect(() =>
+      buildToolUnits(
+        "copywriting_brief",
+        { projectId: PROJECT, queries: ["монтаж штор"], region: "213", ourUrl: "не-url" },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",
