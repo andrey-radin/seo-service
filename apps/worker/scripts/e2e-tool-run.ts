@@ -40,6 +40,7 @@ const TOOLS = new Set([
   "cannibalization",
   "cluster_by_top",
   "query_analysis",
+  "competitor_semantics",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -200,6 +201,25 @@ function queryAnalysisInput(): Record<string, unknown> {
   };
 }
 
+function competitorSemanticsInput(): Record<string, unknown> {
+  const minus = arg("minus");
+  return {
+    projectId: arg("project") ?? "",
+    competitorDomain: arg("domain") ?? "www.postgresql.org",
+    limit: Number(arg("limit", "300")),
+    region: arg("region", "213"),
+    ...(minus === undefined
+      ? {}
+      : {
+          minusWords: minus
+            .split(",")
+            .map((value) => value.trim())
+            .filter((value) => value.length > 0),
+        }),
+    saveAsSet: flag("save-as-set", false),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -301,7 +321,9 @@ async function main(): Promise<void> {
                             ? clusterInput()
                             : toolId === "query_analysis"
                               ? queryAnalysisInput()
-                              : toolId === "serp_position_check" ||
+                              : toolId === "competitor_semantics"
+                                ? competitorSemanticsInput()
+                                : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -617,6 +639,7 @@ async function main(): Promise<void> {
           cannibalization: manifest.cannibalization ?? null,
           clusterByTop: manifest.clusterByTop ?? null,
           queryAnalysis: manifest.queryAnalysis ?? null,
+          competitorSemantics: manifest.competitorSemantics ?? null,
         },
         null,
         2,
@@ -679,6 +702,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "query_analysis" && !manifest.queryAnalysis) {
       throw new Error("manifest.queryAnalysis пуст");
+    }
+    if (toolId === "competitor_semantics" && !manifest.competitorSemantics) {
+      throw new Error("manifest.competitorSemantics пуст");
     }
   } finally {
     await handle.close();

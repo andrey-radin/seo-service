@@ -4,6 +4,7 @@ import {
   type CannibalizationHandlerOptions,
 } from "./cannibalization";
 import { createClusterByTopHandler } from "./cluster-by-top";
+import { createCompetitorSemanticsHandler } from "./competitor-semantics";
 import { createQueryAnalysisHandler } from "./query-analysis";
 import {
   createCompetitorDiscoveryHandler,
@@ -40,6 +41,7 @@ export interface RegistryDeps {
   indexing?: IndexingHandlerOptions;
   domainFacts?: DomainFactsHandlerOptions;
   cannibalization?: CannibalizationHandlerOptions;
+  competitorSemantics?: CrawlHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -66,6 +68,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createCannibalizationHandler(deps.store, deps.cannibalization),
       createClusterByTopHandler(deps.store, deps.serp),
       createQueryAnalysisHandler(deps.store, deps.serp),
+      createCompetitorSemanticsHandler(deps.store, deps.competitorSemantics),
       createReportHandler(deps.store),
     );
   }
@@ -231,3 +234,13 @@ export type {
   QueryAnalysisReport,
   QueryAnalysisRow,
 } from "./query-analysis";
+export {
+  COMPETITOR_SEMANTICS_LIMITS,
+  competitorStartUrl,
+  createCompetitorSemanticsHandler,
+} from "./competitor-semantics";
+export type {
+  CompetitorSemanticsCandidate,
+  CompetitorSemanticsReport,
+  RelatedQueriesBlock,
+} from "./competitor-semantics";

@@ -699,6 +699,36 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 `query_metrics` (upsert по `keyword_id` + `region`) только для фраз, найденных
 в наборе: таблица ссылается на `keywords.id`.
 
+### Семантика конкурента (`competitor_semantics`, F-T2-10)
+
+Инструмент обходит сайт конкурента и собирает кандидаты фраз из его заголовков,
+`H1` и текстов ссылок. Лимит страниц — 50..500 (по умолчанию 300), смета —
+0.1 кредита `crawl.page` за страницу лимита.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool competitor_semantics --project <project-uuid> `
+  --domain www.postgresql.org --limit 100 --region 213 `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- Страницы конкурента **не** пишутся в `crawl_pages`/`crawl_links`: это чужой
+  сайт, его страницы не должны попадать в наши отчёты и находки.
+- Кандидаты — n-граммы 2–3 слова по леммам (разные падежи склеиваются),
+  минимум на двух страницах. `--minus` (через запятую) фильтрует по леммам.
+- Частоты — только из кэша `wordstat_results`: нового сбора нет, поэтому
+  `frequency=null` при отсутствии данных. `collectWordstat` отклоняется.
+- Связанные запросы всегда `related.status=unavailable` с причиной: провайдера
+  подсказок/related в системе нет.
+- `--save-as-set` сохраняет кандидатов набором фраз (источник `competitor`);
+  без флага наборы не создаются.
+
+Результат — `manifest.competitorSemantics`: `candidates[]` (`phrase`, `lemmaKey`,
+`size`, `pageCount`, `occurrences`, `sources`, `frequency`), `pagesFetched`,
+`htmlPages`, `limitReached`, `errors`, `blockedByRobots`, `filteredOut`,
+`related`, `savedSetId`, `notes`. robots-запрет → `no_rights`, полное
+отсутствие HTML-страниц → `source_unavailable`.
+
 ### Ручная проверка среза
 
 ```bash

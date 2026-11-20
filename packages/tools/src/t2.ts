@@ -383,20 +383,31 @@ export const competitorSemantics = defineTool({
   specId: "F-T2-10",
   tier: "T2",
   titleRu: "Семантика конкурента",
-  descriptionRu: "Краул ≤500 страниц конкурента, n-граммы, кандидаты, частоты.",
+  descriptionRu:
+    "Краул ≤500 страниц конкурента → n-граммы title/H1/анкоров → кандидаты фраз + частоты из кэша Wordstat.",
   schema: z.object({
     projectId: uuidSchema,
     competitorDomain: z.string().min(1).max(255),
     limit: limitSchema(50, 500).default(300),
     region: regionSchema,
+    /** Новый сбор Wordstat: источника нет — флаг отклоняется, кэш читается всегда. */
     collectWordstat: z.boolean().default(false),
     minusWords: minusWordsSchema,
+    /** Сохранить кандидатов набором фраз (keyword_sets/keywords). */
+    saveAsSet: z.boolean().default(false),
   }),
   buildUnits(input) {
+    if (input.collectWordstat) {
+      throw new ToolInputError("competitor_semantics", [
+        "сбор Wordstat недоступен (нет доступа к API): частоты берутся только из кэша, уберите collectWordstat",
+      ]);
+    }
+    // Смета — по лимиту страниц краула: кэш на этапе постановки не виден,
+    // поэтому резерв считается по всем страницам (как crawl).
     return [
       {
-        kind: "competitor_discovery",
-        payload: { mode: "semantics", ...input },
+        kind: "competitor_semantics",
+        payload: input,
         laneContext: {},
         costEstimate: creditsFor("crawl.page", input.limit),
       },

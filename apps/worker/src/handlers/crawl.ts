@@ -100,14 +100,14 @@ export function crawlScopeFor(
   return { kind: "domain", startUrl, includeSubdomains };
 }
 
-function isHtmlPage(page: FetchResult): boolean {
+export function isHtmlPage(page: FetchResult): boolean {
   if (page.truncated) return false;
   if (!page.contentType) return true;
   const type = page.contentType.toLowerCase();
   return type.includes("text/html") || type.includes("application/xhtml+xml");
 }
 
-function pageFacts(page: FetchResult): PageFacts {
+export function pageFacts(page: FetchResult): PageFacts {
   const facts = extractPageFacts(page.body, page.url, {
     ttfbMs: page.ttfbMs,
     contentType: page.contentType,

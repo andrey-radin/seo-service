@@ -215,6 +215,52 @@ describe("tool unit builders", () => {
     ).toThrow(ToolInputError);
   });
 
+  it("competitor_semantics: смета по лимиту страниц краула", () => {
+    const plan = buildToolUnits(
+      "competitor_semantics",
+      { projectId: PROJECT, competitorDomain: "comp.test", region: "213", limit: 50 },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("competitor_semantics");
+    // 0.1 кредита за страницу × 50.
+    expect(plan.units[0]!.costEstimate).toBe(5);
+
+    const defaults = buildToolUnits(
+      "competitor_semantics",
+      { projectId: PROJECT, competitorDomain: "comp.test", region: "213" },
+      CTX,
+    );
+    // Лимит по умолчанию — 300 страниц.
+    expect(defaults.units[0]!.costEstimate).toBe(30);
+    expect(defaults.units[0]!.payload).toMatchObject({ limit: 300, saveAsSet: false });
+  });
+
+  it("competitor_semantics: сбор Wordstat недоступен — явная ошибка", () => {
+    expect(() =>
+      buildToolUnits(
+        "competitor_semantics",
+        {
+          projectId: PROJECT,
+          competitorDomain: "comp.test",
+          region: "213",
+          collectWordstat: true,
+        },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
+  it("competitor_semantics: лимит страниц вне 50..500 отклоняется схемой", () => {
+    expect(() =>
+      buildToolUnits(
+        "competitor_semantics",
+        { projectId: PROJECT, competitorDomain: "comp.test", region: "213", limit: 10 },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

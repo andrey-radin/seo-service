@@ -49,6 +49,7 @@ export const JOB_KINDS = [
   "iks_fetch",
   "domain_fact_check",
   "competitor_discovery",
+  "competitor_semantics",
   "topvisor_import",
   "generic_import",
   "tool_run",

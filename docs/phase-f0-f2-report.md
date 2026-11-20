@@ -1020,4 +1020,77 @@ memory-сторе (12 сценариев).
 `apps/worker/src/handlers/query-analysis.test.ts` (14) и три теста
 сметы/валидации `query_analysis` в `packages/tools/src/registry.test.ts`.
 
+## 25. F-T2-10 — семантика конкурента и связанные запросы
+
+### Что сделано
+
+- `packages/core/src/semantics/ngrams.ts` — `extractNgramCandidates`
+  (n-граммы 2–3 слова по леммам, порог страниц, минус-слова, ранжирование)
+  и `anchorsOf` (тексты ссылок страницы без само-ссылок).
+- `apps/worker/src/handlers/competitor-semantics.ts` — обработчик kind-а
+  `competitor_semantics`: краул сайта конкурента → факты в памяти → кандидаты →
+  частоты из кэша → опциональный `saveAsSet`.
+- `packages/tools`: у `competitor_semantics` появился собственный kind (раньше
+  он подсовывал `competitor_discovery` с `mode=semantics`, обработчика для
+  которого не было), смета `crawl.page × limit`, флаг `saveAsSet`;
+  `collectWordstat` отклоняется.
+- `packages/shared`: kind добавлен в `JOB_KINDS` и в `ALWAYS_SERVICE`
+  (краул без JS-рендера, браузерной реализации нет).
+- `crawl.ts`: `isHtmlPage`/`pageFacts` экспортированы — обработчик переиспользует
+  то же извлечение фактов, что и обычный краул.
+- Регистрация в `buildRegistry`, e2e `--tool competitor_semantics`.
+
+### Решения, которые стоит помнить
+
+- **Страницы конкурента не пишутся в `crawl_pages`.** Это чужой сайт: его
+  страницы не должны попадать в наши отчёты, находки и скоринг. Факты
+  извлекаются в памяти, в БД уходит только результат — набор фраз (и только
+  по явному `saveAsSet`).
+- **Ключ кандидата — последовательность лемм.** «Установка окон» и «установку
+  окон» — один кандидат; поверхностная форма — самый частый вариант написания
+  (при равенстве алфавит), чтобы в отчёт попадала живая фраза, а не стем.
+- **Служебные слова не выбрасываются, а помечаются.** Удалять их совсем нельзя:
+  «окна под ключ» и «code of conduct» — живые запросы. Поэтому n-грамма не может
+  начинаться/заканчиваться служебным словом, но внутри фразы оно остаётся.
+  Это исправление по итогам e2e: первая версия давала «code conduct» и
+  «окна ключ».
+- **Кандидат из одних цифр отбрасывается** («15 16» — не фраза для ядра).
+- **`minPages=2`.** Заголовок одной страницы — её собственный H1, а не тема
+  сайта; порог отсекает такие n-граммы. `filteredOut` показывает, сколько
+  n-грамм отброшено порогом и минус-словами (не «0 по умолчанию»).
+- **Частоты — только из кэша Wordstat.** Источника для нового сбора нет,
+  поэтому `collectWordstat` возвращает `ToolInputError`, а отсутствие данных —
+  `frequency=null` с пометкой в `notes`, а не ноль.
+- **Связанные запросы — `unavailable`.** Провайдера подсказок/related в системе
+  нет; блок отдаётся с причиной, а не заполняется догадками.
+- **Смета — по лимиту страниц, а не по факту.** Кэш и robots-запреты на этапе
+  постановки неизвестны, поэтому резерв считается по `limit` (как `crawl`).
+- **Браузерная lane — честный отказ.** JS-рендер конкурента не реализован,
+  `engine_unavailable` вместо тихого обхода без рендера.
+
+### E2E
+
+- run `bfc5abdc` (`competitor_semantics`, `www.postgresql.org`, `limit=100`):
+  `pagesFetched=100`, `htmlPages=90`, `blockedByRobots=9`, `errors=0`,
+  `limitReached=true`, `filteredOut=3874`, 500 кандидатов (лимит отчёта),
+  `frequency=null` (кэша Wordstat нет), `related.status=unavailable`.
+- run `4820c8b1` (`limit=50`, `--save-as-set true`): `savedSetId` заполнен,
+  в БД набор `Семантика конкурента www.postgresql.org` источником `competitor`
+  на 369 фраз; `crawl_pages` по этому run — **0 строк** (страницы конкурента
+  не сохранены).
+- run `a856fe7f` (`limit=50`) после правки служебных слов: в кандидатах есть
+  «code of conduct» и нет обрывков «code of» / «of conduct». Русский случай
+  («окна под ключ» без «под ключ») зафиксирован юнит-тестом.
+- Без `--save-as-set` наборы не создаются (`savedSetId=null`).
+
+### Проверки
+
+`pnpm gates` — зелёные, **636 тестов** (49 файлов). Добавлено 30 тестов:
+`packages/core/src/semantics/ngrams.test.ts` (14),
+`apps/worker/src/handlers/competitor-semantics.test.ts` (13) и три теста
+сметы/валидации `competitor_semantics` в `packages/tools/src/registry.test.ts`.
+`CORE_HELPERS_VERSION` поднят до `1.0.5`: изменился `packages/shared`
+(новый kind в `JOB_KINDS`), а `shared_reachable_hash` входит в rules-gate.
+
+
 

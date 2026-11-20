@@ -47,6 +47,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "tool_run",
   "pipeline_orchestrator",
   "site_structure",
+  "competitor_semantics",
 ]);
 
 const ALWAYS_BROWSER: ReadonlySet<JobKind> = new Set<JobKind>([
