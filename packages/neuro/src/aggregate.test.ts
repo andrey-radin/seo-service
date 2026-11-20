@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import {
+  aggregateDaily,
+  computeDynamics,
+  computeGeoRank,
+  normalizeDomainKey,
+  trackedSetHash,
+  type AggregateCheck,
+  type NeuroDailyMetricRecord,
+} from "./aggregate";
+
+/** F-T2-19 §13.5–13.9: агрегаты golden, честные метки, знаменатель GEO Rank. */
+
+function check(overrides: Partial<AggregateCheck> = {}): AggregateCheck {
+  return {
+    engine: "yandex",
+    status: "ok",
+    brandMentioned: false,
+    siteCited: false,
+    siteSourcePosition: null,
+    competitorMentions: {},
+    sourceDomains: [],
+    ...overrides,
+  };
+}
+
+const GEO_BASE = [
+  { domain: "habr.com", citations: 10, checks: 8 },
+  { domain: "tecart.ru", citations: 5, checks: 4 },
+  { domain: "vc.ru", citations: 10, checks: 9 },
+];
+
+describe("aggregateDaily (F-T2-19)", () => {
+  it("считает метрики по ok и не берёт отказы в знаменатель", () => {
+    const result = aggregateDaily({
+      date: "2026-03-31",
+      ourDomain: "tecart.ru",
+      tracked: ["Аврора", "aurora.ru"],
+      baseSize: 120,
+      geoBase: GEO_BASE,
+      checks: [
+        check({
+          brandMentioned: true,
+          siteCited: true,
+          siteSourcePosition: 1,
+          competitorMentions: { Аврора: 2 },
+          sourceDomains: ["tecart.ru", "habr.com"],
+        }),
+        check({ competitorMentions: { "aurora.ru": 1 }, sourceDomains: ["aurora.ru"] }),
+        check({ status: "login_required" }),
+        check({
+          engine: "perplexity",
+          brandMentioned: true,
+          competitorMentions: { Аврора: 1 },
+        }),
+      ],
+    });
+
+    expect(result.trackedSetHash).toBe(trackedSetHash(["tecart.ru", "Аврора", "aurora.ru"]));
+
+    const yandex = result.metrics.find((metric) => metric.engine === "yandex");
+    expect(yandex).toMatchObject({
+      promptsChecked: 2,
+      mentionRate: 0.5,
+      citationRate: 0.5,
+      avgSourcePosition: 1,
+      sov: 0.25,
+      sovTracked: 0.25,
+      geoRank: 50,
+      baseSize: 120,
+    });
+    expect(yandex?.breakdown.checked).toBe(3);
+    expect(yandex?.breakdown.failedByStatus).toEqual({ login_required: 1 });
+    expect(yandex?.breakdown.denominator).toMatchObject({
+      domain: "habr.com",
+      value: 10,
+      domainsCount: 3,
+      ourCitations: 5,
+      windowDays: 180,
+    });
+
+    const perplexity = result.metrics.find((metric) => metric.engine === "perplexity");
+    expect(perplexity).toMatchObject({
+      promptsChecked: 1,
+      mentionRate: 1,
+      citationRate: 0,
+      avgSourcePosition: null,
+      sov: 0.5,
+      geoRank: 50,
+    });
+  });
+
+  it("ноль успешных проверок — «н/д», а не нули", () => {
+    const result = aggregateDaily({
+      date: "2026-03-31",
+      ourDomain: "tecart.ru",
+      tracked: [],
+      baseSize: 7,
+      geoBase: GEO_BASE,
+      checks: [check({ status: "captcha" }), check({ status: "unavailable" })],
+    });
+
+    const yandex = result.metrics[0];
+    expect(yandex?.promptsChecked).toBe(0);
+    expect(yandex?.mentionRate).toBeNull();
+    expect(yandex?.citationRate).toBeNull();
+    expect(yandex?.avgSourcePosition).toBeNull();
+    expect(yandex?.sov).toBeNull();
+    expect(yandex?.sovTracked).toBeNull();
+    expect(result.notes.join(" ")).toMatch(/нет успешных проверок: yandex/);
+  });
+
+  it("пустая база — GEO Rank «н/д», нулевое цитирование при непустой базе — 0", () => {
+    const empty = computeGeoRank({ ourDomain: "tecart.ru", base: [] });
+    expect(empty).toMatchObject({
+      value: null,
+      denominatorDomain: null,
+      denominatorValue: 0,
+      ourCitations: 0,
+    });
+
+    const notCited = computeGeoRank({ ourDomain: "tecart.ru", base: GEO_BASE });
+    expect(notCited.value).toBe(50);
+
+    const zero = computeGeoRank({
+      ourDomain: "example.com",
+      base: GEO_BASE,
+    });
+    expect(zero.value).toBe(0);
+    expect(zero.ourCitations).toBe(0);
+  });
+
+  it("GEO Rank проектно-локален и не выходит за 100", () => {
+    const result = computeGeoRank({
+      ourDomain: "https://www.tecart.ru/",
+      base: [
+        { domain: "tecart.ru", citations: 12, checks: 9 },
+        { domain: "habr.com", citations: 4, checks: 3 },
+      ],
+    });
+    expect(result.value).toBe(100);
+    expect(result.denominatorDomain).toBe("tecart.ru");
+  });
+
+  it("маркер набора отслеживаемых стабилен и не зависит от порядка/регистра", () => {
+    const a = trackedSetHash(["tecart.ru", "Аврора", "aurora.ru"]);
+    const b = trackedSetHash(["AURORA.RU", "tecart.ru", "аврора"]);
+    expect(a).toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+    expect(trackedSetHash(["tecart.ru"])).not.toBe(a);
+    expect(normalizeDomainKey("https://WWW.Tecart.ru/page")).toBe("tecart.ru");
+  });
+
+  it("динамика к прошлому агрегату и честная пометка при смене набора", () => {
+    const metric = (overrides: Partial<NeuroDailyMetricRecord>): NeuroDailyMetricRecord => ({
+      engine: "yandex",
+      promptsChecked: 4,
+      mentionRate: 0.5,
+      citationRate: 0.25,
+      avgSourcePosition: 2,
+      sov: 0.3,
+      sovTracked: 0.3,
+      geoRank: 40,
+      baseSize: 100,
+      trackedSetHash: "aaaa",
+      breakdown: {},
+      ...overrides,
+    });
+
+    const same = computeDynamics(
+      [metric({ mentionRate: 0.75, geoRank: 55 })],
+      [metric({ mentionRate: 0.5, geoRank: 40 })],
+    );
+    expect(same.deltas[0]).toMatchObject({
+      mentionRateDelta: 0.25,
+      citationRateDelta: 0,
+      geoRankDelta: 15,
+    });
+    expect(same.notes).toHaveLength(0);
+
+    const changed = computeDynamics(
+      [metric({ mentionRate: 0.75, trackedSetHash: "bbbb" })],
+      [metric({ mentionRate: 0.5 })],
+    );
+    expect(changed.deltas[0]?.mentionRateDelta).toBeNull();
+    expect(changed.notes.join(" ")).toMatch(/набор отслеживаемых изменился/);
+
+    const first = computeDynamics([metric({})], []);
+    expect(first.deltas[0]?.mentionRateDelta).toBeNull();
+    expect(first.notes.join(" ")).toMatch(/прошлых агрегатов нет/);
+  });
+});

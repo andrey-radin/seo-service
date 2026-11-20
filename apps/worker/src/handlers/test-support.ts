@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { parseEnv } from "@seo/shared";
 import type {
   AiCheckRecord,
+  AiCheckRow,
   BrowserSessionRow,
   ClaimedJob,
   CompetitorCandidateRecord,
@@ -20,7 +21,9 @@ import type {
   IndexCheckRecord,
   KeywordRow,
   KeywordTargetRow,
+  ListAiChecksQuery,
   ListFilterChecksQuery,
+  NeuroMetricDailyRow,
   NeuroPromptRecord,
   NeuroPromptRow,
   NeuroPromptSetRecord,
@@ -163,6 +166,8 @@ export interface MemoryStoreState {
   aiChecks: Array<AiCheckRecord & { id: string; checkedAt: Date }>;
   /** F-T2-18: браузерные сессии (§13.2), включая нейро. */
   browserSessions: BrowserSessionRow[];
+  /** F-T2-19: дневные агрегаты нейро-метрик (§13.6). */
+  neuroMetrics: NeuroMetricDailyRow[];
 }
 
 export interface MemoryStore {
@@ -213,7 +218,57 @@ export function createMemoryStore(
     neuroPrompts: [],
     aiChecks: [],
     browserSessions: [],
+    neuroMetrics: [],
   };
+
+  /** Общий селектор проверок для listAiChecks/countAiChecks (F-T2-19). */
+  function readChecks(query: ListAiChecksQuery): AiCheckRow[] {
+    const sets = new Map(state.neuroPromptSets.map((set) => [set.id, set]));
+    const prompts = new Map(state.neuroPrompts.map((prompt) => [prompt.id, prompt]));
+    return state.aiChecks
+      .filter((record) => {
+        const prompt = prompts.get(record.promptId);
+        const set = prompt === undefined ? undefined : sets.get(prompt.setId);
+        return set?.projectId === query.projectId;
+      })
+      .filter((record) => {
+        const prompt = prompts.get(record.promptId);
+        if (query.setId !== undefined && prompt?.setId !== query.setId) return false;
+        if (query.engines && query.engines.length > 0 && !query.engines.includes(record.engine)) {
+          return false;
+        }
+        if (
+          query.statuses &&
+          query.statuses.length > 0 &&
+          !query.statuses.includes(record.status)
+        ) {
+          return false;
+        }
+        if (query.since !== undefined && record.checkedAt < query.since) return false;
+        if (query.until !== undefined && record.checkedAt > query.until) return false;
+        return true;
+      })
+      .sort((left, right) => right.checkedAt.getTime() - left.checkedAt.getTime())
+      .slice(0, query.limit ?? 500)
+      .map((record) => ({
+        id: record.id,
+        promptId: record.promptId,
+        promptText: prompts.get(record.promptId)?.text ?? "",
+        engine: record.engine,
+        region: record.region,
+        checkedAt: record.checkedAt,
+        answerRef: record.answerRef,
+        screenshotRef: record.screenshotRef,
+        answerText: record.answerText,
+        sources: [...record.sources],
+        brandMentions: record.brandMentions,
+        competitorMentions: record.competitorMentions,
+        siteCited: record.siteCited,
+        siteSourcePosition: record.siteSourcePosition,
+        status: record.status,
+        sessionId: record.sessionId ?? null,
+      }));
+  }
 
   const store: DomainStore = {
     async clearCrawlResults(runId) {
@@ -703,6 +758,78 @@ export function createMemoryStore(
         });
       }
       return records.length;
+    },
+    async listNeuroPromptSets(projectId: string) {
+      return state.neuroPromptSets.filter((set) => set.projectId === projectId);
+    },
+    async listAiChecks(query) {
+      return readChecks(query);
+    },
+    async countAiChecks(projectId: string) {
+      return readChecks({ projectId, limit: 1_000_000 }).length;
+    },
+    async listDomainCitationCounts(projectId: string, since: Date) {
+      const rows = readChecks({ projectId, since, statuses: ["ok"], limit: 1_000_000 });
+      const byDomain = new Map<string, { citations: number; checks: Set<string> }>();
+      for (const row of rows) {
+        for (const source of row.sources) {
+          if (source.domain === null) continue;
+          const entry = byDomain.get(source.domain) ?? { citations: 0, checks: new Set<string>() };
+          entry.citations += 1;
+          entry.checks.add(row.id);
+          byDomain.set(source.domain, entry);
+        }
+      }
+      return [...byDomain.entries()]
+        .map(([domain, entry]) => ({
+          domain,
+          citations: entry.citations,
+          checks: entry.checks.size,
+        }))
+        .sort((left, right) => right.citations - left.citations);
+    },
+    async saveNeuroMetricsDaily(records) {
+      for (const record of records) {
+        const index = state.neuroMetrics.findIndex(
+          (row) =>
+            row.projectId === record.projectId &&
+            row.setId === record.setId &&
+            row.engine === record.engine &&
+            row.date === record.date,
+        );
+        if (index >= 0) {
+          state.neuroMetrics[index] = { ...record, id: state.neuroMetrics[index]!.id };
+        } else {
+          state.neuroMetrics.push({ ...record, id: randomUUID() });
+        }
+      }
+      return records.length;
+    },
+    async listNeuroMetricsDaily(query) {
+      return state.neuroMetrics
+        .filter((row) => row.projectId === query.projectId)
+        .filter((row) => query.setId === undefined || row.setId === query.setId)
+        .filter(
+          (row) => !query.engines || query.engines.length === 0 || query.engines.includes(row.engine),
+        )
+        .filter((row) => query.since === undefined || row.date >= query.since)
+        .filter((row) => query.until === undefined || row.date <= query.until)
+        .sort((left, right) => left.date.localeCompare(right.date) || left.engine.localeCompare(right.engine))
+        .slice(0, query.limit ?? 1_000);
+    },
+    async listNeuroSessions(projectId: string | null) {
+      return state.browserSessions.filter(
+        (session) =>
+          session.purpose === "neuro" &&
+          (projectId === null ? session.projectId === null : session.projectId === projectId || session.projectId === null),
+      );
+    },
+    async markSessionStatus(sessionId: string, status: BrowserSessionRow["status"], lastError?: string) {
+      const session = state.browserSessions.find((row) => row.id === sessionId);
+      if (session === undefined) return;
+      session.status = status;
+      session.lastError = lastError ?? null;
+      if (status === "active") session.lastSuccessAt = new Date();
     },
     async listPositionSnapshots(input) {
       const now = input.now ?? new Date();

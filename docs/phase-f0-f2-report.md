@@ -1776,6 +1776,70 @@ settle). Ветка `session_missing` проверена отдельно до �
 (`unitSpecSchema.neuroEngine`) меняют хэш, манифест перегенерирован —
 **35 правил**, `ruleset=f566fb17105a`.
 
+## §34. F-T2-19: нейро-мониторинг и аналитика базы
+
+### Что сделано
+
+- `packages/neuro/src/aggregate.ts` — чистая доменная агрегация: `aggregateDaily`,
+  `computeGeoRank`, `computeDynamics`, `trackedSetHash`, `normalizeDomainKey`.
+  Без Node-only зависимостей, пакет остаётся чистым доменом.
+- `neuro_metrics_daily` получил UNIQUE `(project_id, set_id, engine, date)`
+  (миграция `0103_neuro_metrics_uq.sql`): пересчёт за ту же дату перезаписывает
+  строку, а не плодит копии.
+- Репозиторий `packages/db/src/repos/neuro.ts`: `listNeuroPromptSets`,
+  `listAiChecks` (+ `until`/`statuses`, упоминания в строке), `countAiChecks`,
+  `listDomainCitationCounts`, `saveNeuroMetricsDaily` (upsert),
+  `listNeuroMetricsDaily`; `listNeuroSessions` в `repos/sessions.ts`.
+- `neuro_aggregate` (service-lane) — читает `ai_checks` за дату MSK, считает
+  метрики по движкам, пишет `neuro_metrics_daily`, кладёт отчёт в
+  `manifest.neuroMetrics`.
+- `neuro_session_health` (browser-lane) — `transport.probe()` открывает точку
+  входа без отправки промпта и обновляет статус сессии только по фактическому
+  ответу движка.
+- Отчёт «Нейро-видимость» (`report_render` с `reportKind: neuro_monitoring`):
+  CSV метрик + Markdown-сводка, без данных краула.
+- Пайплайн `neuro_monitoring`: `checks` → `aggregate` (передаёт `promptSetId`)
+  → `report`.
+
+### Решения
+
+- **Только `ok` в знаменателе.** `login_required`, `captcha`, `unavailable`,
+  `no_answer` — отсутствие данных, а не «ноль упоминаний». Ноль `ok` → `null`.
+- **GEO Rank проектно-локален.** Знаменатель — максимум цитирований домена в
+  базе ЭТОГО проекта за 180 дней (§13.9). Пустая база → `null`, непустая при
+  нулевом цитировании → 0. При нескольких доменах в агрегате общий GEO Rank не
+  считается (пометка в `notes`).
+- **`trackedSetHash`** — FNV-1a (16 hex) по отсортированному нормализованному
+  набору «наш домен + конкуренты». Смена hash → динамика `null` + пометка,
+  а не сглаживание.
+- **Динамика — к предыдущему агрегату** того же набора. Нет прошлого — `null`
+  и пометка «прошлых агрегатов нет».
+- **Health-check не понижает статус по инфраструктурному отказу.** Если
+  `playwright-core` нет или транспорт не умеет `probe`, статус сессии остаётся
+  прежним: отказ окружения — не доказательство выхода из аккаунта. Меняем
+  статус только по `ok`/`login_required`/`captcha`.
+- **Пустая база не роняет отчёт.** Отчёт «Нейро-видимость» честно пишет
+  «данных для метрик нет», а не нули.
+
+### E2E
+
+Живой прогон ограничен инфраструктурой: `playwright-core` не установлен,
+поэтому `neuro_session_health` даёт `unavailable` и не меняет статусы сессий;
+проверки F-T2-18 в этой базе тоже `unavailable`. Агрегат и отчёт проверены на
+живой БД: миграция `0103` применена, UNIQUE-индекс
+`neuro_metrics_daily_uq` создан; `neuro_aggregate` и отчёт «Нейро-видимость»
+покрыты фикстурами в памяти.
+
+### Проверки
+
+`pnpm gates` — зелёные, **856 тестов** (74 файла). Новые файлы:
+`packages/neuro/src/aggregate.test.ts` (6),
+`apps/worker/src/handlers/neuro-aggregate.test.ts` (5),
+`apps/worker/src/handlers/neuro-session-health.test.ts` (4);
+в `report.test.ts` добавлено 3 теста neuro-отчёта.
+`CORE_HELPERS_VERSION` не менялся (**1.0.9**): правок в `packages/core/helpers`
+и `packages/shared` не было, манифест — **35 правил**, `ruleset=f566fb17105a`.
+
 
 
 

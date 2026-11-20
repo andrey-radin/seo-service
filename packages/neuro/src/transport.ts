@@ -1,5 +1,12 @@
 import { entryUrl, profileFor } from "./engines";
-import type { NeuroAskInput, NeuroAskResult, NeuroEngine, NeuroTransport } from "./types";
+import type {
+  NeuroAskInput,
+  NeuroAskResult,
+  NeuroEngine,
+  NeuroProbeInput,
+  NeuroProbeResult,
+  NeuroTransport,
+} from "./types";
 
 /**
  * §13.1–13.2: браузерный транспорт нейро-проверок.
@@ -233,6 +240,68 @@ export function createPlaywrightTransport(
         await context?.close().catch(() => undefined);
       }
     },
+
+    /**
+     * §13.2: проверка живучести сессии без отправки промпта. Открываем точку
+     * входа и смотрим, не логин-стена ли это. Селектор ответа не ждём: его
+     * отсутствие — норма для пустой страницы.
+     */
+    async probe(input: NeuroProbeInput): Promise<NeuroProbeResult> {
+      const chromium = await loadChromium();
+      if (chromium === null) {
+        return {
+          ok: false,
+          status: "unavailable",
+          reason: `браузерный транспорт не подключён: установите ${PLAYWRIGHT_MODULE}`,
+        };
+      }
+
+      const profile = profileFor(input.engine);
+      let context: MinimalContext | null = null;
+      try {
+        context = await chromium.launchPersistentContext(input.profilePath, {
+          headless,
+          channel,
+          locale,
+          viewport: { width: 1440, height: 900 },
+        });
+        const page = context.pages()[0] ?? (await context.newPage());
+        await page.goto(entryUrl(input.engine, ""), {
+          waitUntil: "domcontentloaded",
+          timeout: input.timeoutMs,
+        });
+
+        const normalized = (await pageText(page)).toLowerCase();
+        if (profile.captchaMarkers.some((marker) => normalized.includes(marker))) {
+          return { ok: false, status: "captcha", reason: "движок показал капчу" };
+        }
+        if (/\/(login|signin|sign-in|auth|account)\b/i.test(page.url())) {
+          return { ok: false, status: "login_required", reason: "движок требует входа" };
+        }
+        if (profile.promptSelector !== null) {
+          const visible = await page
+            .waitForSelector(profile.promptSelector, { timeout: Math.min(input.timeoutMs, 15_000) })
+            .then(() => true)
+            .catch(() => false);
+          if (!visible) {
+            const loginish = profile.loginMarkers.some((marker) => normalized.includes(marker));
+            return {
+              ok: false,
+              status: loginish ? "login_required" : "unavailable",
+              reason: loginish
+                ? "сессия требует входа: поле промпта недоступно"
+                : "поле промпта не найдено — проверьте профиль/разметку движка",
+            };
+          }
+        }
+        return { ok: true, finalUrl: page.url() };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { ok: false, status: "unavailable", reason: `сбой браузерного транспорта: ${message}` };
+      } finally {
+        await context?.close().catch(() => undefined);
+      }
+    },
   };
 }
 
@@ -241,5 +310,6 @@ export function createUnavailableTransport(reason: string): NeuroTransport {
   return {
     id: "unavailable",
     ask: () => Promise.resolve({ ok: false, status: "unavailable", reason }),
+    probe: () => Promise.resolve({ ok: false, status: "unavailable", reason }),
   };
 }

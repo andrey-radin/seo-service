@@ -304,3 +304,118 @@ describe("createReportHandler", () => {
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
   });
 });
+
+describe("createReportHandler: neuro_monitoring (F-T2-19)", () => {
+  const PROJECT = "11111111-1111-4111-8111-111111111111";
+
+  function metricRow(
+    overrides: Partial<{
+      id: string;
+      engine: string;
+      date: string;
+      promptsChecked: number;
+      mentionRate: number | null;
+      citationRate: number | null;
+      geoRank: number | null;
+      baseSize: number;
+    }> = {},
+  ) {
+    return {
+      id: overrides.id ?? `row-${overrides.engine ?? "yandex"}-${overrides.date ?? "2026-03-31"}`,
+      projectId: PROJECT,
+      setId: "set-1",
+      engine: overrides.engine ?? "yandex",
+      date: overrides.date ?? "2026-03-31",
+      promptsChecked: overrides.promptsChecked ?? 4,
+      mentionRate: overrides.mentionRate === undefined ? 0.5 : overrides.mentionRate,
+      citationRate: overrides.citationRate === undefined ? 0.25 : overrides.citationRate,
+      avgSourcePosition: 2,
+      sov: 0.3,
+      sovTracked: 0.3,
+      geoRank: overrides.geoRank === undefined ? 40 : overrides.geoRank,
+      baseSize: overrides.baseSize ?? 120,
+      breakdown: {},
+      trackedSetHash: "aaaa",
+    };
+  }
+
+  it("строит отчёт из агрегатов базы, без данных краула", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    state.neuroMetrics.push(
+      metricRow({ date: "2026-03-30", mentionRate: 0.25, geoRank: 30 }),
+      metricRow({ date: "2026-03-31", mentionRate: 0.5, geoRank: 40 }),
+      metricRow({ engine: "perplexity", date: "2026-03-31", mentionRate: null, geoRank: 40 }),
+    );
+
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      reportsDir,
+      manifest: {
+        neuroMetrics: {
+          notes: ["метрики по нашей базе проверок, 120 строк (§13.5)"],
+          sets: [
+            {
+              setName: "Основной",
+              dynamics: [
+                { engine: "yandex", mentionRateDelta: 0.25, citationRateDelta: 0, geoRankDelta: 10 },
+              ],
+            },
+          ],
+        },
+      },
+      payload: { reportKind: "neuro_monitoring", projectId: PROJECT },
+    });
+
+    await createReportHandler(store, { now: () => new Date("2026-04-01T00:00:00.000Z") }).handle(ctx);
+
+    const metricsPath = join(reportsDir, job.runId, "neuro_monitoring-metrics.csv");
+    const summaryPath = join(reportsDir, job.runId, "neuro_monitoring-summary.md");
+    expect(existsSync(metricsPath)).toBe(true);
+    expect(existsSync(summaryPath)).toBe(true);
+
+    const csv = readFileSync(metricsPath, "utf8");
+    expect(csv).toContain("mention_rate");
+    expect(csv.split("\r\n").filter((line) => line.length > 0)).toHaveLength(4);
+
+    const summary = readFileSync(summaryPath, "utf8");
+    expect(summary).toContain("# Нейро-видимость");
+    expect(summary).toContain("GEO Rank");
+    expect(summary).toContain("| yandex | 2026-03-31 | 4 | 50.0% |");
+    expect(summary).toContain("| perplexity | 2026-03-31 | 4 | н/д |");
+    expect(summary).toContain("метрики по нашей базе проверок");
+    expect(summary).toContain("| Основной | yandex | +0.25 | 0 | +10 |");
+
+    const registered = state.reports.find((report) => report.template === "neuro_monitoring_metrics");
+    expect(registered).toMatchObject({ format: "csv", runId: job.runId, path: metricsPath });
+  });
+
+  it("пустая база даёт честную пометку, а не нули", async () => {
+    const reportsDir = tempReportsDir();
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({
+      kind: "report_render",
+      reportsDir,
+      payload: { reportKind: "neuro_monitoring", projectId: PROJECT },
+    });
+
+    await createReportHandler(store, { now: () => new Date("2026-04-01T00:00:00.000Z") }).handle(ctx);
+
+    const summary = readFileSync(
+      join(reportsDir, ctx.job.runId, "neuro_monitoring-summary.md"),
+      "utf8",
+    );
+    expect(summary).toContain("данных для метрик нет");
+  });
+
+  it("без projectId отчёт не строится", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "neuro_monitoring" },
+    });
+    await expect(createReportHandler(store).handle(ctx)).rejects.toMatchObject({
+      code: "validation",
+    });
+  });
+});

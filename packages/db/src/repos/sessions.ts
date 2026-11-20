@@ -90,3 +90,21 @@ export async function markSessionStatus(
 export async function listSessions(db: Database): Promise<BrowserSessionRow[]> {
   return db.select().from(browserSessions).orderBy(browserSessions.createdAt);
 }
+
+/**
+ * Нейро-сессии для `neuro_session_health` (§13.2): проект + его workspace-сессии.
+ * `projectId=null` — только workspace.
+ */
+export async function listNeuroSessions(
+  db: Database,
+  projectId: string | null,
+): Promise<BrowserSessionRow[]> {
+  const scopeFilter = projectId
+    ? or(eq(browserSessions.projectId, projectId), isNull(browserSessions.projectId))
+    : isNull(browserSessions.projectId);
+  return db
+    .select()
+    .from(browserSessions)
+    .where(and(eq(browserSessions.purpose, "neuro"), scopeFilter))
+    .orderBy(browserSessions.engine);
+}

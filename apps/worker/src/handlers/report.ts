@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { CrawlPageRow, FindingRow, ScoreRow } from "@seo/db";
+import { mskDate, type CrawlPageRow, type FindingRow, type NeuroMetricDailyRow, type ScoreRow } from "@seo/db";
 import { buildXlsx, type XlsxCellValue, type XlsxSheet } from "@seo/reports";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
@@ -15,7 +15,10 @@ import type { JobContext, JobHandler, HandlerResult } from "./types";
  * страницы, находки, вклад правил и TO DO в одном файле.
  */
 
-const SUPPORTED_KINDS = new Set(["quick_audit", "full_diagnostics"]);
+const SUPPORTED_KINDS = new Set(["quick_audit", "full_diagnostics", "neuro_monitoring"]);
+
+/** Отчёт «Нейро-видимость» (§13.6): агрегаты базы, без данных краула. */
+const NEURO_REPORT_DAYS_DEFAULT = 90;
 
 function csvCell(value: unknown): string {
   const text = value === undefined || value === null ? "" : String(value);
@@ -393,7 +396,193 @@ function buildSummary(
   ].join("\n");
 }
 
-export function createReportHandler(store: DomainStore): JobHandler {
+function buildNeuroSummary(input: {
+  projectId: string;
+  periodDays: number;
+  generatedAt: string;
+  metrics: readonly NeuroMetricDailyRow[];
+  manifest: Record<string, unknown>;
+}): string {
+  const latestByEngine = new Map<string, NeuroMetricDailyRow>();
+  for (const row of input.metrics) {
+    const current = latestByEngine.get(row.engine);
+    if (current === undefined || row.date > current.date) latestByEngine.set(row.engine, row);
+  }
+
+  const format = (value: number | null): string => (value === null ? "н/д" : String(value));
+  const rate = (value: number | null): string =>
+    value === null ? "н/д" : `${(value * 100).toFixed(1)}%`;
+
+  const rows = [...latestByEngine.values()]
+    .sort((left, right) => left.engine.localeCompare(right.engine))
+    .map(
+      (row) =>
+        `| ${row.engine} | ${row.date} | ${row.promptsChecked} | ${rate(row.mentionRate)} | ${rate(row.citationRate)} | ${format(row.avgSourcePosition)} | ${rate(row.sov)} | ${format(row.geoRank)} |`,
+    )
+    .join("\n");
+
+  const neuro = input.manifest.neuroMetrics;
+  const manifestNotes: string[] = [];
+  const dynamics: string[] = [];
+  if (neuro && typeof neuro === "object") {
+    const record = neuro as Record<string, unknown>;
+    if (Array.isArray(record.notes)) {
+      for (const note of record.notes) {
+        if (typeof note === "string") manifestNotes.push(note);
+      }
+    }
+    if (Array.isArray(record.sets)) {
+      for (const rawSet of record.sets) {
+        if (!rawSet || typeof rawSet !== "object") continue;
+        const set = rawSet as Record<string, unknown>;
+        const setName = typeof set.setName === "string" ? set.setName : "набор";
+        if (!Array.isArray(set.dynamics)) continue;
+        for (const rawDelta of set.dynamics) {
+          if (!rawDelta || typeof rawDelta !== "object") continue;
+          const delta = rawDelta as Record<string, unknown>;
+          const engine = typeof delta.engine === "string" ? delta.engine : "?";
+          const number = (value: unknown): string =>
+            typeof value === "number" ? `${value > 0 ? "+" : ""}${value}` : "н/д";
+          dynamics.push(
+            `| ${setName} | ${engine} | ${number(delta.mentionRateDelta)} | ${number(delta.citationRateDelta)} | ${number(delta.geoRankDelta)} |`,
+          );
+        }
+      }
+    }
+  }
+
+  const notes = manifestNotes.length > 0 ? manifestNotes : [
+    "метрики по нашей базе проверок — это периодическая выборка, а не realtime всего рынка (§13.7)",
+  ];
+
+  return [
+    "# Нейро-видимость",
+    "",
+    `Проект: ${input.projectId}`,
+    `Сгенерировано: ${input.generatedAt}`,
+    `Период: ${input.periodDays} дней`,
+    "",
+    "## Последние метрики по движкам",
+    "",
+    input.metrics.length === 0
+      ? "_Агрегатов за период нет — данных для метрик нет («н/д»), это не нули._"
+      : "| Движок | Дата | ok | Упоминания | Цитирования | Ср. позиция | SoV | GEO Rank |\n| --- | --- | --- | --- | --- | --- | --- | --- |",
+    rows,
+    "",
+    "## Динамика",
+    "",
+    dynamics.length === 0
+      ? "_Сравнивать не с чем: предыдущих агрегатов с тем же набором отслеживаемых нет._"
+      : "| Набор | Движок | Δ упоминаний | Δ цитирований | Δ GEO Rank |\n| --- | --- | --- | --- | --- |",
+    dynamics.join("\n"),
+    "",
+    "## Пометки",
+    "",
+    ...notes.map((note) => `- ${note}`),
+    "",
+    "_GEO Rank проектно-локален: знаменатель — максимум цитирований в базе этого проекта за 180 дней (§13.9)._",
+    "",
+  ].join("\n");
+}
+
+function neuroMetricsCsv(metrics: readonly NeuroMetricDailyRow[]): unknown[][] {
+  return [
+    [
+      "date",
+      "engine",
+      "set_id",
+      "prompts_checked",
+      "mention_rate",
+      "citation_rate",
+      "avg_source_position",
+      "sov",
+      "sov_tracked",
+      "geo_rank",
+      "base_size",
+      "tracked_set_hash",
+    ],
+    ...metrics.map((row) => [
+      row.date,
+      row.engine,
+      row.setId,
+      row.promptsChecked,
+      row.mentionRate ?? "",
+      row.citationRate ?? "",
+      row.avgSourcePosition ?? "",
+      row.sov ?? "",
+      row.sovTracked ?? "",
+      row.geoRank ?? "",
+      row.baseSize,
+      row.trackedSetHash ?? "",
+    ]),
+  ];
+}
+
+async function renderNeuroReport(
+  ctx: JobContext,
+  store: DomainStore,
+  reportKind: string,
+  now: () => Date,
+): Promise<HandlerResult> {
+  const projectIdRaw = ctx.job.payload.projectId;
+  const projectId =
+    typeof projectIdRaw === "string" && projectIdRaw.trim().length > 0 ? projectIdRaw.trim() : null;
+  if (projectId === null) {
+    throw new JobError("validation", "report_render: neuro_monitoring требует payload.projectId");
+  }
+
+  const periodDaysRaw = ctx.job.payload.periodDays;
+  const periodDays =
+    typeof periodDaysRaw === "number" && Number.isFinite(periodDaysRaw)
+      ? Math.max(1, Math.min(365, Math.trunc(periodDaysRaw)))
+      : NEURO_REPORT_DAYS_DEFAULT;
+
+  const generated = now();
+  const since = mskDate(new Date(generated.getTime() - periodDays * 86_400_000));
+  const metrics = await store.listNeuroMetricsDaily({ projectId, since, limit: 5_000 });
+  const run = await ctx.queue.getRun(ctx.job.runId);
+  const manifest = run?.manifest ?? {};
+  const generatedAt = generated.toISOString();
+
+  const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
+  mkdirSync(outputDir, { recursive: true });
+
+  const metricsPath = resolve(outputDir, `${reportKind}-metrics.csv`);
+  const summaryPath = resolve(outputDir, `${reportKind}-summary.md`);
+  writeFileSync(metricsPath, buildCsv(neuroMetricsCsv(metrics)), "utf8");
+  writeFileSync(
+    summaryPath,
+    buildNeuroSummary({ projectId, periodDays, generatedAt, metrics, manifest }),
+    "utf8",
+  );
+
+  const metricsReportId = await store.replaceReport(ctx.job.runId, {
+    template: `${reportKind}_metrics`,
+    format: "csv",
+    path: metricsPath,
+    evidenceComplete: false,
+  });
+
+  ctx.log.info("neuro report rendered", {
+    projectId,
+    periodDays,
+    rows: metrics.length,
+    metricsReportId,
+    summaryPath,
+  });
+
+  return { completeness: 1 };
+}
+
+export interface ReportHandlerOptions {
+  /** Часы отчёта (в тестах — фиксированные). */
+  now?: () => Date;
+}
+
+export function createReportHandler(
+  store: DomainStore,
+  options: ReportHandlerOptions = {},
+): JobHandler {
   return {
     id: "report_render",
     kinds: ["report_render"],
@@ -403,6 +592,10 @@ export function createReportHandler(store: DomainStore): JobHandler {
       const reportKind = typeof reportKindRaw === "string" ? reportKindRaw : "quick_audit";
       if (!SUPPORTED_KINDS.has(reportKind)) {
         throw new JobError("validation", `report_render: шаблон ${reportKind} не реализован`);
+      }
+
+      if (reportKind === "neuro_monitoring") {
+        return renderNeuroReport(ctx, store, reportKind, options.now ?? (() => new Date()));
       }
 
       const pages = await store.listCrawlPages(ctx.job.runId);

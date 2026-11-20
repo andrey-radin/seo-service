@@ -386,6 +386,25 @@ describe("tool unit builders", () => {
     expect(withSize.units[0]!.costEstimate).toBe(10);
   });
 
+  it("neuro_monitoring: один orchestrator-unit, смета по проверкам, агрегат бесплатный", () => {
+    const plan = buildToolUnits(
+      "neuro_monitoring",
+      {
+        projectId: PROJECT,
+        promptSetId: PROJECT,
+        promptCount: 5,
+        engines: ["yandex", "chatgpt"],
+        schedule: "weekly",
+        region: "213",
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
+    // 2 движка × 5 промптов × 2 кредита; aggregate и report — 0.
+    expect(plan.creditsTotal).toBe(20);
+  });
+
   it("uses the run project as fallback in payloads", () => {
     const plan = buildToolUnits(
       "suggest_collect",

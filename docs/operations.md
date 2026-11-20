@@ -926,6 +926,41 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   System.Text.UTF8Encoding($true)))`) либо передавайте набор через
   `--prompt-set`.
 
+### Нейро-мониторинг (`neuro_monitoring`, F-T2-19)
+
+Регулярный сценарий: `neuro_check` (проверки) → `neuro_aggregate` (пересчёт
+базы за дату) → отчёт «Нейро-видимость». Проверки идут в browser-lane, агрегат
+и отчёт — сервисные (кредитов не тратят).
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool neuro_monitoring --project <project-uuid> `
+  --prompt-set <set-uuid> --engines yandex,perplexity `
+  --region 213 --user <admin-uuid> --workspace <workspace-uuid> --timeout 1800
+```
+
+- **Агрегат считает только `ok`.** `login_required`, `captcha`, `unavailable`,
+  `no_answer` — это отсутствие данных, а не ноль упоминаний. Если за дату нет
+  ни одной успешной проверки, метрики — `null` («н/д»), а не 0.
+- **GEO Rank проектно-локален**: цитирования нашего домена / максимум
+  цитирований в базе этого проекта за 180 дней × 100 (§13.9). Сравнивать
+  значения между проектами нельзя — это записано в `notes`.
+- **Идемпотентность**: UNIQUE `(project_id, set_id, engine, date)` в
+  `neuro_metrics_daily`; повторный расчёт за ту же дату перезаписывает строку.
+  Пересчитать можно отдельным `neuro_aggregate` с `payload.date`.
+- **Динамика** считается к предыдущему агрегату того же набора. Если набор
+  отслеживаемых («домен + конкуренты», `trackedSetHash`) изменился, динамика
+  честно `null` с пометкой — сравнивать несравнимое нельзя.
+- **Отчёт** `reportKind: neuro_monitoring` пишет `neuro_monitoring-metrics.csv`
+  и `neuro_monitoring-summary.md`; пустая база не роняет отчёт, а помечается
+  «данных для метрик нет».
+- **Health-check сессий** (`neuro_session_health`, browser-lane) открывает точку
+  входа без отправки промпта. Если `playwright-core` не установлен, статусы
+  сессий не меняются: отказ окружения — не доказательство выхода из аккаунта.
+  Статус понижается только по `login_required`/`captcha`.
+- Применить миграцию F-T2-19: `pnpm --filter @seo/db migrate` (создаёт UNIQUE
+  `neuro_metrics_daily_uq`; runner делает авто-бэкап).
+
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
 Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →

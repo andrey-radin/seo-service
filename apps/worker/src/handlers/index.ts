@@ -23,6 +23,14 @@ import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./in
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
 import { createNeuroCheckHandler, type NeuroHandlerOptions } from "./neuro-check";
+import {
+  createNeuroAggregateHandler,
+  type NeuroAggregateHandlerOptions,
+} from "./neuro-aggregate";
+import {
+  createNeuroSessionHealthHandler,
+  type NeuroSessionHealthHandlerOptions,
+} from "./neuro-session-health";
 import { createSubdomainsHandler, type SubdomainsHandlerOptions } from "./subdomains";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
@@ -63,6 +71,8 @@ export interface RegistryDeps {
   extraAudit?: ExtraAuditOptions;
   filters?: FiltersHandlerOptions;
   neuro?: NeuroHandlerOptions;
+  neuroAggregate?: NeuroAggregateHandlerOptions;
+  neuroHealth?: NeuroSessionHealthHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -105,6 +115,11 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createExtraAuditHandler(deps.store, deps.extraAudit),
       createFiltersHandler(deps.store, deps.filters),
       createNeuroCheckHandler(deps.store, deps.neuro),
+      createNeuroAggregateHandler(deps.store, deps.neuroAggregate),
+      createNeuroSessionHealthHandler(deps.store, {
+        ...(deps.neuro?.transport ? { transport: deps.neuro.transport } : {}),
+        ...deps.neuroHealth,
+      }),
       createReportHandler(deps.store),
     );
   }
@@ -116,6 +131,7 @@ export { createCrawlHandler } from "./crawl";
 export type { CrawlHandlerOptions } from "./crawl";
 export { createPipelineHandler } from "./pipeline";
 export { createReportHandler } from "./report";
+export type { ReportHandlerOptions } from "./report";
 export { createEvidenceGcHandler, runEvidenceGc, DEFAULT_EVIDENCE_MAX_BYTES } from "./evidence-gc";
 export type { EvidenceGcReport, EvidenceGcUsage, EvidenceGcOptions, EvidenceGcInput } from "./evidence-gc";
 export { createToolRunHandler } from "./tool-run";
@@ -343,3 +359,23 @@ export type {
   NeuroHandlerOptions,
   NeuroSessionReport,
 } from "./neuro-check";
+export {
+  createNeuroAggregateHandler,
+  mskDayBounds,
+  NEURO_AGGREGATE_LIMITS,
+} from "./neuro-aggregate";
+export type {
+  NeuroAggregateHandlerOptions,
+  NeuroAggregateReport,
+  NeuroAggregateSetReport,
+} from "./neuro-aggregate";
+export {
+  createNeuroSessionHealthHandler,
+  NEURO_SESSION_HEALTH_LIMITS,
+} from "./neuro-session-health";
+export type {
+  NeuroProbeOutcome,
+  NeuroSessionHealthEntry,
+  NeuroSessionHealthHandlerOptions,
+  NeuroSessionHealthReport,
+} from "./neuro-session-health";

@@ -49,6 +49,7 @@ const TOOLS = new Set([
   "extra_audit_categories",
   "yandex_filters",
   "neuro_spot_check",
+  "neuro_monitoring",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -315,6 +316,22 @@ function neuroSpotCheckInput(): Record<string, unknown> {
   };
 }
 
+function neuroMonitoringInput(): Record<string, unknown> {
+  const engines = splitArg("engines");
+  const promptSetId = arg("prompt-set");
+  if (!promptSetId) {
+    throw new Error("--tool neuro_monitoring требует --prompt-set <uuid> (§13.4)");
+  }
+  return {
+    projectId: arg("project") ?? "",
+    promptSetId,
+    promptCount: Number(arg("prompt-count", "10")),
+    engines: engines.length > 0 ? engines : ["yandex"],
+    schedule: arg("schedule", "weekly"),
+    region: arg("region", "213"),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -432,7 +449,9 @@ async function main(): Promise<void> {
                                             ? yandexFiltersInput()
                                             : toolId === "neuro_spot_check"
                                               ? neuroSpotCheckInput()
-                                              : toolId === "serp_position_check" ||
+                                              : toolId === "neuro_monitoring"
+                                                ? neuroMonitoringInput()
+                                                : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -859,6 +878,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "neuro_spot_check" && !manifest.neuroCheck) {
       throw new Error("manifest.neuroCheck пуст");
+    }
+    if (toolId === "neuro_monitoring" && !manifest.neuroMetrics) {
+      throw new Error("manifest.neuroMetrics пуст");
     }
   } finally {
     await handle.close();

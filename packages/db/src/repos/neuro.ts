@@ -1,6 +1,12 @@
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../client";
-import { aiChecks, neuroPrompts, neuroPromptSets, type AiCheckSource } from "../schema/index";
+import {
+  aiChecks,
+  neuroMetricsDaily,
+  neuroPrompts,
+  neuroPromptSets,
+  type AiCheckSource,
+} from "../schema/index";
 
 /**
  * F-T2-18 §13.3–13.6: промпт-наборы и накопленная база `ai_checks`.
@@ -85,6 +91,27 @@ export async function getNeuroPromptSet(
     .where(eq(neuroPromptSets.id, setId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Все наборы проекта — вход дневного агрегата (§13.6). */
+export async function listNeuroPromptSets(
+  db: Database,
+  projectId: string,
+): Promise<NeuroPromptSetRow[]> {
+  return db
+    .select({
+      id: neuroPromptSets.id,
+      projectId: neuroPromptSets.projectId,
+      name: neuroPromptSets.name,
+      brand: neuroPromptSets.brand,
+      domain: neuroPromptSets.domain,
+      competitors: neuroPromptSets.competitors,
+      region: neuroPromptSets.region,
+      language: neuroPromptSets.language,
+    })
+    .from(neuroPromptSets)
+    .where(eq(neuroPromptSets.projectId, projectId))
+    .orderBy(asc(neuroPromptSets.createdAt), asc(neuroPromptSets.name));
 }
 
 export async function createNeuroPromptSet(
@@ -203,6 +230,8 @@ export interface AiCheckRow {
   screenshotRef: string | null;
   answerText: string | null;
   sources: AiCheckSource[];
+  brandMentions: Record<string, unknown>;
+  competitorMentions: Record<string, unknown>;
   siteCited: boolean;
   siteSourcePosition: number | null;
   status: string;
@@ -242,6 +271,10 @@ export interface ListAiChecksQuery {
   setId?: string;
   engines?: readonly string[];
   since?: Date;
+  /** Верхняя граница окна (для дневного агрегата). */
+  until?: Date;
+  /** Только эти статусы (агрегат берёт `ok` отдельно, но фильтр полезен). */
+  statuses?: readonly string[];
   limit?: number;
 }
 
@@ -255,8 +288,14 @@ export async function listAiChecks(
   if (query.engines && query.engines.length > 0) {
     filters.push(inArray(aiChecks.engine, [...query.engines]));
   }
+  if (query.statuses && query.statuses.length > 0) {
+    filters.push(inArray(aiChecks.status, [...query.statuses]));
+  }
   if (query.since) {
     filters.push(gte(aiChecks.checkedAt, query.since));
+  }
+  if (query.until) {
+    filters.push(lte(aiChecks.checkedAt, query.until));
   }
 
   const rows = await db
@@ -271,6 +310,8 @@ export async function listAiChecks(
       screenshotRef: aiChecks.screenshotRef,
       answerText: aiChecks.answerText,
       sources: aiChecks.sources,
+      brandMentions: aiChecks.brandMentions,
+      competitorMentions: aiChecks.competitorMentions,
       siteCited: aiChecks.siteCited,
       siteSourcePosition: aiChecks.siteSourcePosition,
       status: aiChecks.status,
@@ -284,4 +325,171 @@ export async function listAiChecks(
     .limit(query.limit ?? 500);
 
   return rows;
+}
+
+/** Размер накопленной базы проекта (§13.6: база растёт бессрочно). */
+export async function countAiChecks(db: Database, projectId: string): Promise<number> {
+  const result = await db.execute<{ count: string }>(sql`
+    SELECT count(*)::text AS count
+    FROM ${aiChecks}
+    INNER JOIN ${neuroPrompts} ON ${neuroPrompts.id} = ${aiChecks.promptId}
+    INNER JOIN ${neuroPromptSets} ON ${neuroPromptSets.id} = ${neuroPrompts.setId}
+    WHERE ${neuroPromptSets.projectId} = ${projectId}
+  `);
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+export interface DomainCitationCountRow {
+  domain: string;
+  citations: number;
+  checks: number;
+}
+
+/**
+ * §13.9: цитирования доменов в источниках ответов проекта за окно — знаменатель
+ * GEO Rank. Считаются только `ok`-проверки: отказ движка не цитирование.
+ */
+export async function listDomainCitationCounts(
+  db: Database,
+  projectId: string,
+  since: Date,
+): Promise<DomainCitationCountRow[]> {
+  const result = await db.execute<{ domain: string; citations: string; checks: string }>(sql`
+    SELECT src->>'domain' AS domain,
+           count(*)::text AS citations,
+           count(DISTINCT ${aiChecks.id})::text AS checks
+    FROM ${aiChecks}
+    INNER JOIN ${neuroPrompts} ON ${neuroPrompts.id} = ${aiChecks.promptId}
+    INNER JOIN ${neuroPromptSets} ON ${neuroPromptSets.id} = ${neuroPrompts.setId}
+    CROSS JOIN LATERAL jsonb_array_elements(${aiChecks.sources}) AS src
+    WHERE ${neuroPromptSets.projectId} = ${projectId}
+      AND ${aiChecks.status} = 'ok'
+      AND ${aiChecks.checkedAt} >= ${since}
+      AND src->>'domain' IS NOT NULL
+    GROUP BY 1
+    ORDER BY 2 DESC
+  `);
+  return result.rows.map((row) => ({
+    domain: row.domain,
+    citations: Number(row.citations),
+    checks: Number(row.checks),
+  }));
+}
+
+export interface NeuroMetricDailyRecord {
+  projectId: string;
+  setId: string;
+  engine: string;
+  /** `YYYY-MM-DD` (MSK). */
+  date: string;
+  promptsChecked: number;
+  mentionRate: number | null;
+  citationRate: number | null;
+  avgSourcePosition: number | null;
+  sov: number | null;
+  sovTracked: number | null;
+  geoRank: number | null;
+  baseSize: number;
+  breakdown: Record<string, unknown>;
+  trackedSetHash: string | null;
+}
+
+export interface NeuroMetricDailyRow extends NeuroMetricDailyRecord {
+  id: string;
+}
+
+/** Идемпотентная запись агрегата: повторный расчёт перезаписывает строку. */
+export async function saveNeuroMetricsDaily(
+  db: Database,
+  records: readonly NeuroMetricDailyRecord[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  await db
+    .insert(neuroMetricsDaily)
+    .values(
+      records.map((record) => ({
+        projectId: record.projectId,
+        setId: record.setId,
+        engine: record.engine,
+        date: record.date,
+        promptsChecked: record.promptsChecked,
+        mentionRate: record.mentionRate,
+        citationRate: record.citationRate,
+        avgSourcePosition: record.avgSourcePosition,
+        sov: record.sov,
+        sovTracked: record.sovTracked,
+        geoRank: record.geoRank,
+        baseSize: record.baseSize,
+        breakdown: record.breakdown,
+        trackedSetHash: record.trackedSetHash,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [
+        neuroMetricsDaily.projectId,
+        neuroMetricsDaily.setId,
+        neuroMetricsDaily.engine,
+        neuroMetricsDaily.date,
+      ],
+      set: {
+        promptsChecked: sql`excluded.prompts_checked`,
+        mentionRate: sql`excluded.mention_rate`,
+        citationRate: sql`excluded.citation_rate`,
+        avgSourcePosition: sql`excluded.avg_source_position`,
+        sov: sql`excluded.sov`,
+        sovTracked: sql`excluded.sov_tracked`,
+        geoRank: sql`excluded.geo_rank`,
+        baseSize: sql`excluded.base_size`,
+        breakdown: sql`excluded.breakdown`,
+        trackedSetHash: sql`excluded.tracked_set_hash`,
+      },
+    });
+  return records.length;
+}
+
+export interface ListNeuroMetricsQuery {
+  projectId: string;
+  setId?: string;
+  engines?: readonly string[];
+  /** Включительно, `YYYY-MM-DD`. */
+  since?: string;
+  /** Включительно, `YYYY-MM-DD`. */
+  until?: string;
+  limit?: number;
+}
+
+export async function listNeuroMetricsDaily(
+  db: Database,
+  query: ListNeuroMetricsQuery,
+): Promise<NeuroMetricDailyRow[]> {
+  const filters = [eq(neuroMetricsDaily.projectId, query.projectId)];
+  if (query.setId) filters.push(eq(neuroMetricsDaily.setId, query.setId));
+  if (query.engines && query.engines.length > 0) {
+    filters.push(inArray(neuroMetricsDaily.engine, [...query.engines]));
+  }
+  if (query.since) filters.push(gte(neuroMetricsDaily.date, query.since));
+  if (query.until) filters.push(lte(neuroMetricsDaily.date, query.until));
+
+  return db
+    .select({
+      id: neuroMetricsDaily.id,
+      projectId: neuroMetricsDaily.projectId,
+      setId: neuroMetricsDaily.setId,
+      engine: neuroMetricsDaily.engine,
+      date: neuroMetricsDaily.date,
+      promptsChecked: neuroMetricsDaily.promptsChecked,
+      mentionRate: neuroMetricsDaily.mentionRate,
+      citationRate: neuroMetricsDaily.citationRate,
+      avgSourcePosition: neuroMetricsDaily.avgSourcePosition,
+      sov: neuroMetricsDaily.sov,
+      sovTracked: neuroMetricsDaily.sovTracked,
+      geoRank: neuroMetricsDaily.geoRank,
+      baseSize: neuroMetricsDaily.baseSize,
+      breakdown: neuroMetricsDaily.breakdown,
+      trackedSetHash: neuroMetricsDaily.trackedSetHash,
+    })
+    .from(neuroMetricsDaily)
+    .where(and(...filters))
+    .orderBy(asc(neuroMetricsDaily.date), asc(neuroMetricsDaily.engine))
+    .limit(query.limit ?? 1_000);
 }

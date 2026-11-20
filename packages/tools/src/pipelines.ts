@@ -572,7 +572,11 @@ const neuroMonitoring = definePipeline({
       toolId: "neuro_aggregate",
       dependsOn: ["checks"],
       build(input) {
-        return zero("neuro_aggregate", { projectId: input.projectId, engines: input.engines });
+        return zero("neuro_aggregate", {
+          projectId: input.projectId,
+          promptSetId: input.promptSetId,
+          engines: input.engines,
+        });
       },
     },
     {

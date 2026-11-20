@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { projects } from "./auth";
@@ -118,5 +119,8 @@ export const neuroMetricsDaily = pgTable(
       sql`${t.engine} IN ('yandex','google','chatgpt','perplexity','deepseek','qwen')`,
     ),
     index("neuro_metrics_tracked_hash_idx").on(t.projectId, t.trackedSetHash),
+    // Один агрегат на (проект, набор, движок, дата): повторный расчёт
+    // перезаписывает строку, а не размножает её (§13.6).
+    uniqueIndex("neuro_metrics_daily_uq").on(t.projectId, t.setId, t.engine, t.date),
   ],
 );

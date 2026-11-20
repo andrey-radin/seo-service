@@ -2,6 +2,7 @@ import type { Engine } from "@seo/shared";
 import {
   appendRunManifestItem,
   clearCrawlResults,
+  countAiChecks,
   createNeuroPromptSet,
   deleteEvidenceObjects,
   findNeuroPromptSet,
@@ -16,13 +17,18 @@ import {
   insertCrawlLinks,
   insertCrawlPage,
   insertReportEvidenceRefs,
+  listAiChecks,
   listCrawlPages,
+  listDomainCitationCounts,
   listDomainFacts,
   listExpiredEvidence,
   listFilterChecks,
   listFindings,
   listKeywordsBySet,
+  listNeuroMetricsDaily,
   listNeuroPrompts,
+  listNeuroPromptSets,
+  listNeuroSessions,
   listPositionSnapshots,
   listProjectCompetitors,
   listProjectKeywordTargets,
@@ -30,6 +36,7 @@ import {
   listTrafficDaily,
   listWebmasterDaily,
   listWordstatFrequencies,
+  markSessionStatus,
   recordEvidenceObject,
   releaseEvidenceObjects,
   replaceClusters,
@@ -45,6 +52,7 @@ import {
   saveFilterChecks,
   saveIndexChecks,
   saveKeywordSet,
+  saveNeuroMetricsDaily,
   saveQueryMetrics,
   saveSerpCache,
   saveSerpPositions,
@@ -56,6 +64,8 @@ import {
   upsertTodoTasks,
   type ActiveScoringConfig,
   type AiCheckRecord,
+  type AiCheckRow,
+  type BrowserSessionRow,
   type CompetitorCandidateRecord,
   type CrawlGraphRow,
   type CrawlLinkRecord,
@@ -66,6 +76,7 @@ import {
   type DictionaryRow,
   type DomainFactRecord,
   type DomainFactRow,
+  type DomainCitationCountRow,
   type DomainMirrorsRecord,
   type EvidenceObjectRecord,
   type EvidenceRow,
@@ -77,9 +88,13 @@ import {
   type KeywordInsert,
   type KeywordRow,
   type KeywordTargetRow,
+  type ListAiChecksQuery,
   type ListFilterChecksQuery,
+  type ListNeuroMetricsQuery,
   type ListPositionSnapshotsInput,
   type ListWordstatFrequenciesInput,
+  type NeuroMetricDailyRecord,
+  type NeuroMetricDailyRow,
   type NeuroPromptRecord,
   type NeuroPromptRow,
   type NeuroPromptSetRecord,
@@ -223,6 +238,25 @@ export interface DomainStore {
   listNeuroPrompts(setId: string, limit?: number): Promise<NeuroPromptRow[]>;
   /** F-T2-18: append-only база проверок (§13.6). */
   saveAiChecks(records: readonly AiCheckRecord[]): Promise<number>;
+  /** F-T2-19 §13.6: все наборы проекта — вход дневного агрегата. */
+  listNeuroPromptSets(projectId: string): Promise<NeuroPromptSetRow[]>;
+  /** F-T2-19: проверки проекта за окно (вход агрегата). */
+  listAiChecks(query: ListAiChecksQuery): Promise<AiCheckRow[]>;
+  /** F-T2-19: размер накопленной базы проекта. */
+  countAiChecks(projectId: string): Promise<number>;
+  /** F-T2-19 §13.9: цитирования доменов за окно — знаменатель GEO Rank. */
+  listDomainCitationCounts(projectId: string, since: Date): Promise<DomainCitationCountRow[]>;
+  /** F-T2-19: идемпотентная запись агрегата. */
+  saveNeuroMetricsDaily(records: readonly NeuroMetricDailyRecord[]): Promise<number>;
+  listNeuroMetricsDaily(query: ListNeuroMetricsQuery): Promise<NeuroMetricDailyRow[]>;
+  /** F-T2-19 §13.2: нейро-сессии проекта (для health-check). */
+  listNeuroSessions(projectId: string | null): Promise<BrowserSessionRow[]>;
+  /** F-T2-19 §13.2: статус сессии по итогам health-check. */
+  markSessionStatus(
+    sessionId: string,
+    status: BrowserSessionRow["status"],
+    lastError?: string,
+  ): Promise<void>;
   /** F-T2-07: срезы позиций проекта за окно. */
   listPositionSnapshots(input: ListPositionSnapshotsInput): Promise<PositionSnapshotRow[]>;
   /** F-T2-07: назначенные целевые URL проекта. */
@@ -287,6 +321,16 @@ export function createDbDomainStore(db: Database): DomainStore {
     createNeuroPromptSet: (record) => createNeuroPromptSet(db, record),
     upsertNeuroPrompts: (setId, prompts) => upsertNeuroPrompts(db, setId, prompts),
     listNeuroPrompts: (setId, limit) => listNeuroPrompts(db, setId, limit),
+    listNeuroPromptSets: (projectId) => listNeuroPromptSets(db, projectId),
+    listAiChecks: (query) => listAiChecks(db, query),
+    countAiChecks: (projectId) => countAiChecks(db, projectId),
+    listDomainCitationCounts: (projectId, since) =>
+      listDomainCitationCounts(db, projectId, since),
+    saveNeuroMetricsDaily: (records) => saveNeuroMetricsDaily(db, records),
+    listNeuroMetricsDaily: (query) => listNeuroMetricsDaily(db, query),
+    listNeuroSessions: (projectId) => listNeuroSessions(db, projectId),
+    markSessionStatus: (sessionId, status, lastError) =>
+      markSessionStatus(db, sessionId, status, lastError),
     saveAiChecks: (records) => saveAiChecks(db, records),
     listTrafficDaily: (projectId, query) => listTrafficDaily(db, projectId, query),
     listWebmasterDaily: (projectId, query) => listWebmasterDaily(db, projectId, query),

@@ -90,7 +90,22 @@ export type NeuroAskResult =
 export interface NeuroTransport {
   readonly id: string;
   ask(input: NeuroAskInput): Promise<NeuroAskResult>;
+  /**
+   * Лёгкая проверка сессии (§13.2 `neuro_session_health`): открыть точку входа
+   * и убедиться, что вход жив. Промпт не отправляется — это не проверка ответа.
+   */
+  probe?(input: NeuroProbeInput): Promise<NeuroProbeResult>;
 }
+
+export interface NeuroProbeInput {
+  engine: NeuroEngine;
+  profilePath: string;
+  timeoutMs: number;
+}
+
+export type NeuroProbeResult =
+  | { ok: true; finalUrl: string }
+  | { ok: false; status: Exclude<NeuroCheckStatus, "ok">; reason: string };
 
 export interface NeuroPromptInput {
   text: string;
