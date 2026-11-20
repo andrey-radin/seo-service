@@ -158,6 +158,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `index_check` | индексация URL: `gsc_inspection` (свой домен), `webmaster` (честный `unknown`), `serp_site` (`site:`-оценка с `approximate`) | `manifest.indexCheck` + `index_checks` |
 | `index_submit` | отправка на переобход: `indexnow` (только с key-файлом на домене), `webmaster` (квота до отправки), `gsc` (честный отказ) | `manifest.indexSubmit` |
 | `domain_fact_check` | массовый анализ доменов: SSL по TLS, дата регистрации (RDAP), первая копия (Wayback), оценка индексации `site:`, зеркало; ИКС — «н/д» | `manifest.domainFacts` + `domain_facts` + `mirrors_cache` |
+| `cannibalization` | конфликты URL по запросам (`multi_url`, `ranking_switch`, `multi_target`) + рекомендации перелинковки по графу краула | `manifest.cannibalization` + `todo_tasks` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -248,6 +249,22 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   пометкой в отчёте и `notes`. Подставлять «оценку» нельзя.
 - `domain_facts` — upsert: `null` не затирает уже известный факт, `checkedAt`
   обновляется всегда.
+
+`cannibalization` (F-T2-07, §17.15–17.16) — работает только по уже собранным
+данным, без сети и кредитов:
+
+- `multi_url` — на последнем срезе в ТОП-10 больше одного нашего URL (warning);
+- `ranking_switch` — `ranking_url` менялся ≥3 раз за окно (info): нестабильный
+  лидер, а не доказанная проблема;
+- `multi_target` — на запрос назначено >1 target в `keyword_targets` (critical);
+- TO DO пишутся в `todo_tasks` с lifecycle §16.3: `done`/`resolved_auto`
+  переоткрываются, `ignored` автоматика не перетирает.
+
+Перелинковка строится на графе последнего краула: PageRank по внутренним
+ссылкам (`damping 0.85`, 20 итераций, сумма equity = 1), orphans и
+анкор-распределение. Рекомендация — это `from → to → anchor`, где анкор берётся
+из реального заголовка страницы (или последнего сегмента пути), а не
+выдумывается. Это модель на нашем крауле, а не «настоящий» Google PageRank.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

@@ -37,6 +37,7 @@ const TOOLS = new Set([
   "index_check",
   "index_submit",
   "bulk_site_analysis",
+  "cannibalization",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -153,6 +154,15 @@ function bulkInput(url: string): Record<string, unknown> {
   };
 }
 
+function cannibalizationInput(): Record<string, unknown> {
+  const windowDays = Number(arg("window-days", "28"));
+  return {
+    projectId: arg("project") ?? "",
+    ...(arg("keyword-set") === undefined ? {} : { keywordSetId: arg("keyword-set") }),
+    windowDays: Number.isFinite(windowDays) ? windowDays : 28,
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -248,7 +258,9 @@ async function main(): Promise<void> {
                       ? indexInput(toolId, url)
                       : toolId === "bulk_site_analysis"
                         ? bulkInput(url)
-                        : toolId === "serp_position_check" ||
+                        : toolId === "cannibalization"
+                          ? cannibalizationInput()
+                          : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -271,7 +283,7 @@ async function main(): Promise<void> {
 
   try {
     const plan = buildToolUnits(toolId, input, {
-      projectId: null,
+      projectId: arg("project") ?? null,
       region: "213",
       device: "desktop",
     });
@@ -282,6 +294,7 @@ async function main(): Promise<void> {
       {
         kind: "tool",
         toolId,
+        ...(arg("project") ? { projectId: arg("project") } : {}),
         initiatedBy: userId,
         manifest: { inputParams: input },
         units: plan.units,
@@ -548,6 +561,7 @@ async function main(): Promise<void> {
           indexCheck: manifest.indexCheck ?? null,
           indexSubmit: manifest.indexSubmit ?? null,
           domainFacts: manifest.domainFacts ?? null,
+          cannibalization: manifest.cannibalization ?? null,
         },
         null,
         2,
@@ -601,6 +615,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "bulk_site_analysis" && !manifest.domainFacts) {
       throw new Error("manifest.domainFacts пуст");
+    }
+    if (toolId === "cannibalization" && !manifest.cannibalization) {
+      throw new Error("manifest.cannibalization пуст");
     }
   } finally {
     await handle.close();

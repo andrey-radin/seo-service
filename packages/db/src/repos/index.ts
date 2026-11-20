@@ -5,6 +5,7 @@ export * from "./credits";
 export * from "./crawl";
 export * from "./dictionaries";
 export * from "./evidence";
+export * from "./linking";
 export * from "./semantics";
 export * from "./serp";
 export * from "./scoring";

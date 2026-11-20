@@ -5,6 +5,7 @@ import {
   findSerpCache,
   getActiveScoringConfig,
   getDictionary,
+  getLatestCrawlGraph,
   getProjectDomain,
   getScore,
   insertCrawlLinks,
@@ -13,7 +14,9 @@ import {
   listCrawlPages,
   listExpiredEvidence,
   listFindings,
+  listPositionSnapshots,
   listProjectCompetitors,
+  listProjectKeywordTargets,
   listTrackedKeywords,
   recordEvidenceObject,
   releaseEvidenceObjects,
@@ -31,8 +34,10 @@ import {
   sumEvidenceBytes,
   updateRunManifest,
   upsertCompetitorCandidates,
+  upsertTodoTasks,
   type ActiveScoringConfig,
   type CompetitorCandidateRecord,
+  type CrawlGraphRow,
   type CrawlLinkRecord,
   type CrawlPageRecord,
   type CrawlPageRow,
@@ -47,6 +52,9 @@ import {
   type FindingRow,
   type IndexCheckRecord,
   type KeywordInsert,
+  type KeywordTargetRow,
+  type ListPositionSnapshotsInput,
+  type PositionSnapshotRow,
   type ProjectCompetitorRow,
   type RecordedEvidence,
   type ReportEvidenceRefRecord,
@@ -62,6 +70,7 @@ import {
   type SerpCacheRecord,
   type SerpCacheRow,
   type TrackedKeywordRow,
+  type UpsertTodoTasksInput,
 } from "@seo/db";
 
 /**
@@ -135,6 +144,17 @@ export interface DomainStore {
   saveDomainFacts(records: readonly DomainFactRecord[]): Promise<number>;
   /** F-T2-06: зеркала домена. */
   saveDomainMirrors(record: DomainMirrorsRecord): Promise<void>;
+  /** F-T2-07: срезы позиций проекта за окно. */
+  listPositionSnapshots(input: ListPositionSnapshotsInput): Promise<PositionSnapshotRow[]>;
+  /** F-T2-07: назначенные целевые URL проекта. */
+  listProjectKeywordTargets(
+    projectId: string,
+    keywordSetId?: string | null,
+  ): Promise<KeywordTargetRow[]>;
+  /** F-T2-07: граф последнего краула проекта (null — краула не было). */
+  getLatestCrawlGraph(projectId: string): Promise<CrawlGraphRow | null>;
+  /** F-T2-07: upsert TO DO с lifecycle §16.3. */
+  upsertTodoTasks(input: UpsertTodoTasksInput): Promise<number>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -172,6 +192,11 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveIndexChecks: (records) => saveIndexChecks(db, records),
     saveDomainFacts: (records) => saveDomainFacts(db, records),
     saveDomainMirrors: (record) => saveDomainMirrors(db, record),
+    listPositionSnapshots: (input) => listPositionSnapshots(db, input),
+    listProjectKeywordTargets: (projectId, keywordSetId) =>
+      listProjectKeywordTargets(db, projectId, keywordSetId),
+    getLatestCrawlGraph: (projectId) => getLatestCrawlGraph(db, projectId),
+    upsertTodoTasks: (input) => upsertTodoTasks(db, input),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

@@ -826,3 +826,76 @@ SERP-слой вынесен в отдельный пакет `packages/serp` (�
 `packages/integrations/src/domain-facts.test.ts` (7),
 `apps/worker/src/handlers/domain-facts.test.ts` (15) и тест сметы
 `bulk_site_analysis` в `packages/tools/src/registry.test.ts`.
+
+## 22. F-T2-07 — каннибализация и перелинковка
+
+### Что сделано
+
+- `packages/core/src/linking/pagerank.ts` — `computePageRank` (PageRank по
+  внутренним ссылкам) и `analyzeAnchors` (распределение анкоров, «слабые» анкоры).
+- `packages/core/src/linking/cannibalization.ts` — `detectCannibalization`
+  (три признака §17.15) и `analyzeLinkGraph` (рекомендации §17.16), плюс
+  `countRankingSwitches`, `anchorFor`, `preferredTargets`.
+- `packages/db/src/repos/linking.ts` — `listPositionSnapshots`,
+  `listProjectKeywordTargets`, `getLatestCrawlGraph`, `upsertTodoTasks`,
+  `listTodoTasks`.
+- `apps/worker/src/handlers/cannibalization.ts` — обработчик kind-а
+  `cannibalization`: конфликты → TO DO → рекомендации перелинковки.
+- Порт `DomainStore` + memory-стор, регистрация в `buildRegistry`, e2e-поддержка
+  `--tool cannibalization`.
+
+### Решения, которые стоит помнить
+
+- **Смета 0, потому что данных уже достаточно.** Инструмент читает `positions`,
+  `keyword_targets` и граф последнего краула; ни одного сетевого запроса он не
+  делает. Если данных нет — это видно в `notes`, а не «добирается» платным SERP.
+- **Три признака — независимые сигналы, а не один вердикт.** `multi_url` —
+  warning (в ТОП-10 больше одного нашего URL), `ranking_switch` — info
+  (нестабильный лидер, ≥3 смены), `multi_target` — critical (явный конфликт
+  назначенных target). Пороги: ТОП-10 и 3 смены (§17.15).
+- **`ranking_switch` не считает `not_found` сменой.** Переход «URL → null → URL»
+  — это выпадение из выдачи, а не смена лидера; иначе любой пропуск среза
+  раздувал бы счётчик.
+- **Серии не смешиваются.** Один запрос в разных движках/регионах/устройствах —
+  разные выдачи, поэтому группировка идёт по
+  `(keywordId, engine, region, device)`.
+- **PageRank — детерминированная модель на нашем крауле, а не «настоящий»
+  Google PageRank.** `damping 0.85`, 20 итераций, сумма equity = 1, self-link не
+  передаёт вес, висячие страницы распределяют его равномерно. Нужен для
+  сравнимости страниц между собой.
+- **Анкор не выдумывается.** Берётся реальный `title` страницы из
+  `crawl_pages.meta`, иначе последний сегмент пути, иначе хост. Слабые анкоры
+  («здесь», «подробнее», пустой) помечаются отдельно.
+- **Без краула перелинковки нет.** `linking=null` + пометка в `notes`; пустой
+  отчёт «всё хорошо» был бы враньём.
+- **TO DO живут по lifecycle §16.3.** `done`/`resolved_auto` при повторном
+  обнаружении переоткрываются, `ignored` и `in_progress` автоматика не
+  перетирает, `first_seen_run` сохраняется.
+- **`startUrl` — первая страница краула.** Она исключается из orphans: главная
+  не обязана иметь входящие ссылки.
+
+### E2E
+
+- run `0fca5a9b` (`cannibalization`, проект `www.postgresql.org`, окно 28 дн.):
+  `multi_url` по фразе «seo audit» — 2 наших URL в ТОП-10, лучшая позиция 2;
+  TO DO записана в `todo_tasks` (`rule_id=cannibalization:multi_url`,
+  `priority=70`, `status=open`).
+- Перелинковка по графу краула `7c238886`: 100 страниц, 7085 внутренних ссылок,
+  66 orphans; рекомендации вида
+  `https://www.postgresql.org/ → https://www.postgresql.org/about`
+  с анкором «PostgreSQL: About» (reason=orphan). Анкоры взяты из реальных
+  `title`, а не придуманы.
+- run `e15de75e` (`example.com`, без срезов позиций и краула): `conflicts=[]`,
+  `completeness=0`, причины в `notes` — деградация не маскируется под успех.
+- e2e-раннер теперь передаёт `--project` в `enqueueRun`, поэтому tool-прогон
+  принадлежит проекту (`runs.project_id`), а не висит без него.
+
+Все три признака, окно, lifecycle и отсутствие краула покрыты тестами на
+memory-сторе (12 сценариев).
+
+### Проверки
+
+`pnpm gates` — зелёные, **552 теста** (44 файла). Добавлено:
+`packages/core/src/linking/cannibalization.test.ts` (19),
+`apps/worker/src/handlers/cannibalization.test.ts` (12) и тест сметы
+`cannibalization` в `packages/tools/src/registry.test.ts`.

@@ -137,6 +137,14 @@ describe("tool unit builders", () => {
     expect(withIndex.units[0]!.costEstimate).toBe(withIndex.creditsTotal);
   });
 
+  it("cannibalization: одна unit-джоба по имеющимся данным, смета 0", () => {
+    const plan = buildToolUnits("cannibalization", { projectId: PROJECT, windowDays: 28 }, CTX);
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("cannibalization");
+    expect(plan.units[0]!.costEstimate).toBe(0);
+    expect(plan.creditsTotal).toBe(0);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

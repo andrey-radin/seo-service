@@ -1,5 +1,9 @@
 import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
 import {
+  createCannibalizationHandler,
+  type CannibalizationHandlerOptions,
+} from "./cannibalization";
+import {
   createCompetitorDiscoveryHandler,
 } from "./competitors";
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
@@ -33,6 +37,7 @@ export interface RegistryDeps {
   serp?: SerpHandlerOptions;
   indexing?: IndexingHandlerOptions;
   domainFacts?: DomainFactsHandlerOptions;
+  cannibalization?: CannibalizationHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -56,6 +61,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
         ...deps.domainFacts,
       }),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
+      createCannibalizationHandler(deps.store, deps.cannibalization),
       createReportHandler(deps.store),
     );
   }
@@ -200,3 +206,12 @@ export type {
   DomainFactsHandlerOptions,
   DomainFactsReport,
 } from "./domain-facts";
+export {
+  CANNIBALIZATION_LIMITS,
+  createCannibalizationHandler,
+  preferredTargets,
+} from "./cannibalization";
+export type {
+  CannibalizationHandlerOptions,
+  CannibalizationReport,
+} from "./cannibalization";

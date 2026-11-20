@@ -8,3 +8,5 @@ export * from "./scoring/seo-score";
 export * from "./text/metrics";
 export * from "./todo/priority";
 export * from "./clustering/index";
+export * from "./linking/pagerank";
+export * from "./linking/cannibalization";

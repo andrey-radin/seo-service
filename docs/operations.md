@@ -609,6 +609,31 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 Строки пишутся в `domain_facts` (upsert: `null` не затирает известное),
 зеркала — в `mirrors_cache`.
 
+### Каннибализация и перелинковка (`cannibalization`, F-T2-07)
+
+Инструмент не ходит в сеть: он читает срезы `positions`, назначенные
+`keyword_targets` и граф последнего краула. Поэтому смета — 0 кредитов.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool cannibalization --project <project-uuid> --window-days 28 `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+Признаки (§17.15):
+
+- `multi_url` — на последнем срезе в ТОП-10 больше одного нашего URL;
+- `ranking_switch` — `ranking_url` менялся ≥3 раз за окно;
+- `multi_target` — на запрос назначено больше одного target.
+
+Результат — `manifest.cannibalization`: `conflicts[]` (kind/severity/urls/dates/
+detail), `counts`, `todo` (задачи `todo_tasks`), `linking` (PageRank, orphans,
+анкоры, рекомендации `from → to → anchor`), `notes`.
+
+Перелинковка строится только при наличии краула: без графа `linking=null` с
+пометкой в `notes` — рекомендации не выдумываются. Анкор — реальный заголовок
+страницы или последний сегмент пути.
+
 ### Ручная проверка среза
 
 ```bash

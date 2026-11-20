@@ -6,12 +6,15 @@ import type {
   CrawlLinkRecord,
   CrawlPageRecord,
   CrawlPageRow,
+  CrawlGraphRow,
   EvidenceObjectRecord,
   DomainFactRecord,
   DomainMirrorsRecord,
   FindingRecord,
   FindingRow,
   IndexCheckRecord,
+  KeywordTargetRow,
+  PositionSnapshotRow,
   ReportEvidenceRefRecord,
   ReportRecord,
   SaveCompetitorSnapshotInput,
@@ -25,6 +28,7 @@ import type {
   SaveSerpPositionsResult,
   SerpPositionInput,
   TrackedKeywordRow,
+  TodoTaskUpsertRecord,
 } from "@seo/db";
 import type { Transport, TransportResponse } from "@seo/crawler";
 import { silentLogger } from "../logger";
@@ -88,6 +92,22 @@ export interface MemoryStoreState {
   domainFacts: Map<string, DomainFactRecord>;
   /** F-T2-06: зеркала домена. */
   domainMirrors: Map<string, DomainMirrorsRecord>;
+  /** F-T2-07: срезы позиций. */
+  positionSnapshots: PositionSnapshotRow[];
+  /** F-T2-07: назначенные целевые URL. */
+  keywordTargets: KeywordTargetRow[];
+  /** F-T2-07: граф последнего краула. */
+  crawlGraph: CrawlGraphRow | null;
+  /** F-T2-07: TO DO (ключ — projectId|taskKey). */
+  todoTasks: Map<
+    string,
+    TodoTaskUpsertRecord & {
+      projectId: string;
+      status: string;
+      firstSeenRun: string;
+      lastSeenRun: string;
+    }
+  >;
 }
 
 export interface MemoryStore {
@@ -121,6 +141,10 @@ export function createMemoryStore(
     indexChecks: [],
     domainFacts: new Map(),
     domainMirrors: new Map(),
+    positionSnapshots: [],
+    keywordTargets: [],
+    crawlGraph: null,
+    todoTasks: new Map(),
   };
 
   const store: DomainStore = {
@@ -448,6 +472,37 @@ export function createMemoryStore(
         ...record,
         checkedAt: record.checkedAt ?? new Date(),
       });
+    },
+    async listPositionSnapshots(input) {
+      const now = input.now ?? new Date();
+      const cutoff = new Date(now.getTime() - input.windowDays * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      return state.positionSnapshots.filter((snapshot) => snapshot.date >= cutoff);
+    },
+    async listProjectKeywordTargets() {
+      return state.keywordTargets;
+    },
+    async getLatestCrawlGraph() {
+      return state.crawlGraph;
+    },
+    async upsertTodoTasks(input) {
+      let written = 0;
+      for (const task of input.tasks) {
+        const key = `${input.projectId}|${task.taskKey}`;
+        const prev = state.todoTasks.get(key);
+        const reopen =
+          prev !== undefined && (prev.status === "done" || prev.status === "resolved_auto");
+        state.todoTasks.set(key, {
+          ...task,
+          projectId: input.projectId,
+          status: prev ? (reopen ? "open" : prev.status) : "open",
+          firstSeenRun: prev?.firstSeenRun ?? input.runId,
+          lastSeenRun: input.runId,
+        });
+        written += 1;
+      }
+      return written;
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();
