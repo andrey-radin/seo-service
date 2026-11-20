@@ -647,6 +647,8 @@ export interface TestJobOptions {
   manifest?: Record<string, unknown>;
   reportsDir?: string;
   evidenceDir?: string;
+  /** Дополнительные переменные окружения для шага (ключи интеграций и т.п.). */
+  env?: Record<string, string>;
 }
 
 export function createTestContext(options: TestJobOptions = {}): {
@@ -692,6 +694,7 @@ export function createTestContext(options: TestJobOptions = {}): {
       DATABASE_URL: "postgres://test",
       REPORTS_DIR: options.reportsDir ?? "C:/Temp/opencode/handler-reports",
       EVIDENCE_DIR: options.evidenceDir ?? "C:/Temp/opencode/handler-evidence",
+      ...options.env,
     }),
   };
   return { ctx, job, controller };

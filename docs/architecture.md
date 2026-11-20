@@ -108,6 +108,22 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
    → report_render                              + report_evidence_refs
 ```
 
+`full_diagnostics` (F-T2-14) — тот же оркестратор, восемь шагов:
+
+```
+crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
+      → integrations (PSI + Вебмастер) → scores (tool_run score_refresh)
+      → llm (llm_interpret) → todo (tool_run todo_build) → report_render
+```
+
+Шаг `checks` не знает URL на момент постановки плана: `fromCrawl: true` берёт
+2xx/3xx-страницы из `crawl_pages` этого run-а. `scores` пересчитывает SEO-скор
+из сохранённых находок (краул уже посчитал его, но к моменту `scores` в БД
+могут быть находки других шагов). `llm` пишет нарратив только по агрегатам и
+деградирует в fact-only при любой ошибке провайдера, `todo` строит задачи
+детерминированно. `extra_audit_categories` (F-T2-16) и `filters_check` в шаблон
+не входят: обработчиков нет, а шаблон обязан проходить целиком.
+
 - **Разделение ответственности**: `@seo/crawler` — только транспорт и обход
   (FetchResult: статус, заголовки, байты, TTFB, charset). Извлечение фактов
   (`extractPageFacts`) и правила живут в `@seo/core` — краулер не зависит от парсера.
@@ -142,6 +158,8 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `seo_tags` | Title/Description/H1 по списку URL, ширина сниппета, дубли, 14 правил §17.22; детерминированный TDH по шаблону (LLM — F4) | `manifest.seoTags` + `findings` |
 | `generators` | локальные генераторы `robots`/`sitemap`/`jsonld`/`utm`/`snippet_preview` по `params`; без сети и без выдуманных полей | `manifest.generators` |
 | `html_editor` | очистка HTML по whitelist тегов/атрибутов: XSS, Word-мусор (`o:p`, `mso-*`), опасные схемы URL; вход — HTML или текст | `manifest.htmlEditor` |
+| `score_refresh` | пересчёт SEO-скора §17.17 по сохранённым findings (шаг `scores` полной диагностики) | `manifest.scoreRefresh` + `scores(kind=seo)` |
+| `todo_build` | TO DO из findings прогона: агрегация по правилу, impact/effort из реестра правил, lifecycle-дедуп | `manifest.todo` + `todo_tasks` |
 
 `tech_checks` приходит не как `tool_run`, а как unit-джоба `checks` (так его собирает
 `buildToolUnits`). Тот же kind использует `extra_audit_categories` (F-T2-16,
@@ -165,6 +183,8 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `competitor_semantics` | краул сайта конкурента (≤500 страниц) → n-граммы title/H1/анкоров по леммам → кандидаты фраз; частоты из кэша Wordstat; `saveAsSet` пишет набор | `manifest.competitorSemantics` + `keyword_sets`/`keywords` |
 | `optimization_score` | per-page скор URL×запрос: покрытие Title/H1/H2/body, текстовые метрики §17.11, опционально медиана ТОП-10; рекомендации и находки теми же 14 правилами §17.22 | `manifest.optimizationScore` + `scores(kind=optimization, scope=page)` + `findings` |
 | `tz_copywriting` | ТЗ копирайтеру по ТОП-10: tf-idf по леммам (термины у ≥40% ТОП), кластеры H2 (≥30%), объём «медиана ±20%», подсветки из сниппетов; опц. наш URL для `underused` | `manifest.copywritingBrief` + `reports(format=docx)` + файл `copywriting-brief.docx` |
+| `integration_sync` | срез внешних данных для полной диагностики: PSI по главной странице и история индексации Вебмастера; без ключей — честный отказ, а не пустые цифры | `manifest.integrations` |
+| `llm_interpret` | нарратив по агрегатам прогона (скор, находки, техпроверки, интеграции, TO DO); ошибка провайдера → `status=unavailable` и fact-only | `manifest.llm` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный

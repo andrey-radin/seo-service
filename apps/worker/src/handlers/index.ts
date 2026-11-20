@@ -17,6 +17,8 @@ import {
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
 import { createDomainFactsHandler, type DomainFactsHandlerOptions } from "./domain-facts";
 import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
+import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
+import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
 import { createNotImplementedHandler } from "./default";
@@ -49,6 +51,8 @@ export interface RegistryDeps {
   competitorSemantics?: CrawlHandlerOptions;
   optimizationScore?: OptimizationScoreHandlerOptions;
   copywriting?: CopywritingHandlerOptions;
+  integrations?: IntegrationsHandlerOptions;
+  llm?: LlmInterpretOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -84,6 +88,8 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
         ...(deps.serp ? { serp: deps.serp } : {}),
         ...deps.copywriting,
       }),
+      createIntegrationsHandler(deps.store, deps.integrations),
+      createLlmInterpretHandler(deps.store, deps.llm),
       createReportHandler(deps.store),
     );
   }
@@ -281,3 +287,11 @@ export type {
   CopywritingQueryBrief,
   CopywritingSerpSummary,
 } from "./copywriting";
+export { createIntegrationsHandler } from "./integrations";
+export type { IntegrationsHandlerOptions, IntegrationsReport } from "./integrations";
+export { createLlmInterpretHandler, narrativeSchema, LLM_NARRATIVE_MAX_CHARS } from "./llm-interpret";
+export type { DiagnosticsNarrative, LlmInterpretOptions, LlmInterpretReport } from "./llm-interpret";
+export { refreshSeoScore } from "./score-refresh";
+export type { ScoreRefreshResult } from "./score-refresh";
+export { buildRunTodo, requireProjectId, todoHostFromUrl, TODO_BUILD_LIMIT } from "./todo-build";
+export type { TodoBuildResult } from "./todo-build";

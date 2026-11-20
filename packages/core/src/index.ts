@@ -10,6 +10,7 @@ export * from "./html/sanitize";
 export * from "./text/metrics";
 export * from "./text/copywriting";
 export * from "./todo/priority";
+export * from "./todo/from-findings";
 export * from "./clustering/index";
 export * from "./linking/pagerank";
 export * from "./linking/cannibalization";

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CrawlPageRow, FindingRow, ScoreRow } from "@seo/db";
+import { buildXlsx, type XlsxCellValue, type XlsxSheet } from "@seo/reports";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -10,7 +11,8 @@ import type { JobContext, JobHandler, HandlerResult } from "./types";
  *
  * Формат F3 — CSV (единственный машинный формат, который schema §5.2 разрешает
  * без внешних генераторов) + человекочитаемый Markdown рядом на диске.
- * DOCX/XLSX/PDF появятся отдельным шагом: reports.format это допускает.
+ * `full_diagnostics` дополнительно получает XLSX-книгу (§16/F-T2-14): сводка,
+ * страницы, находки, вклад правил и TO DO в одном файле.
  */
 
 const SUPPORTED_KINDS = new Set(["quick_audit", "full_diagnostics"]);
@@ -109,6 +111,206 @@ function sitemapSection(manifest: Record<string, unknown>): string {
   return lines.join("\n");
 }
 
+interface ManifestTodoTask {
+  ruleId: string;
+  severity: string;
+  scope: string;
+  scopeRef: string;
+  titleRu: string;
+  priority: number;
+  affected: string[];
+}
+
+/** TO DO из `manifest.todo`: отчёт не зависит от чтения `todo_tasks`. */
+function manifestTodoTasks(manifest: Record<string, unknown>): ManifestTodoTask[] {
+  const todo = manifest.todo;
+  if (!todo || typeof todo !== "object") return [];
+  const tasks = (todo as Record<string, unknown>).tasks;
+  if (!Array.isArray(tasks)) return [];
+  const result: ManifestTodoTask[] = [];
+  for (const item of tasks) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.ruleId !== "string") continue;
+    result.push({
+      ruleId: record.ruleId,
+      severity: typeof record.severity === "string" ? record.severity : "info",
+      scope: typeof record.scope === "string" ? record.scope : "site",
+      scopeRef: typeof record.scopeRef === "string" ? record.scopeRef : "",
+      titleRu: typeof record.titleRu === "string" ? record.titleRu : "",
+      priority: typeof record.priority === "number" ? record.priority : 0,
+      affected: Array.isArray(record.affected)
+        ? record.affected.filter((value): value is string => typeof value === "string")
+        : [],
+    });
+  }
+  return result;
+}
+
+interface ManifestLlm {
+  status: string;
+  model: string | null;
+  summary: string | null;
+  priorities: string[];
+  risks: string[];
+  reason: string | null;
+}
+
+function manifestLlm(manifest: Record<string, unknown>): ManifestLlm | null {
+  const llm = manifest.llm;
+  if (!llm || typeof llm !== "object") return null;
+  const record = llm as Record<string, unknown>;
+  const narrative =
+    record.narrative && typeof record.narrative === "object"
+      ? (record.narrative as Record<string, unknown>)
+      : null;
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return {
+    status: typeof record.status === "string" ? record.status : "unknown",
+    model: typeof record.model === "string" ? record.model : null,
+    summary: narrative && typeof narrative.summary === "string" ? narrative.summary : null,
+    priorities: strings(narrative?.priorities),
+    risks: strings(narrative?.risks),
+    reason: typeof record.reason === "string" ? record.reason : null,
+  };
+}
+
+function llmSection(manifest: Record<string, unknown>): string {
+  const llm = manifestLlm(manifest);
+  if (!llm) return "_LLM-шаг не выполнялся._";
+  if (llm.status !== "done" || !llm.summary) {
+    return `_LLM-нарратив недоступен (fact-only): ${llm.reason ?? "причина не указана"}._`;
+  }
+  const lines = [llm.summary, ""];
+  if (llm.priorities.length > 0) {
+    lines.push("**Приоритеты:**", ...llm.priorities.map((item) => `- ${item}`), "");
+  }
+  if (llm.risks.length > 0) {
+    lines.push("**Риски:**", ...llm.risks.map((item) => `- ${item}`), "");
+  }
+  return lines.join("\n").trimEnd();
+}
+
+function todoSection(manifest: Record<string, unknown>): string {
+  const tasks = manifestTodoTasks(manifest);
+  if (tasks.length === 0) return "_Задач нет._";
+  return tasks
+    .map(
+      (task) =>
+        `- [${task.priority}] ${task.titleRu} (${task.ruleId}, URL: ${task.affected.length})`,
+    )
+    .join("\n");
+}
+
+function toXlsxCell(value: unknown): XlsxCellValue {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return value ? "да" : "нет";
+  return String(value);
+}
+
+function buildDiagnosticsSheets(input: {
+  host: string;
+  generatedAt: string;
+  pages: readonly CrawlPageRow[];
+  findings: readonly FindingRow[];
+  breakdown: readonly ScoreBreakdownEntry[];
+  score: ScoreRow | null;
+  manifest: Record<string, unknown>;
+}): XlsxSheet[] {
+  const todo = manifestTodoTasks(input.manifest);
+  const llm = manifestLlm(input.manifest);
+
+  const summary: XlsxCellValue[][] = [
+    ["Показатель", "Значение"],
+    ["Хост", input.host],
+    ["Сгенерировано", input.generatedAt],
+    ["SEO-скор", input.score?.value ?? null],
+    ["Конфиг скора", input.score?.scoringVersion ?? null],
+    ["Страниц", input.pages.length],
+    ["Находок", input.findings.length],
+    ["Правил в скоре", input.breakdown.length],
+    ["TO DO задач", todo.length],
+    [
+      "LLM",
+      llm === null
+        ? "не выполнялся"
+        : llm.status === "done"
+          ? `ok (${llm.model ?? "модель не указана"})`
+          : `недоступен: ${llm.reason ?? "причина не указана"}`,
+    ],
+  ];
+  if (llm?.summary) summary.push(["LLM-резюме", llm.summary]);
+  if (llm && llm.priorities.length > 0) {
+    summary.push(["LLM-приоритеты", llm.priorities.join("; ")]);
+  }
+  if (llm && llm.risks.length > 0) summary.push(["LLM-риски", llm.risks.join("; ")]);
+
+  const pageRows: XlsxCellValue[][] = [
+    ["url", "final_url", "status", "depth", "title", "description_chars", "word_count", "h1_count", "ttfb_ms", "content_type"],
+    ...input.pages.map((page) => [
+      page.url,
+      page.finalUrl ?? "",
+      page.status ?? "",
+      page.depth,
+      metaString(page.meta, "title") ?? "",
+      metaNumber(page.meta, "descriptionChars") ?? "",
+      metaNumber(page.meta, "wordCount") ?? "",
+      metaNumber(page.meta, "h1Count") ?? "",
+      metaNumber(page.meta, "ttfbMs") ?? "",
+      metaString(page.meta, "contentType") ?? "",
+    ]),
+  ];
+
+  const findingRows: XlsxCellValue[][] = [
+    ["rule_id", "severity", "url", "message", "data"],
+    ...input.findings.map((finding) => [
+      finding.ruleId,
+      finding.severity,
+      finding.url ?? "",
+      findingMessage(finding),
+      findingData(finding),
+    ]),
+  ];
+
+  const scoreRows: XlsxCellValue[][] = [
+    ["rule_id", "severity", "affected", "coverage", "penalty"],
+    ...input.breakdown.map((entry) => [
+      entry.ruleId,
+      entry.severity,
+      entry.affected,
+      entry.coverage,
+      entry.penalty,
+    ]),
+  ];
+
+  const todoRows: XlsxCellValue[][] = [
+    ["priority", "rule_id", "severity", "scope", "scope_ref", "title", "affected"],
+    ...todo.map((task) => [
+      task.priority,
+      task.ruleId,
+      task.severity,
+      task.scope,
+      task.scopeRef,
+      task.titleRu,
+      task.affected.join("\n"),
+    ]),
+  ];
+
+  return [
+    { name: "Сводка", rows: summary },
+    { name: "Страницы", rows: pageRows },
+    { name: "Находки", rows: findingRows },
+    { name: "Скоры", rows: scoreRows },
+    { name: "TO DO", rows: todoRows },
+  ].map((sheet) => ({
+    name: sheet.name,
+    rows: sheet.rows.map((row) => row.map(toXlsxCell)),
+  }));
+}
+
 function buildSummary(
   reportKind: string,
   host: string,
@@ -175,6 +377,14 @@ function buildSummary(
     "| Правило | Важность | Затронуто | Покрытие | Штраф |",
     "| --- | --- | --- | --- | --- |",
     breakdownRows || "| — | — | — | — | — |",
+    "",
+    "## LLM-резюме",
+    "",
+    llmSection(manifest),
+    "",
+    "## TO DO",
+    "",
+    todoSection(manifest),
     "",
     "## Sitemap",
     "",
@@ -260,6 +470,34 @@ export function createReportHandler(store: DomainStore): JobHandler {
         "utf8",
       );
 
+      // F-T2-14: полная диагностика отдаётся ещё и книгой XLSX — один файл
+      // со сводкой, страницами, находками, вкладом правил и TO DO.
+      let workbookPath: string | null = null;
+      let workbookReportId: string | null = null;
+      if (reportKind === "full_diagnostics") {
+        workbookPath = resolve(outputDir, `${reportKind}.xlsx`);
+        writeFileSync(
+          workbookPath,
+          buildXlsx({
+            sheets: buildDiagnosticsSheets({
+              host,
+              generatedAt,
+              pages,
+              findings,
+              breakdown: breakdownEntries(score),
+              score,
+              manifest,
+            }),
+          }),
+        );
+        workbookReportId = await store.replaceReport(ctx.job.runId, {
+          template: `${reportKind}_workbook`,
+          format: "xlsx",
+          path: workbookPath,
+          evidenceComplete: false,
+        });
+      }
+
       const pagesReportId = await store.replaceReport(ctx.job.runId, {
         template: `${reportKind}_pages`,
         format: "csv",
@@ -285,6 +523,9 @@ export function createReportHandler(store: DomainStore): JobHandler {
         .map((sha) => ({ sha256: sha, section: "findings" }));
       const pagesLinked = await store.insertReportEvidenceRefs(pagesReportId, pageRefs);
       const findingsLinked = await store.insertReportEvidenceRefs(findingsReportId, findingRefs);
+      const workbookLinked = workbookReportId
+        ? await store.insertReportEvidenceRefs(workbookReportId, [...pageRefs, ...findingRefs])
+        : 0;
 
       ctx.log.info("report rendered", {
         host,
@@ -293,8 +534,14 @@ export function createReportHandler(store: DomainStore): JobHandler {
         score: score?.value ?? null,
         pagesReportId,
         findingsReportId,
-        evidenceRefs: { pages: pagesLinked, findings: findingsLinked },
+        workbookReportId,
+        evidenceRefs: {
+          pages: pagesLinked,
+          findings: findingsLinked,
+          workbook: workbookLinked,
+        },
         summaryPath,
+        workbookPath,
       });
 
       return { completeness: 1 };

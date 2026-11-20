@@ -816,6 +816,32 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 `changed`, `inputBytes`/`outputBytes`, `removedTags[]`, `removedAttributes[]`,
 `blockedUrls[]`, `notes`. Отдельных таблиц в БД нет: результат run-scoped.
 
+### Полная диагностика (`full_diagnostics`, F-T2-14)
+
+Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →
+пересчёт скора → LLM-нарратив → TO DO → отчёт (CSV/Markdown + XLSX).
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-full-diagnostics.ts `
+  --url https://www.postgresql.org/ --limit 500 `
+  --project <project-uuid> `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 1500
+```
+
+- `limit` — от 500 до 20 000: полная диагностика рассчитана на весь сайт,
+  маленький лимит даёт несопоставимый скор.
+- Шаг `checks` берёт URL из `crawl_pages` этого run-а (2xx/3xx, `finalUrl`):
+  передавать список URL вручную не нужно.
+- `integrations` без `GOOGLE_PSI_API_KEY`/`YANDEX_WEBMASTER_*` пишет честный
+  отказ в `manifest.integrations` и не роняет прогон.
+- `llm` при отсутствии `LLM_API_KEY`/`LLM_BASE_URL` (или ошибке провайдера)
+  пишет `status=unavailable`; отчёт остаётся полным, но без нарратива.
+- `todo` создаёт задачи в `todo_tasks` (по умолчанию `scope=site`, лимит 50) и
+  дублирует их в `manifest.todo` — отчёт читает манифест, а не таблицу.
+- Отчёт: `<run>/full_diagnostics-{pages,findings}.csv`, `-summary.md` и
+  `full_diagnostics.xlsx` (листы «Сводка», «Страницы», «Находки», «Скоры»,
+  «TO DO»); в `reports` появляется строка `format=xlsx`.
+
 ### Ручная проверка среза
 
 ```bash

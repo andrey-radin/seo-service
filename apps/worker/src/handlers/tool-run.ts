@@ -13,6 +13,8 @@ import {
   type GeneratorThresholds,
 } from "./generators";
 import { buildHtmlEditorReport } from "./html-editor";
+import { refreshSeoScore } from "./score-refresh";
+import { buildRunTodo, requireProjectId, todoHostFromUrl } from "./todo-build";
 import { auditSeoTags } from "./seo-tags";
 import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
@@ -335,6 +337,45 @@ export function createToolRunHandler(
           domain,
           warnings: report.warnings.length,
           truncated: report.preview?.titleTruncated ?? null,
+        });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "score_refresh") {
+        const report = await refreshSeoScore(store, ctx.job.runId);
+        await store.updateRunManifest(ctx.job.runId, { scoreRefresh: report });
+        ctx.log.info("score refreshed", {
+          value: report.value,
+          crawlablePages: report.crawlablePages,
+          findings: report.findings,
+          rules: report.rules,
+        });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "todo_build") {
+        const projectId = requireProjectId(ctx.job.payload);
+        const pages = await store.listCrawlPages(ctx.job.runId, 1);
+        const host = todoHostFromUrl(pages[0]?.url ?? projectId);
+        const report = await buildRunTodo(store, {
+          runId: ctx.job.runId,
+          projectId,
+          host,
+        });
+        await store.updateRunManifest(ctx.job.runId, {
+          todo: {
+            host: report.host,
+            totalFindings: report.totalFindings,
+            tasks: report.tasks,
+            persisted: report.persisted,
+            checkedAt: new Date().toISOString(),
+          },
+        });
+        ctx.log.info("todo built", {
+          host: report.host,
+          findings: report.totalFindings,
+          tasks: report.tasks.length,
+          persisted: report.persisted,
         });
         return { completeness: 1 };
       }

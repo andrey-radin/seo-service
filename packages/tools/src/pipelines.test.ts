@@ -121,21 +121,49 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.units[2]!.dependsOn).toEqual([0, 1]);
   });
 
-  it("drops disabled optional steps and their dependencies", () => {
+  it("builds full diagnostics as crawl → checks → integrations → scores → LLM → TO DO → report", () => {
+    const plan = buildPipelineUnits("full_diagnostics", FIXTURES["full_diagnostics"], CTX);
+    expect(plan.steps.map((step) => step.stepId)).toEqual([
+      "crawl",
+      "sitemap",
+      "checks",
+      "integrations",
+      "scores",
+      "llm",
+      "todo",
+      "report",
+    ]);
+    expect(plan.creditsTotal).toBe(105);
+    expect(plan.units[0]!.payload.mode).toBe("full_diagnostics");
+
+    // Проверки берут URL из краула этого run-а: на момент плана их ещё нет.
+    expect(plan.units[2]!.kind).toBe("checks");
+    expect(plan.units[2]!.payload).toMatchObject({ mode: "tech_checks", fromCrawl: true });
+
+    // Нарратив и TO DO идут после данных, отчёт — последним.
+    expect(plan.units[5]!.dependsOn).toEqual([2, 3, 4]);
+    expect(plan.units[6]!.dependsOn).toEqual([4]);
+    const report = plan.steps.find((step) => step.stepId === "report")!;
+    expect(report.dependsOn).toEqual([
+      "crawl",
+      "sitemap",
+      "checks",
+      "integrations",
+      "scores",
+      "llm",
+      "todo",
+    ]);
+    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it("rejects unknown full diagnostics inputs (filters moved out of the template)", () => {
     const plan = buildPipelineUnits(
       "full_diagnostics",
       { ...(FIXTURES["full_diagnostics"] as object), includeFilters: false },
       CTX,
     );
-    expect(plan.steps.map((step) => step.stepId)).toEqual([
-      "crawl",
-      "sitemap",
-      "extra_categories",
-      "report",
-    ]);
-    const report = plan.steps.find((step) => step.stepId === "report")!;
-    expect(report.dependsOn).toEqual(["crawl", "sitemap", "extra_categories"]);
-    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2]);
+    // Неизвестный ключ отбрасывается схемой, шаблон остаётся полным.
+    expect(plan.steps.map((step) => step.stepId)).not.toContain("filters");
   });
 
   it("adds the SERP clustering step only when requested", () => {

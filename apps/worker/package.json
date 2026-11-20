@@ -15,11 +15,13 @@
     "@seo/crawler": "workspace:*",
     "@seo/db": "workspace:*",
     "@seo/integrations": "workspace:*",
+    "@seo/llm": "workspace:*",
     "@seo/reports": "workspace:*",
     "@seo/serp": "workspace:*",
     "@seo/shared": "workspace:*",
     "@seo/tools": "workspace:*",
-    "croner": "^11.0.1"
+    "croner": "^11.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsx": "^4.21.0"

@@ -58,7 +58,6 @@ export const fullDiagnosticsInputSchema = z.object({
   limit: limitSchema(500, 20_000).default(5000),
   region: regionSchema,
   renderJs: z.boolean().default(false),
-  includeFilters: z.boolean().default(true),
 });
 
 export const monitoringInputSchema = z.object({
@@ -308,6 +307,15 @@ const quickAudit = definePipeline({
   ],
 });
 
+/**
+ * F-T2-14 «Полная диагностика» (§16.1): краул → проверки → интеграции →
+ * скор → LLM-нарратив → TO DO → отчёт.
+ *
+ * Шаг `checks` берёт URL из `crawl_pages` этого run-а (`fromCrawl`): на момент
+ * постановки плана список страниц ещё неизвестен. `extra_audit_categories`
+ * (F-T2-16) и `filters_check` в шаблон не входят — обработчиков для них пока
+ * нет, а шаблон обязан запускаться целиком, а не падать на заглушке.
+ */
 const fullDiagnostics = definePipeline({
   id: "full_diagnostics",
   specId: "F-T2-14",
@@ -352,28 +360,72 @@ const fullDiagnostics = definePipeline({
       },
     },
     {
-      stepId: "extra_categories",
+      stepId: "checks",
       order: 30,
       kind: "checks",
-      toolId: "extra_audit_categories",
+      toolId: "tech_checks",
       dependsOn: ["crawl"],
       build(input) {
         return zero("checks", {
-          mode: "extra_categories",
+          mode: "tech_checks",
           projectId: input.projectId,
-          categories: ["a11y", "perf", "hreflang"],
+          fromCrawl: true,
         });
       },
     },
     {
-      stepId: "filters",
+      stepId: "integrations",
       order: 40,
-      kind: "filters_check",
-      toolId: "yandex_filters",
+      kind: "integration_sync",
+      toolId: "integrations",
       dependsOn: ["crawl"],
-      enabled: (input) => input.includeFilters,
       build(input) {
-        return zero("filters_check", { projectId: input.projectId, periodDays: 28 });
+        return zero("integration_sync", {
+          target: "full_diagnostics",
+          projectId: input.projectId,
+        });
+      },
+    },
+    {
+      stepId: "scores",
+      order: 50,
+      kind: "tool_run",
+      toolId: "score_refresh",
+      dependsOn: ["crawl"],
+      build(input) {
+        return zero("tool_run", {
+          toolId: "score_refresh",
+          projectId: input.projectId,
+        });
+      },
+    },
+    {
+      stepId: "llm",
+      order: 60,
+      kind: "llm_interpret",
+      toolId: "llm_interpret",
+      dependsOn: ["checks", "integrations", "scores"],
+      build(input) {
+        // Один логический вызов модели; объём страниц на смету не влияет.
+        return {
+          kind: "llm_interpret",
+          payload: { projectId: input.projectId },
+          laneContext: {},
+          costEstimate: creditsFor("llm.call", 1),
+        };
+      },
+    },
+    {
+      stepId: "todo",
+      order: 70,
+      kind: "tool_run",
+      toolId: "todo_build",
+      dependsOn: ["scores"],
+      build(input) {
+        return zero("tool_run", {
+          toolId: "todo_build",
+          projectId: input.projectId,
+        });
       },
     },
     {
@@ -381,7 +433,7 @@ const fullDiagnostics = definePipeline({
       order: 90,
       kind: "report_render",
       toolId: "report_render",
-      dependsOn: ["crawl", "sitemap", "extra_categories", "filters"],
+      dependsOn: ["crawl", "sitemap", "checks", "integrations", "scores", "llm", "todo"],
       build(input) {
         return {
           kind: "report_render",

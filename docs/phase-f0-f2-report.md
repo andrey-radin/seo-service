@@ -1280,6 +1280,110 @@ rules-manifest остался прежним.
 схемы/сметы `html_editor` в `packages/tools/src/registry.test.ts`.
 `CORE_HELPERS_VERSION` не менялся: `helpers`, `rules` и `shared` не тронуты.
 
+## 29. F-T2-14 — полная диагностика (краул → проверки → LLM → TO DO → XLSX)
+
+### Что сделано
+
+- **Шаблон `full_diagnostics` переписан** (§16.1): `crawl` → `sitemap` →
+  `checks` → `integrations` → `scores` → `llm` → `todo` → `report`. Каждый шаг —
+  одна unit-джоба, зависимости только вперёд. `extra_audit_categories`
+  (F-T2-16) и `filters_check` из шаблона убраны: обработчиков нет, а шаблон
+  обязан проходить целиком, а не падать на заглушке; вход `includeFilters`
+  тоже удалён — схема отбрасывает лишний ключ.
+- **`checks` с `fromCrawl`**: на момент постановки плана списка URL ещё нет,
+  поэтому шаг берёт 2xx/3xx-страницы из `crawl_pages` своего run-а
+  (`finalUrl`, если был редирект). Явный `payload.urls` по-прежнему главнее.
+- **`score_refresh`** (`tool_run`): пересчёт SEO-скора §17.17 по сохранённым
+  findings — тем же `computeSeoScore` и тем же конфигом `scoring_config`, что и
+  в крауле, поэтому повтор идемпотентен. Скор пишется в `scores(kind=seo)`.
+- **`todo_build`** (`tool_run`): TO DO из findings прогона. Агрегация по
+  умолчанию `scope=site` (одна задача на правило со списком URL), impact/effort —
+  из реестра правил, приоритет — `aggregateTodoTasks` §16.3. Находка без URL
+  остаётся задачей с пустым `affected`, иначе сайтовая проблема молча исчезла
+  бы. Лимит 50 задач, запись в `todo_tasks` с lifecycle-дедупом, копия в
+  `manifest.todo`.
+- **`integration_sync`**: PSI по главной странице прогона и история индексации
+  Вебмастера. Без `GOOGLE_PSI_API_KEY` и OAuth-токена — честный отказ в
+  `manifest.integrations` и пометка в `notes`, а не нули вместо данных (§28).
+- **`llm_interpret`**: нарратив только по агрегатам (скор, счётчики severity,
+  топ-20 правил, сводка техпроверок, сводка интеграций, топ-10 TO DO). Сырой
+  текст страниц и постраничные строки в промпт не уходят — prompt-injection из
+  контента сайта не дотягивается, а объём промпта не зависит от размера краула.
+  Любая ошибка провайдера деградирует шаг в `status=unavailable` + причина, run
+  остаётся `done` (§9.6). `maxTokens` — 8000: модель reasoning-класса тратит
+  бюджет на «размышления», при 1200/4000 ответ приходил пустым.
+- **XLSX-отчёт**: ZIP-писатель вынесен в `packages/reports/src/zip.ts`
+  (`buildZip`), на нём собран новый генератор `xlsx.ts` (inline-строки, жирная
+  шапка, детерминированные байты). DOCX переведён на общий писатель — байты не
+  изменились (golden-тест на месте). Книга `full_diagnostics.xlsx`: листы
+  «Сводка», «Страницы», «Находки», «Скоры», «TO DO»; в `reports` появляется
+  строка `format=xlsx` (`full_diagnostics_workbook`), evidence-связи — те же
+  страницы и находки, что у CSV.
+- **Markdown-сводка** получила разделы «LLM-резюме» (или честную пометку
+  fact-only) и «TO DO».
+- **`llm_interpret` в смете**: один логический вызов модели —
+  `creditsFor("llm.call", 1)` = 5 кредитов; остальные шаги бесплатны, потому что
+  их объём зависит от данных краула (sitemap/checks) или считается по факту.
+
+### Почему так, а не иначе
+
+- **Скор пересчитывается, а не «наследуется».** Краул считает скор в середине
+  прогона; к шагу `scores` в БД уже могут быть находки других шагов. Пересчёт
+  делает итог согласованным и не требует отдельного формата.
+- **TO DO не через LLM.** Задача «переписать title» не должна зависеть от
+  ответа модели: приоритет детерминирован, LLM добавляет только текст резюме.
+- **Нарратив не блокирует отчёт.** Шаг `llm` стоит до `todo` и `report`, но
+  любая его ошибка — это `unavailable` в манифесте, а не упавший run: отчёт
+  остаётся полным (fact-only).
+- **XLSX своим писателем.** Библиотека `xlsx`/`exceljs` не проходит
+  license-allowlist и тянет зависимости; OOXML-книга — это ZIP с XML, а deflate
+  уже есть в `node:zlib`. Побочный плюс — детерминированные байты и golden-тест.
+- **Отдельный `format=xlsx`.** `reports.format` в §5.2 это допускает; CSV
+  остаётся машинным форматом, XLSX — человеческим.
+
+### E2E
+
+`--url https://www.postgresql.org/ --limit 500` (run `3b62c8f5`, `done`, 8/8 шагов):
+
+- **Краул**: 500 страниц, 24 354 ссылки, 1505 находок, SEO-скор 37
+  (`scoringVersion 1.0.0`).
+- **Sitemap**: найден `https://www.postgresql.org/sitemap.xml`, 29 698 URL;
+  `inBoth 206`, `onlyInSitemap 29 492`, `onlyInCrawl 292`.
+- **Техпроверки** (`fromCrawl`): 496 URL из 500 (404-страницы отброшены),
+  `checked 496`, `failed 0`, HTTPS на всех, TLS-проблем 0, средний TTFB 171 мс,
+  максимум 582 мс. `tls: null` в строках — транспорт проверок не отдаёт данные
+  сертификата, это ожидаемо и попадает в issue, а не в фейковый «сертификат ок».
+- **Интеграции**: PSI `ok=false` (нет `GOOGLE_PSI_API_KEY`), Вебмастер `ok=false`
+  (нет OAuth-токена/host_id); оба отказа записаны в `notes`, нулей вместо данных
+  нет.
+- **LLM**: `status=done`, `deepseek-v4.1-flash`, 3574 токена
+  (826 prompt / 2748 completion), summary + 10 priorities + 10 risks — все
+  числа в нарративе совпадают с детерминированными агрегатами. Сжатие промпта
+  сработало: до него в промпт уходило 213 497 токенов.
+- **TO DO**: 10 задач в `manifest.todo` (11 строк в `todo_tasks` — одна
+  осталась от прошлого прогона), топ: `http_status_error` 93,
+  `title_missing` 90, `h1_missing` 83.5, `description_missing` 77.
+- **Отчёт**: CSV `pages`/`findings`, Markdown-сводка с разделами «LLM-резюме» и
+  «TO DO», XLSX `full_diagnostics.xlsx` (`Expand-Archive` + XML: листы
+  «Сводка» 13 строк, «Страницы» 501, «Находки» 1506, «Скоры» 11, «TO DO» 11;
+  кириллица и экранирование корректны). У всех трёх отчётов
+  `evidenceComplete: true`.
+
+Первые два прогона этого же сценария дали полезные отказы: `max_tokens=1200`
+(потом 4000) reasoning-модель тратила целиком на «размышления» и возвращала
+пустой `content` — шаг честно деградировал в `status=unavailable`, run при этом
+оставался `done`. После подъёма до 8000 и сжатия промпта нарратив проходит.
+
+### Проверки
+
+`pnpm gates` — зелёные, **726 тестов** (61 файл). Новые файлы:
+`packages/reports/src/xlsx.test.ts` (6),
+`packages/core/src/todo/from-findings.test.ts` (5),
+`apps/worker/src/handlers/{score-refresh,todo-build,integrations,llm-interpret}.test.ts`
+(3+4+5+5), плюс расширены `report.test.ts` (+1 на XLSX), `tech-checks.test.ts`
+(+1 на `fromCrawl`) и `pipelines.test.ts` (полный набор шагов и смета).
+`CORE_HELPERS_VERSION` не менялся: `helpers`, `rules` и `shared` не тронуты.
+
 
 
 

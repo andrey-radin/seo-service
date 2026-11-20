@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createDb } from "@seo/db";
+import { createLlmProvider } from "@seo/llm";
 import { parseSerpFixtures } from "@seo/serp";
 import { loadConfig } from "./config";
 import { buildRegistry, createDbDomainStore } from "./handlers/index";
@@ -67,6 +68,12 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
 
   const handle = createDb(config.env.DATABASE_URL);
   const queue = createDbQueue(handle.db);
+  // LLM-провайдер подключается только при наличии ключа/базового URL: иначе
+  // шаг llm честно пишет unavailable, а не изображает вызов.
+  const llm =
+    config.env.LLM_API_KEY || config.env.LLM_BASE_URL
+      ? { providerFactory: (env: typeof config.env) => createLlmProvider(env) }
+      : undefined;
   const worker = new Worker({
     queue,
     config,
@@ -74,6 +81,7 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       store: createDbDomainStore(handle.db),
       serp: loadSerpOptions(options.env ?? process.env),
       indexing: loadIndexingOptions(options.env ?? process.env),
+      ...(llm ? { llm } : {}),
     }),
     logger,
   });

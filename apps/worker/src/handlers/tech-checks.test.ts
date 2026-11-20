@@ -9,7 +9,7 @@ import {
   summarize,
   TECH_CHECK_LIMITS,
 } from "./tech-checks";
-import { createMemoryStore, createTestContext } from "./test-support";
+import { createMemoryStore, createTestContext, seedPage } from "./test-support";
 
 type Loader = typeof fetchPage;
 
@@ -441,6 +441,41 @@ describe("createTechChecksHandler", () => {
     expect(report?.urlCount).toBe(1);
     expect(report?.checked).toBe(1);
     expect(report?.summary.https).toBe(1);
+  });
+
+  it("fromCrawl берёт URL из crawl_pages прогона и пропускает ошибки", async () => {
+    const { store, state } = createMemoryStore();
+    seedPage(state, {
+      url: "https://site.test/",
+      finalUrl: "https://site.test/home",
+      status: 200,
+    });
+    seedPage(state, { url: "https://site.test/redirect", status: 301 });
+    seedPage(state, { url: "https://site.test/gone", status: 404 });
+
+    const loader = loaderFor({
+      "https://site.test/home": page("https://site.test/home", {
+        headers: SECURITY_ALL,
+        tls: tls(),
+      }),
+      "https://site.test/redirect": page("https://site.test/redirect", {
+        headers: SECURITY_ALL,
+        tls: tls(),
+      }),
+    });
+
+    const { ctx, job } = createTestContext({
+      kind: "checks",
+      payload: { mode: "tech_checks", fromCrawl: true },
+    });
+    await createTechChecksHandler(store, { fetchPageImpl: loader }).handle(ctx);
+
+    const report = state.manifests.get(job.runId)?.techChecks as
+      | { urlCount: number; checked: number }
+      | undefined;
+    // 404-страница краула в проверки не попадает.
+    expect(report?.urlCount).toBe(2);
+    expect(report?.checked).toBe(2);
   });
 
   it("без urls падает validation", async () => {

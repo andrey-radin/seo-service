@@ -1,10 +1,38 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryStore, createTestContext, seedPage } from "./test-support";
 import { createReportHandler } from "./report";
 
 const dirs: string[] = [];
+
+/** Разбор ZIP по central directory — тесту достаточно текстовых частей. */
+function readZipText(buffer: Buffer): Map<string, string> {
+  const endOffset = buffer.length - 22;
+  expect(buffer.readUInt32LE(endOffset)).toBe(0x06054b50);
+  const count = buffer.readUInt16LE(endOffset + 10);
+  let cursor = buffer.readUInt32LE(endOffset + 16);
+  const entries = new Map<string, string>();
+  for (let index = 0; index < count; index += 1) {
+    expect(buffer.readUInt32LE(cursor)).toBe(0x02014b50);
+    const compressedSize = buffer.readUInt32LE(cursor + 20);
+    const nameLength = buffer.readUInt16LE(cursor + 28);
+    const extraLength = buffer.readUInt16LE(cursor + 30);
+    const commentLength = buffer.readUInt16LE(cursor + 32);
+    const localOffset = buffer.readUInt32LE(cursor + 42);
+    const name = buffer.toString("utf8", cursor + 46, cursor + 46 + nameLength);
+    const localNameLength = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    entries.set(
+      name,
+      inflateRawSync(buffer.subarray(dataStart, dataStart + compressedSize)).toString("utf8"),
+    );
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
 
 function tempReportsDir(): string {
   const dir = join("C:/Temp/opencode", `report-test-${Math.random().toString(36).slice(2, 10)}`);
@@ -158,6 +186,105 @@ describe("createReportHandler", () => {
     expect(bySection("findings").sort()).toEqual(["sha-extra", "sha-page"]);
     // Флаг evidence_complete руками не выставляется: в БД его считают триггеры §5.8.
     expect(state.reports.every((report) => report.evidenceComplete === false)).toBe(true);
+  });
+
+  it("full_diagnostics дополнительно пишет XLSX-книгу со сводкой, TO DO и LLM", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    seedPage(state, {
+      url: "https://site.test/",
+      meta: { title: "Главная", wordCount: 300 },
+    });
+    state.findings = [
+      {
+        id: "f1",
+        ruleId: "h1_missing",
+        severity: "critical",
+        url: "https://site.test/",
+        evidenceRefs: [],
+        data: { message: "Нет H1" },
+      },
+    ];
+    state.scores = [
+      {
+        kind: "seo",
+        scope: "site",
+        url: null,
+        value: 70,
+        breakdown: {
+          crawlablePages: 1,
+          entries: [
+            {
+              ruleId: "h1_missing",
+              severity: "critical",
+              affected: 1,
+              coverage: 1,
+              targetCoverage: 0.1,
+              penalty: 30,
+              weight: 30,
+            },
+          ],
+        },
+        scoringVersion: "1.0.0",
+      },
+    ];
+
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "full_diagnostics" },
+      reportsDir,
+      manifest: {
+        todo: {
+          host: "site.test",
+          totalFindings: 1,
+          persisted: 1,
+          checkedAt: "2026-01-01T00:00:00.000Z",
+          tasks: [
+            {
+              taskKey: "k1",
+              ruleId: "h1_missing",
+              severity: "critical",
+              scope: "site",
+              scopeRef: "site.test",
+              titleRu: "Нет H1",
+              affected: ["https://site.test/"],
+              impact: 8,
+              effort: 2,
+              priority: 70,
+            },
+          ],
+        },
+        llm: {
+          status: "unavailable",
+          model: null,
+          narrative: null,
+          usage: null,
+          costUsd: null,
+          reason: "нет ключа LLM",
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const xlsxPath = join(reportsDir, job.runId, "full_diagnostics.xlsx");
+    expect(existsSync(xlsxPath)).toBe(true);
+    const parts = readZipText(readFileSync(xlsxPath));
+    expect(parts.get("xl/workbook.xml")).toContain("TO DO");
+    expect(parts.get("xl/workbook.xml")).toContain("Скоры");
+    expect(parts.get("xl/worksheets/sheet1.xml")).toContain("нет ключа LLM");
+    expect(parts.get("xl/worksheets/sheet5.xml")).toContain("Нет H1");
+
+    const workbook = state.reports.find(
+      (report) => report.template === "full_diagnostics_workbook",
+    );
+    expect(workbook?.format).toBe("xlsx");
+    expect(state.reports.filter((report) => report.format === "csv")).toHaveLength(2);
+
+    const summary = readFileSync(join(reportsDir, job.runId, "full_diagnostics-summary.md"), "utf8");
+    expect(summary).toContain("LLM-нарратив недоступен");
+    expect(summary).toContain("Нет H1");
   });
 
   it("без данных краула отчёт не строится", async () => {

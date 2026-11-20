@@ -489,9 +489,18 @@ export function createTechChecksHandler(
       }
 
       const rawUrls = payload.urls;
-      const urls = Array.isArray(rawUrls)
+      const explicitUrls = Array.isArray(rawUrls)
         ? rawUrls.filter((value): value is string => typeof value === "string" && value.length > 0)
         : [];
+      // F-T2-14: шаг `checks` в сценарии не знает URL на момент постановки —
+      // он проверяет то, что уже собрал краул этого run-а.
+      let urls = explicitUrls;
+      if (urls.length === 0 && payloadFlag(payload, "fromCrawl", false)) {
+        const pages = await store.listCrawlPages(ctx.job.runId);
+        urls = pages
+          .filter((page) => page.status === null || (page.status >= 200 && page.status < 400))
+          .map((page) => page.finalUrl ?? page.url);
+      }
       if (urls.length === 0) {
         throw new JobError("validation", "checks: tech_checks требует непустой payload.urls");
       }

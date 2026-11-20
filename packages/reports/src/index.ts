@@ -5,3 +5,5 @@
 
 export * from "./generators";
 export * from "./docx";
+export * from "./xlsx";
+export * from "./zip";
