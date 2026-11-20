@@ -52,5 +52,13 @@
       { "url": "https://example.com/", "title": "Example Domain" }
     ],
     "features": { "ads": 1, "quickAnswer": true }
+  },
+  "yandex|213|desktop|site:https://example.com/": {
+    "organic": [{ "url": "https://example.com/", "title": "Example Domain" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|site:https://example.com/missing": {
+    "organic": [{ "url": "https://example.com/other", "title": "Other page" }],
+    "features": { "ads": 0 }
   }
 }

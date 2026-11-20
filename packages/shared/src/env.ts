@@ -90,6 +90,14 @@ export const envSchema = z.object({
   YANDEX_CLOUD_WORDSTAT_API_KEY: z.string().optional(),
   YANDEX_CLOUD_WORDSTAT_FOLDER_ID: z.string().optional(),
   GOOGLE_PSI_API_KEY: z.string().optional(),
+  /** F-T2-05: OAuth-токены индексации (пока без OAuth-flow, §10.9). */
+  GSC_ACCESS_TOKEN: z.string().optional(),
+  GSC_SITE_URL: z.string().optional(),
+  YANDEX_WEBMASTER_TOKEN: z.string().optional(),
+  YANDEX_WEBMASTER_USER_ID: z.string().optional(),
+  YANDEX_WEBMASTER_HOST_ID: z.string().optional(),
+  /** Ключ IndexNow; key-файл обязан лежать на целевом домене (§10.6). */
+  INDEXNOW_KEY: z.string().optional(),
 
   OPENCODE_GO_BASE_URL: z.url().default("http://127.0.0.1:4096"),
   OPENCODE_GO_MODEL: z.string().default("opencode-go/default"),

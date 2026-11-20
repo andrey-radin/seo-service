@@ -9,6 +9,7 @@ import type {
   EvidenceObjectRecord,
   FindingRecord,
   FindingRow,
+  IndexCheckRecord,
   ReportEvidenceRefRecord,
   ReportRecord,
   SaveCompetitorSnapshotInput,
@@ -79,6 +80,8 @@ export interface MemoryStoreState {
   projectCompetitors: Map<string, Array<{ domain: string; name: string | null; siteType: string | null }>>;
   /** §F-T2-04: снимки видимости. */
   competitorSnapshots: Array<Record<string, unknown>>;
+  /** F-T2-05: проверки индексации. */
+  indexChecks: Array<Record<string, unknown>>;
 }
 
 export interface MemoryStore {
@@ -109,6 +112,7 @@ export function createMemoryStore(
     competitorCandidates: [],
     projectCompetitors: new Map(),
     competitorSnapshots: [],
+    indexChecks: [],
   };
 
   const store: DomainStore = {
@@ -406,6 +410,15 @@ export function createMemoryStore(
       const id = randomUUID();
       state.competitorSnapshots.push({ id, ...input });
       return id;
+    },
+    async saveIndexChecks(records: readonly IndexCheckRecord[]) {
+      for (const record of records) {
+        state.indexChecks.push({
+          ...record,
+          checkedAt: record.checkedAt ?? new Date(),
+        });
+      }
+      return records.length;
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();

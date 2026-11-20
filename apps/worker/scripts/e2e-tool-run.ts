@@ -34,6 +34,8 @@ const TOOLS = new Set([
   "serp_top",
   "serp_metrics",
   "competitors_discovery",
+  "index_check",
+  "index_submit",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -117,6 +119,27 @@ function competitorInput(): Record<string, unknown> {
     method: arg("method", "auto"),
     depth: Number(arg("depth", "10")),
     seedCrawl: flag("seedCrawl", false),
+  };
+}
+
+function indexInput(
+  toolId: "index_check" | "index_submit",
+  url: string,
+): Record<string, unknown> {
+  const urls = splitArg("urls");
+  const list = urls.length > 0 ? urls : [url];
+  if (toolId === "index_submit") {
+    return {
+      projectId: arg("project") ?? "",
+      urls: list,
+      channel: arg("channel", "indexnow"),
+    };
+  }
+  return {
+    projectId: arg("project") ?? "",
+    urls: list,
+    source: arg("source", "serp_site"),
+    method: arg("method", "auto"),
   };
 }
 
@@ -211,7 +234,9 @@ async function main(): Promise<void> {
                   ? generatorInput(url)
                   : toolId === "competitors_discovery"
                     ? competitorInput()
-                    : toolId === "serp_position_check" ||
+                    : toolId === "index_check" || toolId === "index_submit"
+                      ? indexInput(toolId, url)
+                      : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -508,15 +533,20 @@ async function main(): Promise<void> {
           serp: manifest.serp ?? null,
           serpMetrics: manifest.serpMetrics ?? null,
           competitors: manifest.competitors ?? null,
+          indexCheck: manifest.indexCheck ?? null,
+          indexSubmit: manifest.indexSubmit ?? null,
         },
         null,
         2,
       )}\n`,
     );
 
-    if (status !== "done") {
-      throw new Error(`run завершился со статусом ${status}`);
+    const expect = arg("expect", "done");
+    if (status !== expect) {
+      throw new Error(`run завершился со статусом ${status}, ожидался ${expect}`);
     }
+    // Ожидаемый отказ — проверяем только код ошибки, манифест может быть пуст.
+    if (expect !== "done") return;
     if (toolId === "ai_bot_access" && !manifest.aiBotAccess) {
       throw new Error("manifest.aiBotAccess пуст");
     }
@@ -549,6 +579,12 @@ async function main(): Promise<void> {
     }
     if (toolId === "competitors_discovery" && !manifest.competitors) {
       throw new Error("manifest.competitors пуст");
+    }
+    if (toolId === "index_check" && !manifest.indexCheck) {
+      throw new Error("manifest.indexCheck пуст");
+    }
+    if (toolId === "index_submit" && !manifest.indexSubmit) {
+      throw new Error("manifest.indexSubmit пуст");
     }
   } finally {
     await handle.close();

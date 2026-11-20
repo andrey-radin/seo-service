@@ -22,6 +22,7 @@ import {
   replaceScore,
   saveCompetitorSnapshot,
   saveDiscoveryPositions,
+  saveIndexChecks,
   saveKeywordSet,
   saveSerpCache,
   saveSerpPositions,
@@ -40,6 +41,7 @@ import {
   type EvidenceRow,
   type FindingRecord,
   type FindingRow,
+  type IndexCheckRecord,
   type KeywordInsert,
   type ProjectCompetitorRow,
   type RecordedEvidence,
@@ -123,6 +125,8 @@ export interface DomainStore {
   listProjectCompetitors(projectId: string): Promise<ProjectCompetitorRow[]>;
   /** §F-T2-04: снимок видимости на дату. */
   saveCompetitorSnapshot(input: SaveCompetitorSnapshotInput): Promise<string>;
+  /** F-T2-05: результаты проверки индексации (append-only). */
+  saveIndexChecks(records: readonly IndexCheckRecord[]): Promise<number>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -157,6 +161,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     upsertCompetitorCandidates: (records) => upsertCompetitorCandidates(db, records),
     listProjectCompetitors: (projectId) => listProjectCompetitors(db, projectId),
     saveCompetitorSnapshot: (input) => saveCompetitorSnapshot(db, input),
+    saveIndexChecks: (records) => saveIndexChecks(db, records),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

@@ -1,5 +1,6 @@
 export * from "./access";
 export * from "./acceptances";
+export * from "./analytics";
 export * from "./credits";
 export * from "./crawl";
 export * from "./dictionaries";

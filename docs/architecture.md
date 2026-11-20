@@ -155,6 +155,8 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `list_ops` | set-операции над списками строк/URL/фраз (`dedupe`/`intersect`/`difference`/`compare`/`normalize`), PSL и лемма-ключ | `manifest.listOps` + файл в `REPORTS_DIR/<run_id>/list-ops-<op>.txt` |
 | `serp_collect` / `serp_position_check` | выдача по запросу: organic 1-based, `serp_features` отдельно, наши URL и каннибализация, кэш 24ч; `mode=serp_metrics` — краул-lite TOP-10 и сравнение метрик | `manifest.serp` (массив unit-отчётов) / `manifest.serpMetrics` + `serp_cache` + `positions` (source=serp) |
 | `competitor_discovery` | discovery конкурентов по объединению фраз: `queries_seen`, top3/10/50, `V(d)`, SoV, Jaccard-близость, `co_visibility`, `site_type`, `direct_competitor` | `manifest.competitors` + `competitor_positions` + `competitor_candidates` + `competitor_snapshots` |
+| `index_check` | индексация URL: `gsc_inspection` (свой домен), `webmaster` (честный `unknown`), `serp_site` (`site:`-оценка с `approximate`) | `manifest.indexCheck` + `index_checks` |
+| `index_submit` | отправка на переобход: `indexnow` (только с key-файлом на домене), `webmaster` (квота до отправки), `gsc` (честный отказ) | `manifest.indexSubmit` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -206,6 +208,27 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 честно остаётся `unknown`. **No-auto-track:** `competitor_candidates.status`
 всегда `candidate`, в `project_competitors` попадает только подтверждение
 человеком — discovery статус не повышает.
+
+`index_check` / `index_submit` (F-T2-05, §10.6–10.7) — две unit-джобы, обе
+работают только по своему домену при API-источнике:
+
+- `gsc_inspection` — авторитетно: `PASS` → `indexed`, `FAIL` → `not_indexed`,
+  `NEUTRAL`/`PARTIAL`/пустой verdict → `unknown`. Чужой URL не тратит квоту GSC:
+  сразу `no_rights` с подсказкой про `serp_site`.
+- `webmaster` — Вебмастер API отдаёт только агрегаты, статуса конкретного URL в нём
+  нет. Поэтому результат — `unknown` с пояснением, а не выдуманный статус.
+- `serp_site` — `site:<url>` с `approximate: true`. Найденный URL доказывает
+  индексацию, отсутствие — нет (`unknown`, а не `not_indexed`).
+- `index_submit channel=gsc` — честный `no_rights`: Google Indexing API разрешён
+  только для jobPosting/livestream (§28.20).
+- `indexnow` — без подтверждённого key-файла на каждом хосте отправки нет вовсе
+  (`no_rights`), пачки собираются по хостам (IndexNow не принимает разные хосты).
+- `webmaster`-отправка проверяет суточную квоту переобхода (300) **до** запросов:
+  превышение → `provider_budget_exhausted`, частичной отправки нет.
+
+`prepareIndexUrls` нормализует URL (`normalizeUrl`: utm срезаются, fragment
+убирается), дедуп по `urlDedupKey`, мусор уходит в `invalid` с причиной и в
+`index_checks` не пишется.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

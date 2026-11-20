@@ -3,6 +3,7 @@ import {
   createCompetitorDiscoveryHandler,
 } from "./competitors";
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
+import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
 import { createNotImplementedHandler } from "./default";
@@ -29,6 +30,7 @@ export interface RegistryDeps {
   lemmaGroup?: LemmaGroupHandlerOptions;
   evidenceGc?: EvidenceGcOptions;
   serp?: SerpHandlerOptions;
+  indexing?: IndexingHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -43,6 +45,10 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createListOpsHandler(deps.store),
       createSerpHandler(deps.store, deps.serp),
       createCompetitorDiscoveryHandler(deps.store, deps.serp),
+      createIndexingHandler(deps.store, {
+        ...(deps.serp ? { serp: deps.serp } : {}),
+        ...deps.indexing,
+      }),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
     );
@@ -160,3 +166,20 @@ export type {
   QueryOrganicSnapshot,
   SiteTypeVerdict,
 } from "./competitors";
+export {
+  INDEXING_INFO,
+  INDEX_LIMITS,
+  checkGscUrl,
+  checkViaSerpSite,
+  createIndexingHandler,
+  isOwnUrl,
+  prepareIndexUrls,
+} from "./indexing";
+export type {
+  IndexCheckChannel,
+  IndexCheckReport,
+  IndexCheckRowReport,
+  IndexSubmitReport,
+  IndexSubmitRowReport,
+  IndexingHandlerOptions,
+} from "./indexing";

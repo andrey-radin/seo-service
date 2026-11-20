@@ -1,7 +1,7 @@
 {
-  "core_helpers_version": "1.0.3",
+  "core_helpers_version": "1.0.4",
   "helpers_hash": "b74455847c3a18bcfdd32d9293e7006a5e79d9831d20dc358643a86d73fb8fc2",
-  "shared_reachable_hash": "905a061bcdb243c606944011099af0f90b833ae9c7f690e8ef780de159c8057e",
+  "shared_reachable_hash": "02f2898503f67936cd12b0fbe2899981fcddcb4b883af3fb19c87a46c22b1e7c",
   "rules": [
     {
       "id": "canonical_missing",
@@ -180,5 +180,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "ca151000a2f0d807fdced97bc94907475cb715555dc85ee647010b9066a02a4b"
+  "ruleset_version": "9343fe518f696779f7cd7627e23f62ea1a5e7f02ca5651585c01206a789edc9e"
 }

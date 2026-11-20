@@ -542,6 +542,49 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 **Кандидат не становится конкурентом автоматически.** Подтверждение — ручное
 действие человека (`project_competitors`); discovery только предлагает.
 
+### Индексация: проверка и отправка (`index_check` / `index_submit`, F-T2-05)
+
+Проверка статуса — своя страница через API, чужая/без прав — через `site:`:
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool index_check --urls "https://example.com/,https://example.com/missing" `
+  --source serp_site --method cloud `
+  --project <project-uuid> --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `source=gsc_inspection` — авторитетно (`PASS`→`indexed`, `FAIL`→`not_indexed`,
+  остальное→`unknown`). Нужны `GSC_ACCESS_TOKEN` и `GSC_SITE_URL` (по умолчанию
+  `sc-domain:<домен проекта>`), иначе — `no_rights`.
+- `source=webmaster` — честный `unknown`: Вебмастер API отдаёт только агрегаты,
+  статуса конкретного URL в нём нет. Это не сбой.
+- `source=serp_site` — `site:<url>` с `approximate: true`. Найденный URL доказывает
+  индексацию, отсутствие — нет (`unknown`).
+- Чужой домен при `gsc_inspection`/`webmaster` → `no_rights` **без** запроса:
+  платный SERP без сметы не тратится.
+
+Отправка на переобход:
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool index_submit --urls "https://example.com/" --channel indexnow `
+  --project <project-uuid> --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `channel=indexnow` — требует `INDEXNOW_KEY` и рабочий key-файл
+  `https://<host>/<key>.txt` на **каждом** хосте отправки; без него — `no_rights`,
+  ни одного запроса в IndexNow.
+- `channel=webmaster` — квота 300 URL/сутки проверяется **до** отправки;
+  превышение → `provider_budget_exhausted`, частичной отправки нет. Нужны
+  `YANDEX_WEBMASTER_TOKEN`, `YANDEX_WEBMASTER_USER_ID`, `YANDEX_WEBMASTER_HOST_ID`.
+- `channel=gsc` — честный `no_rights`: Google Indexing API разрешён только для
+  jobPosting/livestream (§28.20); обычные URL — через sitemap и GSC.
+
+Результат проверки — `manifest.indexCheck` (`rows[]` с `status`/`approximate`/
+`detail`, счётчики, `persisted`); строки пишутся в `index_checks` (append-only,
+история сохраняется). Результат отправки — `manifest.indexSubmit` (`submitted`/
+`refused`/`failed`, `batches`, `keyLocation`).
+
 ### Ручная проверка среза
 
 ```bash

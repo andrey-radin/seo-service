@@ -31,8 +31,28 @@ function loadSerpOptions(env: NodeJS.ProcessEnv) {
   return { cloud, fixtures };
 }
 
-export async function main(options: RunWorkerOptions = {}): Promise<void> {
-  const config = loadConfig(options.env ?? process.env);
+/**
+ * Интеграции индексации (§10.6–10.7). Пока OAuth-flow не подключён, токены
+ * берутся из env: без них обработчик честно отказывает `no_rights`, а не
+ * изображает проверку.
+ */
+function loadIndexingOptions(env: NodeJS.ProcessEnv) {
+  const gsc = {
+    ...(env.GSC_ACCESS_TOKEN ? { accessToken: env.GSC_ACCESS_TOKEN } : {}),
+    ...(env.GSC_SITE_URL ? { siteUrl: env.GSC_SITE_URL } : {}),
+  };
+  const webmaster = {
+    ...(env.YANDEX_WEBMASTER_TOKEN ? { accessToken: env.YANDEX_WEBMASTER_TOKEN } : {}),
+    ...(env.YANDEX_WEBMASTER_USER_ID ? { userId: env.YANDEX_WEBMASTER_USER_ID } : {}),
+    ...(env.YANDEX_WEBMASTER_HOST_ID ? { hostId: env.YANDEX_WEBMASTER_HOST_ID } : {}),
+  };
+  const indexNow = {
+    ...(env.INDEXNOW_KEY ? { key: env.INDEXNOW_KEY } : {}),
+  };
+  return { gsc, webmaster, indexNow };
+}
+
+export async function main(options: RunWorkerOptions = {}): Promise<void> {  const config = loadConfig(options.env ?? process.env);
   const logger = createLogger({
     name: `worker:${config.lane}`,
     fields: { workerId: config.workerId },
@@ -53,6 +73,7 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {
     registry: buildRegistry([], {
       store: createDbDomainStore(handle.db),
       serp: loadSerpOptions(options.env ?? process.env),
+      indexing: loadIndexingOptions(options.env ?? process.env),
     }),
     logger,
   });

@@ -8,4 +8,5 @@
 
 export * from "./http";
 export * from "./google";
+export * from "./indexing";
 export * from "./yandex-cloud";

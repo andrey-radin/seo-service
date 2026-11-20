@@ -708,3 +708,64 @@ SERP-слой вынесен в отдельный пакет `packages/serp` (�
 `pnpm gates` — зелёные, **467 тестов** (38 файлов). Добавлено:
 `apps/worker/src/handlers/competitors.test.ts` (16) и тест на одну unit-джобу
 в `packages/tools/src/registry.test.ts`.
+
+## 20. F-T2-05 — индексация: проверка и отправка
+
+### Что сделано
+
+- `packages/integrations/src/indexing.ts` — транспорт: `inspectGscUrl`,
+  `requestWebmasterRecrawl`, `submitIndexNow`, `verifyIndexNowKeyFile`. Только
+  запрос и разбор ответа; решения «можно/нельзя» — в worker-е.
+- `apps/worker/src/handlers/indexing.ts` — обработчик kind-ов `index_check` и
+  `index_submit`: `prepareIndexUrls`, `isOwnUrl`, `checkGscUrl`,
+  `checkViaSerpSite`, `createIndexingHandler`, лимиты `INDEX_LIMITS`.
+- `packages/db/src/repos/analytics.ts` — `saveIndexChecks` (append-only) и
+  `listLatestIndexChecks` (последняя проверка на URL).
+- Порт `DomainStore.saveIndexChecks`, memory-стор, регистрация в `buildRegistry`,
+  env `GSC_*` / `YANDEX_WEBMASTER_*` / `INDEXNOW_KEY`, `loadIndexingOptions`.
+- e2e-поддержка `index_check`/`index_submit` + флаг `--expect` (ожидаемый отказ
+  проверяется по коду ошибки, а не по «done»).
+
+### Решения, которые стоит помнить
+
+- **Источник `webmaster` всегда даёт `unknown`.** Вебмастер API отдаёт агрегаты
+  индексирования, статуса конкретного URL в нём нет. Это честный результат, а не
+  сбой: выдумывать `indexed`/`not_indexed` нельзя.
+- **`serp_site` — оценка, а не подтверждение.** Найденный в `site:<url>` URL
+  доказывает индексацию; отсутствие — нет, поэтому результат `unknown` с
+  `approximate: true`, а не `not_indexed`.
+- **Чужой домен не проверяется через платный SERP молча.** При API-источнике
+  чужой URL сразу получает `no_rights` с подсказкой про `serp_site`: тратить
+  платную выдачу без сметы нельзя (§28.21).
+- **`channel=gsc` — честный отказ.** Google Indexing API разрешён только для
+  jobPosting/livestream (§10.6, §28.20); обычные URL идут через sitemap и GSC.
+- **IndexNow требует key-файл на каждом хосте.** Без подтверждённого
+  `https://<host>/<key>.txt` отправки нет вообще (`no_rights`), а не «попробуем и
+  посмотрим». Пачки собираются по хостам: IndexNow не принимает разные хосты в
+  одном запросе.
+- **Квота переобхода Вебмастера проверяется до отправки** (300/сутки).
+  Превышение — `provider_budget_exhausted`; частичной отправки без согласия нет.
+- **`prepareIndexUrls` нормализует URL** (`normalizeUrl`: utm срезаются, fragment
+  убирается), дедуп по `urlDedupKey`; мусор попадает в `invalid` с причиной и в
+  `index_checks` не пишется.
+- **`index_checks` append-only.** История проверок сохраняется, UI/отчёт берут
+  последнюю строку на URL.
+
+### E2E (фикстуры для `serp_site`; OAuth-токенов нет)
+
+- run `7a23a6e4` (`index_check`, `source=serp_site`, `example.com`):
+  `indexed=1`, `unknown=1`, `approximate=true`, `persisted=2`; «найденный» URL —
+  `detail: "site: — позиция 1"`, отсутствующий — `unknown` с пояснением.
+- run `ef55ab2b` (`index_check`, `source=webmaster`): 1 строка `unknown` + note
+  про агрегаты Вебмастера.
+- run `47fadded` (`index_submit`, `channel=indexnow` без ключа): job `failed`,
+  `error_class=no_rights`, detail про `INDEXNOW_KEY` и key-файл.
+- run `47ba04d4` (`index_submit`, `channel=gsc`): job `failed`,
+  `error_class=no_rights`, detail про jobPosting/livestream.
+- В БД: 3 строки `index_checks` (`indexed`, `unknown`, `unknown`).
+
+### Проверки
+
+`pnpm gates` — зелёные, **497 тестов** (40 файлов). Добавлено:
+`packages/integrations/src/indexing.test.ts` (11),
+`apps/worker/src/handlers/indexing.test.ts` (19).
