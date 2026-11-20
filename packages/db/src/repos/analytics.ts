@@ -1,5 +1,13 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { domainFacts, indexChecks, mirrorsCache, subdomainsCache } from "../schema/index";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import {
+  domainFacts,
+  filterChecks,
+  indexChecks,
+  mirrorsCache,
+  subdomainsCache,
+  trafficDaily,
+  webmasterDaily,
+} from "../schema/index";
 import type { Database } from "../client";
 
 /**
@@ -264,4 +272,155 @@ export async function listSubdomains(
     .where(eq(subdomainsCache.domain, domain))
     .orderBy(subdomainsCache.subdomain);
   return rows;
+}
+
+/**
+ * F-T2-17 §17.4: дневная история трафика за окно.
+ * `channel` не фильтруем: вызывающий суммирует `sessions` по дате, а
+ * уникальность в схеме задана на (project, date, source, channel).
+ */
+export interface TrafficDailyRow {
+  date: string;
+  source: string;
+  channel: string;
+  sessions: number;
+  users: number;
+}
+
+export interface TrafficDailyQuery {
+  /** `YYYY-MM-DD` включительно. */
+  from: string;
+  /** `YYYY-MM-DD` включительно. */
+  to: string;
+  source?: "metrika" | "gsc";
+}
+
+export async function listTrafficDaily(
+  db: Database,
+  projectId: string,
+  query: TrafficDailyQuery,
+): Promise<TrafficDailyRow[]> {
+  const filters = [
+    eq(trafficDaily.projectId, projectId),
+    gte(trafficDaily.date, query.from),
+    lte(trafficDaily.date, query.to),
+  ];
+  if (query.source) filters.push(eq(trafficDaily.source, query.source));
+  return db
+    .select({
+      date: trafficDaily.date,
+      source: trafficDaily.source,
+      channel: trafficDaily.channel,
+      sessions: trafficDaily.sessions,
+      users: trafficDaily.users,
+    })
+    .from(trafficDaily)
+    .where(and(...filters))
+    .orderBy(trafficDaily.date);
+}
+
+/** F-T2-17 §17.4: дневные показы Вебмастера за окно. */
+export interface WebmasterDailyRow {
+  date: string;
+  impressions: number;
+  clicks: number;
+}
+
+export async function listWebmasterDaily(
+  db: Database,
+  projectId: string,
+  query: { from: string; to: string },
+): Promise<WebmasterDailyRow[]> {
+  return db
+    .select({
+      date: webmasterDaily.date,
+      impressions: webmasterDaily.impressions,
+      clicks: webmasterDaily.clicks,
+    })
+    .from(webmasterDaily)
+    .where(
+      and(
+        eq(webmasterDaily.projectId, projectId),
+        gte(webmasterDaily.date, query.from),
+        lte(webmasterDaily.date, query.to),
+      ),
+    )
+    .orderBy(webmasterDaily.date);
+}
+
+/**
+ * F-T2-17: `filter_checks` (§5.5) — append-only панель признаков.
+ * `confidence` хранится в процентах 0..100 (numeric(5,2)), как и показывается
+ * в вердикте; в core уверенность нормирована к 0..1.
+ */
+export interface FilterCheckRecord {
+  projectId: string;
+  url: string | null;
+  signals: Record<string, unknown>;
+  verdict: string;
+  confidence: number;
+  baseline: Record<string, unknown>;
+  checkedAt?: Date;
+}
+
+export interface FilterCheckRow {
+  id: string;
+  projectId: string;
+  url: string | null;
+  signals: Record<string, unknown>;
+  verdict: string;
+  confidence: number;
+  baseline: Record<string, unknown>;
+  checkedAt: Date;
+}
+
+export async function saveFilterChecks(
+  db: Database,
+  records: readonly FilterCheckRecord[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  await db.insert(filterChecks).values(
+    records.map((record) => ({
+      projectId: record.projectId,
+      url: record.url,
+      signals: record.signals,
+      verdict: record.verdict,
+      confidence: record.confidence,
+      baseline: record.baseline,
+      ...(record.checkedAt ? { checkedAt: record.checkedAt } : {}),
+    })),
+  );
+  return records.length;
+}
+
+export interface ListFilterChecksQuery {
+  urls?: readonly string[];
+  since?: Date;
+}
+
+/** История проверок проекта, свежие сверху (для дедупа 7 дней и UI). */
+export async function listFilterChecks(
+  db: Database,
+  projectId: string,
+  query: ListFilterChecksQuery = {},
+): Promise<FilterCheckRow[]> {
+  const filters = [eq(filterChecks.projectId, projectId)];
+  if (query.since) filters.push(gte(filterChecks.checkedAt, query.since));
+  if (query.urls && query.urls.length > 0) {
+    filters.push(inArray(filterChecks.url, [...query.urls]));
+  }
+  return db
+    .select({
+      id: filterChecks.id,
+      projectId: filterChecks.projectId,
+      url: filterChecks.url,
+      signals: filterChecks.signals,
+      verdict: filterChecks.verdict,
+      confidence: filterChecks.confidence,
+      baseline: filterChecks.baseline,
+      checkedAt: filterChecks.checkedAt,
+    })
+    .from(filterChecks)
+    .where(and(...filters))
+    .orderBy(desc(filterChecks.checkedAt));
 }

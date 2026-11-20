@@ -9,12 +9,16 @@ import type {
   CrawlGraphRow,
   EvidenceObjectRecord,
   DomainFactRecord,
+  DomainFactRow,
   DomainMirrorsRecord,
+  FilterCheckRecord,
+  FilterCheckRow,
   FindingRecord,
   FindingRow,
   IndexCheckRecord,
   KeywordRow,
   KeywordTargetRow,
+  ListFilterChecksQuery,
   PositionSnapshotRow,
   QueryMetricRecord,
   ReplaceClustersInput,
@@ -34,6 +38,8 @@ import type {
   SerpPositionInput,
   TrackedKeywordRow,
   TodoTaskUpsertRecord,
+  TrafficDailyRow,
+  WebmasterDailyRow,
   WordstatFrequencyRow,
 } from "@seo/db";
 import type { Transport, TransportResponse } from "@seo/crawler";
@@ -100,6 +106,12 @@ export interface MemoryStoreState {
   domainMirrors: Map<string, DomainMirrorsRecord>;
   /** F-T2-15: поддомены (ключ — domain|subdomain). */
   subdomains: Map<string, SubdomainRecord>;
+  /** F-T2-17: дневной трафик (Метрика/GSC). */
+  trafficDaily: Array<TrafficDailyRow & { projectId: string }>;
+  /** F-T2-17: дневные показы Вебмастера. */
+  webmasterDaily: Array<WebmasterDailyRow & { projectId: string }>;
+  /** F-T2-17: панель признаков (append-only). */
+  filterChecks: Array<FilterCheckRow>;
   /** F-T2-07: срезы позиций. */
   positionSnapshots: PositionSnapshotRow[];
   /** F-T2-07: назначенные целевые URL. */
@@ -169,6 +181,9 @@ export function createMemoryStore(
     domainFacts: new Map(),
     domainMirrors: new Map(),
     subdomains: new Map(),
+    trafficDaily: [],
+    webmasterDaily: [],
+    filterChecks: [],
     positionSnapshots: [],
     keywordTargets: [],
     crawlGraph: null,
@@ -530,6 +545,71 @@ export function createMemoryStore(
         });
       }
       return records.length;
+    },
+    async listTrafficDaily(projectId, query) {
+      return state.trafficDaily
+        .filter(
+          (row) =>
+            row.projectId === projectId &&
+            row.date >= query.from &&
+            row.date <= query.to &&
+            (query.source === undefined || row.source === query.source),
+        )
+        .map(({ date, source, channel, sessions, users }) => ({
+          date,
+          source,
+          channel,
+          sessions,
+          users,
+        }));
+    },
+    async listWebmasterDaily(projectId, query) {
+      return state.webmasterDaily
+        .filter(
+          (row) => row.projectId === projectId && row.date >= query.from && row.date <= query.to,
+        )
+        .map(({ date, impressions, clicks }) => ({ date, impressions, clicks }));
+    },
+    async listDomainFacts(domains) {
+      const allowed = domains && domains.length > 0 ? new Set(domains) : null;
+      return [...state.domainFacts.values()]
+        .filter((row) => allowed === null || allowed.has(row.domain))
+        .map<DomainFactRow>((row) => ({
+          domain: row.domain,
+          iks: row.iks ?? null,
+          iksCheckedAt: row.iksCheckedAt ?? null,
+          ssl: row.ssl ?? null,
+          whoisCreated: row.whoisCreated ?? null,
+          firstIndexedHint: row.firstIndexedHint ?? null,
+          checkedAt: row.checkedAt ?? new Date(),
+        }));
+    },
+    async saveFilterChecks(records: readonly FilterCheckRecord[]) {
+      for (const record of records) {
+        state.filterChecks.push({
+          id: randomUUID(),
+          projectId: record.projectId,
+          url: record.url,
+          signals: record.signals,
+          verdict: record.verdict,
+          confidence: record.confidence,
+          baseline: record.baseline,
+          checkedAt: record.checkedAt ?? new Date(),
+        });
+      }
+      return records.length;
+    },
+    async listFilterChecks(projectId: string, query: ListFilterChecksQuery = {}) {
+      return state.filterChecks
+        .filter((row) => row.projectId === projectId)
+        .filter((row) => query.since === undefined || row.checkedAt >= query.since)
+        .filter(
+          (row) =>
+            query.urls === undefined ||
+            query.urls.length === 0 ||
+            (row.url !== null && query.urls.includes(row.url)),
+        )
+        .sort((left, right) => right.checkedAt.getTime() - left.checkedAt.getTime());
     },
     async listPositionSnapshots(input) {
       const now = input.now ?? new Date();

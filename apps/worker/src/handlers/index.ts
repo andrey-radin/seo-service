@@ -7,6 +7,7 @@ import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
 import { createCopywritingHandler, type CopywritingHandlerOptions } from "./copywriting";
 import { createExtraAuditHandler, type ExtraAuditOptions } from "./extra-audit";
+import { createFiltersHandler, type FiltersHandlerOptions } from "./filters-check";
 import {
   createOptimizationScoreHandler,
   type OptimizationScoreHandlerOptions,
@@ -59,6 +60,7 @@ export interface RegistryDeps {
   mirrors?: MirrorsHandlerOptions;
   subdomains?: SubdomainsHandlerOptions;
   extraAudit?: ExtraAuditOptions;
+  filters?: FiltersHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -99,6 +101,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createMirrorsHandler(deps.store, deps.mirrors),
       createSubdomainsHandler(deps.store, deps.subdomains),
       createExtraAuditHandler(deps.store, deps.extraAudit),
+      createFiltersHandler(deps.store, deps.filters),
       createReportHandler(deps.store),
     );
   }
@@ -324,3 +327,9 @@ export type {
   ExtraAuditReport,
   ExtraAuditCategoryReport,
 } from "./extra-audit";
+export { createFiltersHandler, FILTERS_LIMITS } from "./filters-check";
+export type {
+  FiltersHandlerOptions,
+  FiltersReport,
+  FiltersCheckEntry,
+} from "./filters-check";

@@ -12,13 +12,17 @@ import {
   insertCrawlPage,
   insertReportEvidenceRefs,
   listCrawlPages,
+  listDomainFacts,
   listExpiredEvidence,
+  listFilterChecks,
   listFindings,
   listKeywordsBySet,
   listPositionSnapshots,
   listProjectCompetitors,
   listProjectKeywordTargets,
   listTrackedKeywords,
+  listTrafficDaily,
+  listWebmasterDaily,
   listWordstatFrequencies,
   recordEvidenceObject,
   releaseEvidenceObjects,
@@ -31,6 +35,7 @@ import {
   saveDiscoveryPositions,
   saveDomainFacts,
   saveDomainMirrors,
+  saveFilterChecks,
   saveIndexChecks,
   saveKeywordSet,
   saveQueryMetrics,
@@ -51,15 +56,19 @@ import {
   type DictionaryKind,
   type DictionaryRow,
   type DomainFactRecord,
+  type DomainFactRow,
   type DomainMirrorsRecord,
   type EvidenceObjectRecord,
   type EvidenceRow,
+  type FilterCheckRecord,
+  type FilterCheckRow,
   type FindingRecord,
   type FindingRow,
   type IndexCheckRecord,
   type KeywordInsert,
   type KeywordRow,
   type KeywordTargetRow,
+  type ListFilterChecksQuery,
   type ListPositionSnapshotsInput,
   type ListWordstatFrequenciesInput,
   type PositionSnapshotRow,
@@ -82,7 +91,10 @@ import {
   type SerpCacheRow,
   type SubdomainRecord,
   type TrackedKeywordRow,
+  type TrafficDailyQuery,
+  type TrafficDailyRow,
   type UpsertTodoTasksInput,
+  type WebmasterDailyRow,
   type WordstatFrequencyRow,
 } from "@seo/db";
 
@@ -165,6 +177,22 @@ export interface DomainStore {
   saveDomainMirrors(record: DomainMirrorsRecord): Promise<void>;
   /** F-T2-15: поддомены из CT-логов (upsert по паре domain+subdomain). */
   saveSubdomains(records: readonly SubdomainRecord[]): Promise<number>;
+  /** F-T2-17 §17.4: дневная история визитов за окно (Метрика/GSC). */
+  listTrafficDaily(projectId: string, query: TrafficDailyQuery): Promise<TrafficDailyRow[]>;
+  /** F-T2-17 §17.4: дневные показы Вебмастера за окно. */
+  listWebmasterDaily(
+    projectId: string,
+    query: { from: string; to: string },
+  ): Promise<WebmasterDailyRow[]>;
+  /** F-T2-17: факты по доменам (для признака «ИКС = 0»). */
+  listDomainFacts(domains?: readonly string[]): Promise<DomainFactRow[]>;
+  /** F-T2-17: append-only записи панели признаков. */
+  saveFilterChecks(records: readonly FilterCheckRecord[]): Promise<number>;
+  /** F-T2-17: история проверок проекта (дедуп 7 дней, UI). */
+  listFilterChecks(
+    projectId: string,
+    query?: ListFilterChecksQuery,
+  ): Promise<FilterCheckRow[]>;
   /** F-T2-07: срезы позиций проекта за окно. */
   listPositionSnapshots(input: ListPositionSnapshotsInput): Promise<PositionSnapshotRow[]>;
   /** F-T2-07: назначенные целевые URL проекта. */
@@ -223,6 +251,11 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveDomainFacts: (records) => saveDomainFacts(db, records),
     saveDomainMirrors: (record) => saveDomainMirrors(db, record),
     saveSubdomains: (records) => saveSubdomains(db, records),
+    listTrafficDaily: (projectId, query) => listTrafficDaily(db, projectId, query),
+    listWebmasterDaily: (projectId, query) => listWebmasterDaily(db, projectId, query),
+    listDomainFacts: (domains) => listDomainFacts(db, domains),
+    saveFilterChecks: (records) => saveFilterChecks(db, records),
+    listFilterChecks: (projectId, query) => listFilterChecks(db, projectId, query),
     listPositionSnapshots: (input) => listPositionSnapshots(db, input),
     listProjectKeywordTargets: (projectId, keywordSetId) =>
       listProjectKeywordTargets(db, projectId, keywordSetId),

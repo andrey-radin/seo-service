@@ -99,8 +99,13 @@ export function lemma(word: string): string {
   if (!normalized) return "";
   if (/^\d+$/.test(normalized)) return normalized;
 
-  const irregular = IRREGULAR[normalized];
-  if (irregular) return irregular;
+  // Только собственные ключи: `IRREGULAR["constructor"]` иначе вернул бы
+  // `Object` из прототипа, и в леммы попадала бы функция (тексты про
+  // JavaScript с словом «constructor» это ловили).
+  if (Object.hasOwn(IRREGULAR, normalized)) {
+    const irregular = IRREGULAR[normalized];
+    if (irregular !== undefined) return irregular;
+  }
 
   for (const ending of ENDINGS) {
     if (normalized.length - ending.length < MIN_STEM) continue;

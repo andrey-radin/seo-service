@@ -47,6 +47,7 @@ const TOOLS = new Set([
   "html_editor",
   "mirrors_subdomains",
   "extra_audit_categories",
+  "yandex_filters",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -290,6 +291,15 @@ function extraAuditInput(): Record<string, unknown> {
   };
 }
 
+function yandexFiltersInput(): Record<string, unknown> {
+  const urls = splitArg("urls");
+  return {
+    projectId: arg("project") ?? "",
+    periodDays: Number(arg("period-days", "28")),
+    ...(urls.length > 0 ? { urls } : {}),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -403,7 +413,9 @@ async function main(): Promise<void> {
                                         ? mirrorsSubdomainsInput(url)
                                         : toolId === "extra_audit_categories"
                                           ? extraAuditInput()
-                                          : toolId === "serp_position_check" ||
+                                          : toolId === "yandex_filters"
+                                            ? yandexFiltersInput()
+                                            : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -726,6 +738,7 @@ async function main(): Promise<void> {
           mirrors: manifest.mirrors ?? null,
           subdomains: manifest.subdomains ?? null,
           extraAudit: manifest.extraAudit ?? null,
+          filters: manifest.filters ?? null,
         },
         null,
         2,
@@ -812,6 +825,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "extra_audit_categories" && !manifest.extraAudit) {
       throw new Error("manifest.extraAudit пуст");
+    }
+    if (toolId === "yandex_filters" && !manifest.filters) {
+      throw new Error("manifest.filters пуст");
     }
   } finally {
     await handle.close();

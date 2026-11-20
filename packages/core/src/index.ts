@@ -6,6 +6,7 @@ export * from "./helpers/rule-finding";
 export * from "./helpers/version";
 export * from "./rules/index";
 export * from "./extra-audit/index";
+export * from "./filters/index";
 export * from "./scoring/seo-score";
 export * from "./scoring/optimization";
 export * from "./html/sanitize";

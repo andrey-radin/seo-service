@@ -188,6 +188,7 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `llm_interpret` | нарратив по агрегатам прогона (скор, находки, техпроверки, интеграции, TO DO); ошибка провайдера → `status=unavailable` и fact-only | `manifest.llm` |
 | `mirrors_check` | зеркала домена `http/https × www/non-www`: реальный ответ, цепочка редиректов, sha256 тела для склейки, robots/sitemap origin; главное зеркало — правилом (https + www-префикс входа) | `manifest.mirrors` + `mirrors_cache` + `findings` (`https_missing`/`http_status_error`) + `reports(xlsx)` |
 | `subdomains_enum` | поддомены из Certificate Transparency (crt.sh, `%.domain`) → дедуп по apex → DNS-резолв; `indexed` всегда `null`; недоступность crt.sh — `source_unavailable` | `manifest.subdomains` + `subdomains_cache` + `reports(xlsx)` |
+| `filters_check` | панель признаков §17.4: ББ-текст и переоптимизация по evidence последнего краула, падение трафика (медиана 4 недель по дням недели) и YoY ≥12 мес, падение показов, ИКС=0; SERP-выпадение честно `unavailable` без провайдера; вердикт «признаки X (уверенность N%)», дедуп 7 дней | `manifest.filters` + `filter_checks` + `todo_tasks` |
 
 `mirrors_check` (F-T2-15, §17.5) — четыре варианта строятся из одного apex
 (`buildMirrorVariants`), каждый проверяется настоящим HTTP-запросом, а не
