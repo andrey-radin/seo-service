@@ -1,0 +1,344 @@
+import { JobError, normalizeHostname, registrableDomain } from "@seo/shared";
+import {
+  emptyFeatures,
+  normalizeFeatures,
+  normalizeOrganic,
+  selectSerpProvider,
+  type SerpCacheMethod,
+  type SerpDevice,
+  type SerpEngine,
+  type SerpFailureReason,
+  type SerpFeatures,
+  type SerpFixtureMap,
+  type SerpOrganicResult,
+  type SerpOutcome,
+  type SerpRequest,
+} from "@seo/serp";
+import type { CloudSerpOptions } from "@seo/serp";
+import type { fetchPage } from "@seo/crawler";
+import type { DomainStore } from "./store";
+import type { JobContext } from "./types";
+
+/**
+ * Общее ядро SERP-сбора (§11): цели, провайдер, кэш и unit-отчёт.
+ *
+ * Вынесено отдельно от обработчиков, чтобы `serp.ts` (позиции/ТОП) и
+ * `serp-metrics.ts` (F-T2-03) переиспользовали один сбор без циклических импортов.
+ */
+
+export const SERP_LIMITS = {
+  maxQueriesPerRun: 1_000,
+  cacheTtlMs: 24 * 60 * 60 * 1000,
+  minDepth: 10,
+  maxDepth: 200,
+} as const;
+
+export type SerpStatus = "found" | "not_found" | "unavailable";
+
+export interface SerpUnitReport {
+  query: string;
+  engine: SerpEngine;
+  region: string;
+  device: SerpDevice;
+  method: SerpCacheMethod;
+  provider: string;
+  status: SerpStatus;
+  /** 1-based позиция в organic; null — not_found/unavailable. */
+  organicPosition: number | null;
+  rankingUrl: string | null;
+  ourUrls: string[];
+  /** Несколько наших URL в выдаче — сигнал каннибализации (§11.6). */
+  cannibalization: boolean;
+  cached: boolean;
+  depthChecked: number | null;
+  features: SerpFeatures;
+  organic: SerpOrganicResult[];
+  error: string | null;
+}
+
+export interface SerpHandlerOptions {
+  /** Ключ Yandex Cloud Search API; в проде берётся из env. */
+  cloud?: CloudSerpOptions;
+  /** Фикстуры для тестов/e2e (в обычном запуске отсутствуют). */
+  fixtures?: SerpFixtureMap;
+  cacheTtlMs?: number;
+  maxQueries?: number;
+  /** Инъекция времени для проверки TTL. */
+  now?: () => Date;
+  /**
+   * Загрузчик страниц для `mode=serp_metrics` (F-T2-03). По умолчанию настоящий
+   * `fetchPage`; тесты подменяют его, чтобы не ходить в сеть.
+   */
+  fetchPageImpl?: typeof fetchPage;
+}
+
+export interface SerpTarget {
+  query: string;
+  engine: SerpEngine;
+  region: string;
+  device: SerpDevice;
+  depth: number;
+  domain: string | null;
+  projectId: string | null;
+}
+
+function payloadString(payload: Record<string, unknown>, key: string): string | null {
+  const value = payload[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function normalizeEngine(value: unknown): SerpEngine | null {
+  return value === "yandex" || value === "google" ? value : null;
+}
+
+function normalizeDevice(value: unknown): SerpDevice | null {
+  return value === "desktop" || value === "mobile" || value === "tablet" ? value : null;
+}
+
+export function clampDepth(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return SERP_LIMITS.minDepth;
+  return Math.min(SERP_LIMITS.maxDepth, Math.max(SERP_LIMITS.minDepth, Math.floor(numeric)));
+}
+
+function uniqueStrings(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}
+
+function targetDomainMatches(result: SerpOrganicResult, target: string): boolean {
+  let normalized: string;
+  try {
+    normalized = normalizeHostname(target);
+  } catch {
+    return false;
+  }
+  const targetDomain = registrableDomain(normalized) ?? normalized;
+  const resultDomain = result.domain ?? result.host;
+  return resultDomain === targetDomain;
+}
+
+function methodOf(job: JobContext["job"]): SerpCacheMethod | null {
+  return job.method === "cloud" || job.method === "browser" ? job.method : null;
+}
+
+export function jobErrorFor(reason: SerpFailureReason, detail: string): JobError {
+  switch (reason) {
+    case "engine_unavailable":
+      return new JobError("engine_unavailable", detail);
+    case "rate_limited":
+      return new JobError("rate_limited", detail);
+    case "captcha":
+      return new JobError("captcha_timeout", detail);
+    case "invalid_response":
+      return new JobError("parse_error", detail);
+    case "provider_error":
+      return new JobError("provider_error", detail);
+    default:
+      return new JobError("source_unavailable", detail);
+  }
+}
+
+/**
+ * Цели сбора: `tracked_keywords` (фразы проекта) либо явные query/queries.
+ * Домен нужен только точечной проверке — для ТОП-URL он не обязателен.
+ */
+export async function buildSerpTargets(
+  ctx: JobContext,
+  store: DomainStore,
+  options: SerpHandlerOptions = {},
+): Promise<SerpTarget[]> {
+  const payload = ctx.job.payload;
+  const engine = normalizeEngine(payload.engine) ?? "yandex";
+  const device = normalizeDevice(payload.device) ?? "desktop";
+  const region = payloadString(payload, "region");
+  if (!region) {
+    throw new JobError("validation", "serp: payload.region обязателен");
+  }
+  const depth = clampDepth(payload.depth);
+  const projectId = payloadString(payload, "projectId");
+  const explicitDomain = payloadString(payload, "domain");
+  const maxQueries = options.maxQueries ?? SERP_LIMITS.maxQueriesPerRun;
+
+  if (payload.mode === "tracked_keywords") {
+    if (!projectId) {
+      throw new JobError("validation", "serp: mode=tracked_keywords требует payload.projectId");
+    }
+    const rows = await store.listTrackedKeywords(projectId, maxQueries);
+    if (rows.length === 0) {
+      throw new JobError(
+        "validation",
+        "serp: у проекта нет фраз для tracked_keywords (сначала импорт/набор ключей)",
+      );
+    }
+    const domain = explicitDomain ?? (await store.getProjectDomain(projectId));
+    return rows.slice(0, maxQueries).map((row) => ({
+      query: row.phrase,
+      engine: normalizeEngine(row.engine) ?? engine,
+      region: row.region ?? region,
+      device: normalizeDevice(row.deviceDefault) ?? device,
+      depth,
+      domain,
+      projectId,
+    }));
+  }
+
+  const rawQueries = Array.isArray(payload.queries)
+    ? payload.queries.filter((value): value is string => typeof value === "string")
+    : [];
+  const singleQuery = payloadString(payload, "query");
+  const queries =
+    rawQueries.length > 0
+      ? rawQueries.map((value) => value.trim()).filter((value) => value.length > 0)
+      : singleQuery
+        ? [singleQuery]
+        : [];
+
+  if (queries.length === 0) {
+    throw new JobError("validation", "serp: нужен payload.query или payload.queries");
+  }
+  if (queries.length > maxQueries) {
+    throw new JobError(
+      "validation",
+      `serp: слишком много запросов в одной джобе (${queries.length} > ${maxQueries})`,
+    );
+  }
+
+  let domain = explicitDomain;
+  const needsDomain =
+    ctx.job.kind === "serp_position_check" || payload.mode === "serp_metrics";
+  if (!domain && needsDomain && projectId) {
+    domain = await store.getProjectDomain(projectId);
+  }
+  if (!domain && needsDomain) {
+    throw new JobError(
+      "validation",
+      "serp: нужен payload.domain или projectId с доменом проекта",
+    );
+  }
+
+  return queries.map((query) => ({ query, engine, region, device, depth, domain, projectId }));
+}
+
+/** Один запрос: кэш → провайдер → нормализация organic/features → unit-отчёт. */
+export async function collectSerpTarget(
+  ctx: JobContext,
+  store: DomainStore,
+  target: SerpTarget,
+  options: SerpHandlerOptions = {},
+): Promise<SerpUnitReport> {
+  const request: SerpRequest = {
+    engine: target.engine,
+    query: target.query,
+    region: target.region,
+    device: target.device,
+    depth: target.depth,
+  };
+
+  const selection = selectSerpProvider({
+    request,
+    method: methodOf(ctx.job),
+    ...(options.cloud ? { cloud: options.cloud } : {}),
+    ...(options.fixtures ? { fixtures: options.fixtures } : {}),
+  });
+
+  const ttl = options.cacheTtlMs ?? SERP_LIMITS.cacheTtlMs;
+  const now = options.now?.() ?? new Date();
+  const cachedRow = await store.findSerpCache(
+    {
+      engine: request.engine,
+      query: request.query,
+      region: request.region,
+      device: request.device,
+      method: selection.provider.method,
+    },
+    ttl,
+    now,
+  );
+
+  let outcome: SerpOutcome;
+  let cached = false;
+  if (cachedRow) {
+    outcome = {
+      ok: true,
+      provider: cachedRow.provider,
+      method: cachedRow.method === "browser" ? "browser" : "cloud",
+      fetchedAt: cachedRow.fetchedAt.toISOString(),
+      organic: normalizeOrganic(cachedRow.organicResults),
+      features: normalizeFeatures(cachedRow.serpFeatures),
+    };
+    cached = true;
+  } else {
+    outcome = await selection.provider.fetch(request);
+    if (outcome.ok) {
+      await store.saveSerpCache({
+        engine: request.engine,
+        query: request.query,
+        region: request.region,
+        device: request.device,
+        method: outcome.method,
+        fetchedAt: new Date(outcome.fetchedAt),
+        organicResults: outcome.organic,
+        serpFeatures: { ...outcome.features },
+        provider: outcome.provider,
+        projectId: target.projectId,
+      });
+    }
+  }
+
+  if (!outcome.ok) {
+    return {
+      query: target.query,
+      engine: target.engine,
+      region: target.region,
+      device: target.device,
+      method: outcome.method,
+      provider: outcome.provider,
+      status: "unavailable",
+      organicPosition: null,
+      rankingUrl: null,
+      ourUrls: [],
+      cannibalization: false,
+      cached,
+      depthChecked: null,
+      features: emptyFeatures(),
+      organic: [],
+      error: `${outcome.reason}: ${outcome.error}`,
+    };
+  }
+
+  const targetDomain = target.domain;
+  const ourResults =
+    targetDomain !== null
+      ? outcome.organic.filter((row) => targetDomainMatches(row, targetDomain))
+      : [];
+  const first = ourResults[0] ?? null;
+  const ourUrls = uniqueStrings(ourResults.map((row) => row.url));
+  // Для serp_collect домена нет: «найдено» здесь означает, что выдача получена.
+  const status: SerpStatus =
+    targetDomain === null
+      ? outcome.organic.length > 0
+        ? "found"
+        : "not_found"
+      : first
+        ? "found"
+        : "not_found";
+
+  return {
+    query: target.query,
+    engine: target.engine,
+    region: target.region,
+    device: target.device,
+    method: outcome.method,
+    provider: outcome.provider,
+    status,
+    organicPosition: first?.position ?? null,
+    rankingUrl: first?.url ?? null,
+    ourUrls,
+    cannibalization: ourUrls.length > 1,
+    cached,
+    depthChecked: outcome.organic.length,
+    features: outcome.features,
+    organic: outcome.organic,
+    error: null,
+  };
+}

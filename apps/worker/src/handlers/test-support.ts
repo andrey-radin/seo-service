@@ -12,6 +12,13 @@ import type {
   ReportRecord,
   ScoreRecord,
   ScoreRow,
+  SerpCacheLookup,
+  SerpCacheRecord,
+  SerpCacheRow,
+  SaveSerpPositionsInput,
+  SaveSerpPositionsResult,
+  SerpPositionInput,
+  TrackedKeywordRow,
 } from "@seo/db";
 import type { Transport, TransportResponse } from "@seo/crawler";
 import { silentLogger } from "../logger";
@@ -53,6 +60,14 @@ export interface MemoryStoreState {
   >;
   /** §5.8: связи отчёт → evidence. */
   reportEvidenceRefs: Array<{ reportId: string; sha256: string; section: string }>;
+  /** §11.7: кэш выдачи. */
+  serpCache: Array<SerpCacheRow & { projectId: string | null }>;
+  /** §11.6: точечные позиции SERP. */
+  serpPositions: Array<SerpPositionInput & { projectId: string; setId: string }>;
+  /** Атомарно дописанные элементы manifest.<key>. */
+  manifestItems: Map<string, Map<string, unknown[]>>;
+  /** Домены проектов (для tracked_keywords). */
+  projectDomains: Map<string, string>;
 }
 
 export interface MemoryStore {
@@ -75,6 +90,10 @@ export function createMemoryStore(
     keywordSets: [],
     evidence: new Map(),
     reportEvidenceRefs: [],
+    serpCache: [],
+    serpPositions: [],
+    manifestItems: new Map(),
+    projectDomains: new Map(),
   };
 
   const store: DomainStore = {
@@ -255,6 +274,88 @@ export function createMemoryStore(
       for (const entry of state.evidence.values()) bytes += entry.size;
       return { objects: state.evidence.size, bytes };
     },
+    async findSerpCache(lookup: SerpCacheLookup, maxAgeMs: number, now: Date = new Date()) {
+      const cutoff = now.getTime() - maxAgeMs;
+      const matches = state.serpCache
+        .filter(
+          (row) =>
+            row.engine === lookup.engine &&
+            row.query === lookup.query &&
+            row.region === lookup.region &&
+            row.device === lookup.device &&
+            row.method === lookup.method &&
+            row.fetchedAt.getTime() >= cutoff,
+        )
+        .sort((left, right) => right.fetchedAt.getTime() - left.fetchedAt.getTime());
+      return matches[0] ?? null;
+    },
+    async saveSerpCache(record: SerpCacheRecord) {
+      const id = randomUUID();
+      state.serpCache.push({
+        id,
+        engine: record.engine,
+        query: record.query,
+        region: record.region,
+        device: record.device,
+        method: record.method,
+        provider: record.provider,
+        fetchedAt: record.fetchedAt,
+        organicResults: [...record.organicResults],
+        serpFeatures: record.serpFeatures,
+        projectId: record.projectId ?? null,
+      });
+      return id;
+    },
+    async saveSerpPositions(input: SaveSerpPositionsInput): Promise<SaveSerpPositionsResult> {
+      const setId = randomUUID();
+      for (const record of input.records) {
+        const index = state.serpPositions.findIndex(
+          (row) =>
+            row.projectId === input.projectId &&
+            row.phrase === record.phrase &&
+            row.date === record.date &&
+            row.region === record.region &&
+            row.device === record.device &&
+            row.engine === record.engine,
+        );
+        const stored = { ...record, projectId: input.projectId, setId };
+        if (index >= 0) state.serpPositions[index] = stored;
+        else state.serpPositions.push(stored);
+      }
+      return {
+        setId,
+        saved: input.records.length,
+        updated: 0,
+        nonCanonical: 0,
+      };
+    },
+    async listTrackedKeywords(projectId: string, limit = 1_000): Promise<TrackedKeywordRow[]> {
+      const rows: TrackedKeywordRow[] = [];
+      for (const set of state.keywordSets) {
+        if (set.projectId !== projectId) continue;
+        for (const phrase of set.phrases) {
+          rows.push({
+            keywordId: randomUUID(),
+            phrase,
+            region: null,
+            engine: null,
+            deviceDefault: null,
+          });
+          if (rows.length >= limit) return rows;
+        }
+      }
+      return rows;
+    },
+    async getProjectDomain(projectId: string) {
+      return state.projectDomains.get(projectId) ?? null;
+    },
+    async appendRunManifestItem(runId: string, key: string, item: unknown) {
+      const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();
+      const list = byKey.get(key) ?? [];
+      list.push(item);
+      byKey.set(key, list);
+      state.manifestItems.set(runId, byKey);
+    },
   };
 
   return { store, state };
@@ -281,6 +382,7 @@ export interface TestJobOptions {
   kind?: ClaimedJob["kind"];
   payload?: Record<string, unknown>;
   lane?: ClaimedJob["lane"];
+  method?: ClaimedJob["method"];
   runStatus?: string;
   manifest?: Record<string, unknown>;
   reportsDir?: string;
@@ -298,7 +400,7 @@ export function createTestContext(options: TestJobOptions = {}): {
     kind: options.kind ?? "crawl",
     payload: options.payload ?? {},
     lane: options.lane ?? "service",
-    method: null,
+    method: options.method ?? null,
     unitIndex: 0,
     attempts: 1,
     maxAttempts: 3,

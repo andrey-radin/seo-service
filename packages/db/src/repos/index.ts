@@ -5,6 +5,7 @@ export * from "./crawl";
 export * from "./dictionaries";
 export * from "./evidence";
 export * from "./semantics";
+export * from "./serp";
 export * from "./scoring";
 export * from "./runs";
 export * from "./notifications";

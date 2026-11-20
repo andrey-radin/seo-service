@@ -5,6 +5,7 @@ import { createListOpsHandler } from "./list-ops";
 import { createNotImplementedHandler } from "./default";
 import { createPipelineHandler } from "./pipeline";
 import { createReportHandler } from "./report";
+import { createSerpHandler, type SerpHandlerOptions } from "./serp";
 import { createTechChecksHandler, type TechChecksHandlerOptions } from "./tech-checks";
 import { createTextAnalyzerHandler, type TextAnalyzerHandlerOptions } from "./text-analyzer";
 import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
@@ -24,6 +25,7 @@ export interface RegistryDeps {
   textAnalyzer?: TextAnalyzerHandlerOptions;
   lemmaGroup?: LemmaGroupHandlerOptions;
   evidenceGc?: EvidenceGcOptions;
+  serp?: SerpHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -36,6 +38,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
       createListOpsHandler(deps.store),
+      createSerpHandler(deps.store, deps.serp),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
     );
@@ -120,3 +123,20 @@ export type { SeoTagRow, SeoTagsReport } from "./seo-tags";
 export { createNotImplementedHandler } from "./default";
 export { createDbDomainStore } from "./store";
 export type { DomainStore } from "./store";
+export { createSerpHandler, SERP_LIMITS } from "./serp";
+export type { SerpUnitReport, SerpHandlerOptions, SerpStatus } from "./serp";
+export {
+  SERP_METRICS_LIMITS,
+  SERP_METRICS_INFO,
+  analyzeQueryMetrics,
+  commercialSignals,
+  createSerpMetricsRunner,
+  summarizeMetrics,
+} from "./serp-metrics";
+export type {
+  DomainMetricsRow,
+  MetricsDeps,
+  MetricsMedians,
+  QueryMetricsReport,
+  SerpMetricsReport,
+} from "./serp-metrics";

@@ -1,8 +1,11 @@
 import {
+  appendRunManifestItem,
   clearCrawlResults,
   deleteEvidenceObjects,
+  findSerpCache,
   getActiveScoringConfig,
   getDictionary,
+  getProjectDomain,
   getScore,
   insertCrawlLinks,
   insertCrawlPage,
@@ -10,12 +13,15 @@ import {
   listCrawlPages,
   listExpiredEvidence,
   listFindings,
+  listTrackedKeywords,
   recordEvidenceObject,
   releaseEvidenceObjects,
   replaceFindings,
   replaceReport,
   replaceScore,
   saveKeywordSet,
+  saveSerpCache,
+  saveSerpPositions,
   sumEvidenceBytes,
   updateRunManifest,
   type ActiveScoringConfig,
@@ -34,8 +40,14 @@ import {
   type ReportEvidenceRefRecord,
   type ReportRecord,
   type SavedKeywordSet,
+  type SaveSerpPositionsInput,
+  type SaveSerpPositionsResult,
   type ScoreRecord,
   type ScoreRow,
+  type SerpCacheLookup,
+  type SerpCacheRecord,
+  type SerpCacheRow,
+  type TrackedKeywordRow,
 } from "@seo/db";
 
 /**
@@ -81,6 +93,22 @@ export interface DomainStore {
   listExpiredEvidence(now: Date, limit?: number): Promise<EvidenceRow[]>;
   /** §7.6: суммарный объём evidence для алерта по диску. */
   getEvidenceUsage(): Promise<{ objects: number; bytes: number }>;
+  /** §11.7: свежая запись кэша выдачи (TTL проверяет вызывающий). */
+  findSerpCache(
+    lookup: SerpCacheLookup,
+    maxAgeMs: number,
+    now?: Date,
+  ): Promise<SerpCacheRow | null>;
+  /** §11.7: сохранить выгрузку выдачи. */
+  saveSerpCache(record: SerpCacheRecord): Promise<string>;
+  /** §11.6: точечные позиции SERP → positions (TopVisor не перезаписывается). */
+  saveSerpPositions(input: SaveSerpPositionsInput): Promise<SaveSerpPositionsResult>;
+  /** Фразы проекта для режима tracked_keywords. */
+  listTrackedKeywords(projectId: string, limit?: number): Promise<TrackedKeywordRow[]>;
+  /** Домен проекта (для сравнения «наших» URL в SERP). */
+  getProjectDomain(projectId: string): Promise<string | null>;
+  /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
+  appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
 
 export function createDbDomainStore(db: Database): DomainStore {
@@ -104,5 +132,11 @@ export function createDbDomainStore(db: Database): DomainStore {
     deleteEvidence: (shas) => deleteEvidenceObjects(db, shas),
     listExpiredEvidence: (now, limit) => listExpiredEvidence(db, now, limit),
     getEvidenceUsage: () => sumEvidenceBytes(db),
+    findSerpCache: (lookup, maxAgeMs, now) => findSerpCache(db, lookup, maxAgeMs, now),
+    saveSerpCache: (record) => saveSerpCache(db, record),
+    saveSerpPositions: (input) => saveSerpPositions(db, input),
+    listTrackedKeywords: (projectId, limit) => listTrackedKeywords(db, projectId, limit),
+    getProjectDomain: (projectId) => getProjectDomain(db, projectId),
+    appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

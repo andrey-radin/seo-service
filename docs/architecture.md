@@ -153,6 +153,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула; `mode=zone_relevance` — распределение запросов по зонам и переоптимизация | `manifest.textAnalysis` / `manifest.zoneRelevance` |
 | `lemma` | лемматизация/дедуп/минус-слова и кластеризация фраз по маскам (`lemma`/`mask`) без SERP; `saveAsSet` пишет `keyword_sets`/`keywords` | `manifest.lemmaGroup` + `keyword_sets`/`keywords` |
 | `list_ops` | set-операции над списками строк/URL/фраз (`dedupe`/`intersect`/`difference`/`compare`/`normalize`), PSL и лемма-ключ | `manifest.listOps` + файл в `REPORTS_DIR/<run_id>/list-ops-<op>.txt` |
+| `serp_collect` / `serp_position_check` | выдача по запросу: organic 1-based, `serp_features` отдельно, наши URL и каннибализация, кэш 24ч; `mode=serp_metrics` — краул-lite TOP-10 и сравнение метрик | `manifest.serp` (массив unit-отчётов) / `manifest.serpMetrics` + `serp_cache` + `positions` (source=serp) |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -165,6 +166,32 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 детерминирован по `input.params`, поэтому проверяется юнит-тестами, а в БД попадает
 только отчёт. Пороги ширины сниппета берутся из `scoring_config.thresholds`
 (`titleMaxPx`/`descriptionMaxPx`), а не из констант в коде.
+
+### SERP (`packages/serp`)
+
+`@seo/serp` — отдельный пакет (ТЗ §11): порт `SerpProvider` (`cloud|browser`),
+детерминированные парсеры (`parseYandexSerp`, `parseGoogleSerpHtml`) и фикстуры.
+Транспорт (HTTP, ключи) остаётся в `@seo/integrations`; `@seo/serp` зависит от него,
+но не наоборот.
+
+- `organic` и `serp_features` — разные поля; реклама/карты/маркет/видео/новости/
+  быстрый ответ/Алиса/AI Overview не сдвигают позицию. Позиция — индекс в organic,
+  1-based; `not_found` даёт `position=null`, а не 0/100.
+- `serp_cache` — TTL 24ч по ключу `(engine, query, region, device, method)`;
+  повторный анализ/discovery/отчёт берут кэш, а не делают новый запрос (§11.7).
+- `positions(source=serp)`: каноническую строку TopVisor SERP не перезаписывает —
+  пишется неканоническая, чтобы импорт оставался основным источником (§12).
+- Одна unit-джоба = один запрос; результаты дописываются в `manifest.serp`
+  атомарно (`appendRunManifestItem`), поэтому параллельные unit-джобы не теряют
+  друг друга.
+- Честные отказы: cloud без ключа → `source_unavailable`; browser без Playwright →
+  `engine_unavailable`. Фикстуры (тесты/e2e) помечаются `provider: "fixture:*"`.
+- `mode=serp_metrics` (F-T2-03) — тот же kind `serp_collect`: выдача из кэша, затем
+  краул-lite TOP-10 (один GET на URL, без рендера и обхода). Метрики считает
+  `@seo/core` (`extractPageFacts`, `approximatePixelWidth`), поэтому они сопоставимы
+  с аудитом. Медианы — только по реально прочитанным страницам; недоступная
+  страница остаётся строкой с `error`, а не нулями. Бюджет — 100 страниц на
+  unit-джобу, лишнее попадает в `skipped`.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

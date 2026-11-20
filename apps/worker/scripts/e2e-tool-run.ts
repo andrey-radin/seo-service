@@ -30,6 +30,9 @@ const TOOLS = new Set([
   "lemma_group",
   "list_ops",
   "generators",
+  "serp_position_check",
+  "serp_top",
+  "serp_metrics",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -80,6 +83,26 @@ function flag(name: string, fallback: boolean): boolean {
   const value = arg(name);
   if (value === undefined) return fallback;
   return value === "true" || value === "1";
+}
+
+function serpInput(
+  toolId: "serp_position_check" | "serp_top" | "serp_metrics",
+  url: string,
+): Record<string, unknown> {
+  const queries = splitArg("queries");
+  const single = arg("query");
+  return {
+    ...(arg("project") ? { projectId: arg("project") } : {}),
+    queries: queries.length > 0 ? queries : [single ?? "seo audit"],
+    ...(toolId === "serp_top"
+      ? {}
+      : { domain: arg("domain") ?? new URL(url).hostname }),
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    method: arg("method", "auto"),
+    depth: Number(arg("depth", "10")),
+  };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -171,16 +194,26 @@ async function main(): Promise<void> {
                     }
                   : toolId === "generators"
                   ? generatorInput(url)
-                  : {
-                      url,
-                      checkLlmsTxt: flag("llms", true),
-                      fetchWithBotUa: flag("probe", false),
-                    };
+                  : toolId === "serp_position_check" ||
+                      toolId === "serp_top" ||
+                      toolId === "serp_metrics"
+                    ? serpInput(toolId, url)
+                    : {
+                        url,
+                        checkLlmsTxt: flag("llms", true),
+                        fetchWithBotUa: flag("probe", false),
+                      };
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL не задан (.env)");
   const handle = createDb(databaseUrl);
   const db = handle.db;
+
+  const methodArg = arg("method");
+  const runMethod =
+    methodArg === "cloud" || methodArg === "browser" || methodArg === "auto"
+      ? methodArg
+      : undefined;
 
   try {
     const plan = buildToolUnits(toolId, input, {
@@ -198,6 +231,7 @@ async function main(): Promise<void> {
         initiatedBy: userId,
         manifest: { inputParams: input },
         units: plan.units,
+        ...(runMethod ? { method: runMethod } : {}),
       },
       {
         dailyCreditLimit: 10_000,
@@ -454,6 +488,8 @@ async function main(): Promise<void> {
               }
             : null,
           listOps: manifest.listOps ?? null,
+          serp: manifest.serp ?? null,
+          serpMetrics: manifest.serpMetrics ?? null,
         },
         null,
         2,
@@ -486,6 +522,12 @@ async function main(): Promise<void> {
     }
     if (toolId === "generators" && !generator) {
       throw new Error("manifest.generators пуст");
+    }
+    if ((toolId === "serp_position_check" || toolId === "serp_top") && !Array.isArray(manifest.serp)) {
+      throw new Error("manifest.serp пуст");
+    }
+    if (toolId === "serp_metrics" && !manifest.serpMetrics) {
+      throw new Error("manifest.serpMetrics пуст");
     }
   } finally {
     await handle.close();

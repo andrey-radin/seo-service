@@ -266,6 +266,9 @@ importers:
       '@seo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@seo/serp':
+        specifier: workspace:*
+        version: link:../../packages/serp
       '@seo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -359,6 +362,9 @@ importers:
 
   packages/serp:
     dependencies:
+      '@seo/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@seo/shared':
         specifier: workspace:*
         version: link:../shared

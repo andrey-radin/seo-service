@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { createDb } from "@seo/db";
+import { parseSerpFixtures } from "@seo/serp";
 import { loadConfig } from "./config";
 import { buildRegistry, createDbDomainStore } from "./handlers/index";
 import { createLogger } from "./logger";
@@ -12,6 +14,21 @@ import { Worker } from "./worker";
 
 export interface RunWorkerOptions {
   env?: NodeJS.ProcessEnv;
+}
+
+/**
+ * Фикстуры SERP — только для e2e/тестов: файл передаётся явно через
+ * SERP_FIXTURE_FILE, провайдер в отчёте помечается `fixture:*`.
+ */
+function loadSerpOptions(env: NodeJS.ProcessEnv) {
+  const cloud = {
+    ...(env.YANDEX_SEARCH_API_KEY ? { apiKey: env.YANDEX_SEARCH_API_KEY } : {}),
+    ...(env.YANDEX_FOLDER_ID ? { folderId: env.YANDEX_FOLDER_ID } : {}),
+  };
+  const fixtureFile = env.SERP_FIXTURE_FILE;
+  if (!fixtureFile) return { cloud };
+  const fixtures = parseSerpFixtures(JSON.parse(readFileSync(fixtureFile, "utf8")));
+  return { cloud, fixtures };
 }
 
 export async function main(options: RunWorkerOptions = {}): Promise<void> {
@@ -33,7 +50,10 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {
   const worker = new Worker({
     queue,
     config,
-    registry: buildRegistry([], { store: createDbDomainStore(handle.db) }),
+    registry: buildRegistry([], {
+      store: createDbDomainStore(handle.db),
+      serp: loadSerpOptions(options.env ?? process.env),
+    }),
     logger,
   });
 

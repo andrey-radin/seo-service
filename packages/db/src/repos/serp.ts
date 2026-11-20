@@ -1,0 +1,441 @@
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import type { Database } from "../client";
+import {
+  competitorCandidates,
+  competitorPositions,
+  keywords,
+  keywordSets,
+  positions,
+  projects,
+  serpCache,
+} from "../schema/index";
+
+/**
+ * SERP-репозитории (§5.4, §11.7): кэш выдачи, точечные позиции и конкуренты.
+ *
+ * Кэш живёт 24ч+ и переиспользуется повторным анализом/discovery/отчётом без
+ * нового запроса. `positions` — канонические позиции (TopVisor — основной
+ * источник); SERP-сбор не перезаписывает каноническую строку TopVisor, а
+ * пишет рядом неканоническую, чтобы не терять данные импорта.
+ */
+
+export type SerpCacheMethod = "cloud" | "browser";
+
+export interface SerpCacheLookup {
+  engine: string;
+  query: string;
+  region: string;
+  device: string;
+  method: SerpCacheMethod;
+}
+
+export interface SerpCacheRow {
+  id: string;
+  engine: string;
+  query: string;
+  region: string;
+  device: string;
+  method: string;
+  provider: string;
+  fetchedAt: Date;
+  organicResults: unknown[];
+  serpFeatures: Record<string, unknown>;
+}
+
+export interface SerpCacheRecord extends SerpCacheLookup {
+  fetchedAt: Date;
+  organicResults: readonly unknown[];
+  serpFeatures: Record<string, unknown>;
+  provider: string;
+  projectId?: string | null;
+  originProjectRef?: string | null;
+  evidenceRef?: string | null;
+}
+
+/** Свежая запись кэша по ключу (engine, query, region, device, method). */
+export async function findSerpCache(
+  db: Database,
+  lookup: SerpCacheLookup,
+  maxAgeMs: number,
+  now: Date = new Date(),
+): Promise<SerpCacheRow | null> {
+  const cutoff = new Date(now.getTime() - maxAgeMs);
+  const rows = await db
+    .select({
+      id: serpCache.id,
+      engine: serpCache.engine,
+      query: serpCache.query,
+      region: serpCache.region,
+      device: serpCache.device,
+      method: serpCache.method,
+      provider: serpCache.provider,
+      fetchedAt: serpCache.fetchedAt,
+      organicResults: serpCache.organicResults,
+      serpFeatures: serpCache.serpFeatures,
+    })
+    .from(serpCache)
+    .where(
+      and(
+        eq(serpCache.engine, lookup.engine),
+        eq(serpCache.query, lookup.query),
+        eq(serpCache.region, lookup.region),
+        eq(serpCache.device, lookup.device),
+        eq(serpCache.method, lookup.method),
+        gte(serpCache.fetchedAt, cutoff),
+      ),
+    )
+    .orderBy(desc(serpCache.fetchedAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function saveSerpCache(db: Database, record: SerpCacheRecord): Promise<string> {
+  const rows = await db
+    .insert(serpCache)
+    .values({
+      engine: record.engine,
+      query: record.query,
+      region: record.region,
+      device: record.device,
+      method: record.method,
+      fetchedAt: record.fetchedAt,
+      organicResults: [...record.organicResults],
+      serpFeatures: record.serpFeatures,
+      provider: record.provider,
+      projectId: record.projectId ?? null,
+      originProjectRef: record.originProjectRef ?? null,
+      evidenceRef: record.evidenceRef ?? null,
+    })
+    .returning({ id: serpCache.id });
+  const row = rows[0];
+  if (!row) throw new Error("serp_cache: вставка не вернула строку");
+  return row.id;
+}
+
+export type PositionStatus = "found" | "not_found" | "unavailable";
+
+export interface SerpPositionInput {
+  phrase: string;
+  region: string;
+  device: "desktop" | "mobile" | "tablet";
+  engine: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  organicPosition: number | null;
+  rankingUrl: string | null;
+  ourUrls: readonly string[];
+  serpFeatures: Record<string, unknown>;
+  status: PositionStatus;
+  depthChecked: number | null;
+}
+
+export interface SaveSerpPositionsInput {
+  projectId: string;
+  /** Имя набора, в который попадают фразы точечной проверки. */
+  setName?: string;
+  records: readonly SerpPositionInput[];
+}
+
+export interface SaveSerpPositionsResult {
+  setId: string;
+  saved: number;
+  updated: number;
+  /** Строки, не записанные из-за конфликта с канонической позицией TopVisor. */
+  nonCanonical: number;
+}
+
+const DEFAULT_SET_NAME = "SERP spot";
+
+async function ensureKeywordSet(
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+  projectId: string,
+  name: string,
+): Promise<string> {
+  const existing = await tx
+    .select({ id: keywordSets.id })
+    .from(keywordSets)
+    .where(and(eq(keywordSets.projectId, projectId), eq(keywordSets.name, name)))
+    .limit(1);
+  if (existing[0]) return existing[0].id;
+  const rows = await tx
+    .insert(keywordSets)
+    .values({ projectId, name, source: "manual" })
+    .returning({ id: keywordSets.id });
+  const row = rows[0];
+  if (!row) throw new Error("keyword_sets: вставка не вернула строку");
+  return row.id;
+}
+
+async function ensureKeyword(
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+  setId: string,
+  record: SerpPositionInput,
+): Promise<string> {
+  const existing = await tx
+    .select({ id: keywords.id })
+    .from(keywords)
+    .where(
+      and(
+        eq(keywords.setId, setId),
+        sql`md5(lower(${keywords.phrase})) = md5(lower(${record.phrase}))`,
+        sql`coalesce(${keywords.region}, '') = ${record.region}`,
+        sql`coalesce(${keywords.engine}, '') = ${record.engine}`,
+      ),
+    )
+    .limit(1);
+  if (existing[0]) return existing[0].id;
+
+  const rows = await tx
+    .insert(keywords)
+    .values({
+      setId,
+      phrase: record.phrase,
+      region: record.region,
+      engine: record.engine,
+      deviceDefault: record.device,
+    })
+    .returning({ id: keywords.id });
+  const row = rows[0];
+  if (!row) throw new Error("keywords: вставка не вернула строку");
+  return row.id;
+}
+
+/**
+ * Точечные позиции SERP → `positions` (source=serp).
+ *
+ * Каноническая строка (keyword, date, region, device, engine) одна. Если её уже
+ * занял TopVisor, SERP-строка пишется неканонической: импорт остаётся главным,
+ * а spot-проверка сохраняется как дополнительный факт.
+ */
+export async function saveSerpPositions(
+  db: Database,
+  input: SaveSerpPositionsInput,
+): Promise<SaveSerpPositionsResult> {
+  return db.transaction(async (tx) => {
+    const setId = await ensureKeywordSet(tx, input.projectId, input.setName ?? DEFAULT_SET_NAME);
+    let saved = 0;
+    let updated = 0;
+    let nonCanonical = 0;
+
+    for (const record of input.records) {
+      const keywordId = await ensureKeyword(tx, setId, record);
+      const canonical = await tx
+        .select({ id: positions.id, source: positions.source })
+        .from(positions)
+        .where(
+          and(
+            eq(positions.keywordId, keywordId),
+            eq(positions.date, record.date),
+            eq(positions.region, record.region),
+            eq(positions.device, record.device),
+            eq(positions.engine, record.engine),
+            eq(positions.isCanonical, true),
+          ),
+        )
+        .limit(1);
+
+      const values = {
+        keywordId,
+        date: record.date,
+        region: record.region,
+        device: record.device,
+        engine: record.engine,
+        organicPosition: record.organicPosition,
+        rankingUrl: record.rankingUrl,
+        ourUrls: [...record.ourUrls],
+        serpFeatures: record.serpFeatures,
+        source: "serp",
+        status: record.status,
+        depthChecked: record.depthChecked,
+      };
+
+      const current = canonical[0];
+      if (current && current.source === "topvisor") {
+        await tx.insert(positions).values({ ...values, isCanonical: false });
+        nonCanonical += 1;
+        continue;
+      }
+      if (current) {
+        await tx.update(positions).set(values).where(eq(positions.id, current.id));
+        updated += 1;
+        continue;
+      }
+      await tx.insert(positions).values({ ...values, isCanonical: true });
+      saved += 1;
+    }
+
+    return { setId, saved, updated, nonCanonical };
+  });
+}
+
+export interface CompetitorPositionInput {
+  keywordId: string;
+  competitorDomain: string;
+  date: string;
+  region: string;
+  device: string;
+  engine: string;
+  position: number;
+  url: string | null;
+  source: "topvisor" | "serp";
+  sourceRef?: string | null;
+}
+
+/** Позиции конкурентов: повторный сбор той же даты заменяет строку, а не дублирует. */
+export async function saveCompetitorPositions(
+  db: Database,
+  records: readonly CompetitorPositionInput[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  return db.transaction(async (tx) => {
+    let inserted = 0;
+    for (const record of records) {
+      await tx
+        .delete(competitorPositions)
+        .where(
+          and(
+            eq(competitorPositions.keywordId, record.keywordId),
+            eq(competitorPositions.competitorDomain, record.competitorDomain),
+            eq(competitorPositions.date, record.date),
+            eq(competitorPositions.region, record.region),
+            eq(competitorPositions.device, record.device),
+            eq(competitorPositions.engine, record.engine),
+          ),
+        );
+      await tx.insert(competitorPositions).values({
+        keywordId: record.keywordId,
+        competitorDomain: record.competitorDomain,
+        date: record.date,
+        region: record.region,
+        device: record.device,
+        engine: record.engine,
+        position: record.position,
+        url: record.url,
+        source: record.source,
+        sourceRef: record.sourceRef ?? null,
+      });
+      inserted += 1;
+    }
+    return inserted;
+  });
+}
+
+export type CompetitorCandidateSource =
+  | "manual"
+  | "serp_discovery"
+  | "real_queries"
+  | "topvisor"
+  | "seed_crawl";
+
+export interface CompetitorCandidateRecord {
+  projectId: string;
+  domain: string;
+  source: CompetitorCandidateSource;
+  queriesSeen: number;
+  top3Count: number;
+  top10Count: number;
+  top50Count: number;
+  weightedVisibility: number | null;
+  sov: number | null;
+  closeness: number | null;
+  coVisibility: number | null;
+  siteType: string | null;
+  directCompetitor: boolean;
+  runId: string | null;
+}
+
+/**
+ * Кандидаты в конкуренты. Повторный discovery обновляет метрики, но НЕ трогает
+ * `status`: кандидат становится tracked только действием человека (§F-T2-04).
+ */
+export async function upsertCompetitorCandidates(
+  db: Database,
+  records: readonly CompetitorCandidateRecord[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  let written = 0;
+  for (const record of records) {
+    await db
+      .insert(competitorCandidates)
+      .values({
+        projectId: record.projectId,
+        domain: record.domain,
+        source: record.source,
+        queriesSeen: record.queriesSeen,
+        top3Count: record.top3Count,
+        top10Count: record.top10Count,
+        top50Count: record.top50Count,
+        weightedVisibility: record.weightedVisibility,
+        sov: record.sov,
+        closeness: record.closeness,
+        coVisibility: record.coVisibility,
+        siteType: record.siteType,
+        directCompetitor: record.directCompetitor,
+        runId: record.runId,
+        status: "candidate",
+      })
+      .onConflictDoUpdate({
+        target: [competitorCandidates.projectId, competitorCandidates.domain],
+        set: {
+          source: record.source,
+          queriesSeen: record.queriesSeen,
+          top3Count: record.top3Count,
+          top10Count: record.top10Count,
+          top50Count: record.top50Count,
+          weightedVisibility: record.weightedVisibility,
+          sov: record.sov,
+          closeness: record.closeness,
+          coVisibility: record.coVisibility,
+          siteType: record.siteType,
+          directCompetitor: record.directCompetitor,
+          runId: record.runId,
+          lastSeen: sql`now()`,
+          // status намеренно не обновляется: no-auto-track.
+        },
+      });
+    written += 1;
+  }
+  return written;
+}
+
+export interface TrackedKeywordRow {
+  keywordId: string;
+  phrase: string;
+  region: string | null;
+  engine: string | null;
+  deviceDefault: string | null;
+}
+
+/** Фразы проекта для режима `tracked_keywords` (мониторинг/spot). */
+export async function listTrackedKeywords(
+  db: Database,
+  projectId: string,
+  limit = 1_000,
+): Promise<TrackedKeywordRow[]> {
+  return db
+    .select({
+      keywordId: keywords.id,
+      phrase: keywords.phrase,
+      region: keywords.region,
+      engine: keywords.engine,
+      deviceDefault: keywords.deviceDefault,
+    })
+    .from(keywords)
+    .innerJoin(keywordSets, eq(keywords.setId, keywordSets.id))
+    .where(eq(keywordSets.projectId, projectId))
+    .orderBy(keywords.createdAt)
+    .limit(limit);
+}
+
+/** Домен проекта: нужен, чтобы в режиме tracked_keywords понять «наши» URL. */
+export async function getProjectDomain(
+  db: Database,
+  projectId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ domain: projects.domain })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return rows[0]?.domain ?? null;
+}

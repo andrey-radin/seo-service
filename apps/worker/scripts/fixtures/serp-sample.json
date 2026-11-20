@@ -1,0 +1,40 @@
+{
+  "yandex|213|desktop|seo audit": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "Competitor page" },
+      {
+        "url": "https://www.example.com/seo",
+        "title": "Example SEO services",
+        "snippet": "Our main landing",
+        "highlights": ["seo", "audit"]
+      },
+      { "url": "https://example.com/seo-2", "title": "Example second page", "snippet": "Our second page" },
+      { "url": "https://other.test/tools", "title": "Tools", "snippet": "Another competitor" }
+    ],
+    "features": {
+      "ads": 2,
+      "maps": true,
+      "market": false,
+      "video": 1,
+      "news": false,
+      "quickAnswer": true,
+      "alice": false,
+      "aiOverview": false,
+      "knowledgePanel": false,
+      "other": ["Блок колдунщика"]
+    }
+  },
+  "yandex|213|desktop|no match": {
+    "organic": [{ "url": "https://other.test/only", "title": "Only competitor" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|postgresql": {
+    "organic": [
+      { "url": "https://www.postgresql.org/about/", "title": "About PostgreSQL" },
+      { "url": "https://www.postgresql.org/docs/", "title": "PostgreSQL Documentation" },
+      { "url": "https://www.postgresql.org/download/", "title": "Downloads" },
+      { "url": "https://example.com/", "title": "Example Domain" }
+    ],
+    "features": { "ads": 1, "quickAnswer": true }
+  }
+}

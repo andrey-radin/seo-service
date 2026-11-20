@@ -1,1 +1,1 @@
-export const PACKAGE = "@seo/serp";
+export * from "./serp";

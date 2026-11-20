@@ -572,3 +572,78 @@ Run `7c238886` (`quick_audit`, `www.postgresql.org`, limit 100):
 ### Проверки
 
 `pnpm gates` — зелёные, **409 тестов** (34 файла). Добавлено: `list-ops.test.ts` (17).
+
+## 18. F-T2-01/02/03 — SERP: позиции, ТОП-URL, анализ ТОП-10
+
+SERP-слой вынесен в отдельный пакет `packages/serp` (ТЗ §11), а не в
+`packages/integrations`: там остались транспорт (`apiJson`, `FetchLike`) и ключи,
+`@seo/serp` зависит от них, обратной зависимости нет.
+
+### Что сделано
+
+- `@seo/serp`: порт `SerpProvider` (`cloud` — Yandex Search API v2, `browser` —
+  Playwright, `fixture` — тесты/e2e), парсеры `parseYandexSerp` /
+  `parseGoogleSerpHtml`, нормализация organic и `serp_features`,
+  `selectSerpProvider`.
+- `serp_collect` / `serp_position_check` (`apps/worker/src/handlers/serp.ts` +
+  `serp-core.ts`): одна unit-джоба = один запрос, `mode=tracked_keywords` — фразы
+  проекта, `mode=serp_metrics` — F-T2-03.
+- `serp_metrics` (`serp-metrics.ts`): выдача из кэша → краул-lite TOP-10 →
+  метрики и медианы, `manifest.serpMetrics`.
+- `packages/db/src/repos/serp.ts`: `serp_cache`, точечные позиции, позиции и
+  кандидаты конкурентов; `appendRunManifestItem` — атомарная запись в
+  `manifest.<key>`.
+
+### Решения, которые стоит помнить
+
+- **Реклама не сдвигает позицию.** `organic` и `serp_features` — разные поля;
+  позиция считается по индексу в organic (1-based), `/aclk`-блоки идут в
+  `features.ads`. `not_found` даёт `organicPosition=null`, а не 0 и не 100:
+  «не нашли» и «на 100-м месте» — разные факты.
+- **Несколько наших URL — каннибализация.** `ourUrls` собирает все совпадения по
+  registrable domain, `cannibalization=true` при двух и более. Первый по позиции
+  идёт в `rankingUrl`.
+- **Кэш 24ч по `(engine, query, region, device, method)`.** Повторный прогон даёт
+  `cached: true` без нового запроса — это проверено e2e и юнит-тестом с
+  инъекцией времени.
+- **TopVisor не перезаписывается.** Каноническая строка `positions` принадлежит
+  импорту (§12); SERP пишет неканоническую (`isCanonical=false`) и возвращает
+  счётчик `nonCanonical`.
+- **Multi-unit пишется атомарно.** `updateRunManifest` заменяет ключ целиком,
+  поэтому параллельные unit-джобы теряли бы результаты друг друга; вместо него
+  `appendRunManifestItem` делает `jsonb_set` в одном UPDATE.
+- **`serp_metrics` — тот же kind, другой `payload.mode`.** Отдельного kind не
+  появилось: маршрутизация по payload, как у `extra_audit_categories`.
+- **Метрики считает `@seo/core`, а не свой парсер.** `extractPageFacts` и
+  `approximatePixelWidth` те же, что в аудите, поэтому ширина title/description и
+  объём текста сопоставимы с F-T1-10/F-T1-08.
+- **Медианы — только по прочитанным страницам.** Упавшая страница остаётся
+  строкой с `error`; подставлять нули нельзя — медиана стала бы ложной.
+- **Бюджет 100 страниц на unit-джобу.** Остаток уходит в `skipped` + `notes`,
+  а не отбрасывается молча.
+- **Отсутствие нашего домена в ТОП — `notes`, не ошибка.** Это нормальный
+  результат анализа, а не сбой сбора.
+- **Честные отказы.** Cloud без ключа → `source_unavailable` с текстом про
+  `YANDEX_SEARCH_API_KEY`/`YANDEX_FOLDER_ID`; browser без Playwright →
+  `engine_unavailable`; фикстуры помечаются `provider: "fixture:*"`, поэтому
+  такие строки нельзя принять за живой сбор.
+
+### E2E (фикстуры; Yandex Cloud недоступен — нет аккаунта)
+
+- `serp_position_check` (run `096f857a`): `found`, `organicPosition=2`,
+  `ourUrls` = 2 адреса, `cannibalization=true`, `provider=fixture:serp:yandex`;
+  в БД одна каноническая строка `positions` (`source=serp`, `organic_position=2`).
+- Повторный прогон (run `ad2965c0`): `cached: true`, новой строки `serp_cache` нет.
+- `serp_top` (run `7c1d8451`): две unit-джобы, оба отчёта в `manifest.serp`.
+- Cloud без ключа (run `d6fb9cbb`): `status=unavailable`, job `dead`,
+  `error_class=source_unavailable`, в `last_error_detail` — текст про ключ.
+- `serp_metrics` (run `67f339ba`, фикстура + реальные страницы postgresql.org):
+  4 страницы прочитаны, `our` = `https://www.postgresql.org/about/` (позиция 1),
+  медианы `titlePx=158`, `words=210.5`, `ttfbMs=233`, `schemaCoverage=0`;
+  `issues` поймали отсутствие schema.org и H1 у example.com.
+
+### Проверки
+
+`pnpm gates` — зелёные, **450 тестов** (37 файлов). Добавлено:
+`packages/serp/src/serp.test.ts` (15), `apps/worker/src/handlers/serp.test.ts`
+(15), `apps/worker/src/handlers/serp-metrics.test.ts` (11).

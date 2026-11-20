@@ -432,6 +432,81 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   Крошки берутся из `params.breadcrumbs`, а если их нет — из pathname с пометкой
   в `notes` (подписи не нормализуются).
 
+### SERP: позиции и ТОП-URL (`serp_position_check` / `serp_top`, F-T2-01/02)
+
+Сбор идёт через `@seo/serp`: `cloud` (Yandex Search API v2) или `browser`
+(Playwright, ещё не реализован). Google — только browser. Метод фиксируется при
+постановке run (`method` в форме/`--method` в e2e), в отчёте и `serp_cache.method`.
+
+Ключи cloud (в `.env`, не коммитить):
+
+```
+YANDEX_SEARCH_API_KEY=...
+YANDEX_FOLDER_ID=...
+```
+
+Без ключа `cloud` честно отдаёт `source_unavailable`; `browser` — `engine_unavailable`.
+Фикстуры для e2e/тестов включаются только явным файлом:
+
+```
+SERP_FIXTURE_FILE=apps/worker/scripts/fixtures/serp-sample.json
+```
+
+Провайдер в таком прогоне помечается `fixture:*`, поэтому строки отличимы от
+живого сбора. Формат файла — объект `"engine|region|device|query": { organic, features }`;
+дополнительно поддерживаются ключ `"engine|query"` и `"*"` (fallback).
+
+```powershell
+# worker должен быть запущен с SERP_FIXTURE_FILE
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool serp_position_check --queries "seo audit" --domain example.com `
+  --region 213 --device desktop --engine yandex --method cloud --depth 10 `
+  --project <project-uuid> --user <admin-uuid> --workspace <workspace-uuid>
+
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool serp_top --queries "seo audit" --region 213 --device desktop `
+  --engine yandex --method cloud --depth 10 `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+Что попадает куда:
+
+- `manifest.serp` — массив unit-отчётов: `status` (`found`/`not_found`/`unavailable`),
+  `organicPosition` (1-based, null для not_found), `ourUrls`, `cannibalization`,
+  `cached`, `depthChecked`, `features`, `organic`.
+- `serp_cache` — выдача на 24ч; повторный запуск с теми же ключами даёт
+  `cached: true` и не делает новый запрос.
+- `positions(source=serp)` — только для `serp_position_check` при наличии
+  `projectId`/домена проекта. Каноническую позицию TopVisor SERP не затирает.
+
+Режим `mode=tracked_keywords` (мониторинг) берёт фразы из `keyword_sets` проекта,
+а домен — из `projects.domain`.
+
+### Анализ ТОП-10 по показателям (`serp_metrics`, F-T2-03)
+
+Тот же kind `serp_collect`, но `payload.mode = "serp_metrics"`. Выдача берётся из
+кэша (или собирается как обычно), затем каждый URL из organic TOP-10 читается
+одним GET (краул-lite: без рендера JS и без обхода). Результат —
+`manifest.serpMetrics`:
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool serp_metrics --queries "postgresql" `
+  --region 213 --device desktop --engine yandex --method cloud `
+  --project <project-uuid> --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `queries[]` — по фразе: `rows[]` (домен, позиция, `ours`, title/description и их
+  ширина в px, H1, объём, schema.org, TTFB, коммерческие сигналы, `issues`,
+  `error`), `medians`, `our` (наш лучший URL), `checked`/`failed`/`skipped`.
+- Медианы считаются **только по реально прочитанным страницам**; недоступная
+  страница остаётся строкой с `error` и в медианы не попадает. `schemaCoverage` —
+  доля прочитанных страниц со schema.org.
+- Бюджет — 100 страниц на unit-джобу (`SERP_METRICS_LIMITS.maxPages`); лишние URL
+  попадают в `skipped` и в `notes`, а не молча теряются.
+- Если нашего домена нет в organic TOP-10, это `notes`-запись, а не ошибка.
+- Домен берётся из `payload.domain` или `projects.domain`; без него — `validation`.
+
 ### Ручная проверка среза
 
 ```bash

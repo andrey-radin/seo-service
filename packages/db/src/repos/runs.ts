@@ -640,6 +640,32 @@ export async function updateRunManifest(
   `);
 }
 
+/**
+ * Атомарно дописывает элемент в массив `manifest.<key>`.
+ *
+ * Нужен multi-unit обработчикам (SERP: одна unit-джоба на запрос): обычный
+ * `updateRunManifest` заменяет ключ целиком, и параллельные unit-джобы теряли бы
+ * результаты друг друга. `jsonb_set` выполняется в одном UPDATE, поэтому
+ * конкурирующие записи сериализуются на строке runs.
+ */
+export async function appendRunManifestItem(
+  db: Database,
+  runId: string,
+  key: string,
+  item: unknown,
+): Promise<void> {
+  await db.execute(sql`
+    UPDATE runs
+    SET manifest = jsonb_set(
+      coalesce(manifest, '{}'::jsonb),
+      ARRAY[${key}]::text[],
+      coalesce(manifest -> ${key}, '[]'::jsonb) || ${JSON.stringify(item)}::jsonb,
+      true
+    )
+    WHERE id = ${runId}
+  `);
+}
+
 /** Флаг кооперативной отмены: обработчик проверяет его между unit-of-work. */export async function isJobCancelRequested(db: Database, jobId: string): Promise<boolean> {
   const result = await db.execute<{ cancelRequested: boolean }>(sql`
     SELECT cancel_requested AS "cancelRequested" FROM jobs WHERE id = ${jobId}
