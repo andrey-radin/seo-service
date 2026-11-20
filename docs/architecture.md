@@ -162,13 +162,14 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `todo_build` | TO DO из findings прогона: агрегация по правилу, impact/effort из реестра правил, lifecycle-дедуп | `manifest.todo` + `todo_tasks` |
 
 `tech_checks` приходит не как `tool_run`, а как unit-джоба `checks` (так его собирает
-`buildToolUnits`). Тот же kind использует `extra_audit_categories` (F-T2-16,
-`mode=extra_categories`) — обработчик различает их по payload и для F-T2-16 честно
-бросает `handler_not_implemented`.
+`buildToolUnits`). Доп. аудит-категории (F-T2-16) — отдельный kind `extra_audit`:
+он читает HTML из evidence прогона краула, поэтому в `checks` его подмешивать
+нельзя — у `checks` другие входы (список URL) и другие находки.
 
 | kind | Что делает | Куда пишет |
 |---|---|---|
 | `checks` | батч URL: статус, TTFB, redirect-цепочка по хопам, TLS, security-заголовки | `manifest.techChecks` |
+| `extra_audit` | статические a11y (14 правил WCAG), perf (TTFB/размер HTML/блокирующие ресурсы/размеры картинок) и hreflang (self-ref, BCP 47, абсолютный href) по HTML из evidence конкретного прогона | `manifest.extraAudit` + `findings` + `scores(kind=a11y|perf)` |
 | `text_analysis` | метрики §17.11 (тошнота/водность/леммы/объём), облако, сравнение с корпусом краула; `mode=zone_relevance` — распределение запросов по зонам и переоптимизация | `manifest.textAnalysis` / `manifest.zoneRelevance` |
 | `lemma` | лемматизация/дедуп/минус-слова и кластеризация фраз по маскам (`lemma`/`mask`) без SERP; `saveAsSet` пишет `keyword_sets`/`keywords` | `manifest.lemmaGroup` + `keyword_sets`/`keywords` |
 | `list_ops` | set-операции над списками строк/URL/фраз (`dedupe`/`intersect`/`difference`/`compare`/`normalize`), PSL и лемма-ключ | `manifest.listOps` + файл в `REPORTS_DIR/<run_id>/list-ops-<op>.txt` |
@@ -204,6 +205,16 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 индексации требует SERP-доступа, которого без облачных ключей нет. Недоступность
 crt.sh — `source_unavailable`, а не пустой список: «источник молчит» и «поддоменов
 нет» — разные факты.
+
+`extra_audit` (F-T2-16, §17.22) — статический аудит по HTML из evidence
+конкретного прогона краула: `crawl_pages.evidence_ref` → CAS → `extractExtraFacts`
+→ 21 правило. Правила живут в отдельном реестре `EXTRA_RULES` с той же
+дисциплиной §17.22 (модуль на правило, `source_hash`, `deps`), но в `RULES` не
+добавлены: иначе a11y-находки попали бы в SEO-скор старых прогонов. Скор
+категории считается как доля пройденных проверок «правило × страница», а не по
+§17.17: та формула нормирована на 10% покрытия и на a11y/perf всегда даёт 0.
+Контраст и полевые LCP/CLS/INP честно не проверяются — это записано в
+`manifest.extraAudit.notes`, а не выдано за результат.
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный

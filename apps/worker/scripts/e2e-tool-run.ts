@@ -46,6 +46,7 @@ const TOOLS = new Set([
   "copywriting_brief",
   "html_editor",
   "mirrors_subdomains",
+  "extra_audit_categories",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -280,6 +281,15 @@ function mirrorsSubdomainsInput(url: string): Record<string, unknown> {
   };
 }
 
+function extraAuditInput(): Record<string, unknown> {
+  const categories = splitArg("categories");
+  return {
+    projectId: arg("project") ?? "",
+    runId: arg("run") ?? "",
+    ...(categories.length > 0 ? { categories } : {}),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -391,7 +401,9 @@ async function main(): Promise<void> {
                                       ? htmlEditorInput(url)
                                       : toolId === "mirrors_subdomains"
                                         ? mirrorsSubdomainsInput(url)
-                                        : toolId === "serp_position_check" ||
+                                        : toolId === "extra_audit_categories"
+                                          ? extraAuditInput()
+                                          : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -713,6 +725,7 @@ async function main(): Promise<void> {
           htmlEditor: manifest.htmlEditor ?? null,
           mirrors: manifest.mirrors ?? null,
           subdomains: manifest.subdomains ?? null,
+          extraAudit: manifest.extraAudit ?? null,
         },
         null,
         2,
@@ -796,6 +809,9 @@ async function main(): Promise<void> {
       if (requested.checkSubdomains !== false && !manifest.subdomains) {
         throw new Error("manifest.subdomains пуст");
       }
+    }
+    if (toolId === "extra_audit_categories" && !manifest.extraAudit) {
+      throw new Error("manifest.extraAudit пуст");
     }
   } finally {
     await handle.close();

@@ -496,14 +496,14 @@ describe("createTechChecksHandler", () => {
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
   });
 
-  it("mode=extra_categories (F-T2-16) не имитируется", async () => {
+  it("kind=checks не подменяет доп. аудит (F-T2-16 живёт в extra_audit)", async () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({
       kind: "checks",
       payload: { mode: "extra_categories", projectId: null },
     });
     const handler = createTechChecksHandler(store, { fetchPageImpl: loaderFor({}) });
-    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "unknown" });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
   });
 });
 

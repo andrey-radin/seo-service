@@ -1,0 +1,208 @@
+import { describe, expect, it } from "vitest";
+import { extractExtraFacts } from "../helpers/extra-audit";
+import { extractPageFacts, type PageFacts } from "../helpers/page";
+import { RULES } from "../rules/index";
+import {
+  EXTRA_CATEGORIES,
+  EXTRA_CATEGORY_LIMITS,
+  EXTRA_RULES,
+  categoryRuleIds,
+  extraRulesFor,
+} from "./index";
+
+function factsOf(html: string, url = "https://site.test/page"): PageFacts {
+  const facts = extractPageFacts(html, url);
+  facts.extra = extractExtraFacts(html);
+  return facts;
+}
+
+const CTX = {
+  crawlablePages: 1,
+  thresholds: { ttfbWarnMs: 1_000, htmlMaxBytes: 1_000, maxRenderBlocking: 1 },
+};
+
+const rule = (id: string) => EXTRA_RULES.find((entry) => entry.rule.id === id)!.rule;
+
+describe("extra audit registry (F-T2-16)", () => {
+  it("содержит 21 правило и не пересекается с SEO-реестром", () => {
+    expect(EXTRA_RULES).toHaveLength(21);
+    const ids = EXTRA_RULES.map((entry) => entry.rule.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids]).toEqual([...ids].sort());
+    const seoIds = new Set(RULES.map((entry) => entry.id));
+    expect(ids.filter((id) => seoIds.has(id))).toEqual([]);
+  });
+
+  it("каждая запись имеет допустимую категорию и метаданные", () => {
+    for (const entry of EXTRA_RULES) {
+      expect(EXTRA_CATEGORIES).toContain(entry.category);
+      expect(entry.rule.implVersion).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(entry.rule.deps.every((dep) => dep.startsWith("helpers/"))).toBe(true);
+    }
+  });
+
+  it("фильтрует правила по категориям", () => {
+    expect(extraRulesFor(["perf"]).every((entry) => entry.category === "perf")).toBe(true);
+    expect(categoryRuleIds(["hreflang"])).toHaveLength(3);
+    expect(categoryRuleIds(["a11y", "perf"])).toHaveLength(18);
+  });
+
+  it("оценивает каждое правило без исключений", () => {
+    const page = factsOf("<html lang=\"ru\"><body><p>текст</p></body></html>");
+    for (const entry of EXTRA_RULES) {
+      expect(() => entry.rule.evaluate(page, CTX)).not.toThrow();
+    }
+  });
+});
+
+describe("a11y rules", () => {
+  it("alt: пустой alt — не находка, отсутствие атрибута — находка", () => {
+    expect(rule("a11y_img_alt_missing").evaluate(factsOf("<img src=\"/a.png\">"), CTX)).toHaveLength(1);
+    expect(rule("a11y_img_alt_missing").evaluate(factsOf("<img src=\"/a.png\" alt=\"\">"), CTX)).toHaveLength(0);
+  });
+
+  it("находит неразмеченные поля, кнопки, ссылки и iframe", () => {
+    const html = `<html lang="ru"><body>
+      <a href="/x"></a>
+      <button></button>
+      <input name="q">
+      <iframe src="/x"></iframe>
+    </body></html>`;
+    const page = factsOf(html);
+    expect(rule("a11y_link_name_missing").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("a11y_button_name_missing").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("a11y_form_label_missing").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("a11y_iframe_title_missing").evaluate(page, CTX)).toHaveLength(1);
+  });
+
+  it("не ругается на страницу с корректной разметкой", () => {
+    const html = `<html lang="ru"><body>
+      <a href="#main">К содержимому</a>
+      <main>
+        <h1>Заголовок</h1>
+        <h2>Подзаголовок</h2>
+        <img src="/a.png" alt="котёл" width="10" height="10">
+        <a href="/x">Ссылка</a>
+        <button>Отправить</button>
+        <label for="q">Поиск</label><input id="q" name="q">
+        <iframe src="/map" title="Карта"></iframe>
+      </main>
+    </body></html>`;
+    const page = factsOf(html);
+    for (const id of [
+      "a11y_img_alt_missing",
+      "a11y_link_name_missing",
+      "a11y_button_name_missing",
+      "a11y_form_label_missing",
+      "a11y_iframe_title_missing",
+      "a11y_heading_order_skip",
+      "a11y_landmark_missing",
+      "a11y_skip_link_missing",
+      "a11y_viewport_zoom_disabled",
+    ]) {
+      expect(rule(id).evaluate(page, CTX)).toHaveLength(0);
+    }
+  });
+
+  it("находит пропуск уровня заголовков, дубли id и положительный tabindex", () => {
+    const page = factsOf(`<html lang="ru"><body>
+      <h1>Один</h1><h4>Четыре</h4>
+      <div id="x"></div><div id="x"></div>
+      <span tabindex="3">Три</span>
+    </body></html>`);
+    expect(rule("a11y_heading_order_skip").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("a11y_duplicate_id").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("a11y_positive_tabindex").evaluate(page, CTX)).toHaveLength(1);
+  });
+
+  it("контраст честно не проверяется и это записано в лимитах", () => {
+    expect(EXTRA_RULES.some((entry) => entry.rule.id.includes("contrast"))).toBe(false);
+    expect(EXTRA_CATEGORY_LIMITS.a11y.join(" ")).toMatch(/контраст/i);
+  });
+});
+
+describe("perf rules", () => {
+  it("TTFB берётся из фактов и порога конфига", () => {
+    const page = factsOf("<html lang=\"ru\"><body><p>текст</p></body></html>");
+    page.ttfbMs = 1_200;
+    expect(rule("perf_ttfb_slow").evaluate(page, CTX)).toHaveLength(1);
+    page.ttfbMs = 900;
+    expect(rule("perf_ttfb_slow").evaluate(page, CTX)).toHaveLength(0);
+    page.ttfbMs = null;
+    expect(rule("perf_ttfb_slow").evaluate(page, CTX)).toHaveLength(0);
+  });
+
+  it("размер HTML сравнивается с порогом", () => {
+    const page = factsOf("<html lang=\"ru\"><body><p>текст</p></body></html>");
+    page.htmlBytes = 2_000;
+    expect(rule("perf_html_too_large").evaluate(page, CTX)).toHaveLength(1);
+    page.htmlBytes = 500;
+    expect(rule("perf_html_too_large").evaluate(page, CTX)).toHaveLength(0);
+  });
+
+  it("блокирующие ресурсы считаются вместе со стилями", () => {
+    const page = factsOf(
+      `<html lang="ru"><head>
+        <link rel="stylesheet" href="/a.css">
+        <script src="/a.js"></script>
+      </head><body></body></html>`,
+    );
+    expect(rule("perf_render_blocking").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("perf_render_blocking").evaluate(page, { ...CTX, thresholds: { maxRenderBlocking: 10 } })).toHaveLength(0);
+  });
+
+  it("изображения без размеров — отдельная находка", () => {
+    const page = factsOf("<html lang=\"ru\"><body><img src=\"/a.png\" alt=\"a\"></body></html>");
+    expect(rule("perf_img_dimensions_missing").evaluate(page, CTX)).toHaveLength(1);
+  });
+
+  it("полевые метрики честно не проверяются", () => {
+    expect(EXTRA_RULES.some((entry) => /lcp|cls|inp|crux/i.test(entry.rule.id))).toBe(false);
+    expect(EXTRA_CATEGORY_LIMITS.perf.join(" ")).toMatch(/LCP/);
+  });
+});
+
+describe("hreflang rules", () => {
+  it("требует self-referencing запись", () => {
+    const withSelf = factsOf(
+      `<html lang="ru"><head>
+        <link rel="alternate" hreflang="ru" href="https://site.test/page">
+        <link rel="alternate" hreflang="en" href="https://site.test/en/page">
+      </head><body></body></html>`,
+    );
+    expect(rule("hreflang_self_missing").evaluate(withSelf, CTX)).toHaveLength(0);
+
+    const withoutSelf = factsOf(
+      `<html lang="ru"><head>
+        <link rel="alternate" hreflang="en" href="https://site.test/en/page">
+      </head><body></body></html>`,
+    );
+    expect(rule("hreflang_self_missing").evaluate(withoutSelf, CTX)).toHaveLength(1);
+  });
+
+  it("без hreflang разметки правил не срабатывает", () => {
+    const page = factsOf("<html lang=\"ru\"><body></body></html>");
+    expect(rule("hreflang_self_missing").evaluate(page, CTX)).toHaveLength(0);
+    expect(rule("hreflang_lang_invalid").evaluate(page, CTX)).toHaveLength(0);
+    expect(rule("hreflang_href_relative").evaluate(page, CTX)).toHaveLength(0);
+  });
+
+  it("ловит некорректный код языка и относительный href", () => {
+    const page = factsOf(
+      `<html lang="ru"><head>
+        <link rel="alternate" hreflang="russian language" href="/ru">
+      </head><body></body></html>`,
+    );
+    expect(rule("hreflang_lang_invalid").evaluate(page, CTX)).toHaveLength(1);
+    expect(rule("hreflang_href_relative").evaluate(page, CTX)).toHaveLength(1);
+  });
+
+  it("x-default не считается self-referencing", () => {
+    const page = factsOf(
+      `<html lang="ru"><head>
+        <link rel="alternate" hreflang="x-default" href="https://site.test/page">
+      </head><body></body></html>`,
+    );
+    expect(rule("hreflang_self_missing").evaluate(page, CTX)).toHaveLength(1);
+  });
+});

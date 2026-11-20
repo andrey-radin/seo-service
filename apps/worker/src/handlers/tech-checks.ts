@@ -458,8 +458,8 @@ export interface TechChecksHandlerOptions {
 }
 
 /**
- * Обработчик kind `checks`: payload с `urls` — это tech_checks (F-T1-12);
- * `mode: "extra_categories"` (F-T2-16) пока честно не реализован.
+ * Обработчик kind `checks`: payload с `urls` — это tech_checks (F-T1-12).
+ * Доп. аудит-категории (F-T2-16) живут в отдельном kind `extra_audit`.
  */
 export function createTechChecksHandler(
   store: DomainStore,
@@ -473,13 +473,6 @@ export function createTechChecksHandler(
 
     async handle(ctx: JobContext): Promise<HandlerResult> {
       const { payload } = ctx.job;
-
-      if (payload.mode === "extra_categories") {
-        throw new JobError(
-          "unknown",
-          `handler_not_implemented: kind=checks mode=extra_categories (F-T2-16), job=${ctx.job.id}`,
-        );
-      }
 
       if (ctx.job.lane === "browser") {
         throw new JobError(

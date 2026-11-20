@@ -1472,6 +1472,95 @@ rules-manifest остался прежним.
 поднят до **1.0.6**: изменился `shared_reachable_hash` (`packages/shared/src/pricing.ts`
 получил `mirror.check`/`subdomain.check`), манифест перегенерирован.
 
+## 31. F-T2-16 — Доп. аудит-категории (WCAG / perf / hreflang, §17.22)
+
+### Что сделано
+
+- **Сигналы из HTML** (`packages/core/src/helpers/extra-audit.ts`): `extractExtraFacts`
+  за один проход собирает изображения (`alt`/`width`/`height`), labelable-контролы
+  с признаком метки, кнопки, iframe, таблицы, уровни заголовков, дубли `id`,
+  положительный `tabindex`, ссылки без доступного имени, медиа без субтитров,
+  `user-scalable=no`/`maximum-scale=1`, блокирующие скрипты и стили в `<head>`,
+  ориентиры `<main>`/`<nav>` и ссылку-пропуск. Всё считается по реальному HTML.
+- **21 правило** (`packages/core/src/rules/a11y-*` — 14, `perf-*` — 4,
+  `hreflang-*` — 3). Каждое — отдельный модуль с метаданными §17.22
+  (`implVersion`, `severity`, `impact`, `effort`, `deps`), поэтому все они
+  попадают в `rules-manifest.json` и в `ruleset_version`.
+- **Отдельный реестр** `EXTRA_RULES` (`packages/core/src/extra-audit/index.ts`):
+  категория, `extraRulesFor`, `categoryRuleIds` и `EXTRA_CATEGORY_LIMITS`.
+  В `RULES` они не добавлены сознательно: SEO-скор старых прогонов не должен
+  поменяться от появления a11y-правил.
+- **Обработчик `extra_audit`** (`apps/worker/src/handlers/extra-audit.ts`):
+  читает `crawl_pages` прогона-источника, берёт HTML из evidence
+  (`createEvidenceHtmlReader`, CAS `ab/<sha>.json.gz`), прогоняет правила,
+  пишет `findings`, `scores(kind=a11y|perf)` и `manifest.extraAudit`.
+- **Инструмент** `extra_audit_categories` собирает unit `kind: "extra_audit"`
+  (было `checks` + `mode: "extra_categories"`), кредиты 0: сеть не нужна,
+  краул уже оплачен. Заглушка `handler_not_implemented` из `tech-checks.ts`
+  удалена.
+
+### Решения
+
+- **Источник — evidence конкретного прогона, а не новый запрос.** Аудит обязан
+  смотреть ровно тот HTML, который видел краул; иначе «аудит» проверяет другой
+  сайт. Нет evidence — страница честно попадает в `skippedNoEvidence`.
+- **Пропуски разложены по причинам**: 4xx/5xx (`skippedNonHtml`), не-HTML
+  содержимое вроде PDF (`skippedForeignContent`), нечитаемый файл CAS
+  (`skippedUnreadable`), отсутствие evidence (`skippedNoEvidence`). Одно общее
+  «пропущено N» скрывало бы поломку CAS за нормальным поведением.
+- **Контраст (WCAG 1.4.3) не проверяется.** Статический HTML не даёт
+  вычисленных стилей и фона под текстом; имитировать проверку запрещено §28.
+  То же — про полевые LCP/CLS/INP: без PSI-ключа это выдумка. Оба ограничения
+  пишутся в `manifest.extraAudit.notes` вместе с оговоркой про взаимность
+  hreflang.
+- **`hreflang` без скора.** Схема §5.2 (`scores.kind`) знает `a11y`/`perf`, но
+  не `hreflang`; расширять схему ради одного вида проверок не стали — находки
+  пишутся, скор `null`, причина в `notes`.
+- **Скор категории — доля пройденных проверок**, а не §17.17. Первый прогон дал
+  `a11y = 0` по формуле §17.17: она нормирована на 10% покрытия, а на a11y
+  проблемы есть почти у каждой страницы, поэтому штраф упирается в потолок.
+  Скор, который всегда 0, ничего не различает. Сейчас
+  `value = round(100 × (1 − failedChecks / (pages × rules)))`, а в `breakdown`
+  лежат `totalChecks`, `failedChecks`, `auditedPages` — цифру можно пересчитать.
+
+### E2E
+
+`--tool extra_audit_categories --run 3b62c8f5` (500 страниц краула
+`www.postgresql.org`), run `145213fa`, статус `done`:
+
+- **Охват**: `total 500`, `audited 488`, `skippedNonHtml 2` (404), `skippedForeignContent 10`
+  (PDF/не-HTML), `skippedNoEvidence 0`, `skippedUnreadable 0`.
+- **a11y**: 2407 находок на 488 страницах, скор **65** (6832 проверки «правило ×
+  страница», 2407 провалов). Лидеры: `a11y_skip_link_missing`,
+  `a11y_landmark_missing` (нет `<main>`) — по 488 страниц;
+  `a11y_button_name_missing` 487 (иконочные кнопки без `aria-label`),
+  `a11y_form_label_missing` 487 (поле поиска только с `placeholder`),
+  `a11y_table_header_missing` 155, `a11y_duplicate_id` 152,
+  `a11y_link_name_missing` 129, `a11y_heading_order_skip` 21.
+- **perf**: 974 находки, скор **50** (1952 проверки). `perf_img_dimensions_missing`
+  488, `perf_render_blocking` 486, `perf_ttfb_slow` — по метаданным краула.
+- **hreflang**: 0 находок, `score: null` — разметки hreflang на сайте нет,
+  значит и нарушать нечего; `hreflang: 0` в `findings` это факт, а не сбой.
+- **БД**: `scores` — две строки (`a11y 65`, `perf 50`) со `breakdown.totalChecks`
+  6832/1952; `findings` — только правила доп. аудита, SEO-находки прогона не
+  тронуты.
+
+Первый запуск упал на постановке: `No lane rule for kind=extra_audit` — новый
+kind не был добавлен в `ALWAYS_SERVICE` (`packages/shared/src/lanes.ts`).
+Это настоящая дыра в маршрутизации, а не «флак»: без правила unit не встаёт
+в очередь вообще. Второй запуск дал `a11y = 0` — та самая формула §17.17.
+
+### Проверки
+
+`pnpm gates` — зелёные, **784 теста** (67 файлов). Новые файлы:
+`packages/core/src/helpers/extra-audit.test.ts` (9),
+`packages/core/src/extra-audit/extra-audit.test.ts` (18),
+`apps/worker/src/handlers/extra-audit.test.ts` (8); в `tech-checks.test.ts`
+заглушка заменена проверкой, что `checks` не подменяет доп. аудит.
+`CORE_HELPERS_VERSION` поднят до **1.0.7** (изменились `helpers/page.ts` и
+новый `helpers/extra-audit.ts`), манифест перегенерирован: **35 правил**.
+
+
 
 
 

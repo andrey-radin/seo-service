@@ -229,16 +229,16 @@ export function createMemoryStore(
     },
     async replaceScore(_runId, score: ScoreRecord) {
       const id = randomUUID();
-      state.scores = [
-        {
-          kind: score.kind,
-          scope: score.scope,
-          url: score.url ?? null,
-          value: score.value,
-          breakdown: score.breakdown ?? {},
-          scoringVersion: score.scoringVersion,
-        },
-      ];
+      // Как в БД: удаляем только тот же kind, остальные скоры прогона живут.
+      state.scores = state.scores.filter((entry) => entry.kind !== score.kind);
+      state.scores.push({
+        kind: score.kind,
+        scope: score.scope,
+        url: score.url ?? null,
+        value: score.value,
+        breakdown: score.breakdown ?? {},
+        scoringVersion: score.scoringVersion,
+      });
       return id;
     },
     async replacePageScores(_runId, kind, records: readonly ScoreRecord[]) {

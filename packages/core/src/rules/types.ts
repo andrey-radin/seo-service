@@ -9,6 +9,12 @@ export interface RuleParams {
   maxPixels?: number;
   minChars?: number;
   maxChars?: number;
+  /** F-T2-16: порог размера HTML, байт. */
+  maxBytes?: number;
+  /** F-T2-16: сколько блокирующих ресурсов в head считать нормой. */
+  maxBlocking?: number;
+  /** F-T2-16: порог TTFB, мс (если не задан в thresholds). */
+  maxTtfbMs?: number;
 }
 
 export interface RuleContext {

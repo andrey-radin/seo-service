@@ -1,4 +1,5 @@
 import { normalizeText } from "@seo/shared";
+import type { ExtraFacts } from "./extra-audit";
 
 /**
  * Извлечение фактов страницы (детерминированно, без сети).
@@ -41,6 +42,12 @@ export interface PageFacts {
   hreflang: HreflangEntry[];
   htmlBytes: number;
   ttfbMs: number | null;
+  /**
+   * F-T2-16: статические a11y/perf-сигналы. Заполняется только там, где нужен
+   * (доп. аудит-категории), поэтому поле необязательное: правила вне аудита его
+   * не видят, а краул не платит за лишний проход по HTML.
+   */
+  extra?: ExtraFacts;
 }
 
 function cleanText(value: string): string {

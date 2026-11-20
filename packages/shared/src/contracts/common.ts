@@ -64,6 +64,7 @@ export const JOB_KINDS = [
   "filters_check",
   "mirrors_check",
   "subdomains_enum",
+  "extra_audit",
   "tz_copywriting",
   "site_structure",
   "optimization_score",

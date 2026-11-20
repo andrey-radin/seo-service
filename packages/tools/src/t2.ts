@@ -591,7 +591,18 @@ export const extraAuditCategories = defineTool({
     categories: z.array(z.enum(["a11y", "perf", "hreflang"])).min(1).default(["a11y", "perf", "hreflang"]),
   }),
   buildUnits(input) {
-    return [{ kind: "checks", payload: { mode: "extra_categories", ...input }, laneContext: {}, costEstimate: 0 }];
+    // Кредиты 0: аудит идёт по evidence уже оплаченного краула, сети нет (§17.22).
+    return [
+      {
+        kind: "extra_audit",
+        payload: {
+          runId: input.runId,
+          categories: input.categories,
+        },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
   },
 });
 

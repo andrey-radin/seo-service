@@ -816,6 +816,34 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 `changed`, `inputBytes`/`outputBytes`, `removedTags[]`, `removedAttributes[]`,
 `blockedUrls[]`, `notes`. Отдельных таблиц в БД нет: результат run-scoped.
 
+### Доп. аудит-категории (`extra_audit_categories`, F-T2-16)
+
+Статический аудит a11y / perf / hreflang по HTML **уже выполненного** краула:
+сети нет, кредитов 0, evidence читается из CAS прогона-источника.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool extra_audit_categories --project <project-uuid> `
+  --run <crawl-run-uuid> --categories a11y,perf,hreflang `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 900
+```
+
+- `--run` — прогон краула, чьи `crawl_pages.evidence_ref` разбираются. Без него
+  берётся run самого tool-запуска, и шаг честно упадёт `dependency_failed`:
+  «нет страниц» — это не «всё хорошо».
+- `--categories` — подмножество `a11y`, `perf`, `hreflang`; по умолчанию все три.
+- Findings пишутся в **свой** run (`tool_run`), а не в прогон краула: аудит —
+  отдельная работа со своим следом.
+- Скор есть только у `a11y` и `perf` (схема §5.2 не знает `kind=hreflang`).
+  Формула — доля пройденных проверок «правило × страница», а не §17.17: на
+  a11y/perf проблемы есть почти у каждой страницы, и нормировка §17.17 даёт
+  стабильный 0. В `scores.breakdown` лежат `totalChecks`/`failedChecks`.
+- Что не проверяется — в `manifest.extraAudit.notes`: контраст (WCAG 1.4.3,
+  нужен рендер), полевые LCP/CLS/INP (нужен PSI-ключ), взаимность hreflang.
+- Пропуски считаются отдельно: 4xx/5xx (`skippedNonHtml`), PDF и прочее
+  не-HTML (`skippedForeignContent`), нечитаемый evidence (`skippedUnreadable`),
+  отсутствие evidence (`skippedNoEvidence`).
+
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
 Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →
