@@ -154,6 +154,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `lemma` | лемматизация/дедуп/минус-слова и кластеризация фраз по маскам (`lemma`/`mask`) без SERP; `saveAsSet` пишет `keyword_sets`/`keywords` | `manifest.lemmaGroup` + `keyword_sets`/`keywords` |
 | `list_ops` | set-операции над списками строк/URL/фраз (`dedupe`/`intersect`/`difference`/`compare`/`normalize`), PSL и лемма-ключ | `manifest.listOps` + файл в `REPORTS_DIR/<run_id>/list-ops-<op>.txt` |
 | `serp_collect` / `serp_position_check` | выдача по запросу: organic 1-based, `serp_features` отдельно, наши URL и каннибализация, кэш 24ч; `mode=serp_metrics` — краул-lite TOP-10 и сравнение метрик | `manifest.serp` (массив unit-отчётов) / `manifest.serpMetrics` + `serp_cache` + `positions` (source=serp) |
+| `competitor_discovery` | discovery конкурентов по объединению фраз: `queries_seen`, top3/10/50, `V(d)`, SoV, Jaccard-близость, `co_visibility`, `site_type`, `direct_competitor` | `manifest.competitors` + `competitor_positions` + `competitor_candidates` + `competitor_snapshots` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -192,6 +193,19 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
   с аудитом. Медианы — только по реально прочитанным страницам; недоступная
   страница остаётся строкой с `error`, а не нулями. Бюджет — 100 страниц на
   unit-джобу, лишнее попадает в `skipped`.
+
+`competitor_discovery` (F-T2-04, §17.14) — **одна unit-джоба на весь список фраз**:
+`queries_seen`, `top3/10/50`, `V(d)`, SoV и Jaccard считаются по объединению
+фраз, поэтому разбиение по фразам дало бы частичные агрегаты. Формулы:
+`V(d) = Σ_q freq_q × w(pos)`, `w = 1/log2(pos+1)`; частот Wordstat в прогоне нет,
+поэтому `freq_q = 1` с пометкой в `notes`. `SoV = V / ΣV`; `closeness` — Jaccard
+множеств запросов нашего домена и конкурента; `co_visibility` — доля наших
+запросов, где конкурент тоже в выдаче. Кандидат — `queries_seen ≥ 2`,
+`direct_competitor = commercial ∧ closeness ≥ 0.15`. `site_type` классифицируется
+по заголовку/сниппету выдачи (краула конкурентов в инструменте нет), неизвестное
+честно остаётся `unknown`. **No-auto-track:** `competitor_candidates.status`
+всегда `candidate`, в `project_competitors` попадает только подтверждение
+человеком — discovery статус не повышает.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

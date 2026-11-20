@@ -647,3 +647,64 @@ SERP-слой вынесен в отдельный пакет `packages/serp` (�
 `pnpm gates` — зелёные, **450 тестов** (37 файлов). Добавлено:
 `packages/serp/src/serp.test.ts` (15), `apps/worker/src/handlers/serp.test.ts`
 (15), `apps/worker/src/handlers/serp-metrics.test.ts` (11).
+
+## 19. F-T2-04 — конкуренты: discovery, близость, SoV
+
+### Что сделано
+
+- `apps/worker/src/handlers/competitors.ts`: `aggregateCompetitors` (чистая
+  агрегация по объединению фраз), `classifySiteType`, `jaccard`,
+  `weightForPosition`, `createCompetitorDiscoveryHandler`.
+- `packages/db/src/repos/serp.ts`: `saveDiscoveryPositions`,
+  `listProjectCompetitors`, `saveCompetitorSnapshot`; `DomainStore` и memory-стор
+  расширены, обработчик зарегистрирован в `buildRegistry`.
+- `packages/tools/src/t2.ts`: `competitors_discovery` собирается в **одну**
+  unit-джобу со сметой `serp.query × queries.length`.
+
+### Решения, которые стоит помнить
+
+- **Одна unit-джоба на весь список фраз.** `queries_seen`, `top3/10/50`, `V(d)`,
+  SoV и Jaccard — агрегаты по объединению фраз. Разбиение по фразам сделало бы
+  их частичными, а параллельные unit-джобы перезаписывали бы друг друга.
+- **Формулы §17.14 зафиксированы в коде.** `V(d) = Σ freq_q × w(pos)`,
+  `w = 1/log2(pos+1)`, `SoV = V/ΣV`, `closeness = Jaccard(Q_us, Q_comp)`,
+  `co_visibility` — доля наших запросов с конкурентом.
+- **Частот нет → вес = 1.** Wordstat в прогоне не вызывается, поэтому `freq_q = 1`
+  и это явно написано в `notes`; притворяться, что частотность известна, нельзя.
+- **Порог кандидата `queries_seen ≥ 2`.** Домены ниже порога не теряются: они
+  попадают в `belowThreshold` отчёта, но в БД не пишутся.
+- **`direct_competitor = commercial ∧ closeness ≥ 0.15`.** Коммерческость берётся
+  из `site_type`; информационные сайты (`Что такое…`, документация) прямыми
+  конкурентами не считаются даже при высоком Jaccard.
+- **`site_type` — по заголовку/сниппету выдачи.** Краула конкурентов в этом
+  инструменте нет, поэтому неизвестное честно остаётся `unknown`, а не гадается
+  по домену. Порядок правил: aggregator → marketplace → informational → service →
+  shop (иначе «сравнение цен с доставкой» стало бы магазином).
+- **No-auto-track.** `competitor_candidates.status` всегда остаётся `candidate`;
+  `project_competitors` пополняется только человеком. Discovery статус не
+  повышает — это проверено тестом (запись со `status: "tracked"` сохраняет его).
+- **`trackedSetHash`** — sha256 отсортированного набора подтверждённых доменов,
+  чтобы сравнивать снимки только по сопоставимым наборам; без подтверждённых
+  конкурентов он `null`.
+- **Наш домен не попадает в кандидаты** — он нужен только как база для
+  `closeness`/`co_visibility`. Нормализация — PSL/IDN (`registrableDomain`),
+  поэтому поддомены и кириллица сводятся к одному домену.
+- **Частичный отказ — не ошибка.** `source_unavailable` бросается, только когда
+  выдача недоступна по всем фразам; частичное — в `unavailable` и `notes`.
+
+### E2E (фикстуры; Yandex Cloud недоступен — нет аккаунта)
+
+- `competitors_discovery` (run `f7ca7589`, фразы `seo audit`, `seo services`,
+  `seo pricing`, домен `example.com`): `queries=3`, `cached=1`,
+  `provider=fixture:serp:yandex`; кандидат `other.test` — `queriesSeen=3`,
+  `top3=3`, `weightedVisibility=3`, `sov=0.8262`, `closeness=1`, `siteType=service`,
+  `directCompetitor=true`; `belowThreshold` — `postgresql.org` (`queriesSeen=1`).
+- В БД: 1 строка `competitor_candidates` (`status=candidate`, `source=serp_discovery`),
+  4 строки `competitor_positions` (`source=serp`), 1 `competitor_snapshots`
+  с `date=2026-11-20` и `data.candidates=1`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **467 тестов** (38 файлов). Добавлено:
+`apps/worker/src/handlers/competitors.test.ts` (16) и тест на одну unit-джобу
+в `packages/tools/src/registry.test.ts`.

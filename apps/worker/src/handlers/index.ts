@@ -1,4 +1,7 @@
 import { createCrawlHandler, type CrawlHandlerOptions } from "./crawl";
+import {
+  createCompetitorDiscoveryHandler,
+} from "./competitors";
 import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
@@ -39,6 +42,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
       createListOpsHandler(deps.store),
       createSerpHandler(deps.store, deps.serp),
+      createCompetitorDiscoveryHandler(deps.store, deps.serp),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createReportHandler(deps.store),
     );
@@ -140,3 +144,19 @@ export type {
   QueryMetricsReport,
   SerpMetricsReport,
 } from "./serp-metrics";
+export {
+  DISCOVERY_INFO,
+  DISCOVERY_LIMITS,
+  aggregateCompetitors,
+  classifySiteType,
+  createCompetitorDiscoveryHandler,
+  jaccard,
+  weightForPosition,
+} from "./competitors";
+export type {
+  CompetitorCandidate,
+  CompetitorDiscoveryReport,
+  DiscoveryAggregate,
+  QueryOrganicSnapshot,
+  SiteTypeVerdict,
+} from "./competitors";

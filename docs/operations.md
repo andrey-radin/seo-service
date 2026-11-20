@@ -507,6 +507,41 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - Если нашего домена нет в organic TOP-10, это `notes`-запись, а не ошибка.
 - Домен берётся из `payload.domain` или `projects.domain`; без него — `validation`.
 
+### Конкуренты: discovery и SoV (`competitors_discovery`, F-T2-04)
+
+Инструмент собирает выдачу по списку фраз и агрегирует её по доменам за один
+unit-джоб (разбивать по фразам нельзя: `queries_seen`/SoV/Jaccard считаются по
+объединению).
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool competitors_discovery --queries "seo audit,seo services,seo pricing" `
+  --region 213 --device desktop --engine yandex --method cloud `
+  --project <project-uuid> --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+Результат — `manifest.competitors`:
+
+- `candidates[]` — домены с `queries_seen ≥ 2`: `top3Count`/`top10Count`/`top50Count`,
+  `weightedVisibility` (`V(d) = Σ freq_q × 1/log2(pos+1)`), `sov`,
+  `closeness` (Jaccard), `coVisibility`, `siteType`, `directCompetitor`,
+  `bestPosition`, `queries`, `urls`.
+- `belowThreshold[]` — домены ниже порога; в БД не пишутся, но видны в отчёте.
+- `ourQueries` — фразы, где наш домен вообще есть в выдаче (база для closeness).
+- `tracked` — подтверждённые человеком конкуренты из `project_competitors`,
+  `trackedSetHash` — sha256 их отсортированного набора (для сравнимости снимков).
+- `frequencyWeight: 1` и запись в `notes`: частот Wordstat в прогоне нет, вес
+  каждой фразы = 1 (§17.14). Подставлять «оценку частотности» нельзя.
+- `error` — только когда выдача недоступна по **всем** фразам; частичный отказ
+  виден в `unavailable` и `notes`.
+
+Побочные записи: `competitor_positions` (source=serp, по строке на фразу×домен),
+`competitor_candidates` (status всегда `candidate`), `competitor_snapshots`
+(снимок видимости на дату с `tracked_set_hash`).
+
+**Кандидат не становится конкурентом автоматически.** Подтверждение — ручное
+действие человека (`project_competitors`); discovery только предлагает.
+
 ### Ручная проверка среза
 
 ```bash

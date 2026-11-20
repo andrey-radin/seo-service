@@ -25,7 +25,7 @@ import {
 /** T2 — инструменты с SERP/нейро/скорингом (§15). */
 
 const serpUnits = (
-  kind: Extract<JobKind, "serp_collect" | "serp_position_check" | "competitor_discovery">,
+  kind: Extract<JobKind, "serp_collect" | "serp_position_check">,
   queries: readonly string[],
   payload: Record<string, unknown>,
   pricePerQuery: number,
@@ -152,21 +152,27 @@ export const competitorsDiscovery = defineTool({
     seedCrawl: z.boolean().default(false),
   }),
   buildUnits(input, ctx) {
-    return serpUnits(
-      "competitor_discovery",
-      input.queries,
+    // Одна unit-джоба на весь discovery: queries_seen/top-N/SoV/Jaccard считаются
+    // по объединению фраз, и разбиение по фразам сделало бы агрегаты частичными.
+    return [
       {
-        projectId: input.projectId,
-        region: input.region,
-        device: input.device,
-        engine: input.engine,
-        depth: input.depth,
-        seedCrawl: input.seedCrawl,
-        requestedMethod: input.method,
-        ownerProjectId: ctx.projectId,
+        kind: "competitor_discovery",
+        payload: {
+          projectId: input.projectId,
+          queries: input.queries,
+          region: input.region,
+          device: input.device,
+          engine: input.engine,
+          depth: input.depth,
+          seedCrawl: input.seedCrawl,
+          requestedMethod: input.method,
+          ownerProjectId: ctx.projectId,
+        },
+        laneContext: {},
+        costEstimate: creditsFor("serp.query", input.queries.length),
+        unitIndex: 0,
       },
-      1,
-    );
+    ];
   },
 });
 

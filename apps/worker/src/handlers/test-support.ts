@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { parseEnv } from "@seo/shared";
 import type {
   ClaimedJob,
+  CompetitorCandidateRecord,
   CrawlLinkRecord,
   CrawlPageRecord,
   CrawlPageRow,
@@ -10,6 +11,8 @@ import type {
   FindingRow,
   ReportEvidenceRefRecord,
   ReportRecord,
+  SaveCompetitorSnapshotInput,
+  SaveDiscoveryPositionsInput,
   ScoreRecord,
   ScoreRow,
   SerpCacheLookup,
@@ -68,6 +71,14 @@ export interface MemoryStoreState {
   manifestItems: Map<string, Map<string, unknown[]>>;
   /** Домены проектов (для tracked_keywords). */
   projectDomains: Map<string, string>;
+  /** §F-T2-04: позиции конкурентов из discovery. */
+  competitorPositions: Array<{ projectId: string; setId: string } & Record<string, unknown>>;
+  /** §F-T2-04: кандидаты в конкуренты. */
+  competitorCandidates: Array<Record<string, unknown>>;
+  /** §F-T2-04: подтверждённые конкуренты. */
+  projectCompetitors: Map<string, Array<{ domain: string; name: string | null; siteType: string | null }>>;
+  /** §F-T2-04: снимки видимости. */
+  competitorSnapshots: Array<Record<string, unknown>>;
 }
 
 export interface MemoryStore {
@@ -94,6 +105,10 @@ export function createMemoryStore(
     serpPositions: [],
     manifestItems: new Map(),
     projectDomains: new Map(),
+    competitorPositions: [],
+    competitorCandidates: [],
+    projectCompetitors: new Map(),
+    competitorSnapshots: [],
   };
 
   const store: DomainStore = {
@@ -348,6 +363,49 @@ export function createMemoryStore(
     },
     async getProjectDomain(projectId: string) {
       return state.projectDomains.get(projectId) ?? null;
+    },
+    async saveDiscoveryPositions(input: SaveDiscoveryPositionsInput) {
+      const setId = randomUUID();
+      for (const record of input.records) {
+        const index = state.competitorPositions.findIndex(
+          (row) =>
+            row.projectId === input.projectId &&
+            row.phrase === record.phrase &&
+            row.competitorDomain === record.competitorDomain &&
+            row.date === record.date &&
+            row.region === record.region &&
+            row.device === record.device &&
+            row.engine === record.engine,
+        );
+        const stored = { ...record, projectId: input.projectId, setId };
+        if (index >= 0) state.competitorPositions[index] = stored;
+        else state.competitorPositions.push(stored);
+      }
+      return { setId, saved: input.records.length };
+    },
+    async upsertCompetitorCandidates(records: readonly CompetitorCandidateRecord[]) {
+      for (const record of records) {
+        const index = state.competitorCandidates.findIndex(
+          (row) => row.projectId === record.projectId && row.domain === record.domain,
+        );
+        const stored: Record<string, unknown> = { ...record, status: "candidate" };
+        if (index >= 0) {
+          // status намеренно сохраняется: no-auto-track.
+          const previousStatus = state.competitorCandidates[index]?.status ?? "candidate";
+          state.competitorCandidates[index] = { ...stored, status: previousStatus };
+        } else {
+          state.competitorCandidates.push(stored);
+        }
+      }
+      return records.length;
+    },
+    async listProjectCompetitors(projectId: string) {
+      return state.projectCompetitors.get(projectId) ?? [];
+    },
+    async saveCompetitorSnapshot(input: SaveCompetitorSnapshotInput) {
+      const id = randomUUID();
+      state.competitorSnapshots.push({ id, ...input });
+      return id;
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();

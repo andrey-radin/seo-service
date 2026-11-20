@@ -13,18 +13,23 @@ import {
   listCrawlPages,
   listExpiredEvidence,
   listFindings,
+  listProjectCompetitors,
   listTrackedKeywords,
   recordEvidenceObject,
   releaseEvidenceObjects,
   replaceFindings,
   replaceReport,
   replaceScore,
+  saveCompetitorSnapshot,
+  saveDiscoveryPositions,
   saveKeywordSet,
   saveSerpCache,
   saveSerpPositions,
   sumEvidenceBytes,
   updateRunManifest,
+  upsertCompetitorCandidates,
   type ActiveScoringConfig,
+  type CompetitorCandidateRecord,
   type CrawlLinkRecord,
   type CrawlPageRecord,
   type CrawlPageRow,
@@ -36,10 +41,13 @@ import {
   type FindingRecord,
   type FindingRow,
   type KeywordInsert,
+  type ProjectCompetitorRow,
   type RecordedEvidence,
   type ReportEvidenceRefRecord,
   type ReportRecord,
   type SavedKeywordSet,
+  type SaveCompetitorSnapshotInput,
+  type SaveDiscoveryPositionsInput,
   type SaveSerpPositionsInput,
   type SaveSerpPositionsResult,
   type ScoreRecord,
@@ -107,6 +115,14 @@ export interface DomainStore {
   listTrackedKeywords(projectId: string, limit?: number): Promise<TrackedKeywordRow[]>;
   /** Домен проекта (для сравнения «наших» URL в SERP). */
   getProjectDomain(projectId: string): Promise<string | null>;
+  /** §F-T2-04: позиции конкурентов из discovery. */
+  saveDiscoveryPositions(input: SaveDiscoveryPositionsInput): Promise<{ setId: string; saved: number }>;
+  /** §F-T2-04: кандидаты в конкуренты (status не повышается автоматически). */
+  upsertCompetitorCandidates(records: readonly CompetitorCandidateRecord[]): Promise<number>;
+  /** §F-T2-04: подтверждённые конкуренты проекта. */
+  listProjectCompetitors(projectId: string): Promise<ProjectCompetitorRow[]>;
+  /** §F-T2-04: снимок видимости на дату. */
+  saveCompetitorSnapshot(input: SaveCompetitorSnapshotInput): Promise<string>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -137,6 +153,10 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveSerpPositions: (input) => saveSerpPositions(db, input),
     listTrackedKeywords: (projectId, limit) => listTrackedKeywords(db, projectId, limit),
     getProjectDomain: (projectId) => getProjectDomain(db, projectId),
+    saveDiscoveryPositions: (input) => saveDiscoveryPositions(db, input),
+    upsertCompetitorCandidates: (records) => upsertCompetitorCandidates(db, records),
+    listProjectCompetitors: (projectId) => listProjectCompetitors(db, projectId),
+    saveCompetitorSnapshot: (input) => saveCompetitorSnapshot(db, input),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

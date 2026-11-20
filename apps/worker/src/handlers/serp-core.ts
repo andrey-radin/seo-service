@@ -205,7 +205,9 @@ export async function buildSerpTargets(
 
   let domain = explicitDomain;
   const needsDomain =
-    ctx.job.kind === "serp_position_check" || payload.mode === "serp_metrics";
+    ctx.job.kind === "serp_position_check" ||
+    ctx.job.kind === "competitor_discovery" ||
+    payload.mode === "serp_metrics";
   if (!domain && needsDomain && projectId) {
     domain = await store.getProjectDomain(projectId);
   }

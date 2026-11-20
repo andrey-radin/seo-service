@@ -98,6 +98,24 @@ describe("tool unit builders", () => {
     expect(plan.units[0]!.payload.query).toBe("купить котёл");
   });
 
+  it("собирает competitor_discovery в одну unit-джобу со сметой по фразам", () => {
+    const plan = buildToolUnits(
+      "competitors_discovery",
+      { projectId: PROJECT, queries: ["купить котёл", "котёл цена", "монтаж котла"], region: "213" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("competitor_discovery");
+    expect(plan.units[0]!.costEstimate).toBe(3);
+    expect(plan.units[0]!.payload.queries).toEqual([
+      "купить котёл",
+      "котёл цена",
+      "монтаж котла",
+    ]);
+    // per-query payload.query не создаётся: агрегаты считаются по объединению.
+    expect(plan.units[0]!.payload.query).toBeUndefined();
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

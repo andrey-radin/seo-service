@@ -3,9 +3,11 @@ import type { Database } from "../client";
 import {
   competitorCandidates,
   competitorPositions,
+  competitorSnapshots,
   keywords,
   keywordSets,
   positions,
+  projectCompetitors,
   projects,
   serpCache,
 } from "../schema/index";
@@ -145,6 +147,7 @@ export interface SaveSerpPositionsResult {
 }
 
 const DEFAULT_SET_NAME = "SERP spot";
+const DISCOVERY_SET_NAME = "Competitors discovery";
 
 async function ensureKeywordSet(
   tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
@@ -438,4 +441,136 @@ export async function getProjectDomain(
     .where(eq(projects.id, projectId))
     .limit(1);
   return rows[0]?.domain ?? null;
+}
+
+export interface DiscoveryPositionRecord {
+  phrase: string;
+  region: string;
+  device: "desktop" | "mobile" | "tablet";
+  engine: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  competitorDomain: string;
+  position: number;
+  url: string | null;
+}
+
+export interface SaveDiscoveryPositionsInput {
+  projectId: string;
+  setName?: string;
+  records: readonly DiscoveryPositionRecord[];
+}
+
+/**
+ * Позиции конкурентов из discovery → `competitor_positions` (source=serp).
+ *
+ * Ключ строки — `(keyword, domain, date, region, device, engine)`, поэтому
+ * повторный discovery той же даты заменяет позицию, а не плодит дубли. Ключи
+ * фраз создаются тем же путём, что и в `saveSerpPositions`: discovery не должен
+ * требовать отдельного импорта семантики.
+ */
+export async function saveDiscoveryPositions(
+  db: Database,
+  input: SaveDiscoveryPositionsInput,
+): Promise<{ setId: string; saved: number }> {
+  return db.transaction(async (tx) => {
+    const setId = await ensureKeywordSet(
+      tx,
+      input.projectId,
+      input.setName ?? DISCOVERY_SET_NAME,
+    );
+    let saved = 0;
+    for (const record of input.records) {
+      const keywordId = await ensureKeyword(tx, setId, {
+        phrase: record.phrase,
+        region: record.region,
+        device: record.device,
+        engine: record.engine,
+        date: record.date,
+        organicPosition: record.position,
+        rankingUrl: record.url,
+        ourUrls: [],
+        serpFeatures: {},
+        status: "found",
+        depthChecked: null,
+      });
+      await tx
+        .delete(competitorPositions)
+        .where(
+          and(
+            eq(competitorPositions.keywordId, keywordId),
+            eq(competitorPositions.competitorDomain, record.competitorDomain),
+            eq(competitorPositions.date, record.date),
+            eq(competitorPositions.region, record.region),
+            eq(competitorPositions.device, record.device),
+            eq(competitorPositions.engine, record.engine),
+          ),
+        );
+      await tx.insert(competitorPositions).values({
+        keywordId,
+        competitorDomain: record.competitorDomain,
+        date: record.date,
+        region: record.region,
+        device: record.device,
+        engine: record.engine,
+        position: record.position,
+        url: record.url,
+        source: "serp",
+      });
+      saved += 1;
+    }
+    return { setId, saved };
+  });
+}
+
+export interface ProjectCompetitorRow {
+  domain: string;
+  name: string | null;
+  siteType: string | null;
+}
+
+/** Подтверждённые человеком конкуренты (§F-T2-04: кандидат → tracked только вручную). */
+export async function listProjectCompetitors(
+  db: Database,
+  projectId: string,
+): Promise<ProjectCompetitorRow[]> {
+  return db
+    .select({
+      domain: projectCompetitors.domain,
+      name: projectCompetitors.name,
+      siteType: projectCompetitors.siteType,
+    })
+    .from(projectCompetitors)
+    .where(eq(projectCompetitors.projectId, projectId))
+    .orderBy(projectCompetitors.domain);
+}
+
+export interface SaveCompetitorSnapshotInput {
+  projectId: string;
+  date: string;
+  region: string | null;
+  device: string | null;
+  data: Record<string, unknown>;
+  trackedSetHash: string | null;
+}
+
+/** Снимок видимости на дату: `tracked_set_hash` позволяет сравнивать только сопоставимые наборы. */
+export async function saveCompetitorSnapshot(
+  db: Database,
+  input: SaveCompetitorSnapshotInput,
+): Promise<string> {
+  const rows = await db
+    .insert(competitorSnapshots)
+    .values({
+      projectId: input.projectId,
+      date: input.date,
+      region: input.region,
+      device: input.device,
+      data: input.data,
+      trackedSetHash: input.trackedSetHash,
+    })
+    .returning({ id: competitorSnapshots.id });
+  const row = rows[0];
+  if (!row) throw new Error("competitor_snapshots: вставка не вернула строку");
+  return row.id;
 }

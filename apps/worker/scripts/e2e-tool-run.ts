@@ -33,6 +33,7 @@ const TOOLS = new Set([
   "serp_position_check",
   "serp_top",
   "serp_metrics",
+  "competitors_discovery",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -102,6 +103,20 @@ function serpInput(
     engine: arg("engine", "yandex"),
     method: arg("method", "auto"),
     depth: Number(arg("depth", "10")),
+  };
+}
+
+function competitorInput(): Record<string, unknown> {
+  const queries = splitArg("queries");
+  return {
+    projectId: arg("project") ?? "",
+    queries: queries.length > 0 ? queries : ["seo audit"],
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    method: arg("method", "auto"),
+    depth: Number(arg("depth", "10")),
+    seedCrawl: flag("seedCrawl", false),
   };
 }
 
@@ -194,7 +209,9 @@ async function main(): Promise<void> {
                     }
                   : toolId === "generators"
                   ? generatorInput(url)
-                  : toolId === "serp_position_check" ||
+                  : toolId === "competitors_discovery"
+                    ? competitorInput()
+                    : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -490,6 +507,7 @@ async function main(): Promise<void> {
           listOps: manifest.listOps ?? null,
           serp: manifest.serp ?? null,
           serpMetrics: manifest.serpMetrics ?? null,
+          competitors: manifest.competitors ?? null,
         },
         null,
         2,
@@ -528,6 +546,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "serp_metrics" && !manifest.serpMetrics) {
       throw new Error("manifest.serpMetrics пуст");
+    }
+    if (toolId === "competitors_discovery" && !manifest.competitors) {
+      throw new Error("manifest.competitors пуст");
     }
   } finally {
     await handle.close();
