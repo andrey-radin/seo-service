@@ -185,6 +185,25 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `tz_copywriting` | ТЗ копирайтеру по ТОП-10: tf-idf по леммам (термины у ≥40% ТОП), кластеры H2 (≥30%), объём «медиана ±20%», подсветки из сниппетов; опц. наш URL для `underused` | `manifest.copywritingBrief` + `reports(format=docx)` + файл `copywriting-brief.docx` |
 | `integration_sync` | срез внешних данных для полной диагностики: PSI по главной странице и история индексации Вебмастера; без ключей — честный отказ, а не пустые цифры | `manifest.integrations` |
 | `llm_interpret` | нарратив по агрегатам прогона (скор, находки, техпроверки, интеграции, TO DO); ошибка провайдера → `status=unavailable` и fact-only | `manifest.llm` |
+| `mirrors_check` | зеркала домена `http/https × www/non-www`: реальный ответ, цепочка редиректов, sha256 тела для склейки, robots/sitemap origin; главное зеркало — правилом (https + www-префикс входа) | `manifest.mirrors` + `mirrors_cache` + `findings` (`https_missing`/`http_status_error`) + `reports(xlsx)` |
+| `subdomains_enum` | поддомены из Certificate Transparency (crt.sh, `%.domain`) → дедуп по apex → DNS-резолв; `indexed` всегда `null`; недоступность crt.sh — `source_unavailable` | `manifest.subdomains` + `subdomains_cache` + `reports(xlsx)` |
+
+`mirrors_check` (F-T2-15, §17.5) — четыре варианта строятся из одного apex
+(`buildMirrorVariants`), каждый проверяется настоящим HTTP-запросом, а не
+догадкой по схеме. Склейка зеркал — по `sha256` тела ответа: одинаковый контент
+у `https://example.ru` и `https://www.example.ru` — это одно зеркало, а не два
+сайта. Findings пишутся только правилами §17.22 (`https_missing` — http-вариант
+отдал 200 без перехода на https, `http_status_error` — 4xx/5xx), новых правил
+нет. Главное зеркало выбирается правилом `https` + www-префикс входа: Вебмастера
+в контуре нет, поэтому привязка к нему не имитируется.
+
+`subdomains_enum` (F-T2-15, §17.6) — crt.sh CT-логи (`%.domain`, `output=json`)
+как единственный источник: брутфорса нет, берём только имена из сертификатов.
+Имена фильтруются по apex и registrable domain (SAN соседних сайтов отбрасываются),
+дедуплицируются и проверяются DNS-резолвом. `indexed` остаётся `null`: проверка
+индексации требует SERP-доступа, которого без облачных ключей нет. Недоступность
+crt.sh — `source_unavailable`, а не пустой список: «источник молчит» и «поддоменов
+нет» — разные факты.
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный

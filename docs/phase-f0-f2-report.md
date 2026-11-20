@@ -1384,6 +1384,94 @@ rules-manifest остался прежним.
 (+1 на `fromCrawl`) и `pipelines.test.ts` (полный набор шагов и смета).
 `CORE_HELPERS_VERSION` не менялся: `helpers`, `rules` и `shared` не тронуты.
 
+## 30. F-T2-15 — Зеркала и поддомены (§17.5–17.6)
+
+### Что сделано
+
+- **`mirrors_check`** (`apps/worker/src/handlers/mirrors.ts`): четыре варианта
+  одного apex (`http/https × www/non-www`, `buildMirrorVariants`) проверяются
+  настоящим HTTP-запросом — код, цепочка редиректов, `finalUrl`, TTFB, sha256
+  тела, наличие `robots.txt`/`sitemap.xml` на origin. Кэш origin-проброса живёт
+  в пределах вызова, а не в модуле: между прогонами данные разные.
+- **Склейка по контенту.** `groupByContent` собирает варианты с одинаковым
+  sha256 тела: `https://example.ru` и `https://www.example.ru`, отдающие одну
+  страницу, — это одно зеркало, а не два сайта. Догадок «по схеме» нет.
+- **Главное зеркало** (`pickMainMirror`) выбирается правилом `https` +
+  www-префикс входа. Вебмастера в контуре нет, поэтому привязка к «главному
+  зеркалу по Вебмастеру» не имитируется — это прямо написано в `notes`.
+- **Findings только §17.22**: `https_missing` (http-вариант отдал 200 и никуда
+  не ушёл) и `http_status_error` (4xx/5xx у варианта). Новых правил не заведено;
+  склейка и редиректы живут в отчёте, а не в находках.
+- **`subdomains_enum`** (`apps/worker/src/handlers/subdomains.ts`): crt.sh CT
+  (`%.domain`, `output=json`) → `parseCrtShNames` (только поддомены apex и того
+  же registrable domain, wildcard снимается, SAN чужих сайтов отбрасывается) →
+  дедуп → DNS-резолв. Брутфорса нет.
+- **Честность источника.** Недоступность crt.sh — `JobError("source_unavailable")`,
+  а не пустой список: «источник молчит» и «поддоменов нет» — разные факты.
+  `indexed` всегда `null`: проверка индексации требует SERP-доступа, которого
+  без облачных ключей нет; в XLSX это «н/д», а не `false`.
+- **Лимит.** `maxSubdomains` (схема: 10–1000, по умолчанию 100) — одновременно
+  лимит DNS-проверок и база сметы `subdomain.check`. Обработчик читает лимит из
+  payload: смета и работа не могут разойтись. Сколько реально проверено — в
+  `manifest.subdomains.checked`, обрезка — в `truncated` и `notes`.
+- **Кредиты**: `mirror.check` 0.1 за вариант (4 варианта), `subdomain.check`
+  0.1 за имя. `completeness: 1` при выполненной работе: недоступный вариант или
+  неразрешившийся поддомен — это результат проверки, а не сбой шага.
+- **Отчёты**: `mirrors.xlsx` («Сводка» + «Зеркала») и `subdomains.xlsx`
+  («Сводка» + «Поддомены») на общем `buildXlsx`; кэш — `mirrors_cache` и
+  `subdomains_cache` (upsert по `domain` / `domain+subdomain`).
+
+### Решения
+
+- **Четыре запроса вместо одного.** §17.5 требует и redirect, и hash, и
+  robots/sitemap: из одного ответа это не выводится. Четыре варианта при
+  concurrency 2 — приемлемая вежливость.
+- **Хэш тела, а не «похожесть».** Склейка по sha256 детерминирована и
+  проверяема; сравнение по title/размеру дало бы ложные совпадения.
+- **crt.sh — единственный источник поддоменов.** Платные data-API и брутфорс
+  запрещены §28; CT-логи публичны и не требуют ключа. Цена — нестабильность
+  источника, которая честно отражается статусом шага.
+- **Таймаут crt.sh отдельный (60 с).** Общий таймаут интеграций 15 с на отдаче
+  в мегабайт JSON не укладывается: первый прогон честно получил
+  `source_unavailable` по таймауту, хотя источник жив. `apiJson` получил
+  необязательный параметр таймаута — остальные интеграции не изменились.
+- **`indexed` не выдумывается.** Колонка есть в `subdomains_cache`, но
+  заполняется только при наличии SERP-доступа; сейчас — `null`.
+
+### E2E
+
+`--tool mirrors_subdomains --domain postgresql.org --max-subdomains 30`
+(run `dd94038e`, `done`, 2/2 unit-джобы, `completeness 1.00`):
+
+- **Зеркала**: все 4 варианта ответили 200 и увели на `https://www.postgresql.org/`
+  (TTFB 54–236 мс), `robotsFound`/`sitemapFound` — `true`; одна группа дублей
+  из четырёх вариантов (sha256 `fe7206f1…`), `findingsCount 0` — редиректы на
+  https есть, значит `https_missing` нет. Главное зеркало
+  `https://www.postgresql.org/` записано в `mirrors_cache`.
+- **Поддомены**: crt.sh вернул 103 имени, проверено 30 (лимит), разрешилось 24;
+  `truncated: true` с пометкой в `notes`; `indexed` — `null` у всех строк.
+  `subdomains_cache` — 30 строк, 24 resolved.
+- **XLSX**: `Expand-Archive` + XML — `mirrors.xlsx` листы «Сводка» 7 строк /
+  «Зеркала» 5; `subdomains.xlsx` «Сводка» 9 / «Поддомены» 31.
+- **Повтор на `example.com`** (`--subdomains false`, run `e664d41e`, `done`):
+  http-варианты отдают 200 без перехода на https — 2 находки `https_missing`
+  (`http://example.com`, `http://www.example.com`), в `findings` ровно они,
+  других правил нет.
+
+Первый прогон поддоменов закончился `partial` (`source_unavailable`,
+«Превышен таймаут 15 с»): crt.sh отдаёт ~1.1 МБ JSON и не укладывался в общий
+таймаут интеграций. Это была настоящая ошибка настройки, а не «нестабильный
+интернет» — после отдельного таймаута шаг проходит.
+
+### Проверки
+
+`pnpm gates` — зелёные, **749 тестов** (64 файла). Новые файлы:
+`packages/integrations/src/ct-logs.test.ts` (8),
+`apps/worker/src/handlers/mirrors.test.ts` (10),
+`apps/worker/src/handlers/subdomains.test.ts` (5). `CORE_HELPERS_VERSION`
+поднят до **1.0.6**: изменился `shared_reachable_hash` (`packages/shared/src/pricing.ts`
+получил `mirror.check`/`subdomain.check`), манифест перегенерирован.
+
 
 
 

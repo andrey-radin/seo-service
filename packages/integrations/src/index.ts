@@ -7,6 +7,7 @@
  */
 
 export * from "./http";
+export * from "./ct-logs";
 export * from "./domain-facts";
 export * from "./google";
 export * from "./indexing";

@@ -36,6 +36,7 @@ import {
   saveQueryMetrics,
   saveSerpCache,
   saveSerpPositions,
+  saveSubdomains,
   sumEvidenceBytes,
   updateRunManifest,
   upsertCompetitorCandidates,
@@ -79,6 +80,7 @@ import {
   type SerpCacheLookup,
   type SerpCacheRecord,
   type SerpCacheRow,
+  type SubdomainRecord,
   type TrackedKeywordRow,
   type UpsertTodoTasksInput,
   type WordstatFrequencyRow,
@@ -161,6 +163,8 @@ export interface DomainStore {
   saveDomainFacts(records: readonly DomainFactRecord[]): Promise<number>;
   /** F-T2-06: зеркала домена. */
   saveDomainMirrors(record: DomainMirrorsRecord): Promise<void>;
+  /** F-T2-15: поддомены из CT-логов (upsert по паре domain+subdomain). */
+  saveSubdomains(records: readonly SubdomainRecord[]): Promise<number>;
   /** F-T2-07: срезы позиций проекта за окно. */
   listPositionSnapshots(input: ListPositionSnapshotsInput): Promise<PositionSnapshotRow[]>;
   /** F-T2-07: назначенные целевые URL проекта. */
@@ -218,6 +222,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveIndexChecks: (records) => saveIndexChecks(db, records),
     saveDomainFacts: (records) => saveDomainFacts(db, records),
     saveDomainMirrors: (record) => saveDomainMirrors(db, record),
+    saveSubdomains: (records) => saveSubdomains(db, records),
     listPositionSnapshots: (input) => listPositionSnapshots(db, input),
     listProjectKeywordTargets: (projectId, keywordSetId) =>
       listProjectKeywordTargets(db, projectId, keywordSetId),

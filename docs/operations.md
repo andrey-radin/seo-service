@@ -842,6 +842,32 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-full-diagnostics.ts `
   `full_diagnostics.xlsx` (листы «Сводка», «Страницы», «Находки», «Скоры»,
   «TO DO»); в `reports` появляется строка `format=xlsx`.
 
+### Зеркала и поддомены (`mirrors_subdomains`, F-T2-15)
+
+Инструмент проверяет четыре варианта домена (`http/https × www/non-www`) и
+поддомены из Certificate Transparency.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool mirrors_subdomains --domain example.org --max-subdomains 30 `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 600
+```
+
+- `--mirrors false` / `--subdomains false` отключают половину работы; по умолчанию
+  выполняются обе.
+- `--max-subdomains` (10–1000, по умолчанию 100) — и лимит DNS-проверок, и база
+  сметы `subdomain.check`; сколько реально проверено, видно в
+  `manifest.subdomains.checked`.
+- Зеркала: каждый вариант — настоящий запрос; склейка по `sha256` тела, findings
+  только `https_missing`/`http_status_error`. Главное зеркало выбирается правилом
+  (`https` + www-префикс входа) — Вебмастера в контуре нет.
+- Поддомены: crt.sh (`%.domain`) → дедуп → DNS. `indexed` всегда `null` (нет
+  SERP-доступа), недоступность crt.sh — `source_unavailable`, а не пустой список.
+- Отчёты: `<run>/mirrors.xlsx` и `<run>/subdomains.xlsx` (лист «Сводка» + данные);
+  кэш — `mirrors_cache` и `subdomains_cache`.
+- crt.sh нестабилен: 502/таймаут дают `source_unavailable` — это ожидаемое
+  поведение источника, а не поломка воркера.
+
 ### Ручная проверка среза
 
 ```bash

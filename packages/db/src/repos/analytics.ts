@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { domainFacts, indexChecks, mirrorsCache } from "../schema/index";
+import { domainFacts, indexChecks, mirrorsCache, subdomainsCache } from "../schema/index";
 import type { Database } from "../client";
 
 /**
@@ -195,4 +195,73 @@ export async function saveDomainMirrors(
         checkedAt: sql`excluded.checked_at`,
       },
     });
+}
+
+/** F-T2-15: `subdomains_cache` — поддомены из CT-логов с результатом DNS. */
+export interface SubdomainRecord {
+  domain: string;
+  subdomain: string;
+  source: string;
+  resolved: boolean | null;
+  indexed: boolean | null;
+  checkedAt?: Date;
+}
+
+export interface SubdomainRow {
+  domain: string;
+  subdomain: string;
+  source: string;
+  resolved: boolean | null;
+  indexed: boolean | null;
+  checkedAt: Date;
+}
+
+/** Upsert по (domain, subdomain): повторный прогон обновляет DNS-статус. */
+export async function saveSubdomains(
+  db: Database,
+  records: readonly SubdomainRecord[],
+): Promise<number> {
+  if (records.length === 0) return 0;
+  await db
+    .insert(subdomainsCache)
+    .values(
+      records.map((record) => ({
+        domain: record.domain,
+        subdomain: record.subdomain,
+        source: record.source,
+        resolved: record.resolved,
+        indexed: record.indexed,
+        checkedAt: record.checkedAt ?? new Date(),
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [subdomainsCache.domain, subdomainsCache.subdomain],
+      set: {
+        source: sql`excluded.source`,
+        resolved: sql`excluded.resolved`,
+        indexed: sql`excluded.indexed`,
+        checkedAt: sql`excluded.checked_at`,
+      },
+    });
+  return records.length;
+}
+
+/** F-T2-15: поддомены домена из кэша (свежесть проверяет вызывающий). */
+export async function listSubdomains(
+  db: Database,
+  domain: string,
+): Promise<SubdomainRow[]> {
+  const rows = await db
+    .select({
+      domain: subdomainsCache.domain,
+      subdomain: subdomainsCache.subdomain,
+      source: subdomainsCache.source,
+      resolved: subdomainsCache.resolved,
+      indexed: subdomainsCache.indexed,
+      checkedAt: subdomainsCache.checkedAt,
+    })
+    .from(subdomainsCache)
+    .where(eq(subdomainsCache.domain, domain))
+    .orderBy(subdomainsCache.subdomain);
+  return rows;
 }

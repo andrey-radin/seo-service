@@ -28,6 +28,7 @@ import type {
   SerpCacheLookup,
   SerpCacheRecord,
   SerpCacheRow,
+  SubdomainRecord,
   SaveSerpPositionsInput,
   SaveSerpPositionsResult,
   SerpPositionInput,
@@ -97,6 +98,8 @@ export interface MemoryStoreState {
   domainFacts: Map<string, DomainFactRecord>;
   /** F-T2-06: зеркала домена. */
   domainMirrors: Map<string, DomainMirrorsRecord>;
+  /** F-T2-15: поддомены (ключ — domain|subdomain). */
+  subdomains: Map<string, SubdomainRecord>;
   /** F-T2-07: срезы позиций. */
   positionSnapshots: PositionSnapshotRow[];
   /** F-T2-07: назначенные целевые URL. */
@@ -165,6 +168,7 @@ export function createMemoryStore(
     indexChecks: [],
     domainFacts: new Map(),
     domainMirrors: new Map(),
+    subdomains: new Map(),
     positionSnapshots: [],
     keywordTargets: [],
     crawlGraph: null,
@@ -517,6 +521,15 @@ export function createMemoryStore(
         ...record,
         checkedAt: record.checkedAt ?? new Date(),
       });
+    },
+    async saveSubdomains(records) {
+      for (const record of records) {
+        state.subdomains.set(`${record.domain}|${record.subdomain}`, {
+          ...record,
+          checkedAt: record.checkedAt ?? new Date(),
+        });
+      }
+      return records.length;
     },
     async listPositionSnapshots(input) {
       const now = input.now ?? new Date();

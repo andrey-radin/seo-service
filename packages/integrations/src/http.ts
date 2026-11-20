@@ -44,9 +44,10 @@ export async function apiJson<T = unknown>(
   fetchImpl: FetchLike | undefined,
   url: string,
   init?: RequestInit,
+  timeoutMs: number = INTEGRATION_TIMEOUT_MS,
 ): Promise<HttpOutcome<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), INTEGRATION_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const doFetch: FetchLike = fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
     const response = await doFetch(url, { ...init, signal: controller.signal });
@@ -64,7 +65,7 @@ export async function apiJson<T = unknown>(
     return {
       ok: false,
       error: aborted
-        ? `Превышен таймаут ${INTEGRATION_TIMEOUT_MS / 1000} с`
+        ? `Превышен таймаут ${timeoutMs / 1000} с`
         : error instanceof Error
           ? `Сетевая ошибка: ${error.message}`
           : "Сетевая ошибка",

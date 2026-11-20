@@ -543,18 +543,39 @@ export const mirrorsSubdomains = defineTool({
     checkMirrors: z.boolean().default(true),
     checkSubdomains: z.boolean().default(true),
     checkIndex: z.boolean().default(false),
+    /** Лимит имён из CT: столько же проверок заложено в смету (§17.6). */
+    maxSubdomains: limitSchema(10, 1_000).default(100),
   }),
   buildUnits(input) {
     const units: ToolUnitDraft[] = [];
     if (input.checkMirrors) {
-      units.push({ kind: "mirrors_check", payload: input, laneContext: {}, costEstimate: 0 });
+      units.push({
+        kind: "mirrors_check",
+        payload: input,
+        laneContext: {},
+        // §17.5: четыре варианта http/https × www/non-www.
+        costEstimate: creditsFor("mirror.check", 4),
+      });
     }
     if (input.checkSubdomains) {
-      units.push({ kind: "subdomains_enum", payload: input, laneContext: {}, costEstimate: 0 });
+      units.push({
+        kind: "subdomains_enum",
+        payload: input,
+        laneContext: {},
+        // Объём CT неизвестен на момент плана: смета по лимиту, работа тоже.
+        costEstimate: creditsFor("subdomain.check", input.maxSubdomains),
+      });
     }
     return units.length > 0
       ? units
-      : [{ kind: "mirrors_check", payload: input, laneContext: {}, costEstimate: 0 }];
+      : [
+          {
+            kind: "mirrors_check",
+            payload: input,
+            laneContext: {},
+            costEstimate: creditsFor("mirror.check", 4),
+          },
+        ];
   },
 });
 

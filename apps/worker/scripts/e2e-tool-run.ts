@@ -45,6 +45,7 @@ const TOOLS = new Set([
   "optimization_score",
   "copywriting_brief",
   "html_editor",
+  "mirrors_subdomains",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -269,6 +270,16 @@ function htmlEditorInput(url: string): Record<string, unknown> {
   };
 }
 
+function mirrorsSubdomainsInput(url: string): Record<string, unknown> {
+  return {
+    domain: arg("domain") ?? new URL(url).hostname,
+    checkMirrors: flag("mirrors", true),
+    checkSubdomains: flag("subdomains", true),
+    checkIndex: flag("index", false),
+    maxSubdomains: Number(arg("max-subdomains", "100")),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -378,7 +389,9 @@ async function main(): Promise<void> {
                                     ? copywritingInput()
                                     : toolId === "html_editor"
                                       ? htmlEditorInput(url)
-                                      : toolId === "serp_position_check" ||
+                                      : toolId === "mirrors_subdomains"
+                                        ? mirrorsSubdomainsInput(url)
+                                        : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -698,6 +711,8 @@ async function main(): Promise<void> {
           optimizationScore: manifest.optimizationScore ?? null,
           copywritingBrief: manifest.copywritingBrief ?? null,
           htmlEditor: manifest.htmlEditor ?? null,
+          mirrors: manifest.mirrors ?? null,
+          subdomains: manifest.subdomains ?? null,
         },
         null,
         2,
@@ -772,6 +787,15 @@ async function main(): Promise<void> {
     }
     if (toolId === "html_editor" && !manifest.htmlEditor) {
       throw new Error("manifest.htmlEditor пуст");
+    }
+    if (toolId === "mirrors_subdomains") {
+      const requested = input as { checkMirrors?: boolean; checkSubdomains?: boolean };
+      if (requested.checkMirrors !== false && !manifest.mirrors) {
+        throw new Error("manifest.mirrors пуст");
+      }
+      if (requested.checkSubdomains !== false && !manifest.subdomains) {
+        throw new Error("manifest.subdomains пуст");
+      }
     }
   } finally {
     await handle.close();

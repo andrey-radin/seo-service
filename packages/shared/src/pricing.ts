@@ -23,6 +23,8 @@ export const TOOL_COSTS: readonly ToolCost[] = [
   { toolId: "sitemap.url", creditsPerUnit: 0.1, unit: "url" },
   { toolId: "tech.url", creditsPerUnit: 0.1, unit: "url" },
   { toolId: "suggest.request", creditsPerUnit: 0.1, unit: "endpoint_request" },
+  { toolId: "mirror.check", creditsPerUnit: 0.1, unit: "variant" },
+  { toolId: "subdomain.check", creditsPerUnit: 0.1, unit: "subdomain" },
 ] as const;
 
 const COST_BY_ID = new Map(TOOL_COSTS.map((entry) => [entry.toolId, entry]));

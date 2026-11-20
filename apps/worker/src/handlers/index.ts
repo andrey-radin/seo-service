@@ -19,6 +19,8 @@ import { createDomainFactsHandler, type DomainFactsHandlerOptions } from "./doma
 import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
+import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
+import { createSubdomainsHandler, type SubdomainsHandlerOptions } from "./subdomains";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
 import { createNotImplementedHandler } from "./default";
@@ -53,6 +55,8 @@ export interface RegistryDeps {
   copywriting?: CopywritingHandlerOptions;
   integrations?: IntegrationsHandlerOptions;
   llm?: LlmInterpretOptions;
+  mirrors?: MirrorsHandlerOptions;
+  subdomains?: SubdomainsHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -90,6 +94,8 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       }),
       createIntegrationsHandler(deps.store, deps.integrations),
       createLlmInterpretHandler(deps.store, deps.llm),
+      createMirrorsHandler(deps.store, deps.mirrors),
+      createSubdomainsHandler(deps.store, deps.subdomains),
       createReportHandler(deps.store),
     );
   }
@@ -295,3 +301,13 @@ export { refreshSeoScore } from "./score-refresh";
 export type { ScoreRefreshResult } from "./score-refresh";
 export { buildRunTodo, requireProjectId, todoHostFromUrl, TODO_BUILD_LIMIT } from "./todo-build";
 export type { TodoBuildResult } from "./todo-build";
+export {
+  createMirrorsHandler,
+  pickMainMirror,
+  groupByContent,
+  mirrorFindings,
+  MIRROR_LIMITS,
+} from "./mirrors";
+export type { MirrorsHandlerOptions, MirrorsReport, MirrorVariantRow } from "./mirrors";
+export { createSubdomainsHandler, SUBDOMAIN_LIMITS } from "./subdomains";
+export type { SubdomainsHandlerOptions, SubdomainsReport } from "./subdomains";
