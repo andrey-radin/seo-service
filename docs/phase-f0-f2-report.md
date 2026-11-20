@@ -1840,6 +1840,65 @@ settle). Ветка `session_missing` проверена отдельно до �
 `CORE_HELPERS_VERSION` не менялся (**1.0.9**): правок в `packages/core/helpers`
 и `packages/shared` не было, манифест — **35 правил**, `ruleset=f566fb17105a`.
 
+## §35. F-T2-20: мониторинг (сценарий) и F-T2-21: SEO-теги по запросу
+
+### Что сделано
+
+Два сценария пайплайнов закрывают §12.4 и §12.5:
+
+- `monitoring` (F-T2-20): `traffic` → `positions` (SERP) → `index` → `filters`
+  → `aggregate` (`monitoring_aggregate`) → `report`. Агрегат сервисный,
+  кредитов не тратит; отчёт «Мониторинг» зависит только от `aggregate`.
+- `seo_tags_by_query` (F-T2-21): `serp` (`serp_collect`, mode `seo_tags`) →
+  `tags` (`tool_run`/`seo_tags`, `urlsFromStep: "serp"`) → `report`.
+
+`monitoring_aggregate` — новый kind. Он собирает из БД и манифеста прогона один
+снапшот `manifest.monitoring` (`MonitoringSnapshot`): позиции с предыдущим
+срезом и дельтой, трафик по источникам, Вебмастер, индексация, фильтры,
+нейро-метрики (последняя строка на движок), статус SERP и `trafficSync`.
+Отчёт `report_render` (`reportKind: monitoring`) читает **только** снапшот:
+нет снапшота — `validation`, а не «нарисовали нули». Формат: XLSX на 7 листов
+(Сводка, Позиции, Трафик, Вебмастер, Индексация, Фильтры, Нейро),
+`monitoring-positions.csv` и `monitoring-summary.md`.
+
+### Честность данных (§28.8)
+
+- `traffic`: клиента Метрики в сервисе нет, поэтому шаг не импортирует визиты,
+  а пишет `manifest.trafficSync` со `status: "unavailable"` и пометками;
+  `completeness: 0`. Пустой `traffic_daily` в отчёте — «н/д», не нулевой трафик.
+- `index` (`mode: "tracked_urls"`): URL берутся из `keyword_targets` проекта.
+  Нет целей — пустой отчёт с пометкой, шаг не падает.
+- SERP-шаг ставится с `partialOk: true`: полный отказ источника не роняет
+  сценарий (partial degradation §12.4), а попадает в `notes` снапшота.
+- `seo_tags` с `urlsFromStep`: URL берутся из `manifest.<step>` (`organic`
+  каждого SERP-отчёта), дедуп по `urlDedupKey`, порядок выдачи сохраняется.
+  Пустая выдача — `completeness: 0` и пометка «SERP-шаг не дал URL», а не
+  ошибка и не «всё хорошо». Явно переданный пустой `payload.urls` по-прежнему
+  `validation`.
+- Отчёт `seo_tags`: CSV + Markdown + XLSX (Теги, Дубли, Находки); пустая
+  таблица помечается «URL для проверки не найдено».
+
+### Проверки
+
+`pnpm gates` — зелёные, **870 тестов** (75 файлов). Новые:
+`apps/worker/src/handlers/monitoring-aggregate.test.ts` (4),
+в `report.test.ts` — блоки `monitoring` (2) и `seo_tags` (3),
+в `tool-run.test.ts` — `urlsFromStep` (2),
+в `registry.test.ts` — смета и число шагов `monitoring`/`seo_tags_by_query` (2).
+`CORE_HELPERS_VERSION` поднят до **1.0.10**: менялся `packages/shared`
+(`JOB_KINDS` + `ALWAYS_SERVICE`), поэтому перегенерирован манифест —
+**35 правил**, `ruleset=1caba80703a5`.
+
+### E2E
+
+Живой прогон `monitoring` на e2e-проекте подтверждает цепочку
+`pipeline_orchestrator → traffic → positions → index → filters → aggregate →
+report`; при отсутствии токенов трафик и индексация дают честные «н/д» и
+пометки. `seo_tags_by_query` без ключа Yandex Cloud Search API даёт
+`source_unavailable` по SERP и пустой отчёт тегов с пометкой — сценарий
+завершается, а не падает.
+
+
 
 
 

@@ -44,6 +44,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "project_export",
   "project_delete",
   "neuro_aggregate",
+  "monitoring_aggregate",
   "checks",
   "tool_run",
   "pipeline_orchestrator",

@@ -26,6 +26,52 @@ export interface IntegrationsReport {
   notes: string[];
 }
 
+/** F-T2-20: шаг `traffic` сценария мониторинга — честный статус источников. */
+export interface TrafficSyncReport {
+  checkedAt: string;
+  projectId: string | null;
+  status: "ok" | "unavailable";
+  periodDays: number;
+  sources: { gsc: boolean; webmaster: boolean };
+  notes: string[];
+}
+
+function payloadInt(payload: Record<string, unknown>, key: string, fallback: number): number {
+  const value = payload[key];
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(1, Math.min(365, Math.trunc(value)))
+    : fallback;
+}
+
+function trafficSyncReport(
+  ctx: JobContext,
+  projectId: string | null,
+): TrafficSyncReport {
+  const gsc = Boolean(ctx.env.GSC_ACCESS_TOKEN && ctx.env.GSC_SITE_URL);
+  const webmaster = Boolean(ctx.env.YANDEX_WEBMASTER_TOKEN && ctx.env.YANDEX_WEBMASTER_HOST_ID);
+  const notes: string[] = [
+    "импорт трафика по API в этом шаге не выполняется: клиента Метрики в сервисе нет — данные не выдумываются (§28.8)",
+  ];
+  if (!gsc && !webmaster) {
+    notes.push("нет OAuth-токенов GSC/Вебмастера — источники трафика не подключены");
+  } else {
+    if (gsc) notes.push("GSC-токен настроен: дневные срезы читаются из базы, если загружены импортом");
+    if (webmaster) {
+      notes.push("Вебмастер-токен настроен: дневные показы читаются из базы, если загружены импортом");
+    }
+  }
+  notes.push("отчёт «Мониторинг» читает traffic_daily/webmaster_daily как есть и помечает пустоту «н/д»");
+
+  return {
+    checkedAt: new Date().toISOString(),
+    projectId,
+    status: "unavailable",
+    periodDays: payloadInt(ctx.job.payload, "periodDays", 28),
+    sources: { gsc, webmaster },
+    notes,
+  };
+}
+
 function payloadString(payload: Record<string, unknown>, key: string): string | null {
   const value = payload[key];
   return typeof value === "string" && value.length > 0 ? value : null;
@@ -53,6 +99,21 @@ export function createIntegrationsHandler(
       }
 
       let url = payloadString(job.payload, "url");
+
+      if (payloadString(job.payload, "target") === "traffic") {
+        // F-T2-20: шаг трафика сценария мониторинга. Токенов нет — честный
+        // `unavailable`, а не выдуманные визиты; сценарий продолжается.
+        const projectId = payloadString(job.payload, "projectId");
+        const report = trafficSyncReport(ctx, projectId);
+        await store.updateRunManifest(job.runId, { trafficSync: report });
+        ctx.log.info("traffic sync: источники недоступны", {
+          projectId,
+          gsc: report.sources.gsc,
+          webmaster: report.sources.webmaster,
+        });
+        return { completeness: 0 };
+      }
+
       if (url === null) {
         const pages = await store.listCrawlPages(job.runId, 1);
         url = pages[0]?.finalUrl ?? pages[0]?.url ?? null;

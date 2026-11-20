@@ -419,3 +419,274 @@ describe("createReportHandler: neuro_monitoring (F-T2-19)", () => {
     });
   });
 });
+
+describe("createReportHandler: monitoring (F-T2-20)", () => {
+  const PROJECT = "11111111-1111-4111-8111-111111111111";
+
+  function snapshot() {
+    return {
+      generatedAt: "2026-03-31T12:00:00.000Z",
+      projectId: PROJECT,
+      periodDays: 7,
+      from: "2026-03-24",
+      to: "2026-03-31",
+      positions: {
+        total: 1,
+        found: 1,
+        improved: 1,
+        worsened: 0,
+        lines: [
+          {
+            phrase: "seo агентство",
+            engine: "yandex",
+            region: "213",
+            device: "desktop",
+            date: "2026-03-31",
+            position: 3,
+            previousDate: "2026-03-24",
+            previousPosition: 5,
+            status: "found",
+            rankingUrl: "https://tecart.ru/seo",
+          },
+        ],
+      },
+      traffic: {
+        days: 1,
+        sessions: 100,
+        users: 90,
+        bySource: [{ source: "metrika", sessions: 100, users: 90 }],
+        rows: [
+          {
+            date: "2026-03-31",
+            source: "metrika",
+            channel: "organic",
+            sessions: 100,
+            users: 90,
+          },
+        ],
+      },
+      webmaster: {
+        days: 1,
+        impressions: 1_000,
+        clicks: 100,
+        ctr: 0.1,
+        rows: [{ date: "2026-03-31", impressions: 1_000, clicks: 100 }],
+      },
+      index: {
+        source: "webmaster",
+        urlCount: 1,
+        indexed: 1,
+        notIndexed: 0,
+        unknown: 0,
+        rows: [
+          {
+            url: "https://tecart.ru/",
+            source: "webmaster",
+            status: "indexed",
+            approximate: false,
+            error: null,
+          },
+        ],
+      },
+      filters: {
+        checks: 1,
+        verdicts: [{ verdict: "рисков не найдено", count: 1 }],
+        entries: [
+          {
+            url: "https://tecart.ru/",
+            verdict: "рисков не найдено",
+            confidence: 80,
+            checkedAt: "2026-03-30T10:00:00.000Z",
+            signals: ["traffic_drop"],
+          },
+        ],
+      },
+      neuro: [
+        {
+          engine: "yandex",
+          date: "2026-03-31",
+          promptsChecked: 5,
+          mentionRate: 0.4,
+          citationRate: 0.2,
+          geoRank: 40,
+        },
+      ],
+      sources: {
+        serp: { queries: 1, unavailable: 0 },
+        trafficSync: { status: "unavailable", notes: [] },
+      },
+      notes: [],
+    };
+  }
+
+  it("рисует XLSX/CSV/Markdown по снапшоту агрегата", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      reportsDir,
+      manifest: { monitoring: snapshot() },
+      payload: { reportKind: "monitoring", projectId: PROJECT },
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const summaryPath = join(reportsDir, job.runId, "monitoring-summary.md");
+    const positionsPath = join(reportsDir, job.runId, "monitoring-positions.csv");
+    const workbookPath = join(reportsDir, job.runId, "monitoring.xlsx");
+    expect(existsSync(summaryPath)).toBe(true);
+    expect(existsSync(positionsPath)).toBe(true);
+    expect(existsSync(workbookPath)).toBe(true);
+
+    const summary = readFileSync(summaryPath, "utf8");
+    expect(summary).toContain("# Мониторинг");
+    expect(summary).toContain("| Фраз с позициями | 1 |");
+    expect(summary).toContain("metrika: 100 визитов / 90 польз.");
+    expect(summary).toContain("| seo агентство | yandex | 3 | 5 | +2 |");
+    expect(summary).toContain("рисков не найдено: 1");
+    expect(summary).toContain("| yandex | 2026-03-31 | 40.0% | 20.0% | 40 |");
+
+    const csv = readFileSync(positionsPath, "utf8");
+    expect(csv.split("\r\n").filter((line) => line.length > 0)).toHaveLength(2);
+
+    expect(state.reports.find((report) => report.template === "monitoring")?.format).toBe("xlsx");
+    expect(
+      state.reports.find((report) => report.template === "monitoring_positions")?.format,
+    ).toBe("csv");
+  });
+
+  it("без снапшота агрегата отчёт не выдумывает данные", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "monitoring", projectId: PROJECT },
+    });
+    await expect(createReportHandler(store).handle(ctx)).rejects.toMatchObject({
+      code: "validation",
+    });
+  });
+});
+
+describe("createReportHandler: seo_tags (F-T2-21)", () => {
+  function seoTagsManifest() {
+    return {
+      checkedAt: "2026-03-31T12:00:00.000Z",
+      urlCount: 2,
+      checked: 2,
+      failed: 0,
+      findingsCount: 1,
+      rows: [
+        {
+          url: "https://tecart.ru/",
+          finalUrl: "https://tecart.ru/",
+          status: 200,
+          title: "SEO-агентство",
+          titlePx: 120,
+          description: "Продвижение сайтов",
+          descriptionPx: 180,
+          h1: ["SEO-агентство"],
+          h1Count: 1,
+          issues: [],
+          error: null,
+        },
+        {
+          url: "https://tecart.ru/seo",
+          finalUrl: "https://tecart.ru/seo",
+          status: 200,
+          title: "SEO-агентство",
+          titlePx: 120,
+          description: null,
+          descriptionPx: null,
+          h1: [],
+          h1Count: 0,
+          issues: ["title_duplicate", "h1_missing"],
+          error: null,
+        },
+      ],
+      duplicates: {
+        titles: [
+          { value: "SEO-агентство", count: 2, urls: ["https://tecart.ru/", "https://tecart.ru/seo"] },
+        ],
+        descriptions: [],
+      },
+      generation: { enabled: false, template: null, note: null, rows: [] },
+      notes: [],
+    };
+  }
+
+  it("строит таблицу тегов TOP-URL, дубликаты и находки", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      reportsDir,
+      manifest: {
+        seoTags: seoTagsManifest(),
+        findings: [],
+      },
+      payload: { reportKind: "seo_tags", projectId: "11111111-1111-4111-8111-111111111111" },
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const summaryPath = join(reportsDir, job.runId, "seo_tags-summary.md");
+    const csvPath = join(reportsDir, job.runId, "seo_tags.csv");
+    const workbookPath = join(reportsDir, job.runId, "seo_tags.xlsx");
+    expect(existsSync(summaryPath)).toBe(true);
+    expect(existsSync(csvPath)).toBe(true);
+    expect(existsSync(workbookPath)).toBe(true);
+
+    const summary = readFileSync(summaryPath, "utf8");
+    expect(summary).toContain("# SEO-теги по запросу");
+    expect(summary).toContain("- URL в выдаче: 2");
+    expect(summary).toContain("- Дубликатов Title: 1");
+    expect(summary).toContain("title_duplicate; h1_missing");
+
+    const csv = readFileSync(csvPath, "utf8");
+    expect(csv).toContain("title_duplicate; h1_missing");
+    expect(csv.split("\r\n").filter((line) => line.length > 0)).toHaveLength(3);
+
+    expect(state.reports.find((report) => report.template === "seo_tags")?.format).toBe("xlsx");
+    expect(state.reports.find((report) => report.template === "seo_tags_csv")?.format).toBe("csv");
+  });
+
+  it("пустая выдача SERP — честная пометка, а не «всё хорошо»", async () => {
+    const reportsDir = tempReportsDir();
+    const { store } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      reportsDir,
+      manifest: {
+        seoTags: {
+          checkedAt: "2026-03-31T12:00:00.000Z",
+          urlCount: 0,
+          checked: 0,
+          failed: 0,
+          rows: [],
+          findingsCount: 0,
+          duplicates: { titles: [], descriptions: [] },
+          generation: { enabled: false, template: null, note: null, rows: [] },
+          notes: ["SERP-шаг «serp» не дал URL — теги не проверялись"],
+        },
+      },
+      payload: { reportKind: "seo_tags" },
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const summary = readFileSync(join(reportsDir, job.runId, "seo_tags-summary.md"), "utf8");
+    expect(summary).toContain("URL для проверки не найдено");
+    expect(summary).toContain("SERP-шаг «serp» не дал URL");
+  });
+
+  it("без данных SEO-тегов отчёт не строится", async () => {
+    const { store } = createMemoryStore();
+    const { ctx } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "seo_tags" },
+    });
+    await expect(createReportHandler(store).handle(ctx)).rejects.toMatchObject({
+      code: "validation",
+    });
+  });
+});

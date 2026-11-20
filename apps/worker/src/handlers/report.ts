@@ -1,9 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { mskDate, type CrawlPageRow, type FindingRow, type NeuroMetricDailyRow, type ScoreRow } from "@seo/db";
+import {
+  mskDate,
+  type CrawlPageRow,
+  type FindingRow,
+  type NeuroMetricDailyRow,
+  type ScoreRow,
+} from "@seo/db";
 import { buildXlsx, type XlsxCellValue, type XlsxSheet } from "@seo/reports";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
+import type { MonitoringPositionLine, MonitoringSnapshot } from "./monitoring-aggregate";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
 /**
@@ -15,7 +22,13 @@ import type { JobContext, JobHandler, HandlerResult } from "./types";
  * страницы, находки, вклад правил и TO DO в одном файле.
  */
 
-const SUPPORTED_KINDS = new Set(["quick_audit", "full_diagnostics", "neuro_monitoring"]);
+const SUPPORTED_KINDS = new Set([
+  "quick_audit",
+  "full_diagnostics",
+  "neuro_monitoring",
+  "monitoring",
+  "seo_tags",
+]);
 
 /** Отчёт «Нейро-видимость» (§13.6): агрегаты базы, без данных краула. */
 const NEURO_REPORT_DAYS_DEFAULT = 90;
@@ -574,6 +587,532 @@ async function renderNeuroReport(
   return { completeness: 1 };
 }
 
+interface SeoTagManifestRow {
+  url: string;
+  finalUrl?: string | null;
+  status?: number | null;
+  title?: string | null;
+  titlePx?: number | null;
+  description?: string | null;
+  descriptionPx?: number | null;
+  h1?: string[];
+  h1Count?: number;
+  issues?: string[];
+  error?: string | null;
+}
+
+interface SeoTagDuplicate {
+  value: string;
+  count: number;
+  urls: string[];
+}
+
+interface SeoTagManifest {
+  checkedAt?: string;
+  urlCount?: number;
+  checked?: number;
+  failed?: number;
+  rows?: SeoTagManifestRow[];
+  findingsCount?: number;
+  duplicates?: { titles?: SeoTagDuplicate[]; descriptions?: SeoTagDuplicate[] };
+  generation?: {
+    enabled?: boolean;
+    template?: string | null;
+    note?: string | null;
+    rows?: unknown[];
+  };
+  notes?: string[];
+}
+
+function manifestSeoTags(manifest: Record<string, unknown>): SeoTagManifest | null {
+  const raw = manifest.seoTags;
+  if (!raw || typeof raw !== "object") return null;
+  return raw as SeoTagManifest;
+}
+
+function seoTagsCsv(rows: readonly SeoTagManifestRow[]): XlsxCellValue[][] {
+  return [
+    [
+      "url",
+      "final_url",
+      "status",
+      "title",
+      "title_px",
+      "description",
+      "description_px",
+      "h1",
+      "h1_count",
+      "issues",
+      "error",
+    ],
+    ...rows.map((row) => [
+      row.url,
+      row.finalUrl ?? "",
+      row.status ?? "",
+      row.title ?? "",
+      row.titlePx ?? "",
+      row.description ?? "",
+      row.descriptionPx ?? "",
+      (row.h1 ?? []).join(" | "),
+      row.h1Count ?? (row.h1 ?? []).length,
+      (row.issues ?? []).join("; "),
+      row.error ?? "",
+    ]),
+  ];
+}
+
+function seoTagsDuplicates(seo: SeoTagManifest): XlsxCellValue[][] {
+  const titles = seo.duplicates?.titles ?? [];
+  const descriptions = seo.duplicates?.descriptions ?? [];
+  return [
+    ["Поле", "Значение", "Количество", "URL"],
+    ...titles.map((group) => ["title", group.value, group.count, group.urls.join(", ")]),
+    ...descriptions.map((group) => ["description", group.value, group.count, group.urls.join(", ")]),
+  ];
+}
+
+function buildSeoTagsSummary(input: {
+  generatedAt: string;
+  seo: SeoTagManifest;
+  rows: readonly SeoTagManifestRow[];
+  findings: readonly FindingRow[];
+}): string {
+  const { seo, rows, findings } = input;
+  const issueRows = rows.filter((row) => (row.issues ?? []).length > 0);
+  const duplicateTitles = seo.duplicates?.titles ?? [];
+  const duplicateDescriptions = seo.duplicates?.descriptions ?? [];
+
+  const notes: string[] = [];
+  for (const note of seo.notes ?? []) notes.push(note);
+  if (rows.length === 0) {
+    notes.push(
+      "URL для проверки не найдено — таблица пуста, это не «всё хорошо», а отсутствие данных",
+    );
+  }
+  if (seo.generation?.enabled) {
+    notes.push(
+      `генерация TDH включена: шаблон ${seo.generation.template ?? "не задан"}, строк ${seo.generation.rows?.length ?? 0}`,
+    );
+  } else if (seo.generation?.note) {
+    notes.push(seo.generation.note);
+  }
+  if (seo.generation?.enabled === false && (seo.generation.rows?.length ?? 0) === 0) {
+    notes.push(
+      "TDH не генерировались: генерация выключена или шаблон не дал результата (LLM-генерация — F4)",
+    );
+  }
+  if (notes.length === 0) {
+    notes.push("пометок нет: SERP-шаг и проверка тегов отработали без деградации");
+  }
+
+  return [
+    "# SEO-теги по запросу",
+    "",
+    `Сгенерировано: ${input.generatedAt}`,
+    `Проверено по манифесту: ${seo.checkedAt ?? "н/д"}`,
+    "",
+    "## Сводка",
+    "",
+    `- URL в выдаче: ${seo.urlCount ?? rows.length}`,
+    `- Проверено: ${seo.checked ?? rows.length - (seo.failed ?? 0)}`,
+    `- С ошибками: ${seo.failed ?? rows.filter((row) => row.error).length}`,
+    `- Находок: ${seo.findingsCount ?? findings.length}`,
+    `- Дубликатов Title: ${duplicateTitles.length}`,
+    `- Дубликатов Description: ${duplicateDescriptions.length}`,
+    "",
+    "## Дубликаты",
+    "",
+    duplicateTitles.length + duplicateDescriptions.length === 0
+      ? "_Дубликатов Title/Description не найдено._"
+      : [
+          "| Поле | Значение | Количество | URL |",
+          "| --- | --- | --- | --- |",
+          ...duplicateTitles.map(
+            (group) => `| title | ${group.value} | ${group.count} | ${group.urls.join(", ")} |`,
+          ),
+          ...duplicateDescriptions.map(
+            (group) =>
+              `| description | ${group.value} | ${group.count} | ${group.urls.join(", ")} |`,
+          ),
+        ].join("\n"),
+    "",
+    "## Проблемные страницы",
+    "",
+    issueRows.length === 0
+      ? "_Страниц с замечаниями по §17.22 нет._"
+      : [
+          "| URL | Title, px | Description, px | Замечания |",
+          "| --- | --- | --- | --- |",
+          ...issueRows.slice(0, 200).map(
+            (row) =>
+              `| ${row.url} | ${row.titlePx ?? "н/д"} | ${row.descriptionPx ?? "н/д"} | ${(row.issues ?? []).join("; ")} |`,
+          ),
+        ].join("\n"),
+    "",
+    "## Пометки",
+    "",
+    ...notes.map((note) => `- ${note}`),
+    "",
+  ].join("\n");
+}
+
+
+function payloadProjectId(payload: Record<string, unknown>): string | null {
+  const raw = payload.projectId;
+  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+function monitoringPositionRows(lines: readonly MonitoringPositionLine[]): XlsxCellValue[][] {
+  return [
+    [
+      "Фраза",
+      "Движок",
+      "Регион",
+      "Устройство",
+      "Дата",
+      "Позиция",
+      "Прошлая дата",
+      "Прошлая позиция",
+      "Δ",
+      "Статус",
+      "URL",
+    ],
+    ...lines.map((line) => [
+      line.phrase,
+      line.engine,
+      line.region,
+      line.device,
+      line.date,
+      line.position ?? "",
+      line.previousDate ?? "",
+      line.previousPosition ?? "",
+      line.position !== null && line.previousPosition !== null
+        ? line.previousPosition - line.position
+        : "",
+      line.status,
+      line.rankingUrl ?? "",
+    ]),
+  ];
+}
+
+function monitoringTrafficRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  return [
+    ["Дата", "Источник", "Канал", "Визиты", "Пользователи"],
+    ...snapshot.traffic.rows.map((row) => [
+      row.date,
+      row.source,
+      row.channel,
+      row.sessions,
+      row.users,
+    ]),
+  ];
+}
+
+function monitoringWebmasterRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  return [
+    ["Дата", "Показы", "Клики"],
+    ...snapshot.webmaster.rows.map((row) => [row.date, row.impressions, row.clicks]),
+  ];
+}
+
+function monitoringIndexRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  if (snapshot.index === null || snapshot.index.rows.length === 0) {
+    return [["Данных индексации в прогоне нет"]];
+  }
+  return [
+    ["URL", "Источник", "Статус", "Приблизительно", "Ошибка"],
+    ...snapshot.index.rows.map((row) => [
+      row.url,
+      row.source,
+      row.status,
+      row.approximate ? "да" : "нет",
+      row.error ?? "",
+    ]),
+  ];
+}
+
+function monitoringFilterRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  return [
+    ["URL", "Вердикт", "Уверенность", "Проверено", "Признаки"],
+    ...snapshot.filters.entries.map((entry) => [
+      entry.url ?? "домен",
+      entry.verdict,
+      entry.confidence,
+      entry.checkedAt,
+      entry.signals.join(", "),
+    ]),
+  ];
+}
+
+function monitoringNeuroRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  return [
+    ["Движок", "Дата", "Проверок ok", "Упоминания", "Цитирования", "GEO Rank"],
+    ...snapshot.neuro.map((row) => [
+      row.engine,
+      row.date,
+      row.promptsChecked,
+      row.mentionRate ?? "н/д",
+      row.citationRate ?? "н/д",
+      row.geoRank ?? "н/д",
+    ]),
+  ];
+}
+
+function monitoringSummaryRows(snapshot: MonitoringSnapshot): XlsxCellValue[][] {
+  const trafficText =
+    snapshot.traffic.bySource.length === 0
+      ? "н/д"
+      : snapshot.traffic.bySource
+          .map((bucket) => `${bucket.source}: ${bucket.sessions}`)
+          .join(", ");
+  return [
+    ["Показатель", "Значение"],
+    ["Проект", snapshot.projectId],
+    ["Период", `${snapshot.from} — ${snapshot.to} (${snapshot.periodDays} дн.)`],
+    ["Сгенерировано", snapshot.generatedAt],
+    ["Фраз с позициями", snapshot.positions.total],
+    ["Найдено в ТОП", snapshot.positions.found],
+    ["Выросли", snapshot.positions.improved],
+    ["Упали", snapshot.positions.worsened],
+    ["Визиты по источникам", trafficText],
+    ["Показы Вебмастера", snapshot.webmaster.days === 0 ? "н/д" : snapshot.webmaster.impressions],
+    ["Клики Вебмастера", snapshot.webmaster.days === 0 ? "н/д" : snapshot.webmaster.clicks],
+    ["Проверок фильтров", snapshot.filters.checks],
+    ["Движков с нейро-метриками", snapshot.neuro.length],
+  ];
+}
+
+async function renderMonitoringReport(
+  ctx: JobContext,
+  store: DomainStore,
+  reportKind: string,
+): Promise<HandlerResult> {
+  const projectId = payloadProjectId(ctx.job.payload);
+  if (projectId === null) {
+    throw new JobError("validation", "report_render: monitoring требует payload.projectId");
+  }
+
+  const run = await ctx.queue.getRun(ctx.job.runId);
+  const manifest = run?.manifest ?? {};
+  const rawSnapshot = manifest.monitoring;
+  if (!rawSnapshot || typeof rawSnapshot !== "object") {
+    throw new JobError(
+      "validation",
+      "report_render: нет снапшота monitoring — шаг monitoring_aggregate не выполнялся",
+    );
+  }
+  const snapshot = rawSnapshot as MonitoringSnapshot;
+
+  const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
+  mkdirSync(outputDir, { recursive: true });
+
+  const positionsPath = resolve(outputDir, `${reportKind}-positions.csv`);
+  const summaryPath = resolve(outputDir, `${reportKind}-summary.md`);
+  const workbookPath = resolve(outputDir, `${reportKind}.xlsx`);
+
+  writeFileSync(positionsPath, buildCsv(monitoringPositionRows(snapshot.positions.lines)), "utf8");
+  writeFileSync(summaryPath, buildMonitoringSummary(snapshot), "utf8");
+  writeFileSync(
+    workbookPath,
+    buildXlsx({
+      sheets: [
+        { name: "Сводка", rows: monitoringSummaryRows(snapshot), headerRows: 1 },
+        { name: "Позиции", rows: monitoringPositionRows(snapshot.positions.lines), headerRows: 1 },
+        { name: "Трафик", rows: monitoringTrafficRows(snapshot), headerRows: 1 },
+        { name: "Вебмастер", rows: monitoringWebmasterRows(snapshot), headerRows: 1 },
+        { name: "Индексация", rows: monitoringIndexRows(snapshot), headerRows: 1 },
+        { name: "Фильтры", rows: monitoringFilterRows(snapshot), headerRows: 1 },
+        { name: "Нейро", rows: monitoringNeuroRows(snapshot), headerRows: 1 },
+      ],
+    }),
+  );
+
+  const positionsReportId = await store.replaceReport(ctx.job.runId, {
+    template: `${reportKind}_positions`,
+    format: "csv",
+    path: positionsPath,
+    evidenceComplete: false,
+  });
+  const workbookReportId = await store.replaceReport(ctx.job.runId, {
+    template: reportKind,
+    format: "xlsx",
+    path: workbookPath,
+    evidenceComplete: false,
+  });
+
+  ctx.log.info("monitoring report rendered", {
+    projectId,
+    periodDays: snapshot.periodDays,
+    positions: snapshot.positions.total,
+    trafficDays: snapshot.traffic.days,
+    filters: snapshot.filters.checks,
+    neuro: snapshot.neuro.length,
+    positionsReportId,
+    workbookReportId,
+    summaryPath,
+  });
+
+  return { completeness: 1 };
+}
+
+function buildMonitoringSummary(snapshot: MonitoringSnapshot): string {
+  const formatRate = (value: number | null): string =>
+    value === null ? "н/д" : `${(value * 100).toFixed(1)}%`;
+  const trafficText =
+    snapshot.traffic.bySource.length === 0
+      ? "н/д"
+      : snapshot.traffic.bySource
+          .map((bucket) => `${bucket.source}: ${bucket.sessions} визитов / ${bucket.users} польз.`)
+          .join("; ");
+
+  return [
+    "# Мониторинг",
+    "",
+    `Проект: ${snapshot.projectId}`,
+    `Период: ${snapshot.from} — ${snapshot.to} (${snapshot.periodDays} дн.)`,
+    `Сгенерировано: ${snapshot.generatedAt}`,
+    "",
+    "## Сводка",
+    "",
+    "| Показатель | Значение |",
+    "| --- | --- |",
+    `| Фраз с позициями | ${snapshot.positions.total} |`,
+    `| Найдено в ТОП | ${snapshot.positions.found} |`,
+    `| Выросли | ${snapshot.positions.improved} |`,
+    `| Упали | ${snapshot.positions.worsened} |`,
+    `| Трафик | ${trafficText} |`,
+    `| Показы Вебмастера | ${snapshot.webmaster.days === 0 ? "н/д" : snapshot.webmaster.impressions} |`,
+    `| Клики Вебмастера | ${snapshot.webmaster.days === 0 ? "н/д" : snapshot.webmaster.clicks} |`,
+    `| Проверок фильтров | ${snapshot.filters.checks} |`,
+    `| Нейро-движков с метриками | ${snapshot.neuro.length} |`,
+    "",
+    "## Позиции",
+    "",
+    snapshot.positions.lines.length === 0
+      ? "_Позиций за период нет — раздел пуст, это отсутствие данных, а не «все упали»._"
+      : [
+          "| Фраза | Движок | Позиция | Прошлая | Δ |",
+          "| --- | --- | --- | --- | --- |",
+          ...snapshot.positions.lines.slice(0, 200).map((line) => {
+            const delta =
+              line.position !== null && line.previousPosition !== null
+                ? line.previousPosition - line.position
+                : null;
+            return `| ${line.phrase} | ${line.engine} | ${line.position ?? "не найден"} | ${line.previousPosition ?? "н/д"} | ${delta === null ? "н/д" : delta > 0 ? `+${delta}` : String(delta)} |`;
+          }),
+        ].join("\n"),
+    "",
+    "## Индексация",
+    "",
+    snapshot.index === null
+      ? "_Данных индексации в прогоне нет._"
+      : `Источник: ${snapshot.index.source ?? "н/д"}; проверено ${snapshot.index.urlCount}: в индексе ${snapshot.index.indexed}, не в индексе ${snapshot.index.notIndexed}, неизвестно ${snapshot.index.unknown}.`,
+    "",
+    "## Фильтры",
+    "",
+    snapshot.filters.verdicts.length === 0
+      ? "_Проверок фильтров за период нет._"
+      : snapshot.filters.verdicts
+          .map((entry) => `- ${entry.verdict}: ${entry.count}`)
+          .join("\n"),
+    "",
+    "## Нейро",
+    "",
+    snapshot.neuro.length === 0
+      ? "_Нейро-метрик за период нет — это не нулевая видимость, а отсутствие проверок._"
+      : [
+          "| Движок | Дата | Упоминания | Цитирования | GEO Rank |",
+          "| --- | --- | --- | --- | --- |",
+          ...snapshot.neuro.map(
+            (row) =>
+              `| ${row.engine} | ${row.date} | ${formatRate(row.mentionRate)} | ${formatRate(row.citationRate)} | ${row.geoRank ?? "н/д"} |`,
+          ),
+        ].join("\n"),
+    "",
+    "## Пометки",
+    "",
+    ...(snapshot.notes.length === 0
+      ? ["- источники доступны, деградации не было"]
+      : snapshot.notes.map((note) => `- ${note}`)),
+    "",
+  ].join("\n");
+}
+
+async function renderSeoTagsReport(
+  ctx: JobContext,
+  store: DomainStore,
+  reportKind: string,
+): Promise<HandlerResult> {
+  const run = await ctx.queue.getRun(ctx.job.runId);
+  const manifest = run?.manifest ?? {};
+  const seo = manifestSeoTags(manifest);
+  if (seo === null) {
+    throw new JobError(
+      "validation",
+      "report_render: нет данных SEO-тегов — шаг seo_tags не выполнялся или упал",
+    );
+  }
+
+  const rows = seo.rows ?? [];
+  const findings = await store.listFindings(ctx.job.runId);
+  const generatedAt = new Date().toISOString();
+
+  const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
+  mkdirSync(outputDir, { recursive: true });
+
+  const csvPath = resolve(outputDir, `${reportKind}.csv`);
+  const summaryPath = resolve(outputDir, `${reportKind}-summary.md`);
+  const workbookPath = resolve(outputDir, `${reportKind}.xlsx`);
+
+  writeFileSync(csvPath, buildCsv(seoTagsCsv(rows)), "utf8");
+  writeFileSync(summaryPath, buildSeoTagsSummary({ generatedAt, seo, rows, findings }), "utf8");
+  writeFileSync(
+    workbookPath,
+    buildXlsx({
+      sheets: [
+        { name: "Теги", rows: seoTagsCsv(rows), headerRows: 1 },
+        { name: "Дубли", rows: seoTagsDuplicates(seo), headerRows: 1 },
+        {
+          name: "Находки",
+          rows: [
+            ["Правило", "Важность", "URL", "Сообщение"],
+            ...findings.map((finding) => [
+              finding.ruleId,
+              finding.severity,
+              finding.url ?? "",
+              typeof finding.data.message === "string" ? finding.data.message : "",
+            ]),
+          ],
+          headerRows: 1,
+        },
+      ],
+    }),
+  );
+
+  const csvReportId = await store.replaceReport(ctx.job.runId, {
+    template: `${reportKind}_csv`,
+    format: "csv",
+    path: csvPath,
+    evidenceComplete: false,
+  });
+  const workbookReportId = await store.replaceReport(ctx.job.runId, {
+    template: reportKind,
+    format: "xlsx",
+    path: workbookPath,
+    evidenceComplete: false,
+  });
+
+  ctx.log.info("seo tags report rendered", {
+    rows: rows.length,
+    findings: findings.length,
+    csvReportId,
+    workbookReportId,
+    summaryPath,
+  });
+
+  return { completeness: 1 };
+}
+
 export interface ReportHandlerOptions {
   /** Часы отчёта (в тестах — фиксированные). */
   now?: () => Date;
@@ -596,6 +1135,14 @@ export function createReportHandler(
 
       if (reportKind === "neuro_monitoring") {
         return renderNeuroReport(ctx, store, reportKind, options.now ?? (() => new Date()));
+      }
+
+      if (reportKind === "monitoring") {
+        return renderMonitoringReport(ctx, store, reportKind);
+      }
+
+      if (reportKind === "seo_tags") {
+        return renderSeoTagsReport(ctx, store, reportKind);
       }
 
       const pages = await store.listCrawlPages(ctx.job.runId);

@@ -6,6 +6,7 @@ import {
   ToolNotFoundError,
   buildToolUnits,
   getTool,
+  listPipelines,
   listTools,
   validateToolInput,
   type ToolBuildContext,
@@ -403,6 +404,35 @@ describe("tool unit builders", () => {
     expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
     // 2 движка × 5 промптов × 2 кредита; aggregate и report — 0.
     expect(plan.creditsTotal).toBe(20);
+  });
+
+  it("monitoring: один orchestrator-unit, смета по отслеживаемым фразам, 6 шагов", () => {
+    const plan = buildToolUnits(
+      "monitoring",
+      { projectId: PROJECT, region: "213", keywordCount: 10, method: "cloud" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
+    expect(plan.units[0]!.payload.templateId).toBe("monitoring");
+    // Трафик/индексация/фильтры/агрегат/отчёт — 0; SERP — 10 фраз × 1 кредит.
+    expect(plan.creditsTotal).toBe(10);
+    expect(listPipelines().find((pipeline) => pipeline.id === "monitoring")?.stepCount).toBe(6);
+  });
+
+  it("seo_tags_by_query: один orchestrator-unit, смета по SERP-глубине, 3 шага", () => {
+    const plan = buildToolUnits(
+      "seo_tags_by_query",
+      { projectId: PROJECT, queries: ["купить котёл"], region: "213", method: "cloud" },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
+    expect(plan.units[0]!.payload.templateId).toBe("seo_tags_by_query");
+    expect(plan.creditsTotal).toBe(1);
+    expect(listPipelines().find((pipeline) => pipeline.id === "seo_tags_by_query")?.stepCount).toBe(
+      3,
+    );
   });
 
   it("uses the run project as fallback in payloads", () => {

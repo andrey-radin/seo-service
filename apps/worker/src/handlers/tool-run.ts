@@ -15,7 +15,7 @@ import {
 import { buildHtmlEditorReport } from "./html-editor";
 import { refreshSeoScore } from "./score-refresh";
 import { buildRunTodo, requireProjectId, todoHostFromUrl } from "./todo-build";
-import { auditSeoTags } from "./seo-tags";
+import { auditSeoTags, type SeoTagsReport } from "./seo-tags";
 import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -47,6 +47,33 @@ export interface ToolRunHandlerOptions {
 
 function locPattern(): RegExp {
   return /<loc>\s*([^<\s]+)\s*<\/loc>/gi;
+}
+
+/**
+ * F-T2-21 §12.5: URL для SEO-тегов берутся из SERP-шага пайплайна
+ * (`manifest.<stepId>` — массив отчётов с `organic`). Дубликаты снимаются по
+ * `urlDedupKey`, порядок выдачи сохраняется: первая позиция важнее.
+ */
+export function urlsFromManifestStep(manifest: Record<string, unknown>, key: string): string[] {
+  const items = manifest[key];
+  if (!Array.isArray(items)) return [];
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const organic = (item as Record<string, unknown>).organic;
+    if (!Array.isArray(organic)) continue;
+    for (const entry of organic) {
+      if (!entry || typeof entry !== "object") continue;
+      const url = (entry as Record<string, unknown>).url;
+      if (typeof url !== "string" || url.trim().length === 0) continue;
+      const dedupKey = urlDedupKey(url);
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      urls.push(url);
+    }
+  }
+  return urls;
 }
 
 function isSitemapIndex(xml: string): boolean {
@@ -256,11 +283,37 @@ export function createToolRunHandler(
         }
 
         const rawUrls = ctx.job.payload.urls;
-        const urls = Array.isArray(rawUrls)
+        const explicit = Array.isArray(rawUrls)
           ? rawUrls.filter((value): value is string => typeof value === "string" && value.length > 0)
           : [];
+        const urlsFromStep = payloadString(ctx.job.payload, "urlsFromStep");
+        let urls = explicit;
+        if (urls.length === 0 && urlsFromStep !== null) {
+          const run = await ctx.queue.getRun(ctx.job.runId);
+          urls = urlsFromManifestStep(run?.manifest ?? {}, urlsFromStep);
+        }
         if (urls.length === 0) {
-          throw new JobError("validation", "tool_run: seo_tags требует непустой payload.urls");
+          // F-T2-21 §12.5: пустой SERP — не ошибка пайплайна, а честный
+          // «нечего проверять». Явно переданный пустой список URL — ошибка.
+          if (urlsFromStep === null) {
+            throw new JobError("validation", "tool_run: seo_tags требует непустой payload.urls");
+          }
+          const empty: SeoTagsReport = {
+            checkedAt: new Date().toISOString(),
+            urlCount: 0,
+            checked: 0,
+            failed: 0,
+            rows: [],
+            findingsCount: 0,
+            duplicates: { titles: [], descriptions: [] },
+            generation: { enabled: false, template: null, note: null, rows: [] },
+            notes: [
+              `SERP-шаг «${urlsFromStep}» не дал URL — теги не проверялись (пустая выдача не выдаётся за результат)`,
+            ],
+          };
+          await store.updateRunManifest(ctx.job.runId, { seoTags: empty });
+          ctx.log.warn("seo tags: нет URL из SERP-шага", { urlsFromStep });
+          return { completeness: 0 };
         }
 
         const template = payloadString(ctx.job.payload, "template");

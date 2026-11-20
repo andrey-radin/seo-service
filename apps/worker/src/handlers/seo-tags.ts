@@ -67,6 +67,8 @@ export interface SeoTagsReport {
   findingsCount: number;
   duplicates: { titles: DuplicateGroup[]; descriptions: DuplicateGroup[] };
   generation: SeoTagsGeneration;
+  /** F-T2-21: честные пометки шага (пустая выдача SERP и т.п.). */
+  notes?: readonly string[];
 }
 
 export interface SeoTagsInput {

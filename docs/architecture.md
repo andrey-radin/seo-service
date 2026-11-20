@@ -155,7 +155,7 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `sitemap_audit` | robots → sitemap/index → сверка с `crawl_pages` | `manifest.sitemap` |
 | `ai_bot_access` | robots-политика для AI-ботов (справочник `ai_bots`) + валидация `llms.txt` + покрытие по краулу | `manifest.aiBotAccess` |
 | `site_structure` (crawl, `mode`) | обход со scope → дерево по pathname: папки, страницы, глубины, `ownPages`/`pageCount` | `manifest.siteStructure` |
-| `seo_tags` | Title/Description/H1 по списку URL, ширина сниппета, дубли, 14 правил §17.22; детерминированный TDH по шаблону (LLM — F4) | `manifest.seoTags` + `findings` |
+| `seo_tags` | Title/Description/H1 по списку URL, ширина сниппета, дубли, 14 правил §17.22; детерминированный TDH по шаблону (LLM — F4); URL может брать из `manifest.<step>` через `urlsFromStep` (F-T2-21) | `manifest.seoTags` + `findings` |
 | `generators` | локальные генераторы `robots`/`sitemap`/`jsonld`/`utm`/`snippet_preview` по `params`; без сети и без выдуманных полей | `manifest.generators` |
 | `html_editor` | очистка HTML по whitelist тегов/атрибутов: XSS, Word-мусор (`o:p`, `mso-*`), опасные схемы URL; вход — HTML или текст | `manifest.htmlEditor` |
 | `score_refresh` | пересчёт SEO-скора §17.17 по сохранённым findings (шаг `scores` полной диагностики) | `manifest.scoreRefresh` + `scores(kind=seo)` |
@@ -190,6 +190,7 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `subdomains_enum` | поддомены из Certificate Transparency (crt.sh, `%.domain`) → дедуп по apex → DNS-резолв; `indexed` всегда `null`; недоступность crt.sh — `source_unavailable` | `manifest.subdomains` + `subdomains_cache` + `reports(xlsx)` |
 | `filters_check` | панель признаков §17.4: ББ-текст и переоптимизация по evidence последнего краула, падение трафика (медиана 4 недель по дням недели) и YoY ≥12 мес, падение показа, ИКС=0; SERP-выпадение честно `unavailable` без провайдера; вердикт «признаки X (уверенность N%)», дедуп 7 дней | `manifest.filters` + `filter_checks` + `todo_tasks` |
 | `neuro_check` | нейро spot-check §13: живые сессии `browser_sessions` по 6 движкам, ≤20 промптов на движок, pacing 20–60 с; разбор ответа (sources, brand/domain/competitor mentions по леммам, fanout), evidence `neuro_answer` + `neuro_screenshot`; нет сессии — `session_missing`, отказ движка — `login_required`/`captcha`/`unavailable`/`no_answer` без падения запуска | `manifest.neuroCheck` + `ai_checks` |
+| `monitoring_aggregate` | сводный снапшот сценария мониторинга: позиции с дельтой, трафик по источникам, Вебмастер, индексация, фильтры, нейро, статус SERP/`trafficSync`; только чтение БД и манифеста, 0 кредитов | `manifest.monitoring` |
 
 `mirrors_check` (F-T2-15, §17.5) — четыре варианта строятся из одного apex
 (`buildMirrorVariants`), каждый проверяется настоящим HTTP-запросом, а не
@@ -243,6 +244,16 @@ date)` — повторный расчёт перезаписывает её. GE
 `transport.probe()` без отправки промпта; инфраструктурный отказ транспорта не
 понижает статус сессии. Отчёт «Нейро-видимость» (`reportKind:
 neuro_monitoring`) строится из агрегатов, без данных краула.
+
+`monitoring_aggregate` (F-T2-20, §12.4) — сервисный шаг сценария `monitoring`.
+Он не ходит в сеть: читает `traffic_daily`, `webmaster_daily`,
+`position_snapshots`, `filter_checks`, `neuro_metrics_daily` и уже записанные
+`manifest.serp`/`manifest.indexCheck`/`manifest.trafficSync`, после чего пишет
+один `manifest.monitoring` (`MonitoringSnapshot`). `report_render` с
+`reportKind: monitoring` зависит только от этого снапшота: без него — `validation`,
+а не нули. Пустые источники помечаются «н/д» в `notes`, а не выглядят как
+«трафик упал до нуля». SERP-шаг ставится с `partialOk: true`, поэтому полный
+отказ источника — деградация (`notes`), а не падение сценария.
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный

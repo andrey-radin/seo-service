@@ -117,7 +117,14 @@ export function createSerpHandler(
 
       if (failures.length === reports.length && reports.length > 0) {
         const first = failures[0];
-        if (first) throw jobErrorFor(first.reason, first.detail);
+        const partialOk = ctx.job.payload.partialOk === true;
+        if (!partialOk && first) throw jobErrorFor(first.reason, first.detail);
+        if (partialOk) {
+          ctx.log.warn("serp: источник недоступен целиком, сценарий продолжается", {
+            queries: reports.length,
+            reason: first?.reason ?? "source_unavailable",
+          });
+        }
       }
       if (failures.length > 0) {
         ctx.log.warn("serp partial", {

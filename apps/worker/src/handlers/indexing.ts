@@ -613,7 +613,41 @@ export function createIndexingHandler(
       }
 
       const maxUrls = options.maxUrls ?? INDEX_LIMITS.maxUrls;
-      const urls = prepareIndexUrls(payload.urls, maxUrls);
+      const mode = payloadString(payload, "mode");
+      let urls = prepareIndexUrls(payload.urls, maxUrls);
+      if (
+        urls.valid.length === 0 &&
+        urls.invalid.length === 0 &&
+        kind === "index_check" &&
+        mode === "tracked_urls"
+      ) {
+        // F-T2-20: сценарий мониторинга проверяет целевые URL проекта, а не
+        // список из payload. Нет целей — честный пустой отчёт, не падение шага.
+        const targets = await store.listProjectKeywordTargets(projectId);
+        urls = prepareIndexUrls(
+          targets.map((target) => target.url),
+          maxUrls,
+        );
+        if (urls.valid.length === 0 && urls.invalid.length === 0) {
+          const empty: IndexCheckReport = {
+            checkedAt: (options.now?.() ?? new Date()).toISOString(),
+            source: "webmaster",
+            urlCount: 0,
+            indexed: 0,
+            notIndexed: 0,
+            unknown: 0,
+            approximate: false,
+            rows: [],
+            notes: [
+              "у проекта нет целевых URL (keyword_targets) — проверять нечего, это не «всё в индексе»",
+            ],
+            persisted: 0,
+          };
+          await store.updateRunManifest(ctx.job.runId, { indexCheck: empty });
+          ctx.log.warn("index check: у проекта нет целевых URL", { projectId });
+          return { completeness: 1 };
+        }
+      }
       if (urls.valid.length === 0 && urls.invalid.length === 0) {
         throw new JobError("validation", `${kind}: нужен непустой payload.urls`);
       }

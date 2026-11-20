@@ -484,6 +484,8 @@ const monitoring = definePipeline({
             engine: input.engine,
             depth: 10,
             requestedMethod: input.method,
+            /** F-T2-20: сценарий не падает, если SERP-источник недоступен — это деградация. */
+            partialOk: true,
           },
           laneContext: serpLane(input.method, ctx),
           costEstimate: serpCost(input.keywordCount, 10),
@@ -521,11 +523,24 @@ const monitoring = definePipeline({
       },
     },
     {
+      stepId: "aggregate",
+      order: 50,
+      kind: "monitoring_aggregate",
+      toolId: "monitoring_aggregate",
+      dependsOn: ["traffic", "positions", "index", "filters"],
+      build(input) {
+        return zero("monitoring_aggregate", {
+          projectId: input.projectId,
+          periodDays: input.periodDays,
+        });
+      },
+    },
+    {
       stepId: "report",
       order: 90,
       kind: "report_render",
       toolId: "report_render",
-      dependsOn: ["traffic", "positions", "index", "filters"],
+      dependsOn: ["aggregate"],
       build(input) {
         return {
           kind: "report_render",
@@ -770,6 +785,8 @@ const seoTagsByQuery = definePipeline({
             engine: input.engine,
             depth: input.depth,
             requestedMethod: input.method,
+            /** F-T2-21: недоступный SERP — деградация; пустая выдача не выдаётся за результат. */
+            partialOk: true,
           },
           laneContext: serpLane(input.method, ctx),
           costEstimate: serpCost(input.queries.length, input.depth),

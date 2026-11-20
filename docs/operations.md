@@ -961,6 +961,54 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - Применить миграцию F-T2-19: `pnpm --filter @seo/db migrate` (создаёт UNIQUE
   `neuro_metrics_daily_uq`; runner делает авто-бэкап).
 
+### Мониторинг (`monitoring`, F-T2-20)
+
+Регулярная сводка проекта: `traffic` → `positions` (SERP) → `index` → `filters`
+→ `monitoring_aggregate` → отчёт. Агрегат и отчёт сервисные (0 кредитов);
+SERP-шаг может идти в cloud/browser по `method`.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool monitoring --project <project-uuid> --period 28 `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 1800
+```
+
+- **Агрегат — только чтение.** Он собирает `manifest.monitoring` из
+  `traffic_daily`, `webmaster_daily`, `position_snapshots`, `filter_checks`,
+  `neuro_metrics_daily` и манифеста прогона. Отчёт читает **только** снапшот:
+  нет снапшота — `validation`.
+- **Честное «н/д».** Клиента Метрики в сервисе нет: шаг `traffic` пишет
+  `manifest.trafficSync` со `status: "unavailable"` и пометками, а отчёт
+  показывает «н/д», а не нулевой трафик. То же для пустого Вебмастера.
+- **Индексация по целям.** `index` работает в `mode: "tracked_urls"` и берёт URL
+  из `keyword_targets` проекта. Нет целей — пустой отчёт с пометкой, шаг не падает.
+- **SERP — partial degradation.** Шаг ставится с `partialOk: true`: полный отказ
+  источника логируется и попадает в `notes`, сценарий продолжается (§12.4).
+- **Отчёт**: `<run>/monitoring.xlsx` (Сводка, Позиции, Трафик, Вебмастер,
+  Индексация, Фильтры, Нейро), `monitoring-positions.csv`, `monitoring-summary.md`.
+
+### SEO-теги по запросу (`seo_tags_by_query`, F-T2-21)
+
+Пайплайн `serp` → `tags` → `report`: SERP-выдача по запросам, затем проверка
+тегов по полученным URL.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool seo_tags_by_query --project <project-uuid> `
+  --queries "купить котёл,котёл цена" --region 213 --depth 10 `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 1200
+```
+
+- URL для `seo_tags` берутся из `manifest.serp` (`organic`), дедуп по
+  `urlDedupKey`, порядок выдачи сохраняется (`urlsFromStep`).
+- Пустая выдача SERP — `completeness: 0` и пометка «SERP-шаг не дал URL», а не
+  ошибка и не «всё хорошо». Явно переданный пустой список URL по-прежнему
+  `validation`.
+- Без ключа Yandex Cloud Search API SERP даёт `source_unavailable`; сценарий
+  завершается с пустым отчётом тегов и пометкой.
+- Отчёт: `<run>/seo_tags.xlsx` (Теги, Дубли, Находки), `seo_tags.csv`,
+  `seo_tags-summary.md`.
+
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
 Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →

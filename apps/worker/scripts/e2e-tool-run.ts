@@ -50,6 +50,8 @@ const TOOLS = new Set([
   "yandex_filters",
   "neuro_spot_check",
   "neuro_monitoring",
+  "monitoring",
+  "seo_tags_by_query",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -332,6 +334,35 @@ function neuroMonitoringInput(): Record<string, unknown> {
   };
 }
 
+function monitoringInput(): Record<string, unknown> {
+  return {
+    projectId: arg("project") ?? "",
+    schedule: arg("schedule", "weekly"),
+    periodDays: Number(arg("period", "28")),
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    method: arg("method", "auto"),
+    keywordCount: Number(arg("keyword-count", "0")),
+  };
+}
+
+function seoTagsByQueryInput(): Record<string, unknown> {
+  const queries = splitArg("queries");
+  if (queries.length === 0) {
+    throw new Error("--tool seo_tags_by_query требует --queries \"фраза1,фраза2\" (§12.5)");
+  }
+  return {
+    projectId: arg("project") ?? "",
+    queries,
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    method: arg("method", "auto"),
+    depth: Number(arg("depth", "10")),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -451,7 +482,11 @@ async function main(): Promise<void> {
                                               ? neuroSpotCheckInput()
                                               : toolId === "neuro_monitoring"
                                                 ? neuroMonitoringInput()
-                                                : toolId === "serp_position_check" ||
+                                                : toolId === "monitoring"
+                                                  ? monitoringInput()
+                                                  : toolId === "seo_tags_by_query"
+                                                    ? seoTagsByQueryInput()
+                                                    : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -785,7 +820,10 @@ async function main(): Promise<void> {
           subdomains: manifest.subdomains ?? null,
           extraAudit: manifest.extraAudit ?? null,
           filters: manifest.filters ?? null,
-    neuroCheck: manifest.neuroCheck ?? null,
+          neuroCheck: manifest.neuroCheck ?? null,
+          neuroMetrics: manifest.neuroMetrics ?? null,
+          monitoring: manifest.monitoring ?? null,
+          seoTags: manifest.seoTags ?? null,
         },
         null,
         2,
@@ -881,6 +919,12 @@ async function main(): Promise<void> {
     }
     if (toolId === "neuro_monitoring" && !manifest.neuroMetrics) {
       throw new Error("manifest.neuroMetrics пуст");
+    }
+    if (toolId === "monitoring" && !manifest.monitoring) {
+      throw new Error("manifest.monitoring пуст");
+    }
+    if (toolId === "seo_tags_by_query" && !manifest.seoTags) {
+      throw new Error("manifest.seoTags пуст");
     }
   } finally {
     await handle.close();

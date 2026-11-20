@@ -138,6 +138,75 @@ describe("createToolRunHandler (seo_tags)", () => {
     const handler = createToolRunHandler(store, { fetchPageImpl: tagsLoader({}) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
   });
+
+  it("берёт URL из manifest.<step> (urlsFromStep), снимает дубли, сохраняет порядок", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      manifest: {
+        serp: [
+          {
+            query: "seo агентство",
+            organic: [
+              { position: 1, url: "https://site.test/" },
+              { position: 2, url: "https://site.test/a" },
+              { position: 3, url: "https://SITE.test/a/" },
+            ],
+          },
+          {
+            query: "продвижение",
+            organic: [{ position: 1, url: "https://site.test/b" }],
+          },
+        ],
+      },
+      payload: { toolId: "seo_tags", urlsFromStep: "serp" },
+    });
+
+    const handler = createToolRunHandler(store, {
+      fetchPageImpl: tagsLoader({
+        "https://site.test/": page("Главная"),
+        "https://site.test/a": page("Страница"),
+        "https://site.test/b": page("Блог"),
+      }),
+    });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = state.manifests.get(job.runId)?.seoTags as {
+      urlCount: number;
+      rows: Array<{ url: string }>;
+    };
+    // Дубль «https://SITE.test/a/» снят по urlDedupKey, порядок выдачи сохранён.
+    expect(report.urlCount).toBe(3);
+    expect(report.rows.map((row) => row.url)).toEqual([
+      "https://site.test/",
+      "https://site.test/a",
+      "https://site.test/b",
+    ]);
+  });
+
+  it("пустая выдача SERP — completeness 0 и пометка, а не ошибка", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      manifest: { serp: [{ query: "нет выдачи", organic: [] }] },
+      payload: { toolId: "seo_tags", urlsFromStep: "serp" },
+    });
+
+    const handler = createToolRunHandler(store, { fetchPageImpl: tagsLoader({}) });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(0);
+
+    const report = state.manifests.get(job.runId)?.seoTags as {
+      urlCount: number;
+      rows: unknown[];
+      notes: string[];
+    };
+    expect(report.urlCount).toBe(0);
+    expect(report.rows).toEqual([]);
+    expect(report.notes.join(" ")).toMatch(/не дал URL/);
+    expect(state.findings).toHaveLength(0);
+  });
 });
 
 describe("createToolRunHandler (ai_bot_access)", () => {

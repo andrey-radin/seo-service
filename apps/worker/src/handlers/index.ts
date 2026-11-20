@@ -31,6 +31,10 @@ import {
   createNeuroSessionHealthHandler,
   type NeuroSessionHealthHandlerOptions,
 } from "./neuro-session-health";
+import {
+  createMonitoringAggregateHandler,
+  type MonitoringHandlerOptions,
+} from "./monitoring-aggregate";
 import { createSubdomainsHandler, type SubdomainsHandlerOptions } from "./subdomains";
 import { createLemmaGroupHandler, type LemmaGroupHandlerOptions } from "./lemma-group";
 import { createListOpsHandler } from "./list-ops";
@@ -73,6 +77,7 @@ export interface RegistryDeps {
   neuro?: NeuroHandlerOptions;
   neuroAggregate?: NeuroAggregateHandlerOptions;
   neuroHealth?: NeuroSessionHealthHandlerOptions;
+  monitoring?: MonitoringHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -120,6 +125,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
         ...(deps.neuro?.transport ? { transport: deps.neuro.transport } : {}),
         ...deps.neuroHealth,
       }),
+      createMonitoringAggregateHandler(deps.store, deps.monitoring),
       createReportHandler(deps.store),
     );
   }
@@ -379,3 +385,13 @@ export type {
   NeuroSessionHealthHandlerOptions,
   NeuroSessionHealthReport,
 } from "./neuro-session-health";
+export {
+  createMonitoringAggregateHandler,
+  MONITORING_LIMITS,
+  positionLines,
+} from "./monitoring-aggregate";
+export type {
+  MonitoringHandlerOptions,
+  MonitoringPositionLine,
+  MonitoringSnapshot,
+} from "./monitoring-aggregate";
