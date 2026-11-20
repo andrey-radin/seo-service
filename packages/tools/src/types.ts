@@ -26,6 +26,12 @@ export interface ToolBuildContext {
   /** Модель LLM для инструментов, где генерация опциональна. */
   llmModel?: string;
   promptVersion?: string;
+  /**
+   * Число фраз в наборе `keywordSetId`, уже разрешённом вызывающим. Нужно для
+   * сметы инструментов, которые считают кредиты по фразам (F-T2-08): без него
+   * резерв не посчитать, и инструмент не должен стартовать «бесплатно».
+   */
+  keywordSetSize?: number;
 }
 
 export interface ToolDefinition<S extends z.ZodType = z.ZodType> {

@@ -145,6 +145,28 @@ describe("tool unit builders", () => {
     expect(plan.creditsTotal).toBe(0);
   });
 
+  it("cluster_by_top: смета по числу фраз набора", () => {
+    const plan = buildToolUnits(
+      "cluster_by_top",
+      { projectId: PROJECT, keywordSetId: randomUUID(), region: "213" },
+      { ...CTX, keywordSetSize: 5 },
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("cluster_by_top");
+    expect(plan.units[0]!.costEstimate).toBe(5);
+    expect(plan.creditsTotal).toBe(5);
+  });
+
+  it("cluster_by_top: без разрешённого набора смету не посчитать", () => {
+    expect(() =>
+      buildToolUnits(
+        "cluster_by_top",
+        { projectId: PROJECT, keywordSetId: randomUUID(), region: "213" },
+        CTX,
+      ),
+    ).toThrow(ToolInputError);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

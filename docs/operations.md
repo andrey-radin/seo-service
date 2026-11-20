@@ -634,6 +634,39 @@ detail), `counts`, `todo` (задачи `todo_tasks`), `linking` (PageRank, orph
 пометкой в `notes` — рекомендации не выдумываются. Анкор — реальный заголовок
 страницы или последний сегмент пути.
 
+### Кластеризация по ТОП (`cluster_by_top`, F-T2-08)
+
+Инструмент работает по набору фраз: `keywordSetId` разрешается до постановки
+запуска, чтобы посчитать смету (1 кредит `serp.query` на фразу набора).
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool cluster_by_top --project <project-uuid> `
+  --keyword-set <set-uuid> --region 213 `
+  --cluster-method soft --threshold 3 --depth 10 `
+  --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+Как считается:
+
+- `soft` — фразы в одном кластере, если пересечение TOP-`depth` ≥ `threshold`;
+  `hard` дополнительно требует общий TOP-1. `threshold` зажимается в 1..10,
+  `depth` — в 10..100.
+- Выдача идёт через кэш 24ч; повторный прогон не делает новых запросов
+  (`cached` в отчёте).
+- Лидер кластера — по частоте Wordstat (глобальный кэш, без `project_id`);
+  без частот — алфавитный tie-break, это видно в `notes`.
+- Фразы, по которым выдача недоступна, попадают в `unclustered`, а отчёт
+  становится `partial`. Если недоступны все фразы — честная ошибка
+  `source_unavailable`, кластеры не пишутся.
+
+Результат — `manifest.clusterByTop`: `clusters[]` (leader/mainUrl/frequency/
+keywordIds/phrases), `unclustered`, `status`, `cached`, `unavailable`,
+`persisted`, `notes`. В БД: `clusters` (строка на кластер; bucket `unclustered` —
+отдельная строка с `threshold=null` и `status=partial`) и `cluster_items`
+(`clustered`/`unclustered`). Повторный прогон заменяет прошлый результат той же
+комбинации `(project, set, method, region, engine)`, дублей не появляется.
+
 ### Ручная проверка среза
 
 ```bash

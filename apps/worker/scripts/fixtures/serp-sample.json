@@ -71,5 +71,53 @@
       { "url": "https://www.postgresql.org/docs/", "title": "Documentation" }
     ],
     "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|окна пластиковые": {
+    "organic": [
+      { "url": "https://win.test/1", "title": "Окна 1" },
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/4", "title": "Окна 4" },
+      { "url": "https://win.test/5", "title": "Окна 5" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|213|desktop|пластиковые окна": {
+    "organic": [
+      { "url": "https://win.test/1", "title": "Окна 1" },
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/6", "title": "Окна 6" },
+      { "url": "https://win.test/7", "title": "Окна 7" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|213|desktop|монтаж пластиковых окон": {
+    "organic": [
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/4", "title": "Окна 4" },
+      { "url": "https://win.test/8", "title": "Окна 8" },
+      { "url": "https://win.test/9", "title": "Окна 9" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|окна под ключ": {
+    "organic": [
+      { "url": "https://win.test/10", "title": "Окна 10" },
+      { "url": "https://win.test/11", "title": "Окна 11" },
+      { "url": "https://win.test/12", "title": "Окна 12" },
+      { "url": "https://win.test/13", "title": "Окна 13" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|rehau окна": {
+    "organic": [
+      { "url": "https://win.test/11", "title": "Окна 11" },
+      { "url": "https://win.test/12", "title": "Окна 12" },
+      { "url": "https://win.test/10", "title": "Окна 10" },
+      { "url": "https://win.test/14", "title": "Окна 14" }
+    ],
+    "features": { "ads": 0 }
   }
 }

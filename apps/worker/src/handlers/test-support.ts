@@ -13,8 +13,11 @@ import type {
   FindingRecord,
   FindingRow,
   IndexCheckRecord,
+  KeywordRow,
   KeywordTargetRow,
   PositionSnapshotRow,
+  ReplaceClustersInput,
+  ReplaceClustersResult,
   ReportEvidenceRefRecord,
   ReportRecord,
   SaveCompetitorSnapshotInput,
@@ -29,6 +32,7 @@ import type {
   SerpPositionInput,
   TrackedKeywordRow,
   TodoTaskUpsertRecord,
+  WordstatFrequencyRow,
 } from "@seo/db";
 import type { Transport, TransportResponse } from "@seo/crawler";
 import { silentLogger } from "../logger";
@@ -108,6 +112,23 @@ export interface MemoryStoreState {
       lastSeenRun: string;
     }
   >;
+  /** F-T2-08: фразы наборов (вход кластеризации). */
+  keywordRows: Array<KeywordRow & { projectId: string }>;
+  /** F-T2-08: частоты Wordstat из кэша. */
+  wordstatFrequencies: WordstatFrequencyRow[];
+  /** F-T2-08: записанные кластеры. */
+  clusters: Array<{
+    id: string;
+    projectId: string;
+    setId: string | null;
+    method: string;
+    threshold: number | null;
+    region: string | null;
+    engine: string | null;
+    status: string;
+  }>;
+  /** F-T2-08: элементы кластеров. */
+  clusterItems: Array<{ clusterId: string; keywordId: string; status: string }>;
 }
 
 export interface MemoryStore {
@@ -145,6 +166,10 @@ export function createMemoryStore(
     keywordTargets: [],
     crawlGraph: null,
     todoTasks: new Map(),
+    keywordRows: [],
+    wordstatFrequencies: [],
+    clusters: [],
+    clusterItems: [],
   };
 
   const store: DomainStore = {
@@ -503,6 +528,52 @@ export function createMemoryStore(
         written += 1;
       }
       return written;
+    },
+    async listKeywordsBySet(setId, projectId, limit = 5_000) {
+      return state.keywordRows
+        .filter((row) => row.setId === setId && row.projectId === projectId)
+        .slice(0, limit);
+    },
+    async listWordstatFrequencies(input) {
+      const wanted = new Set(
+        input.phrases.map((phrase) => phrase.trim().toLowerCase()).filter(Boolean),
+      );
+      return state.wordstatFrequencies.filter(
+        (row) => row.region === input.region && wanted.has(row.phrase.trim().toLowerCase()),
+      );
+    },
+    async replaceClusters(input: ReplaceClustersInput): Promise<ReplaceClustersResult> {
+      const removed = state.clusters.filter(
+        (cluster) =>
+          cluster.projectId === input.projectId &&
+          cluster.method === input.method &&
+          cluster.setId === input.setId &&
+          cluster.region === input.region &&
+          cluster.engine === input.engine,
+      );
+      const removedIds = new Set(removed.map((cluster) => cluster.id));
+      state.clusters = state.clusters.filter((cluster) => !removedIds.has(cluster.id));
+      state.clusterItems = state.clusterItems.filter((item) => !removedIds.has(item.clusterId));
+
+      let items = 0;
+      for (const draft of input.clusters) {
+        const id = randomUUID();
+        state.clusters.push({
+          id,
+          projectId: input.projectId,
+          setId: input.setId,
+          method: input.method,
+          threshold: draft.threshold,
+          region: input.region,
+          engine: input.engine,
+          status: draft.status,
+        });
+        for (const keywordId of draft.keywordIds) {
+          state.clusterItems.push({ clusterId: id, keywordId, status: draft.itemStatus });
+          items += 1;
+        }
+      }
+      return { clusters: input.clusters.length, items };
     },
     async appendRunManifestItem(runId: string, key: string, item: unknown) {
       const byKey = state.manifestItems.get(runId) ?? new Map<string, unknown[]>();

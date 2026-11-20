@@ -159,6 +159,7 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 | `index_submit` | отправка на переобход: `indexnow` (только с key-файлом на домене), `webmaster` (квота до отправки), `gsc` (честный отказ) | `manifest.indexSubmit` |
 | `domain_fact_check` | массовый анализ доменов: SSL по TLS, дата регистрации (RDAP), первая копия (Wayback), оценка индексации `site:`, зеркало; ИКС — «н/д» | `manifest.domainFacts` + `domain_facts` + `mirrors_cache` |
 | `cannibalization` | конфликты URL по запросам (`multi_url`, `ranking_switch`, `multi_target`) + рекомендации перелинковки по графу краула | `manifest.cannibalization` + `todo_tasks` |
+| `cluster_by_top` | кластеры набора фраз по пересечению TOP-10 (`soft`/`hard`), лидер по частотности Wordstat; фразы без ТОП — bucket `unclustered` | `manifest.clusterByTop` + `clusters`/`cluster_items` |
 
 `list_ops` — чистые функции без сети: `computeListOps` возвращает отчёт и строки
 результата, поэтому юнит-тесты проверяют поведение без БД. В файл уходит полный
@@ -265,6 +266,24 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
 анкор-распределение. Рекомендация — это `from → to → anchor`, где анкор берётся
 из реального заголовка страницы (или последнего сегмента пути), а не
 выдумывается. Это модель на нашем крауле, а не «настоящий» Google PageRank.
+
+`cluster_by_top` (F-T2-08, §17.1) — кластеризация набора фраз по фактической
+выдаче:
+
+- `soft` — union двух фраз, если |TOP_a ∩ TOP_b| ≥ `threshold` (по умолчанию 3);
+  `hard` — то же плюс общий TOP-1. Порог 1..10, `depth` 10..100.
+- Выдача берётся из `serp_cache` (TTL 24ч), иначе у провайдера; смета — по числу
+  фраз набора (`serp.query`), потому что кэш на этапе постановки не виден.
+- Одна unit-джоба на весь набор: union-find по объединению фраз, иначе кластеры
+  зависели бы от порядка джоб.
+- Фразы без ТОП (капча, квота, пустая выдача) не «докластеризовываются» по одной:
+  они уходят в bucket `unclustered`, отчёт получает `status=partial`.
+- Лидер — максимальная частотность Wordstat из глобального кэша
+  `wordstat_results` (приоритет `exact > phrase > base > source_unspecified`,
+  затем свежесть, затем `shows`); без частот — алфавитный tie-break с пометкой.
+- `clusters` — строка на кластер (а не на прогон), `cluster_items.status`
+  различает `clustered` и `unclustered`. Повторный прогон перезаписывает
+  результат по ключу `(project, set, method, region, engine)`.
 
 `ai_bot_access` различает три источника решения: `group='specific'` (правило для самого
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только

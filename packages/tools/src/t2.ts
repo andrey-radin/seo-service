@@ -7,7 +7,7 @@ import {
   neuroMonitoringInputSchema,
   seoTagsByQueryInputSchema,
 } from "./pipelines";
-import { defineTool, type ToolUnitDraft } from "./types";
+import { defineTool, ToolInputError, type ToolUnitDraft } from "./types";
 import {
   depthSchema,
   deviceSchema,
@@ -275,6 +275,9 @@ export const cannibalization = defineTool({
   },
 });
 
+/** = CLUSTER_BY_TOP_LIMITS.maxPhrases в worker-обработчике. */
+const CLUSTER_MAX_PHRASES = 1_000;
+
 export const clusterByTop = defineTool({
   id: "cluster_by_top",
   specId: "F-T2-08",
@@ -292,13 +295,30 @@ export const clusterByTop = defineTool({
     serpMethod: methodSchema.default("auto"),
     depth: depthSchema(10, 100).default(10),
   }),
-  buildUnits(input) {
+  buildUnits(input, ctx) {
+    // Кредиты — «по уникальным новым SERP» (§F-T2-08). Кэш 24ч на этапе
+    // постановки не виден, поэтому резерв считается по всем фразам набора —
+    // ровно так же, как serp_collect резервирует по числу запросов.
+    const phraseCount = ctx.keywordSetSize;
+    if (phraseCount === undefined) {
+      throw new ToolInputError("cluster_by_top", [
+        "нужно число фраз набора (ctx.keywordSetSize): набор разрешается до постановки запуска",
+      ]);
+    }
+    if (phraseCount < 1) {
+      throw new ToolInputError("cluster_by_top", ["набор фраз пуст"]);
+    }
+    if (phraseCount > CLUSTER_MAX_PHRASES) {
+      throw new ToolInputError("cluster_by_top", [
+        `слишком много фраз в наборе (${phraseCount} > ${CLUSTER_MAX_PHRASES})`,
+      ]);
+    }
     return [
       {
         kind: "cluster_by_top",
         payload: input,
         laneContext: input.serpMethod === "auto" ? {} : { method: input.serpMethod },
-        costEstimate: 0,
+        costEstimate: creditsFor("serp.query", phraseCount),
       },
     ];
   },

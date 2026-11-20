@@ -14,12 +14,15 @@ import {
   listCrawlPages,
   listExpiredEvidence,
   listFindings,
+  listKeywordsBySet,
   listPositionSnapshots,
   listProjectCompetitors,
   listProjectKeywordTargets,
   listTrackedKeywords,
+  listWordstatFrequencies,
   recordEvidenceObject,
   releaseEvidenceObjects,
+  replaceClusters,
   replaceFindings,
   replaceReport,
   replaceScore,
@@ -52,11 +55,15 @@ import {
   type FindingRow,
   type IndexCheckRecord,
   type KeywordInsert,
+  type KeywordRow,
   type KeywordTargetRow,
   type ListPositionSnapshotsInput,
+  type ListWordstatFrequenciesInput,
   type PositionSnapshotRow,
   type ProjectCompetitorRow,
   type RecordedEvidence,
+  type ReplaceClustersInput,
+  type ReplaceClustersResult,
   type ReportEvidenceRefRecord,
   type ReportRecord,
   type SavedKeywordSet,
@@ -71,6 +78,7 @@ import {
   type SerpCacheRow,
   type TrackedKeywordRow,
   type UpsertTodoTasksInput,
+  type WordstatFrequencyRow,
 } from "@seo/db";
 
 /**
@@ -155,6 +163,12 @@ export interface DomainStore {
   getLatestCrawlGraph(projectId: string): Promise<CrawlGraphRow | null>;
   /** F-T2-07: upsert TO DO с lifecycle §16.3. */
   upsertTodoTasks(input: UpsertTodoTasksInput): Promise<number>;
+  /** F-T2-08: фразы набора (вход кластеризации по ТОП). */
+  listKeywordsBySet(setId: string, projectId: string, limit?: number): Promise<KeywordRow[]>;
+  /** F-T2-08: частоты Wordstat из глобального кэша (phrase+region). */
+  listWordstatFrequencies(input: ListWordstatFrequenciesInput): Promise<WordstatFrequencyRow[]>;
+  /** F-T2-08: перезапись clusters/cluster_items для той же комбинации. */
+  replaceClusters(input: ReplaceClustersInput): Promise<ReplaceClustersResult>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -197,6 +211,9 @@ export function createDbDomainStore(db: Database): DomainStore {
       listProjectKeywordTargets(db, projectId, keywordSetId),
     getLatestCrawlGraph: (projectId) => getLatestCrawlGraph(db, projectId),
     upsertTodoTasks: (input) => upsertTodoTasks(db, input),
+    listKeywordsBySet: (setId, projectId, limit) => listKeywordsBySet(db, setId, projectId, limit),
+    listWordstatFrequencies: (input) => listWordstatFrequencies(db, input),
+    replaceClusters: (input) => replaceClusters(db, input),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

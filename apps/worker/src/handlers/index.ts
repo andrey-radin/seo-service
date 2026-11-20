@@ -3,6 +3,7 @@ import {
   createCannibalizationHandler,
   type CannibalizationHandlerOptions,
 } from "./cannibalization";
+import { createClusterByTopHandler } from "./cluster-by-top";
 import {
   createCompetitorDiscoveryHandler,
 } from "./competitors";
@@ -62,6 +63,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       }),
       createEvidenceGcHandler(deps.store, deps.evidenceGc),
       createCannibalizationHandler(deps.store, deps.cannibalization),
+      createClusterByTopHandler(deps.store, deps.serp),
       createReportHandler(deps.store),
     );
   }
@@ -215,3 +217,9 @@ export type {
   CannibalizationHandlerOptions,
   CannibalizationReport,
 } from "./cannibalization";
+export {
+  CLUSTER_BY_TOP_LIMITS,
+  bestFrequencies,
+  createClusterByTopHandler,
+} from "./cluster-by-top";
+export type { ClusterByTopCluster, ClusterByTopReport } from "./cluster-by-top";

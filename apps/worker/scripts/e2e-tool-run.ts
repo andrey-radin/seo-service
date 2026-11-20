@@ -15,7 +15,7 @@
  */
 import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
-import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
+import { createDb, enqueueRun, getRunJobContext, listKeywordsBySet } from "@seo/db";
 
 loadDotEnv(defaultDotEnvPaths());
 
@@ -38,6 +38,7 @@ const TOOLS = new Set([
   "index_submit",
   "bulk_site_analysis",
   "cannibalization",
+  "cluster_by_top",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -163,6 +164,20 @@ function cannibalizationInput(): Record<string, unknown> {
   };
 }
 
+function clusterInput(): Record<string, unknown> {
+  return {
+    projectId: arg("project") ?? "",
+    keywordSetId: arg("keyword-set") ?? "",
+    method: arg("cluster-method", "soft") ?? "soft",
+    threshold: Number(arg("threshold", "3")),
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    serpMethod: arg("method", "auto"),
+    depth: Number(arg("depth", "10")),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -260,7 +275,9 @@ async function main(): Promise<void> {
                         ? bulkInput(url)
                         : toolId === "cannibalization"
                           ? cannibalizationInput()
-                          : toolId === "serp_position_check" ||
+                          : toolId === "cluster_by_top"
+                            ? clusterInput()
+                            : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -282,10 +299,18 @@ async function main(): Promise<void> {
       : undefined;
 
   try {
+    // F-T2-08: смета по числу фраз набора — набор разрешается до постановки.
+    const keywordSetId = arg("keyword-set");
+    const keywordSetSize =
+      toolId === "cluster_by_top" && keywordSetId && arg("project")
+        ? (await listKeywordsBySet(db, keywordSetId, arg("project")!, 1_001)).length
+        : undefined;
+
     const plan = buildToolUnits(toolId, input, {
       projectId: arg("project") ?? null,
       region: "213",
       device: "desktop",
+      ...(keywordSetSize === undefined ? {} : { keywordSetSize }),
     });
 
     const enqueued = await enqueueRun(
@@ -562,6 +587,7 @@ async function main(): Promise<void> {
           indexSubmit: manifest.indexSubmit ?? null,
           domainFacts: manifest.domainFacts ?? null,
           cannibalization: manifest.cannibalization ?? null,
+          clusterByTop: manifest.clusterByTop ?? null,
         },
         null,
         2,
@@ -618,6 +644,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "cannibalization" && !manifest.cannibalization) {
       throw new Error("manifest.cannibalization пуст");
+    }
+    if (toolId === "cluster_by_top" && !manifest.clusterByTop) {
+      throw new Error("manifest.clusterByTop пуст");
     }
   } finally {
     await handle.close();

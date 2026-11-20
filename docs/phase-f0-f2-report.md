@@ -899,3 +899,61 @@ memory-сторе (12 сценариев).
 `packages/core/src/linking/cannibalization.test.ts` (19),
 `apps/worker/src/handlers/cannibalization.test.ts` (12) и тест сметы
 `cannibalization` в `packages/tools/src/registry.test.ts`.
+
+## 23. F-T2-08 — кластеризация по ТОП
+
+### Что сделано
+
+- `packages/db/src/repos/clusters.ts` — `listKeywordsBySet` (фразы набора с
+  проверкой владельца проекта), `listWordstatFrequencies` (глобальный кэш
+  `wordstat_results` по `phrase`+`region`), `replaceClusters` (перезапись
+  `clusters`/`cluster_items` в одной транзакции).
+- `apps/worker/src/handlers/cluster-by-top.ts` — обработчик kind-а
+  `cluster_by_top`: сбор выдач через `collectSerpTarget` (кэш 24ч), частоты,
+  `clusterByTop` из `@seo/core`, запись кластеров, отчёт.
+- Порт `DomainStore` + memory-стор, регистрация в `buildRegistry`,
+  `ToolBuildContext.keywordSetSize` (смета по числу фраз), e2e-поддержка
+  `--tool cluster_by_top --keyword-set`.
+
+### Решения, которые стоит помнить
+
+- **Одна unit-джоба на весь набор.** Union-find работает по объединению фраз;
+  разбиение на части дало бы кластеры, зависящие от порядка выполнения джоб.
+- **Смета — по числу фраз набора, а не по кэшу.** Кэш 24ч на этапе постановки
+  не виден, поэтому резерв считается по всем фразам (как `serp_collect`).
+  Число фраз передаётся в `ctx.keywordSetSize`; без него `buildToolUnits`
+  бросает `ToolInputError` — «бесплатный» старт не допускается.
+- **Фразы без ТОП — не кластер.** Капча/квота/пустая выдача уводят фразу в
+  bucket `unclustered`, отчёт получает `status=partial`. Докластеризовать её
+  «по одной» значило бы выдать отсутствие данных за результат.
+- **Bucket `unclustered` — строка `clusters` с `threshold=null`.** Схема требует
+  `cluster_items.cluster_id`, поэтому bucket живёт как отдельный кластер со
+  `status=partial`, а его элементы помечены `itemStatus=unclustered`.
+- **Лидер — по частоте Wordstat, а не по алфавиту.** Приоритет
+  `exact > phrase > base > source_unspecified`, затем свежесть, затем `shows`.
+  Частоты не обязательны: без них алфавитный tie-break + пометка в `notes`.
+- **Повторный прогон не плодит дубли.** `replaceClusters` удаляет прошлый
+  результат по ключу `(project, set, method, region, engine)` и пишет новый.
+- **Все фразы недоступны — ошибка.** `source_unavailable`, манифест и кластеры
+  не пишутся: частичный отчёт без единой выдачи бессмыслен.
+
+### E2E
+
+- run `2abf1192` (`cluster_by_top`, `example.com`, набор из 3 фраз «seo»):
+  `status=complete`, `cached=3` (выдача уже была в кэше после F-T2-01/02),
+  3 кластера по одной фразе — пересечение TOP ниже порога 3.
+- run `8783db6f` (`cluster_by_top`, `www.postgresql.org`, набор из 5 фраз про
+  окна): 2 кластера — `{монтаж пластиковых окон, окна пластиковые,
+  пластиковые окна}` (TOP-1 = `win.test/2`) и `{окна под ключ, rehau окна}`;
+  `persisted={clusters:2, items:5}`, `unavailable=0`.
+- Повторный прогон того же набора: `cached=5`, в БД по-прежнему 2 строки
+  `clusters` — перезапись работает, дублей нет.
+- Фикстуры выдачи для набора про окна добавлены в
+  `apps/worker/scripts/fixtures/serp-sample.json`.
+
+### Проверки
+
+`pnpm gates` — зелёные, **570 тестов** (45 файлов). Добавлено 18 тестов:
+`apps/worker/src/handlers/cluster-by-top.test.ts` (16) и два теста
+сметы/валидации `cluster_by_top` в `packages/tools/src/registry.test.ts`.
+
