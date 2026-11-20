@@ -261,6 +261,27 @@ describe("tool unit builders", () => {
     ).toThrow(ToolInputError);
   });
 
+  it("optimization_score: краул пары + опциональный SERP под медиану ТОП", () => {
+    const pairs = [{ url: "https://site.test/page", query: "seo audit" }];
+    const withMedian = buildToolUnits(
+      "optimization_score",
+      { projectId: PROJECT, pairs, useSerpMedian: true },
+      CTX,
+    );
+    expect(withMedian.units).toHaveLength(1);
+    expect(withMedian.units[0]!.kind).toBe("optimization_score");
+    // 0.1 за краул пары + 1 за SERP.
+    expect(withMedian.units[0]!.costEstimate).toBe(1.1);
+    expect(withMedian.units[0]!.payload).toMatchObject({ region: "213", device: "desktop" });
+
+    const withoutMedian = buildToolUnits(
+      "optimization_score",
+      { projectId: PROJECT, pairs, useSerpMedian: false },
+      CTX,
+    );
+    expect(withoutMedian.units[0]!.costEstimate).toBe(0.1);
+  });
+
   it("prices neuro checks per engine and prompt", () => {
     const plan = buildToolUnits(
       "neuro_spot_check",

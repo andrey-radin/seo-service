@@ -729,6 +729,35 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 `related`, `savedSetId`, `notes`. robots-запрет → `no_rights`, полное
 отсутствие HTML-страниц → `source_unavailable`.
 
+### Оценка оптимизации URL×запрос (`optimization_score`, F-T2-11)
+
+Инструмент считает per-page скор под запрос и, по желанию, сравнивает покрытие
+и объём с медианой ТОП-10. Смета — 0.1 кредита `tech.url` за пару; при
+`--serpMedian true` добавляется 1 кредит `serp.query` за пару.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool optimization_score --project <project-uuid> `
+  --url https://www.postgresql.org/ --query "postgresql documentation" `
+  --serpMedian false --user <admin-uuid> --workspace <workspace-uuid>
+```
+
+- `--pairs "url1|query1,url2|query2"` задаёт несколько пар; без него берётся
+  `--url` + `--query`.
+- `--serpMedian false` — только абсолютные пороги, без запроса к SERP.
+  `true` (по умолчанию) собирает TOP-10 и читает страницы; недоступная выдача
+  или страницы дают `medians=null` и пометку в `notes`, а не нули.
+- `--region`, `--device`, `--engine` — параметры выдачи; Google в service-lane
+  честно отказывает `engine_unavailable` (нужен browser-lane).
+- Скор пишется в `scores(kind=optimization, scope=page, url)`; находки — теми же
+  14 правилами §17.22. `renderJs: true` уходит в browser-lane и падает
+  `engine_unavailable`.
+
+Результат — `manifest.optimizationScore`: `rows[]` (`url`, `query`, `score`,
+`relevance`, `technical`, `rulePenalty`, `components`, `recommendations`,
+`medians`, `serp`, `findings`, `notes`), `pairs`, `scored`, `failed`,
+`medianPages`, `notes`.
+
 ### Ручная проверка среза
 
 ```bash

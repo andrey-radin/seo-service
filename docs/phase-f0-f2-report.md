@@ -1092,5 +1092,66 @@ memory-сторе (12 сценариев).
 `CORE_HELPERS_VERSION` поднят до `1.0.5`: изменился `packages/shared`
 (новый kind в `JOB_KINDS`), а `shared_reachable_hash` входит в rules-gate.
 
+## 26. F-T2-11 — оценка качества оптимизации (URL×запрос)
+
+### Что сделано
+
+- `packages/core/src/scoring/optimization.ts` — `scoreOptimization`:
+  релевантность по зонам `Title`/`H1`/`H2`/`body` (покрытие лемм, фраза,
+  плотность), текстовые флаги §17.11 и техническая часть по 14 правилам §17.22.
+  Медиана ТОП — опциональная: без неё работают абсолютные пороги.
+- `apps/worker/src/handlers/optimization-score.ts` — обработчик kind-а
+  `optimization_score`: одна unit-джоба на список пар, краул страницы, опционально
+  TOP-10 и краул-lite конкурентов для медиан, запись
+  `scores(kind=optimization, scope=page)` и `findings`.
+- `packages/db`: `replacePageScores` — перезапись per-page скоров одного kind.
+  `replaceScore` удаляет все строки kind-а, поэтому для набора страниц он не
+  подходил (остался бы скор только последней страницы).
+- `packages/tools`: у `optimization_score` появились `region`/`device`/`engine`,
+  смета = `tech.url × pairs` + `serp.query × pairs` при `useSerpMedian`.
+- Регистрация в `buildRegistry`, e2e `--tool optimization_score`,
+  документация (architecture, operations).
+
+### Решения, которые стоит помнить
+
+- **Скор — две части, а не «одна формула из всего».** Релевантность (0.7)
+  отвечает на вопрос «страница оптимизирована под запрос», техника (0.3) —
+  «нет ли грубых ошибок». Смешивать их в один набор весов значило бы наказывать
+  релевантную страницу за отсутствие schema сильнее, чем за пустой Title.
+- **Штраф правил — per-page, а не site-level.** Веса §17.17 (30/10/2) рассчитаны
+  на покрытие сайта; для одной страницы critical=30 обнулял бы скор. Поэтому
+  в F-T2-11 штрафы 10/4/1 с потолком 40 — это осознанно другая шкала, а не
+  «переиспользованный» `computeSeoScore`.
+- **Медиана ТОП не подменяется нулём.** Нет выдачи/страниц — `medians=null`,
+  в `notes` причина, сравнение идёт с абсолютными порогами. Это же правило
+  действует для `serp`-блока строки.
+- **Рекомендации детерминированные.** LLM-нарратив в ТЗ опционален; вызывать
+  LLM ради пересказа уже посчитанных проверок — платить за риск выдумки.
+- **Находки — те же 14 правил §17.22.** Новых правил не добавлено: скоринг
+  не создаёт свой «диагноз», а использует общий реестр.
+- **`replacePageScores` вместо `replaceScore`.** Иначе повторный прогон оставил
+  бы в `scores` одну строку на run, а не по странице.
+- **Google SERP в service-lane — честный отказ.** §11.1: Google только через
+  браузер; browser-lane не реализован, поэтому `engine_unavailable`, а не
+  тихий сбор через облако.
+
+### E2E
+
+- Запуск `optimization_score` на `www.postgresql.org` с `--serpMedian false`
+  (абсолютные пороги) — см. `docs/operations.md`; проверены `manifest.optimizationScore`,
+  строки `scores(kind=optimization, scope=page)` и `findings`.
+- С медианой ТОП проверено юнит-тестами на фикстурах SERP и фейковом загрузчике:
+  медианы считаются только по реально прочитанным страницам, недоступная выдача
+  даёт `medians=null` и пометку.
+
+### Проверки
+
+`pnpm gates` — зелёные, **649 тестов** (51 файл). Добавлено 13 тестов:
+`packages/core/src/scoring/optimization.test.ts` (5),
+`apps/worker/src/handlers/optimization-score.test.ts` (7) и тест сметы
+`optimization_score` в `packages/tools/src/registry.test.ts`.
+`CORE_HELPERS_VERSION` не менялся: правила, `helpers` и `shared` не тронуты,
+rules-manifest остался прежним.
+
 
 

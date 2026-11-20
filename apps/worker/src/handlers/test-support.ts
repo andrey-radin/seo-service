@@ -237,6 +237,22 @@ export function createMemoryStore(
       ];
       return id;
     },
+    async replacePageScores(_runId, kind, records: readonly ScoreRecord[]) {
+      state.scores = state.scores.filter(
+        (score) => !(score.kind === kind && score.scope === "page"),
+      );
+      state.scores.push(
+        ...records.map((score) => ({
+          kind: score.kind,
+          scope: score.scope,
+          url: score.url ?? null,
+          value: score.value,
+          breakdown: score.breakdown ?? {},
+          scoringVersion: score.scoringVersion,
+        })),
+      );
+      return records.length;
+    },
     async listCrawlPages(_runId, limit) {
       const rows = [...state.pages.values()];
       return typeof limit === "number" ? rows.slice(0, limit) : rows;

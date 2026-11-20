@@ -209,6 +209,40 @@ export async function replaceScore(
   });
 }
 
+/**
+ * Перезапись per-page скоров одного kind (F-T2-11: `optimization`, scope=page).
+ * `replaceScore` удаляет все строки kind-а, поэтому для набора страниц нужен
+ * отдельный метод: иначе остался бы скор только последней страницы.
+ */
+export async function replacePageScores(
+  db: Database,
+  runId: string,
+  kind: ScoreRecord["kind"],
+  records: readonly ScoreRecord[],
+): Promise<number> {
+  return db.transaction(async (txc) => {
+    const tx = txc as unknown as Database;
+    await tx
+      .delete(scores)
+      .where(and(eq(scores.runId, runId), eq(scores.kind, kind), eq(scores.scope, "page")));
+    if (records.length === 0) return 0;
+    for (const chunk of chunkArray(records, INSERT_CHUNK)) {
+      await tx.insert(scores).values(
+        chunk.map((record) => ({
+          runId,
+          kind: record.kind,
+          scope: record.scope,
+          url: record.url ?? null,
+          value: record.value,
+          breakdown: record.breakdown ?? {},
+          scoringVersion: record.scoringVersion,
+        })),
+      );
+    }
+    return records.length;
+  });
+}
+
 export interface CrawlPageRow {  id: string;
   url: string;
   finalUrl: string | null;

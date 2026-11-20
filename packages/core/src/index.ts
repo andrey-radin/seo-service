@@ -5,6 +5,7 @@ export * from "./helpers/rule-finding";
 export * from "./helpers/version";
 export * from "./rules/index";
 export * from "./scoring/seo-score";
+export * from "./scoring/optimization";
 export * from "./text/metrics";
 export * from "./todo/priority";
 export * from "./clustering/index";

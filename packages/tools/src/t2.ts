@@ -428,6 +428,9 @@ export const optimizationScore = defineTool({
       .min(1)
       .max(500),
     useSerpMedian: z.boolean().default(true),
+    region: regionSchema.default("213"),
+    device: deviceSchema,
+    engine: serpEngineSchema.default("yandex"),
     renderJs: z.boolean().default(false),
   }),
   buildUnits(input) {
@@ -436,7 +439,10 @@ export const optimizationScore = defineTool({
         kind: "optimization_score",
         payload: input,
         laneContext: { renderJs: input.renderJs },
-        costEstimate: creditsFor("tech.url", input.pairs.length),
+        // Краул страницы + (опционально) SERP под медиану ТОП.
+        costEstimate:
+          creditsFor("tech.url", input.pairs.length) +
+          (input.useSerpMedian ? creditsFor("serp.query", input.pairs.length) : 0),
       },
     ];
   },

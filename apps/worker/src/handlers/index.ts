@@ -5,6 +5,10 @@ import {
 } from "./cannibalization";
 import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
+import {
+  createOptimizationScoreHandler,
+  type OptimizationScoreHandlerOptions,
+} from "./optimization-score";
 import { createQueryAnalysisHandler } from "./query-analysis";
 import {
   createCompetitorDiscoveryHandler,
@@ -42,6 +46,7 @@ export interface RegistryDeps {
   domainFacts?: DomainFactsHandlerOptions;
   cannibalization?: CannibalizationHandlerOptions;
   competitorSemantics?: CrawlHandlerOptions;
+  optimizationScore?: OptimizationScoreHandlerOptions;
 }
 
 export function buildRegistry(extra: readonly JobHandler[] = [], deps?: RegistryDeps): HandlerRegistry {
@@ -69,6 +74,10 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createClusterByTopHandler(deps.store, deps.serp),
       createQueryAnalysisHandler(deps.store, deps.serp),
       createCompetitorSemanticsHandler(deps.store, deps.competitorSemantics),
+      createOptimizationScoreHandler(deps.store, {
+        ...(deps.serp ? { serp: deps.serp } : {}),
+        ...deps.optimizationScore,
+      }),
       createReportHandler(deps.store),
     );
   }
@@ -244,3 +253,14 @@ export type {
   CompetitorSemanticsReport,
   RelatedQueriesBlock,
 } from "./competitor-semantics";
+export {
+  createOptimizationScoreHandler,
+  summarizeOptimizationMedians,
+} from "./optimization-score";
+export type {
+  OptimizationScoreHandlerOptions,
+  OptimizationScorePairInput,
+  OptimizationScoreReport,
+  OptimizationScoreRow,
+  OptimizationSerpSummary,
+} from "./optimization-score";

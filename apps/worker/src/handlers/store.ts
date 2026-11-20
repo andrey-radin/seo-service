@@ -24,6 +24,7 @@ import {
   releaseEvidenceObjects,
   replaceClusters,
   replaceFindings,
+  replacePageScores,
   replaceReport,
   replaceScore,
   saveCompetitorSnapshot,
@@ -98,6 +99,12 @@ export interface DomainStore {
     entries: readonly FindingRecord[],
   ): Promise<number>;
   replaceScore(runId: string, score: ScoreRecord): Promise<string>;
+  /** F-T2-11: per-page скоры одного kind (scope=page) в рамках run-а. */
+  replacePageScores(
+    runId: string,
+    kind: ScoreRecord["kind"],
+    records: readonly ScoreRecord[],
+  ): Promise<number>;
   listCrawlPages(runId: string, limit?: number): Promise<CrawlPageRow[]>;
   listFindings(runId: string): Promise<FindingRow[]>;
   getScore(runId: string, kind?: ScoreRecord["kind"]): Promise<ScoreRow | null>;
@@ -185,6 +192,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     insertCrawlLinks: (runId, links) => insertCrawlLinks(db, runId, links),
     replaceFindings: (runId, ruleIds, entries) => replaceFindings(db, runId, ruleIds, entries),
     replaceScore: (runId, score) => replaceScore(db, runId, score),
+    replacePageScores: (runId, kind, records) => replacePageScores(db, runId, kind, records),
     listCrawlPages: (runId, limit) => listCrawlPages(db, runId, limit),
     listFindings: (runId) => listFindings(db, runId),
     getScore: (runId, kind) => getScore(db, runId, kind),

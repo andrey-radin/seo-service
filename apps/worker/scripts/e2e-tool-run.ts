@@ -41,6 +41,7 @@ const TOOLS = new Set([
   "cluster_by_top",
   "query_analysis",
   "competitor_semantics",
+  "optimization_score",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -220,6 +221,24 @@ function competitorSemanticsInput(): Record<string, unknown> {
   };
 }
 
+function optimizationScoreInput(url: string): Record<string, unknown> {
+  const query = arg("query", "seo audit") ?? "seo audit";
+  const pairs = splitArg("pairs").map((value) => {
+    const separator = value.indexOf("|");
+    if (separator < 0) return { url: value, query };
+    return { url: value.slice(0, separator), query: value.slice(separator + 1) };
+  });
+  return {
+    projectId: arg("project") ?? "",
+    pairs: pairs.length > 0 ? pairs : [{ url, query }],
+    useSerpMedian: flag("serpMedian", true),
+    region: arg("region", "213"),
+    device: arg("device", "desktop"),
+    engine: arg("engine", "yandex"),
+    renderJs: flag("renderJs", false),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -323,7 +342,9 @@ async function main(): Promise<void> {
                               ? queryAnalysisInput()
                               : toolId === "competitor_semantics"
                                 ? competitorSemanticsInput()
-                                : toolId === "serp_position_check" ||
+                                : toolId === "optimization_score"
+                                  ? optimizationScoreInput(url)
+                                  : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
                     ? serpInput(toolId, url)
@@ -640,6 +661,7 @@ async function main(): Promise<void> {
           clusterByTop: manifest.clusterByTop ?? null,
           queryAnalysis: manifest.queryAnalysis ?? null,
           competitorSemantics: manifest.competitorSemantics ?? null,
+          optimizationScore: manifest.optimizationScore ?? null,
         },
         null,
         2,
@@ -705,6 +727,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "competitor_semantics" && !manifest.competitorSemantics) {
       throw new Error("manifest.competitorSemantics пуст");
+    }
+    if (toolId === "optimization_score" && !manifest.optimizationScore) {
+      throw new Error("manifest.optimizationScore пуст");
     }
   } finally {
     await handle.close();
