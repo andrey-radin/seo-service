@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Route } from "next";
 import {
   NotFoundError,
   assertProjectAccess,
@@ -165,6 +166,14 @@ export default async function ProjectPage({
         {project.settings.deviceDefault ?? "desktop"} · Метод SERP:{" "}
         {project.settings.serpMethodDefault?.yandex ?? "auto"}
       </p>
+      <div className="mt-3 flex flex-wrap gap-3 text-sm">
+        <Link
+          href={`/projects/${projectId}/chat` as Route}
+          className="rounded-md border border-emerald-300 px-3 py-1.5 text-emerald-700 hover:bg-emerald-50"
+        >
+          Чат по проекту →
+        </Link>
+      </div>
 
       <Section
         title="Оценки"

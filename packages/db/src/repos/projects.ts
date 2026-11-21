@@ -199,3 +199,85 @@ export async function getLatestRunWithScores(
     .limit(1);
   return rows[0] ?? null;
 }
+
+/**
+ * Отчёт чата по проекту (F-T3-04, UI-04). Живёт в `runs.manifest.chat`:
+ * обработчик пишет его один раз в конце, поэтому отдельная таблица не нужна.
+ */
+export interface ChatReportRow {
+  status: string;
+  projectId: string;
+  question: string;
+  model: string | null;
+  answer: string | null;
+  citations: Array<{ ref: string; kind: string; title: string; note: string }>;
+  droppedCitations: number;
+  insufficientData: boolean;
+  followUps: string[];
+  reason: string | null;
+  generatedAt: string;
+}
+
+export interface ProjectChatRunRow {
+  id: string;
+  status: string;
+  createdAt: Date;
+  finishedAt: Date | null;
+  chat: ChatReportRow | null;
+}
+
+/** Тип-алиас (не interface): `db.execute<T>` требует Record<string, unknown>. */
+type ChatRunDbRow = {
+  id: string;
+  status: string;
+  /** `execute` отдаёт сырые значения: timestamptz приходит строкой. */
+  created_at: Date | string;
+  finished_at: Date | string | null;
+  chat: ChatReportRow | null;
+};
+
+/**
+ * История чата проекта: только запуски, у которых отчёт уже записан.
+ * `queued`/`running` в историю не попадают — их показывает опрос в UI.
+ */
+export async function listProjectChats(
+  db: Database,
+  projectId: string,
+  limit = 10,
+): Promise<ProjectChatRunRow[]> {
+  const result = await db.execute<ChatRunDbRow>(sql`
+    SELECT id, status, created_at, finished_at, manifest->'chat' AS chat
+    FROM runs
+    WHERE project_id = ${projectId}
+      AND tool_id = 'project_chat'
+      AND manifest ? 'chat'
+    ORDER BY created_at DESC
+    LIMIT ${limit}
+  `);
+  return result.rows.map(toChatRunRow);
+}
+
+/** Один запуск чата — для опроса статуса после постановки из UI. */
+export async function getProjectChatRun(
+  db: Database,
+  runId: string,
+): Promise<(ProjectChatRunRow & { projectId: string | null }) | null> {
+  const result = await db.execute<ChatRunDbRow & { project_id: string | null }>(sql`
+    SELECT id, project_id, status, created_at, finished_at, manifest->'chat' AS chat
+    FROM runs
+    WHERE id = ${runId}
+  `);
+  const row = result.rows[0];
+  if (!row) return null;
+  return { ...toChatRunRow(row), projectId: row.project_id };
+}
+
+function toChatRunRow(row: ChatRunDbRow): ProjectChatRunRow {
+  return {
+    id: row.id,
+    status: row.status,
+    createdAt: new Date(row.created_at),
+    finishedAt: row.finished_at === null ? null : new Date(row.finished_at),
+    chat: row.chat,
+  };
+}

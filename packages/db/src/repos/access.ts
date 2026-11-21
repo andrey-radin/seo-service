@@ -29,11 +29,18 @@ export interface Actor {
 
 export type ProjectRow = typeof projects.$inferSelect;
 
+/** `id` из URL приходит строкой: на не-uuid Postgres падает при касте. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function assertProjectAccess(
   db: Database,
   actor: Actor,
   projectId: string,
 ): Promise<ProjectRow> {
+  // Идентификатор приходит из URL: на не-uuid Postgres падает при касте в uuid
+  // (500 вместо 404). Формат проверяем до запроса.
+  if (!UUID_RE.test(projectId)) throw new NotFoundError("Project not found");
+
   const conditions = [eq(projects.id, projectId)];
   if (actor.role !== "admin") {
     conditions.push(eq(projects.ownerId, actor.userId));

@@ -2224,6 +2224,64 @@ LLM-инструменты (`seo_article`, `geo_materials`, `project_chat`,
 Пункт UI-03 закрыт и удалён из `docs/open-questions.md`; у UI-01 в списке
 осталось «чат (UI-04) и Admin UI (UI-05)».
 
+---
+
+## §41. UI-04 — чат по проекту
+
+Что сделано:
+
+- `packages/db/src/repos/projects.ts` — `listProjectChats` (история вопросов
+  проекта) и `getProjectChatRun` (статус одного запуска). Читают
+  `runs.manifest->'chat'`, отдельная таблица не нужна: обработчик пишет отчёт
+  один раз в конце;
+- `GET /api/runs/[runId]` — статус и `manifest.chat` для опроса после
+  постановки. Отдаёт только отчёт чата, не манифест целиком; доступ проверяется
+  через `assertProjectAccess`;
+- `apps/web/src/app/projects/[projectId]/chat/page.tsx` — страница чата,
+  история читается на сервере;
+- `apps/web/src/components/project-chat.tsx` — клиентский компонент: вопрос →
+  `POST /api/runs` (`project_chat`) → опрос `GET /api/runs/<id>` каждые 2 с
+  (до 90 попыток) → ответ; кнопки follow-up подставляют вопрос в поле;
+- `apps/web/src/lib/chat-spec.ts` — контракт для клиента **без** `@seo/db` и
+  `@seo/retrieval` (import-graph запрещает node-only импорты в `"use client"`);
+  границы вопроса продублированы и закреплены тестом
+  `chat-spec.test.ts` вместе с `TERMINAL_RUN_STATUSES`;
+- ссылка «Чат по проекту →» на странице проекта.
+
+Решения:
+
+- Чат остаётся read-only: вопрос — обычный запуск `project_chat`, никаких
+  записей в доменные таблицы. Подтверждений не требует (ТЗ §F-T3-04).
+- `input.projectId` передаётся **и** на верхнем уровне (постановщик берёт проект
+  для доступа/региона), **и** внутри `input`: `chatPayloadSchema` требует его в
+  payload unit'а. Без второго поля `POST /api/runs` отвечал
+  `400 projectId: expected string, received undefined` — поймано живьём.
+- Опрос прекращается на терминальных статусах (`done/partial/failed/cancelled`),
+  `paused` терминальным не считается: запуск могут возобновить.
+
+Найденные и исправленные дефекты (оба — живьём, не в тестах):
+
+- `db.execute` возвращает `timestamptz` **строкой**, а не `Date`: страница
+  падала на `finishedAt.toISOString is not a function` (500). Тип строки теперь
+  `Date | string`, приведение — в `toChatRunRow`;
+- невалидный `projectId`/`runId` из URL давал 500 (Postgres падал на касте в
+  `uuid`). Добавлена проверка формата: `assertProjectAccess` и
+  `GET /api/runs/[runId]` отвечают 404.
+
+Проверка живьём (прод-сборка, `next start`, cookie через `curl.exe`):
+
+- `/projects/<id>/chat` → 200, история из трёх прежних вопросов с ответами,
+  цитатами и follow-up;
+- постановка вопроса «Какие критичные находки у страницы /pricing?» →
+  `201 {runId, unitCount: 1, creditsReserved: 5}` → `running` → `done` за ~10 с;
+  ответ честно сказал, что находок именно по `/pricing` во фрагментах нет
+  (`insufficientData: true`), сослался на 5 фрагментов и не выдумал данные;
+- `GET /api/runs/<id>` с валидной сессией → 200 с `chat`; без cookie → 307 на
+  `/login`; невалидный id → 404; невалидный `projectId` на странице → 404;
+- тестовый запуск и его job после проверки удалены.
+
+Пункт UI-04 закрыт и удалён из `docs/open-questions.md`.
+
 
 
 
