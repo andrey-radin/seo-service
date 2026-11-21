@@ -287,6 +287,66 @@ describe("createReportHandler", () => {
     expect(summary).toContain("Нет H1");
   });
 
+  it("аудит конкурентов: раздел по данным проекта (SoV/близость), без данных — честная пометка", async () => {
+    const reportsDir = tempReportsDir();
+    const { store, state } = createMemoryStore();
+    seedPage(state, { url: "https://site.test/" });
+    state.findings = [];
+
+    const { ctx, job } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "quick_audit" },
+      reportsDir,
+      manifest: {
+        competitors: {
+          ourDomain: "site.test",
+          queries: 4,
+          queriesChecked: 3,
+          unavailable: 1,
+          candidates: [
+            {
+              domain: "rival.test",
+              queriesSeen: 3,
+              top3Count: 2,
+              top10Count: 3,
+              sov: 0.42,
+              closeness: 0.21,
+              coVisibility: 0.33,
+              directCompetitor: true,
+            },
+          ],
+          tracked: [{ domain: "tracked.test", name: "Ривал", siteType: "commercial" }],
+          notes: ["выдача недоступна по 1 из 4 фраз"],
+        },
+      },
+    });
+
+    await createReportHandler(store).handle(ctx);
+
+    const summary = readFileSync(join(reportsDir, job.runId, "quick_audit-summary.md"), "utf8");
+    expect(summary).toContain("## Конкуренты");
+    expect(summary).toContain("Наш домен: **site.test**");
+    expect(summary).toContain("rival.test");
+    expect(summary).toContain("42%");
+    expect(summary).toContain("21%");
+    expect(summary).toContain("33%");
+    expect(summary).toContain("tracked.test");
+    expect(summary).toContain("выдача недоступна по 1 из 4 фраз");
+
+    // конкурентный аудит не выполнялся — честная пометка, а не пустая таблица
+    const noData = tempReportsDir();
+    const { store: storeNoData, state: stateNoData } = createMemoryStore();
+    seedPage(stateNoData, { url: "https://site.test/" });
+    const { ctx: ctxNoData } = createTestContext({
+      kind: "report_render",
+      payload: { reportKind: "quick_audit" },
+      reportsDir: noData,
+    });
+    await createReportHandler(storeNoData).handle(ctxNoData);
+    const summaryNoData = readFileSync(join(noData, ctxNoData.job.runId, "quick_audit-summary.md"), "utf8");
+    expect(summaryNoData).toContain("_Конкурентный аудит не выполнялся");
+  });
+
   it("без данных краула отчёт не строится", async () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({ kind: "report_render", payload: {} });

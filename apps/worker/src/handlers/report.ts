@@ -127,6 +127,114 @@ function sitemapSection(manifest: Record<string, unknown>): string {
   return lines.join("\n");
 }
 
+interface ManifestCompetitorCandidate {
+  domain: string;
+  queriesSeen?: number;
+  top3Count?: number;
+  top10Count?: number;
+  sov?: number;
+  closeness?: number;
+  coVisibility?: number;
+  directCompetitor?: boolean;
+}
+
+interface ManifestCompetitors {
+  checkedAt?: string;
+  ourDomain?: string;
+  queries?: number;
+  queriesChecked?: number;
+  unavailable?: number;
+  totalVisibility?: number;
+  candidates?: ManifestCompetitorCandidate[];
+  tracked?: Array<{ domain?: string; name?: string | null; siteType?: string | null }>;
+  notes?: string[];
+}
+
+function manifestCompetitors(manifest: Record<string, unknown>): ManifestCompetitors | null {
+  const competitors = manifest.competitors;
+  if (!competitors || typeof competitors !== "object") return null;
+  return competitors as ManifestCompetitors;
+}
+
+/**
+ * F4/2.4–2.6 «Записка по конкурентам» (audit-konkurentov): раздел отчёта по
+ * данным проекта (конкуренты/SoV из `manifest.competitors`), а не по внешней
+ * таблице донора. Ничего не додумывает: недоступный конкурентный аудит —
+ * честный «не выполнялся» (§28.8).
+ */
+function competitorsSection(manifest: Record<string, unknown>): string {
+  const competitors = manifestCompetitors(manifest);
+  if (!competitors || !Array.isArray(competitors.candidates)) {
+    return "_Конкурентный аудит не выполнялся (нет данных discovery)._";
+  }
+
+  const candidates = competitors.candidates;
+  if (candidates.length === 0 && !Array.isArray(competitors.tracked)) {
+    return "_Конкурентный аудит выполнен, подтверждённых конкурентов нет._";
+  }
+
+  const percent = (value: number | undefined): string => {
+    if (value === undefined || !Number.isFinite(value)) return "—";
+    return `${Math.round(value * 100)}%`;
+  };
+
+  const lines: string[] = [];
+  if (competitors.ourDomain) lines.push(`Наш домен: **${competitors.ourDomain}**.`);
+  const checked = competitors.queriesChecked ?? competitors.queries ?? 0;
+  if (checked > 0) {
+    const unavailable = competitors.unavailable ?? 0;
+    lines.push(`Выдач получено: ${checked} из ${competitors.queries ?? checked}${
+      unavailable > 0 ? ` (недоступно: ${unavailable})` : ""
+    }.`);
+  }
+  lines.push("");
+
+  if (Array.isArray(competitors.tracked) && competitors.tracked.length > 0) {
+    lines.push(
+      "**Подтверждённые конкуренты:**",
+      "",
+      "| Домен | Название | Тип |",
+      "| --- | --- | --- |",
+      ...competitors.tracked.map((entry) => {
+        const host = typeof entry.domain === "string" ? entry.domain : "—";
+        const name = typeof entry.name === "string" && entry.name ? entry.name : "—";
+        const type = typeof entry.siteType === "string" && entry.siteType ? entry.siteType : "—";
+        return `| ${host.replace(/\|/g, "\\|")} | ${name.replace(/\|/g, "\\|")} | ${type.replace(/\|/g, "\\|")} |`;
+      }),
+      "",
+    );
+  }
+
+  if (candidates.length > 0) {
+    lines.push(
+      "**Кандидаты по данным SERP:**",
+      "",
+      "| Домен | Фраз | Топ-3 | Топ-10 | SoV | Близость | Со-видимость | Прямой |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- |",
+      ...candidates.map((candidate) => {
+        const domain = (candidate.domain ?? "—").replace(/\|/g, "\\|");
+        return [
+          domain,
+          candidate.queriesSeen ?? "—",
+          candidate.top3Count ?? "—",
+          candidate.top10Count ?? "—",
+          percent(candidate.sov),
+          percent(candidate.closeness),
+          percent(candidate.coVisibility),
+          candidate.directCompetitor ? "да" : "",
+        ].join(" | ");
+      }),
+      "",
+    );
+  }
+
+  if (Array.isArray(competitors.notes) && competitors.notes.length > 0) {
+    lines.push("**Оговорки:**", ...competitors.notes.map((note) => `- ${note}`), "");
+  }
+
+  return lines.join("\n").trimEnd();
+}
+
 interface ManifestTodoTask {
   ruleId: string;
   severity: string;
@@ -405,6 +513,10 @@ function buildSummary(
     "## Sitemap",
     "",
     sitemapSection(manifest),
+    "",
+    "## Конкуренты",
+    "",
+    competitorsSection(manifest),
     "",
   ].join("\n");
 }
