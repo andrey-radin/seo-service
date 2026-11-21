@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { AcceptanceKind, UnitSpecInput } from "@seo/shared";
+import type { AcceptanceKind, JobKind } from "@seo/shared";
 import type { Database } from "../client";
 import { acceptances } from "../schema/index";
 
@@ -20,9 +20,19 @@ export class AcceptanceRequiredError extends Error {
   }
 }
 
+/**
+ * Минимум, который нужен для вывода согласий: kind юнита и уже известный
+ * источник Wordstat. Так одна и та же функция работает и для `enqueueRun`
+ * (`UnitSpecInput`), и для `enqueueUnit` (параметры оркестратора).
+ */
+export interface AcceptanceUnit {
+  kind: JobKind;
+  wordstatSource?: "cloud" | "agent";
+}
+
 export interface AcceptanceScope {
   kind: "audit" | "tool" | "pipeline" | "import" | "neuro";
-  units: readonly UnitSpecInput[];
+  units: readonly AcceptanceUnit[];
   /** Метод сбора, уже разрешённый. */
   method?: "cloud" | "browser";
   /** Нейро-сессия workspace требует отдельного согласия. */
@@ -30,6 +40,9 @@ export interface AcceptanceScope {
 }
 
 const SERP_BROWSER_KINDS = new Set(["serp_collect", "serp_position_check"]);
+
+/** Все kind-и, которые отправляют данные проекта во внешнюю LLM (§25). */
+const LLM_KINDS = new Set(["llm_interpret", "content_generate", "project_chat"]);
 
 export function requiredAcceptances(scope: AcceptanceScope): AcceptanceKind[] {
   const required = new Set<AcceptanceKind>();
@@ -44,7 +57,7 @@ export function requiredAcceptances(scope: AcceptanceScope): AcceptanceKind[] {
 
   if ([...kinds].some((kind) => kind === "wordstat_collect")) {
     const agent = scope.units.some(
-      (unit) => unit.kind === "wordstat_collect" && unit.laneContext?.wordstatSource === "agent",
+      (unit) => unit.kind === "wordstat_collect" && unit.wordstatSource === "agent",
     );
     if (agent) required.add("wordstat_tos");
   }
@@ -56,7 +69,7 @@ export function requiredAcceptances(scope: AcceptanceScope): AcceptanceKind[] {
     }
   }
 
-  if (kinds.has("llm_interpret")) {
+  if ([...kinds].some((kind) => LLM_KINDS.has(kind))) {
     required.add("llm_data_policy");
     required.add("go_tos");
   }
@@ -116,4 +129,21 @@ export async function listAcceptances(db: Database, userId: string): Promise<str
     .from(acceptances)
     .where(and(eq(acceptances.userId, userId), eq(acceptances.version, ACCEPTANCE_VERSION)));
   return rows.map((row) => row.kind);
+}
+
+/** Отзыв согласия: соответствующие инструменты снова падают в validation (§25). */
+export async function revokeAcceptance(
+  db: Database,
+  userId: string,
+  kind: AcceptanceKind,
+): Promise<void> {
+  await db
+    .delete(acceptances)
+    .where(
+      and(
+        eq(acceptances.userId, userId),
+        eq(acceptances.kind, kind),
+        eq(acceptances.version, ACCEPTANCE_VERSION),
+      ),
+    );
 }

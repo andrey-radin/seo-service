@@ -125,6 +125,7 @@ export function createPipelineHandler(): JobHandler {
             unit.idempotencyKey ??
             idempotencyKey({ runId: job.runId, kind: unit.kind, unitIndex: unit.unitIndex }),
           method: stepMethod,
+          laneContext: { wordstatSource: unit.laneContext?.wordstatSource },
           costEstimate: unit.costEstimate,
           actorUserId: billing.initiatedBy,
           dailyCreditLimit: billing.dailyLimit,

@@ -12,9 +12,17 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-21 (после F-T3-04).
+Обновлено: 2026-11-21 (QA-01…QA-03 закрыты, §38 отчёта).
 
 ---
+
+## 0. Действия владельца
+
+- **Принять согласия в `/settings`**: `llm_data_policy` и `go_tos` — без них
+  LLM-инструменты (`seo_article`, `geo_materials`, `project_chat`,
+  `llm_interpret`) отказываются запускаться по §25. Также по мере надобности:
+  `serp_tos`+`home_ip` (SERP браузером), `wordstat_tos` (Wordstat агентом),
+  `neuro_engine_tos` (+ `neuro_shared_account` для workspace-сессии).
 
 ## 1. Блокеры внешних доступов
 
@@ -45,9 +53,6 @@
 
 | ID | Пункт | Почему важно | Что сделать |
 | --- | --- | --- | --- |
-| QA-01 | Acceptances неполны: в БД только `neuro_engine_tos`; `recordAcceptance` не вызывается ни из UI, ни из API | §25: без письменного согласия LLM-данные уходить не должны | добавить UI/API принятия рисков (serp_tos, home_ip, wordstat_tos, llm_data_policy, go_tos, neuro_shared_account, browser profile) |
-| QA-02 | `enqueueUnit` **не** проверяет acceptances (только `enqueueRun`) | §25 требует единую точку контроля в обоих; unit-шаги пайплайна (`llm_interpret`, `serp_collect`, `wordstat_collect`) обходят проверку | прокинуть `assertAcceptances` в `enqueueUnit` + тест; F6 — DB-trigger как defense-in-depth |
-| QA-03 | `content_generate` и `project_chat` не требуют `llm_data_policy`/`go_tos` | контент и чат отправляют данные проекта в LLM без согласия | добавить в `requiredAcceptances` для kind-ов с LLM |
 | QA-04 | Golden-отчёты docx/xlsx — структурные (ZIP/OOXML + детерминизм), не побайтовые эталоны | DoD: «golden отчётов docx/xlsx» | решить, достаточно ли структурных проверок; если нет — эталонные файлы + сравнение |
 
 ---
@@ -56,11 +61,11 @@
 
 | ID | Пункт | Состояние |
 | --- | --- | --- |
-| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (список), `/runs` (список), `/settings`, `/notifications` | `todo` |
+| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (список), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | `todo` |
 | UI-02 | Нет форм запуска инструментов и сценариев (сейчас запуск только скриптами `e2e-tool-run.ts`) | `todo` |
 | UI-03 | Нет страницы проекта: семантика, TO DO, находки, отчёты, история прогонов, конкуренты, нейро-метрики | `todo` |
 | UI-04 | Нет UI чата по проекту (`project_chat` есть только как инструмент/API) | `todo` |
-| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log), acceptances | `todo` |
+| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | `todo` |
 
 ---
 

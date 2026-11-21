@@ -1,13 +1,18 @@
 import { requireUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
+import { listAcceptances } from "@seo/db";
+import { getDb } from "@/lib/db";
+import { ACCEPTANCE_TEXTS } from "@/lib/acceptances";
 import AppShell from "@/components/app-shell";
+import AcceptancesPanel from "@/components/acceptances-panel";
 
 export const dynamic = "force-dynamic";
 
-/** Настройки: статус окружения и интеграций (без секретов). */
+/** Настройки: статус окружения и интеграций (без секретов), согласия §25. */
 export default async function SettingsPage() {
   const user = await requireUser();
   const env = serverEnv();
+  const accepted = await listAcceptances(getDb(), user.id);
 
   const integrations = [
     { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
@@ -38,6 +43,7 @@ export default async function SettingsPage() {
           {user.name} · {user.email} · {user.role}
         </p>
       </section>
+      <AcceptancesPanel accepted={accepted} items={ACCEPTANCE_TEXTS} />
     </AppShell>
   );
 }

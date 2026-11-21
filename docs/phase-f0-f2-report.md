@@ -2063,6 +2063,55 @@ JSON перечислена в промпте явно, а пустой разд
   `insufficientData: true`, `hits: 0`, `model: null`, `usage: null`, LLM не
   вызывался — честный отказ вместо домысла.
 
+## 38. QA-01…QA-03 — согласия как реальный контроль (§25)
+
+Проблема: `enqueueRun` проверял acceptances, а `enqueueUnit` — нет; LLM-инструменты
+(`content_generate`, `project_chat`) не требовали `llm_data_policy`/`go_tos`;
+принять согласие было негде — `recordAcceptance` не вызывался ни из UI, ни из API.
+
+Что сделано:
+
+1. `requiredAcceptances` (`packages/db/src/repos/acceptances.ts`) принимает
+   `AcceptanceUnit[]` (`kind` + уже известный `wordstatSource`) вместо
+   `UnitSpecInput` — одна матрица работает и для `enqueueRun`, и для
+   `enqueueUnit`. Добавлен `LLM_KINDS = llm_interpret | content_generate |
+   project_chat` → `llm_data_policy` + `go_tos`.
+2. `enqueueUnit` проверяет согласия **до** резерва кредитов и вставки джобы;
+   scope выводится из `kind`/`laneContext`/`method`, `neuroSessionScope` читается
+   из `run.manifest` (поле пишется в `enqueueRun`).
+3. `pipeline_orchestrator` передаёт `laneContext` юнита (`wordstatSource`) в
+   `enqueueUnit`.
+4. API `GET/POST/DELETE /api/acceptances`: согласие пишется только за
+   текущего пользователя, `kind` валидируется `acceptanceKindSchema`; отзыв —
+   `revokeAcceptance`. UI: `/settings` → «Согласия и риски (§25)»
+   (`components/acceptances-panel.tsx`), тексты рисков — `lib/acceptances.ts`.
+5. Тесты: `packages/db/src/repos/acceptances.test.ts` (6) — пустой аудит,
+   cloud vs browser для SERP, wordstat `agent`, нейро workspace, все LLM-kind-ы,
+   дедупликация. Итого **920 тестов**, 80 файлов.
+
+Проверено живьём:
+
+- `enqueueRun` для `project_chat` без согласий →
+  `AcceptanceRequiredError: llm_data_policy, go_tos`;
+- прямой `enqueueUnit` с `kind=project_chat` в свежий `audit`-run → та же
+  ошибка (вторая точка контроля реально срабатывает, а не только на бумаге);
+  тестовый run удалён.
+
+Ограничения:
+
+- `wordstat_tos` в пайплайнах пока не возникает: шаг `wordstat` в `semantics`
+  не задаёт `laneContext.wordstatSource`, а handler `wordstat_collect` ещё не
+  реализован — при его появлении источник нужно прокинуть в `laneContext`.
+- `neuro_shared_account` для юнит-уровня берётся из манифеста run; при прямом
+  вызове `enqueueUnit` на run без этого поля проверка ограничивается
+  `neuro_engine_tos` (run-уровень её всё равно выполняет).
+
+Пункты QA-01, QA-02, QA-03 закрыты и удалены из `docs/open-questions.md`.
+Действие владельца: принять `llm_data_policy` и `go_tos` в `/settings`, иначе
+LLM-инструменты (`seo_article`, `geo_materials`, `project_chat`,
+`llm_interpret`) корректно отказываются запускаться.
+
+
 
 
 

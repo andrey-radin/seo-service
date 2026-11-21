@@ -190,7 +190,10 @@ export async function enqueueRun(
 
   const required = requiredAcceptances({
     kind: parsed.kind,
-    units: parsed.units,
+    units: parsed.units.map((unit) => ({
+      kind: unit.kind,
+      wordstatSource: unit.laneContext?.wordstatSource,
+    })),
     method: runMethod,
     neuroSessionScope,
   });
@@ -221,6 +224,7 @@ export async function enqueueRun(
         }
       : {}),
     ...(degradations.length > 0 ? { degradations } : {}),
+    ...(neuroSessionScope ? { neuroSessionScope } : {}),
     creditDate,
   };
 
@@ -376,6 +380,8 @@ export interface EnqueueUnitParams {
   dependsOn?: string[];
   idempotencyKey: string;
   method?: "cloud" | "browser";
+  /** Контекст lane из плана пайплайна (нужен для acceptances: wordstat_tos). */
+  laneContext?: { wordstatSource?: "cloud" | "agent" };
   costEstimate: number;
   actorUserId: string;
   dailyCreditLimit: number;
@@ -387,6 +393,12 @@ export interface EnqueueUnitParams {
   reserveCredits?: boolean;
 }
 
+/** Значение строкового поля манифеста (манифест — свободный JSON). */
+function manifestString(manifest: Record<string, unknown>, key: string): string | undefined {
+  const value = manifest[key];
+  return typeof value === "string" ? value : undefined;
+}
+
 export async function enqueueUnit(db: Database, params: EnqueueUnitParams): Promise<string> {
   const runRows = await db.select().from(runs).where(eq(runs.id, params.runId)).limit(1);
   const run = runRows[0];
@@ -394,6 +406,18 @@ export async function enqueueUnit(db: Database, params: EnqueueUnitParams): Prom
   if (run.status === "cancelled" || run.status === "failed" || run.status === "done") {
     throw new EnqueueValidationError(`Run is terminal (${run.status})`);
   }
+
+  // Acceptances (§25): вторая точка контроля. Оркестратор ставит unit-джобы
+  // после enqueueRun, но прямой вызов тоже обязан упереться в согласия —
+  // иначе llm/serp/wordstat-шаги обходят проверку.
+  const runScope = manifestString(run.manifest, "neuroSessionScope");
+  const required = requiredAcceptances({
+    kind: "pipeline",
+    units: [{ kind: params.kind, wordstatSource: params.laneContext?.wordstatSource }],
+    method: params.method,
+    neuroSessionScope: runScope === "workspace" || runScope === "project" ? runScope : undefined,
+  });
+  await assertAcceptances(db, params.actorUserId, required);
 
   const lane = params.lane ?? resolveLane(params.kind, { method: params.method });
 

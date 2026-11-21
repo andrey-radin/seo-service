@@ -47,6 +47,10 @@ Browser-профили не имеют доступа к БД; наружу не
 
 - `enqueueRun/enqueueUnit` — постановка, единый оркестратор пайплайнов
   (`pipeline_orchestrator`, `run_id → runs(kind='pipeline')`).
+- Acceptances (§25) — общая матрица `requiredAcceptances` проверяется в **обеих**
+  точках: `enqueueRun` (по units запуска) и `enqueueUnit` (по kind/laneContext
+  юнита + `neuroSessionScope` из `run.manifest`). Согласия принимаются в
+  `/settings` → `POST /api/acceptances`; отзыв — `DELETE`.
 - `claimNextJob` — `FOR UPDATE SKIP LOCKED`, запись `locked_by/locked_at`.
 - Heartbeat: worker пишет `worker_heartbeats`, web `/readyz` проверяет живость.
 - `reclaimStaleJobs` — возвращает `dead: [{jobId, runId}]` для DLQ-уведомлений.
