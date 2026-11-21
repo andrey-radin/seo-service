@@ -12,7 +12,7 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-21 (QA-01…QA-03 и UI-02 закрыты, §38–§39 отчёта).
+Обновлено: 2026-11-21 (UI-03 закрыт, §40 отчёта; QA-01…QA-03, UI-02 — §38–§39).
 
 ---
 
@@ -61,8 +61,7 @@
 
 | ID | Пункт | Состояние |
 | --- | --- | --- |
-| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | `todo` (осталось: страница проекта, чат, Admin UI) |
-| UI-03 | Нет страницы проекта: семантика, TO DO, находки, отчёты, история прогонов, конкуренты, нейро-метрики | `todo` |
+| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | `todo` (осталось: чат (UI-04), Admin UI (UI-05)) |
 | UI-04 | Нет UI чата по проекту (`project_chat` есть только как инструмент/API) | `todo` |
 | UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | `todo` |
 

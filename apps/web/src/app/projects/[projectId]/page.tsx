@@ -1,0 +1,428 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  NotFoundError,
+  assertProjectAccess,
+  getLatestRunWithFindings,
+  getLatestRunWithScores,
+  listFindings,
+  listNeuroMetricsDaily,
+  listProjectClusters,
+  listProjectCompetitors,
+  listProjectKeywordSets,
+  listProjectReports,
+  listProjectRuns,
+  listRunScores,
+  listTodoTasks,
+} from "@seo/db";
+import { requireUser } from "@/lib/session";
+import { getDb } from "@/lib/db";
+import AppShell from "@/components/app-shell";
+
+export const dynamic = "force-dynamic";
+
+const SCORE_LABELS: Record<string, string> = {
+  seo: "SEO",
+  geo: "GEO",
+  aeo: "AEO",
+  a11y: "Доступность",
+  perf: "Производительность",
+  neuro: "Нейро",
+  text: "Текст",
+  optimization: "Оптимизация",
+};
+
+const SEVERITY_ORDER = ["critical", "warning", "info"] as const;
+const SEVERITY_LABELS: Record<string, string> = {
+  critical: "критичные",
+  warning: "предупреждения",
+  info: "информационные",
+};
+const SEVERITY_STYLES: Record<string, string> = {
+  critical: "bg-red-100 text-red-700",
+  warning: "bg-amber-100 text-amber-800",
+  info: "bg-zinc-100 text-zinc-600",
+};
+
+const TODO_STATUS_LABELS: Record<string, string> = {
+  open: "открыта",
+  in_progress: "в работе",
+  done: "выполнена",
+  ignored: "игнорируется",
+  resolved_auto: "закрыта автоматически",
+};
+
+function Section({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <h2 className="text-sm font-medium text-zinc-500">{title}</h2>
+      {subtitle && <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-zinc-500">{children}</p>;
+}
+
+function percent(value: number | null): string {
+  if (value === null) return "н/д";
+  return `${Math.round(value * 1000) / 10}%`;
+}
+
+/** «1 фраза», «3 фразы», «11 фраз» — иначе в таблицах читается криво. */
+function phrases(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} фраза`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} фразы`;
+  return `${count} фраз`;
+}
+
+/** В UI показываем только имя файла: абсолютный путь — деталь сервера. */
+function fileName(path: string | null): string {
+  if (!path) return "файл не записан";
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] ?? path;
+}
+
+function isoDay(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+export default async function ProjectPage({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
+  const { projectId } = await params;
+  const user = await requireUser();
+  const db = getDb();
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+
+  let project;
+  try {
+    project = await assertProjectAccess(db, actor, projectId);
+  } catch (error) {
+    if (error instanceof NotFoundError) notFound();
+    throw error;
+  }
+
+  const [runs, keywordSets, clusters, todo, reports, competitors, neuro] = await Promise.all([
+    listProjectRuns(db, projectId, 20),
+    listProjectKeywordSets(db, projectId),
+    listProjectClusters(db, projectId, 10),
+    listTodoTasks(db, projectId),
+    listProjectReports(db, projectId, 20),
+    listProjectCompetitors(db, projectId),
+    listNeuroMetricsDaily(db, { projectId, limit: 200 }),
+  ]);
+
+  // Находки и оценки — из последних прогонов, где они реально есть: последним
+  // завершённым прогоном может оказаться чат, и секции опустели бы при живых
+  // данных. Смешивать прогоны нельзя, поэтому у каждой секции свой запуск.
+  const [findingsRun, scoresRun] = await Promise.all([
+    getLatestRunWithFindings(db, projectId),
+    getLatestRunWithScores(db, projectId),
+  ]);
+  const [findings, latestScores] = await Promise.all([
+    findingsRun ? listFindings(db, findingsRun.id) : Promise.resolve([]),
+    scoresRun ? listRunScores(db, scoresRun.id) : Promise.resolve([]),
+  ]);
+
+  const findingsBySeverity = new Map<string, number>();
+  for (const finding of findings) {
+    findingsBySeverity.set(finding.severity, (findingsBySeverity.get(finding.severity) ?? 0) + 1);
+  }
+  const sortedFindings = [...findings].sort(
+    (a, b) => SEVERITY_ORDER.indexOf(a.severity as never) - SEVERITY_ORDER.indexOf(b.severity as never),
+  );
+
+  // Нейро-метрики: строки идут по возрастанию даты, оставляем последнюю на движок.
+  const latestNeuro = new Map<string, (typeof neuro)[number]>();
+  for (const row of neuro) latestNeuro.set(row.engine, row);
+
+  const keywordTotal = keywordSets.reduce((sum, set) => sum + set.keywordCount, 0);
+
+  return (
+    <AppShell>
+      <Link href="/projects" className="text-sm text-zinc-500 hover:text-zinc-700">
+        ← Проекты
+      </Link>
+      <h1 className="mt-2 text-xl font-semibold text-zinc-900">{project.name}</h1>
+      <p className="mt-1 text-sm text-zinc-600">{project.domain}</p>
+      <p className="mt-1 text-xs text-zinc-400">
+        Регион: {project.settings.region?.join(", ") ?? "не задан"} · Устройство:{" "}
+        {project.settings.deviceDefault ?? "desktop"} · Метод SERP:{" "}
+        {project.settings.serpMethodDefault?.yandex ?? "auto"}
+      </p>
+
+      <Section
+        title="Оценки"
+        subtitle={
+          scoresRun
+            ? `Запуск ${scoresRun.toolId ?? scoresRun.kind} · ${isoDay(scoresRun.finishedAt ?? scoresRun.createdAt)}`
+            : undefined
+        }
+      >
+        {latestScores.length === 0 ? (
+          <Empty>Оценок нет: нужен завершённый аудит проекта.</Empty>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            {latestScores.map((score) => (
+              <div
+                key={`${score.kind}:${score.scope}:${score.url ?? ""}`}
+                className="rounded-md border border-zinc-200 px-3 py-2"
+              >
+                <div className="text-xs text-zinc-500">
+                  {SCORE_LABELS[score.kind] ?? score.kind}
+                  {score.scope === "page" && score.url ? ` · ${score.url}` : ""}
+                </div>
+                <div className="text-lg font-semibold text-zinc-800">{score.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="TO DO"
+        subtitle={`Открытых задач: ${todo.length}. Сортировка по приоритету.`}
+      >
+        {todo.length === 0 ? (
+          <Empty>Открытых задач нет — либо аудит не проводился, либо всё закрыто.</Empty>
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {todo.slice(0, 15).map((task) => (
+              <li key={task.id} className="flex items-start justify-between gap-4 py-2">
+                <div>
+                  <div className="text-sm text-zinc-800">{task.titleRu}</div>
+                  <div className="mt-1 text-xs text-zinc-400">
+                    {task.ruleId ?? task.scope} · затронуто: {task.affected.length} ·{" "}
+                    {TODO_STATUS_LABELS[task.status] ?? task.status}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                  приоритет {task.priority}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        title="Находки"
+        subtitle={
+          findingsRun
+            ? `Запуск ${findingsRun.id.slice(0, 8)} · ${isoDay(findingsRun.createdAt)}`
+            : undefined
+        }
+      >
+        {findings.length === 0 ? (
+          <Empty>Находок нет: либо не было завершённого запуска, либо проверки ничего не нашли.</Empty>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {SEVERITY_ORDER.map((severity) => {
+                const count = findingsBySeverity.get(severity) ?? 0;
+                return (
+                  <span
+                    key={severity}
+                    className={`rounded px-2 py-0.5 text-xs ${SEVERITY_STYLES[severity]}`}
+                  >
+                    {`${SEVERITY_LABELS[severity]}: ${count}`}
+                  </span>
+                );
+              })}
+            </div>
+            <ul className="mt-3 divide-y divide-zinc-100">
+              {sortedFindings.slice(0, 15).map((finding) => (
+                <li key={finding.id} className="flex items-start justify-between gap-4 py-2">
+                  <div>
+                    <div className="text-sm text-zinc-800">{finding.ruleId}</div>
+                    <div className="mt-1 break-all text-xs text-zinc-400">
+                      {finding.url ?? "весь сайт"}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded px-2 py-0.5 text-xs ${
+                      SEVERITY_STYLES[finding.severity] ?? "bg-zinc-100 text-zinc-600"
+                    }`}
+                  >
+                    {finding.severity}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {sortedFindings.length > 15 && (
+              <p className="mt-2 text-xs text-zinc-400">
+                Показаны первые 15 из {sortedFindings.length}.
+              </p>
+            )}
+          </>
+        )}
+      </Section>
+
+      <Section
+        title="Семантика"
+        subtitle={`Наборов: ${keywordSets.length}, фраз: ${keywordTotal}.`}
+      >
+        {keywordSets.length === 0 ? (
+          <Empty>Наборов фраз нет: запустите «Семантику» или импорт.</Empty>
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {keywordSets.map((set) => (
+              <li key={set.id} className="flex items-center justify-between gap-4 py-2">
+                <div>
+                  <div className="text-sm text-zinc-800">{set.name}</div>
+                  <div className="mt-1 text-xs text-zinc-400">
+                    {set.source} · {isoDay(set.createdAt)}
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs text-zinc-600">
+                  {phrases(set.keywordCount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {clusters.length > 0 && (
+          <div className="mt-4">
+            <h3 className="text-xs font-medium text-zinc-500">Кластеры</h3>
+            <ul className="mt-2 divide-y divide-zinc-100">
+              {clusters.map((cluster) => (
+                <li key={cluster.id} className="flex items-center justify-between gap-4 py-2">
+                  <div className="text-sm text-zinc-800">
+                    {cluster.method} · {cluster.status}
+                  </div>
+                  <span className="text-xs text-zinc-600">
+                    {phrases(cluster.itemCount)} · {isoDay(cluster.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Нейро-метрики" subtitle="Последняя дата по каждому движку.">
+        {latestNeuro.size === 0 ? (
+          <Empty>
+            Данных нет: нейро-мониторинг не запускался (или браузерный движок недоступен).
+          </Empty>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200 text-zinc-500">
+                <th className="py-2 pr-4">Движок</th>
+                <th className="py-2 pr-4">Дата</th>
+                <th className="py-2 pr-4">Промптов</th>
+                <th className="py-2 pr-4">Упоминания</th>
+                <th className="py-2 pr-4">Цитирования</th>
+                <th className="py-2">SoV</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...latestNeuro.values()].map((row) => (
+                <tr key={row.engine} className="border-b border-zinc-100">
+                  <td className="py-2 pr-4">{row.engine}</td>
+                  <td className="py-2 pr-4">{row.date}</td>
+                  <td className="py-2 pr-4">{row.promptsChecked}</td>
+                  <td className="py-2 pr-4">{percent(row.mentionRate)}</td>
+                  <td className="py-2 pr-4">{percent(row.citationRate)}</td>
+                  <td className="py-2">{percent(row.sov)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+
+      <Section title="Конкуренты">
+        {competitors.length === 0 ? (
+          <Empty>Конкуренты не добавлены.</Empty>
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {competitors.map((competitor) => (
+              <li key={competitor.domain} className="flex items-center justify-between py-2">
+                <span className="text-sm text-zinc-800">{competitor.domain}</span>
+                <span className="text-xs text-zinc-400">
+                  {competitor.name ?? "—"}
+                  {competitor.siteType ? ` · ${competitor.siteType}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Отчёты">
+        {reports.length === 0 ? (
+          <Empty>Отчётов нет.</Empty>
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {reports.map((report) => (
+              <li key={report.id} className="flex items-start justify-between gap-4 py-2">
+                <div>
+                  <div className="text-sm text-zinc-800">
+                    {report.template} · {report.format}
+                  </div>
+                  <div className="mt-1 break-all text-xs text-zinc-400">
+                    {fileName(report.path)}
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs text-zinc-500">
+                  {isoDay(report.createdAt)}
+                  {report.evidenceComplete ? "" : " · evidence неполный"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="История прогонов" subtitle="Последние 20 запусков проекта.">
+        {runs.length === 0 ? (
+          <Empty>Запусков ещё не было.</Empty>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200 text-zinc-500">
+                <th className="py-2 pr-4">Дата</th>
+                <th className="py-2 pr-4">Инструмент</th>
+                <th className="py-2 pr-4">Тип</th>
+                <th className="py-2 pr-4">Статус</th>
+                <th className="py-2 pr-4">Кредиты</th>
+                <th className="py-2">Деградации</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((run) => (
+                <tr key={run.id} className="border-b border-zinc-100">
+                  <td className="py-2 pr-4">{isoDay(run.createdAt)}</td>
+                  <td className="py-2 pr-4">{run.toolId ?? "—"}</td>
+                  <td className="py-2 pr-4">{run.kind}</td>
+                  <td className="py-2 pr-4">{run.status}</td>
+                  <td className="py-2 pr-4">{run.creditsUsed}</td>
+                  <td className="py-2 text-xs text-amber-700">
+                    {run.degradations.length > 0 ? run.degradations.join(", ") : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+    </AppShell>
+  );
+}

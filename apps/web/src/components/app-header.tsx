@@ -16,6 +16,9 @@ export default async function AppHeader() {
             <Link href="/tools" className="hover:text-zinc-900">
               Инструменты
             </Link>
+            <Link href="/projects" className="hover:text-zinc-900">
+              Проекты
+            </Link>
             <Link href="/runs" className="hover:text-zinc-900">
               Запуски
             </Link>

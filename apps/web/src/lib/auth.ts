@@ -8,7 +8,7 @@ import {
 } from "@seo/db";
 import { getDb } from "./db";
 import { serverEnv } from "./server-env";
-import { authCookiePrefix } from "./auth-cookie";
+import { authCookieConfig } from "./auth-cookie";
 
 /**
  * better-auth (§4, §8): credentials, закрытая регистрация, роли user/admin.
@@ -57,6 +57,7 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     );
   }
 
+  const cookies = authCookieConfig(env.APP_URL);
   const auth = betterAuth({
     appName: "SEO-центр «Текарт»",
     baseURL: env.APP_URL,
@@ -81,8 +82,10 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     },
     trustedOrigins: resolveTrustedOrigins(env.APP_URL, env.AUTH_TRUSTED_ORIGINS),
     advanced: {
-      useSecureCookies: env.NODE_ENV === "production",
-      cookiePrefix: authCookiePrefix(env.NODE_ENV),
+      // Secure/__Host- только на HTTPS: по HTTP в локальной сети браузер
+      // такие куки не сохранит и вход сломается (см. lib/auth-cookie.ts).
+      useSecureCookies: cookies.secure,
+      cookiePrefix: cookies.prefix,
       /**
        * better-auth 1.7 проверяет Drizzle-схему при старте и ругается на
        * `user.workspaceId` (NOT NULL, который сам auth не пишет). У нас это

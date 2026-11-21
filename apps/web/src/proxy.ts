@@ -31,7 +31,7 @@ export function proxy(request: NextRequest) {
   if (isPublic(pathname)) return NextResponse.next();
 
   const sessionCookie = getSessionCookie(request, {
-    cookiePrefix: authCookiePrefix(process.env.NODE_ENV),
+    cookiePrefix: authCookiePrefix(process.env.APP_URL),
   });
   if (!sessionCookie) {
     const url = request.nextUrl.clone();

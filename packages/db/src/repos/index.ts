@@ -13,6 +13,7 @@ export * from "./serp";
 export * from "./scoring";
 export * from "./runs";
 export * from "./notifications";
+export * from "./projects";
 export * from "./sessions";
 export * from "./llm-cache";
 export * from "./workers";

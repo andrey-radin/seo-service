@@ -2163,6 +2163,67 @@ LLM-инструменты (`seo_article`, `geo_materials`, `project_chat`,
 Пункт UI-02 закрыт и удалён из `docs/open-questions.md`; UI-01 остаётся
 «каркасом» до появления страницы проекта (UI-03) и чата (UI-04).
 
+---
+
+## §40. UI-03 — страница проекта; баг с `Secure`-cookie в `next start`
+
+Что сделано:
+
+- `packages/db/src/repos/projects.ts` — чтения под одну страницу, чтобы web не
+  собирал десяток SQL-запросов руками: `listProjectRuns`,
+  `listProjectKeywordSets` (счётчик фраз через `count`), `listProjectClusters`
+  (счётчик items), `listRunScores`, `listProjectReports`,
+  `getLatestRunWithFindings`, `getLatestRunWithScores`; экспорт добавлен в
+  `packages/db/src/repos/index.ts`;
+- `apps/web/src/app/projects/page.tsx` — список проектов рабочей области
+  (`listAccessibleProjects`, admin видит все, user — только свои);
+- `apps/web/src/app/projects/[projectId]/page.tsx` — карточка проекта: оценки
+  (плитки), TO DO, находки с разбивкой по severity, семантика (наборы фраз +
+  кластеры), нейро-метрики (последняя дата по каждому движку), конкуренты,
+  отчёты, история прогонов (последние 20);
+- пункт «Проекты» в `apps/web/src/components/app-header.tsx`.
+
+Решение по UX (важно для будущих правок): находки и оценки берутся из **разных**
+последних прогонов — `getLatestRunWithFindings` и `getLatestRunWithScores`.
+Первая версия брала «просто последний завершённый прогон», а им на стенде
+оказался `project_chat`: секции «Находки» и «Оценки» пустели при живых данных
+(находки лежали в `seo_tags_by_query`, оценка — в `site_structure`). Смешивать
+прогоны нельзя, поэтому у каждой секции свой запуск, и в подзаголовке показан
+именно он.
+
+Найден и исправлен баг, который не проявлялся в `next dev`:
+
+- `next start` выставляет `NODE_ENV=production`, а конфиг better-auth выводил из
+  `NODE_ENV` флаг `useSecureCookies` и префикс `__Host-`. Стенд по ТЗ работает
+  в локальной сети по HTTP (`http://192.168.1.193:3000`), и браузер отбрасывает
+  `Secure`/`__Host-`-куки на незащищённом origin — вход был невозможен;
+- теперь `apps/web/src/lib/auth-cookie.ts` даёт `authCookieConfig(appUrl)`:
+  `secure` и префикс `__Host-seo` включаются **по протоколу `APP_URL`**, а не по
+  `NODE_ENV`. Конфиг используют `lib/auth.ts` (`useSecureCookies`,
+  `cookiePrefix`) и `proxy.ts` (`getSessionCookie`). На HTTPS поведение
+  прежнее, на HTTP — обычный префикс `seo` и `secure: false`.
+
+Проверка живьём (прод-сборка, `next start`, подписанная сессионная cookie,
+запросы через `curl.exe`):
+
+- `/projects` → две карточки (PostgreSQL, Example (competitors e2e));
+- `/projects/72914112-…` → оценка SEO 86 (`site_structure`), находки 21 из
+  прогона `seo_tags_by_query` (6 critical / 12 warning / 3 info), 2 набора /
+  6 фраз, 3 кластера, нейро-метрики yandex — `н/д` (живых прогонов нет),
+  9 отчётов, история прогонов.
+
+Попутно:
+
+- `vitest.config.ts` — `testTimeout`/`hookTimeout` подняты до 15 000 мс:
+  `apps/worker/src/evidence/cas.test.ts` (5 тестов на `mkdtemp`/`rmSync`)
+  флаковал по таймауту под нагрузкой на Windows, в одиночку проходит за 41 мс;
+- при проверке выяснилось, что PowerShell `Invoke-WebRequest` **молча
+  выбрасывает заголовок `Cookie`** — все «пустые» ответы при проверке сессии
+  были ложными. HTTP-проверки с cookie делать только через `curl.exe`.
+
+Пункт UI-03 закрыт и удалён из `docs/open-questions.md`; у UI-01 в списке
+осталось «чат (UI-04) и Admin UI (UI-05)».
+
 
 
 
