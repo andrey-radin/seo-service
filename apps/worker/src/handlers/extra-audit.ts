@@ -251,7 +251,11 @@ export function createExtraAuditHandler(
 
       const reports: ExtraAuditCategoryReport[] = [];
       const scores: Partial<Record<ExtraCategory, number>> = {};
-      const findingsCount = { a11y: 0, perf: 0, hreflang: 0 } as Record<ExtraCategory, number>;
+      // Форма отчёта стабильна: все категории схемы присутствуют, у
+      // незапрошенных — 0 (в тестах и в UI к фигурируемому ключу не гадают).
+      const findingsCount = Object.fromEntries(
+        EXTRA_CATEGORIES.map((category) => [category, 0]),
+      ) as Record<ExtraCategory, number>;
 
       for (const category of categories) {
         const categoryRules = entries

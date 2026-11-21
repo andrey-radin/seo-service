@@ -12,7 +12,7 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-21 (UI-03, UI-04, QA-04 закрыты — §40–§42; PH-01: триаж §43, prompt-injection + evidence §44, eval + drift §45, каталог/политика LLM §46).
+Обновлено: 2026-11-21 (UI-03, UI-04, QA-04 закрыты — §40–§42; PH-01: триаж §43, prompt-injection + evidence §44, eval + drift §45, каталог/политика LLM §46, волна 2 images/outlinks §47).
 
 ---
 
@@ -75,7 +75,7 @@
 
 | ID | Фаза | Содержимое |
 | --- | --- | --- |
-| PH-01 | F4 — навыки и LLM | Триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика LLM per-task + резолвер модели (§46) готовы. Осталось: реализация волны 1 (8–12 навыков) |
+| PH-01 | F4 — навыки и LLM | Триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика LLM per-task + резолвер модели (§46), волна 2 категории `images`/`outlinks` экстра-аудита (§47) готовы. Осталось: оставшиеся навыки волны 2 (`audit-konkurentov`, `seo-metatags`, `seo-topics`), `wordstat` (блок EXT-01) |
 | PH-02 | F6 — прод и SaaS | REST API v1 + ключи (hash/scopes/disabled/rate), guest share (пароль/срок/отзыв/аудит), RLS, нагрузка 10k×3 + SLO |
 | PH-03 | DR drill | `infra/restic/backup.sh` и `restore.sh` есть, восстановление ≤1 ч по DoD **не проверялось** |
 | PH-04 | Docs final | `docs/users.md` — минимальный; разделы UI/Admin UI появятся вместе с UI-01…UI-05 |

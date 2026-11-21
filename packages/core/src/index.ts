@@ -2,6 +2,7 @@ export * from "./audit-rules";
 export * from "./audit-store";
 export * from "./helpers/page";
 export * from "./helpers/extra-audit";
+export * from "./helpers/outlinks";
 export * from "./helpers/rule-finding";
 export * from "./helpers/version";
 export * from "./rules/index";

@@ -2624,6 +2624,77 @@ LLM-шаги из-за пустой таблицы неправильно. Ка�
 
 Осталось по PH-01: реализация волны 1 навыков (8–12).
 
+## §47. Волна 2 навыков — `images` и `outlinks` как экстра-аудит-категории
+
+Продолжение PH-01: навыки «Правки по изображениям» (2.4) и «Исходящие ссылки»
+(2.5) реализованы **без отдельного раннера**: это категории `extra_audit`
+(доп. аудит), считающиеся по уже собранному HTML evidence прогона. Плюс стенда:
+не нужен ни браузер, ни сеть, ни новые jobs — те же принципы статического
+аудита, что в a11y/perf/hreflang (§17.22).
+
+### Категории и правила
+
+- `packages/core/src/extra-audit/index.ts`: `EXTRA_CATEGORIES` дополнены
+  `images` и `outlinks`; в `EXTRA_RULES` добавлены 5 правил (21 → 26);
+- правила `images` (2.4):
+  - `img_title_missing` — у `<img>` нет `title` (`info`; методика просит отметить,
+    но `title` не влияет на индексацию, как `alt`);
+  - `img_legacy_format` — формат по расширению (`src`), GIF/BMP/JPG/PNG;
+  - `img_lazy_missing` — `loading="lazy"` отсутствует у не-LCP изображений:
+    первое изображение документа не проверяется (кандидат в LCP);
+- правила `outlinks` (2.5):
+  - `outlink_nofollow_missing` — открытые внешние ссылки без
+    `nofollow/sponsored/ugc` (`info`: решение, какие закрывать, за человеком);
+  - `outlink_external_many` — больше `outlinkMaxExternal` внешних ссылок
+    на странице (порог из конфигурации скоринга, по умолчанию 20; `warning`).
+
+### Чистая логика ссылок — `helpers/outlinks.ts` (gate 5 §17.22)
+
+Правила импортируют ТОЛЬКО helpers, поэтому разбор ссылок вынесен в
+`helpers/outlinks.ts`:
+
+- `externalLinks(pageUrl, links)` — внешние ссылки страницы: другой хост,
+  http/https; относительные, `mailto:`, `javascript:`, якоря и **счётчики/**
+  **аналитика отбрасываются** (обязательные правки из SKILL.md 2.5: про счётчики
+  писать нельзя — они не контент);
+- `summarizeByHost(links)` — сводка по доменам (число ссылок, открытых, и
+  примеры анкоров);
+- `isCounterHost(host)` — явный и короткий список (`metrika.yandex.ru`,
+  `google-analytics.com`, `top.mail.ru` и т.п.); всё незнакомое считается обычной
+  внешней ссылкой (не гадаем).
+
+Что честно НЕ делается (записано в `EXTRA_CATEGORY_LIMITS.images/.outlinks` и
+попадает в `notes` отчёта): файлы изображений не скачиваются (вес/реальный
+формат не измеряются), «свои ресурсы компании» и сквозные футерные ссылки не
+выделяются автоматически (нужен список доменов проекта / агрегат по прогону) —
+это решение принимает человек по фактам.
+
+### Интеграция
+
+- `packages/core/src/index.ts`: экспорт `helpers/outlinks`;
+- `packages/tools/src/t2.ts`: `extraAuditCategories` — enum схемы дополнен
+  `images`/`outlinks` (пользователь выбирает категории в UI);
+- `apps/worker/src/handlers/extra-audit.ts`: `findingsCount` больше не
+  хардкодит `{a11y, perf, hreflang}` — форма отчёта строится по `EXTRA_CATEGORIES`,
+  у незапрошенных категорий честный `0` (стабильная форма, без гадания по ключу);
+- Скор пишется только для `a11y`/`perf` (§5.2): у `images`/`outlinks`, как у
+  `hreflang`, `score: null` — это факты для человека, а не балл.
+
+### Проверка
+
+- `packages/core/src/extra-audit/extra-audit.test.ts`: 24 теста — счётчик
+  реестра 21 → 26, категории `images` (3) и `outlinks` (2), сценарии правил
+  (включая исключение счётчиков/внутренних ссылок из внешних и порог из
+  конфигурации);
+- `apps/worker/src/handlers/extra-audit.test.ts`: 8 тестов, в т.ч. стабильная
+  форма `findings` при запросе одной категории;
+- `CORE_HELPERS_VERSION` bumped `1.0.12 → 1.0.13`, `rules-manifest.json` сгенерирован
+  (40 правил), rules-gate: манифест в порядке ✓;
+- все gates зелёные: 90 файлов / 1052 теста, typecheck/lint/gitleaks/license/import-graph ✓.
+
+Осталось по волне 2: `audit-konkurentov` (report_section), `seo-metatags`,
+`seo-topics` (llm_rubric); `wordstat` по-прежнему блокирован EXT-01.
+
 
 
 

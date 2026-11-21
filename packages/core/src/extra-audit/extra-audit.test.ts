@@ -24,8 +24,8 @@ const CTX = {
 const rule = (id: string) => EXTRA_RULES.find((entry) => entry.rule.id === id)!.rule;
 
 describe("extra audit registry (F-T2-16)", () => {
-  it("содержит 21 правило и не пересекается с SEO-реестром", () => {
-    expect(EXTRA_RULES).toHaveLength(21);
+  it("содержит 26 правил и не пересекается с SEO-реестром", () => {
+    expect(EXTRA_RULES).toHaveLength(26);
     const ids = EXTRA_RULES.map((entry) => entry.rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids]).toEqual([...ids].sort());
@@ -45,6 +45,8 @@ describe("extra audit registry (F-T2-16)", () => {
     expect(extraRulesFor(["perf"]).every((entry) => entry.category === "perf")).toBe(true);
     expect(categoryRuleIds(["hreflang"])).toHaveLength(3);
     expect(categoryRuleIds(["a11y", "perf"])).toHaveLength(18);
+    expect(categoryRuleIds(["images"])).toHaveLength(3);
+    expect(categoryRuleIds(["outlinks"])).toHaveLength(2);
   });
 
   it("оценивает каждое правило без исключений", () => {
@@ -204,5 +206,81 @@ describe("hreflang rules", () => {
       </head><body></body></html>`,
     );
     expect(rule("hreflang_self_missing").evaluate(page, CTX)).toHaveLength(1);
+  });
+});
+
+describe("images rules (2.4)", () => {
+  it("title: отсутствие у изображения — находка, наличие — нет", () => {
+    expect(rule("img_title_missing").evaluate(factsOf("<img src=\"/a.png\" alt=\"a\">"), CTX)).toHaveLength(1);
+    expect(rule("img_title_missing").evaluate(factsOf("<img src=\"/a.png\" alt=\"a\" title=\"Фото котла\">"), CTX)).toHaveLength(0);
+    expect(rule("img_title_missing").evaluate(factsOf("<html lang=\"ru\"><body></body></html>"), CTX)).toHaveLength(0);
+  });
+
+  it("legacy: GIF/BMP/JPG/PNG отмечаются без скачивания файла", () => {
+    const page = factsOf(`<html lang="ru"><body>
+      <img src="/a.gif" alt="a">
+      <img src="/b.bmp" alt="b">
+      <img src="/c.webp" alt="c">
+      <img src="/d.avif" alt="d">
+    </body></html>`);
+    const findings = rule("img_legacy_format").evaluate(page, CTX);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.data).toMatchObject({ legacy: 2, total: 4 });
+  });
+
+  it("lazy: отсутствует у не-LCP изображений, но не у единственного", () => {
+    const page = factsOf(`<html lang="ru"><body>
+      <img src="/first.png" alt="first" width="10" height="10">
+      <img src="/second.png" alt="second" width="10" height="10">
+      <img src="/third.png" alt="third" width="10" height="10" loading="lazy">
+    </body></html>`);
+    const findings = rule("img_lazy_missing").evaluate(page, CTX);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.data).toMatchObject({ missing: 1, checked: 2 });
+
+    const single = factsOf(`<html lang="ru"><body><img src="/a.png" alt="a"></body></html>`);
+    expect(rule("img_lazy_missing").evaluate(single, CTX)).toHaveLength(0);
+  });
+});
+
+describe("outlinks rules (2.5)", () => {
+  it("nofollow: открытые внешние ссылки показываются с доменами", () => {
+    const page = factsOf(`<html lang="ru"><body>
+      <a href="https://partner.test/item" rel="noopener">Партнёр</a>
+      <a href="https://blog.test/article">Статья</a>
+      <a href="https://metrika.yandex.ru/watch">Счётчик</a>
+      <a href="/internal">Внутренняя</a>
+    </body></html>`, "https://site.test/page");
+    const findings = rule("outlink_nofollow_missing").evaluate(page, CTX);
+    expect(findings).toHaveLength(1);
+    const data = findings[0]!.data as { open: number; external: number };
+    expect(data.open).toBe(2);
+    // метрика-счётчик и своя страница не считаются внешними (external = partner + blog)
+    expect(data.external).toBe(2);
+    const hosts = (findings[0]!.data as { hosts: Array<{ host: string }> }).hosts;
+    expect(hosts.map((entry) => entry.host)).toEqual(expect.arrayContaining(["partner.test", "blog.test"]));
+  });
+
+  it("nofollow: закрытые ссылки и пустая страница — не находка", () => {
+    const closed = factsOf(`<html lang="ru"><body>
+      <a href="https://blog.test/a" rel="nofollow noopener">A</a>
+      <a href="https://blog.test/b" rel="sponsored">B</a>
+      <a href="https://blog.test/c" rel="ugc">C</a>
+    </body></html>`, "https://site.test/page");
+    expect(rule("outlink_nofollow_missing").evaluate(closed, CTX)).toHaveLength(0);
+    expect(rule("outlink_nofollow_missing").evaluate(factsOf("<html lang=\"ru\"><body></body></html>"), CTX)).toHaveLength(0);
+  });
+
+  it("external-many: порог берётся из конфига, по умолчанию 20", () => {
+    const anchors = Array.from({ length: 25 }, (_, i) =>
+      `<a href="https://partner.test/${i}">Ссылка ${i}</a>`,
+    ).join("\n");
+    const page = factsOf(`<html lang="ru"><body>${anchors}</body></html>`, "https://site.test/page");
+    const defaultOut = rule("outlink_external_many").evaluate(page, CTX);
+    expect(defaultOut).toHaveLength(1);
+    expect(defaultOut[0]!.data).toMatchObject({ external: 25, threshold: 20 });
+
+    const lenient = rule("outlink_external_many").evaluate(page, { ...CTX, thresholds: { outlinkMaxExternal: 30 } });
+    expect(lenient).toHaveLength(0);
   });
 });

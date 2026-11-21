@@ -12,8 +12,14 @@
 export interface ExtraImageFacts {
   src: string;
   alt: string | null;
+  /** 2.4: `title` — необязательный, но его отсутствие методика просит отметить. */
+  title: string | null;
   width: string | null;
   height: string | null;
+  /** `loading` как в HTML (`lazy`/`eager`); `null` — атрибута нет. */
+  loading: string | null;
+  /** Есть `srcset` — адаптивная выдача под разные экраны. */
+  hasSrcset: boolean;
 }
 
 export interface ExtraFormControlFacts {
@@ -159,8 +165,11 @@ export function extractExtraFacts(html: string): ExtraFacts {
     images.push({
       src: attr(tag, "src") ?? "",
       alt: attr(tag, "alt"),
+      title: attr(tag, "title"),
       width: attr(tag, "width"),
       height: attr(tag, "height"),
+      loading: attr(tag, "loading"),
+      hasSrcset: attr(tag, "srcset") !== null,
     });
   }
 

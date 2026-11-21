@@ -15,6 +15,8 @@ export interface RuleParams {
   maxBlocking?: number;
   /** F-T2-16: порог TTFB, мс (если не задан в thresholds). */
   maxTtfbMs?: number;
+  /** 2.5 «Исходящие ссылки»: сколько внешних ссылок на страницу считать нормой. */
+  maxExternal?: number;
 }
 
 export interface RuleContext {

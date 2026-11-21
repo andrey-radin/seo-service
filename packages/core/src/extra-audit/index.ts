@@ -16,6 +16,11 @@ import { a11yViewportZoomDisabled } from "../rules/a11y-viewport-zoom-disabled";
 import { hreflangHrefRelative } from "../rules/hreflang-href-relative";
 import { hreflangLangInvalid } from "../rules/hreflang-lang-invalid";
 import { hreflangSelfMissing } from "../rules/hreflang-self-missing";
+import { imgLazyMissing } from "../rules/img-lazy-missing";
+import { imgLegacyFormat } from "../rules/img-legacy-format";
+import { imgTitleMissing } from "../rules/img-title-missing";
+import { outlinkExternalMany } from "../rules/outlink-external-many";
+import { outlinkNofollowMissing } from "../rules/outlink-nofollow-missing";
 import { perfHtmlTooLarge } from "../rules/perf-html-too-large";
 import { perfImgDimensionsMissing } from "../rules/perf-img-dimensions-missing";
 import { perfRenderBlocking } from "../rules/perf-render-blocking";
@@ -26,11 +31,12 @@ import { perfTtfbSlow } from "../rules/perf-ttfb-slow";
  * rules-manifest, но отдельный реестр).
  *
  * Почему отдельно от `RULES`: набор SEO-правил участвует в SEO-скоре и в
- * крауле, а a11y/perf/hreflang считаются только по запросу и по evidence
- * конкретного прогона. Смешав их, мы бы поменяли скор у всех старых прогонов.
+ * крауле, а a11y/perf/hreflang/images/outlinks считаются только по запросу и
+ * по evidence конкретного прогона. Смешав их, мы бы поменяли скор у всех
+ * старых прогонов.
  */
 
-export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang"] as const;
+export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang", "images", "outlinks"] as const;
 export type ExtraCategory = (typeof EXTRA_CATEGORIES)[number];
 
 export interface ExtraRuleEntry {
@@ -61,6 +67,11 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: hreflangSelfMissing, category: "hreflang" },
     { rule: hreflangLangInvalid, category: "hreflang" },
     { rule: hreflangHrefRelative, category: "hreflang" },
+    { rule: imgTitleMissing, category: "images" },
+    { rule: imgLegacyFormat, category: "images" },
+    { rule: imgLazyMissing, category: "images" },
+    { rule: outlinkNofollowMissing, category: "outlinks" },
+    { rule: outlinkExternalMany, category: "outlinks" },
   ] satisfies ExtraRuleEntry[]
 ).sort((left, right) => left.rule.id.localeCompare(right.rule.id));
 
@@ -89,5 +100,16 @@ export const EXTRA_CATEGORY_LIMITS: Readonly<Record<ExtraCategory, string[]>> = 
   hreflang: [
     "взаимность hreflang между страницами проверяется только по самой странице",
     "x-default и региональные поддомены не сверяются с SERP",
+  ],
+  images: [
+    "вес файла и реальный формат содержимого не измеряются: изображения не скачиваются",
+    "реальное разрешение не сверяется с отображением: файл не скачивается, CSS-размеры не вычисляются",
+    "сквозные изображения (логотип/шапка) не выделяются: нет контекста повторяемости по сайту",
+  ],
+  outlinks: [
+    "«свои ресурсы компании» не определяются автоматически: нужен список доменов проекта",
+    "сквозные ссылки в футере/шапке не выделяются: нужен агрегат по всем страницам прогона",
+    "счётчики и аналитика исключены из проверки: их ссылки не являются контентом",
+    "открытость ссылки для индексации проверяется по rel (nofollow/sponsored/ugc) и не гадает о смысле ссылки",
   ],
 };

@@ -1,6 +1,6 @@
 {
-  "core_helpers_version": "1.0.12",
-  "helpers_hash": "b8a66a90051af56d09c4eb2238c9231cfed3600f56848d3aaed28d6b8645166b",
+  "core_helpers_version": "1.0.13",
+  "helpers_hash": "8ee03e5f2bf53426850132cc881a151d4b1cb7c546ae0cd70bf20a2dc88c83a2",
   "shared_reachable_hash": "088b5f2391da75dd4c878e344998bf6d0322fedcf44f335e07be35b1a4e70ccf",
   "rules": [
     {
@@ -307,6 +307,42 @@
       "source_hash": "c1871234fa4e2941bc27e48ce53f2857b365207a5eb9b4e763b156db17c2fced"
     },
     {
+      "id": "img_lazy_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "a8d07d5febabae1f405a5936365b8002e24d624fe991f533c4ecccddb65d7e61"
+    },
+    {
+      "id": "img_legacy_format",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "340683eda671702dbe35bfcc9a7e5c997db0b07e0009ba50661957f8ac18bb5c"
+    },
+    {
+      "id": "img_title_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 2,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "3a270689cdb876821c98faef084b6c6d38284794d046d9a911d7a30625d27ad8"
+    },
+    {
       "id": "noindex_present",
       "impl_version": "1.0.0",
       "params": {},
@@ -317,6 +353,30 @@
         "helpers/page"
       ],
       "source_hash": "096167af62827d193f4ccdcf68681bb129c568e0b5080f59827759843c11f5e7"
+    },
+    {
+      "id": "outlink_external_many",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 3,
+      "deps": [
+        "helpers/outlinks"
+      ],
+      "source_hash": "ea829495ae5effca4d719466265b40ceb61b48504b59efd7056d2f68c2bc15d2"
+    },
+    {
+      "id": "outlink_nofollow_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/outlinks"
+      ],
+      "source_hash": "b97131f861809c43c8606342dd13b127d7b76fffb6971df60ab37808029aa3ef"
     },
     {
       "id": "perf_html_too_large",
@@ -436,5 +496,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "98ffdf1e039aa20f9e2d0a0790122139937ad5858fb7cbc57b93bb6f6220bafa"
+  "ruleset_version": "4b2f8d469309537cec2e305630c325eda86b8f29e65d7f6dbb7272873922f7b4"
 }

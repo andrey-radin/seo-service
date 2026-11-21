@@ -588,7 +588,7 @@ export const extraAuditCategories = defineTool({
   schema: z.object({
     projectId: uuidSchema,
     runId: uuidSchema,
-    categories: z.array(z.enum(["a11y", "perf", "hreflang"])).min(1).default(["a11y", "perf", "hreflang"]),
+    categories: z.array(z.enum(["a11y", "perf", "hreflang", "images", "outlinks"])).min(1).default(["a11y", "perf", "hreflang"]),
   }),
   buildUnits(input) {
     // Кредиты 0: аудит идёт по evidence уже оплаченного краула, сети нет (§17.22).
