@@ -9,12 +9,14 @@ import {
 } from "./pipelines";
 import { T1_TOOLS } from "./t1";
 import { T2_TOOLS } from "./t2";
+import { T3_TOOLS } from "./t3";
 import {
   ToolInputError,
   ToolNotFoundError,
   type ToolBuildContext,
   type ToolDefinition,
   type ToolRunPlan,
+  type ToolTier,
   type ToolUnitDraft,
 } from "./types";
 
@@ -22,7 +24,7 @@ import {
 
 export type AnyTool = ToolDefinition<z.ZodType>;
 
-export const TOOLS: readonly AnyTool[] = [...T1_TOOLS, ...T2_TOOLS].map(
+export const TOOLS: readonly AnyTool[] = [...T1_TOOLS, ...T2_TOOLS, ...T3_TOOLS].map(
   (tool) => tool as unknown as AnyTool,
 );
 
@@ -41,7 +43,7 @@ export function getTool(toolId: string): AnyTool {
 export interface ToolSummary {
   id: string;
   specId: string;
-  tier: "T1" | "T2";
+  tier: ToolTier;
   titleRu: string;
   descriptionRu: string;
 }
@@ -147,7 +149,7 @@ export interface PipelineSummary {
   id: string;
   specId: string;
   titleRu: string;
-  tier: "T1" | "T2";
+  tier: ToolTier;
   stepCount: number;
 }
 

@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@seo/content": "workspace:*",
     "@seo/core": "workspace:*",
     "@seo/crawler": "workspace:*",
     "@seo/db": "workspace:*",

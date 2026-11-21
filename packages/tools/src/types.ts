@@ -3,7 +3,7 @@ import type { Engine, JobKind, LaneContextInput, UnitSpecInput } from "@seo/shar
 
 /** Контракт инструмента (§15): Zod-схема входа + сборка unit-джоб. */
 
-export type ToolTier = "T1" | "T2";
+export type ToolTier = "T1" | "T2" | "T3";
 
 export interface ToolUnitDraft {
   kind: JobKind;

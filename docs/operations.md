@@ -1009,6 +1009,52 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - Отчёт: `<run>/seo_tags.xlsx` (Теги, Дубли, Находки), `seo_tags.csv`,
   `seo_tags-summary.md`.
 
+### SEO-статья и GEO-материалы (`seo_article` / `geo_materials`, F-T3-03)
+
+Два инструмента одного сервисного kind `content_generate` (0.0 браузера, один
+вызов LLM): статья и пакет GEO/AEO-материалов. Оба возвращают `.docx`.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool seo_article --project <project-uuid> `
+  --topic "продвижение сайта в Москве" --brand "Текарт" `
+  --semantic-core "продвижение сайта,seo москва,seo агентство" `
+  --word-count 1500 --wordstat true `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 1200
+```
+
+Для GEO те же флаги плюс `--count 5 --engines "chatgpt,perplexity"` и
+`--prompts "промпт1,промпт2"` (необязательно).
+
+- **Входы.** `--topic` обязателен; `--brand` (по умолчанию `Example`),
+  `--region`, `--semantic-core`, `--wordstat`. Для статьи: `--article-type`
+  (`informational`/`commercial`), `--word-count` (1200–6000), `--tone`.
+- **Wordstat не собирается заново.** При `--wordstat true` частоты читаются из
+  глобального кэша (`wordstat_frequencies`, ключ `phrase+region`). Нет данных —
+  пометка «частотность недоступна», материал строится без неё; кредитов за
+  Wordstat нет.
+- **Кредиты:** один логический вызов LLM = `llm.call` ×1 = 5. Кэш-хит кредитов
+  не тратит.
+- **Кэш:** `llm_cache`, `scope=client`, ключ
+  `(project_id, input_hash, prompt_version, model)`. `PROMPT_VERSION` сейчас
+  `content.v2`; правка промпта или схемы обязана поднимать версию. Хэш
+  нормализует порядок/регистр семядра и промптов, но учитывает частотность.
+- **Деградация (§9.6, §28.8):** нет `LLM_API_KEY`/`LLM_BASE_URL`, ошибка
+  провайдера или невалидный ответ после ретраев — `manifest.content.status =
+  "unavailable"`, `completeness: 0`, причина в `reason`/`notes`; `.docx` не
+  создаётся. Это не падение прогона.
+- **Reasoning-модели.** При `finish_reason=length` и пустом `content` шаг
+  честно пишет `provider_unavailable` — лимит `max_tokens` мал для
+  рассуждения. Сейчас запас: статья `min(32000, max(16000, wordCount×6))`,
+  GEO 16000, таймаут 300 с.
+- **Схема ответа.** Раздел статьи без абзаца и без списка считается невалидным
+  (это оглавление, а не статья), провайдер переспрашивается. Точная JSON-форма
+  перечислена в системном промпте — structured output у провайдера выключен.
+- **Отчёты:** `<run>/seo-article.docx` (`template=seo_article`) или
+  `<run>/geo-materials.docx` (`template=geo_materials`), `format=docx`;
+  метаданные, структура, FAQ/ключевые фразы либо темы/промпты/цитируемый блок и
+  `llms.txt`-фрагмент; `manifest.content` содержит полный ответ и путь к файлу.
+
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
 Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →

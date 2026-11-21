@@ -4,3 +4,4 @@ export * from "./pipelines";
 export * from "./registry";
 export * from "./t1";
 export * from "./t2";
+export * from "./t3";

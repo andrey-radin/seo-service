@@ -52,6 +52,8 @@ const TOOLS = new Set([
   "neuro_monitoring",
   "monitoring",
   "seo_tags_by_query",
+  "seo_article",
+  "geo_materials",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -363,6 +365,35 @@ function seoTagsByQueryInput(): Record<string, unknown> {
   };
 }
 
+function contentInput(toolId: "seo_article" | "geo_materials"): Record<string, unknown> {
+  const topic = arg("topic");
+  if (!topic) {
+    throw new Error(`--tool ${toolId} требует --topic "тема материала" (F-T3-03)`);
+  }
+  const semanticCore = splitArg("semantic-core");
+  const engines = splitArg("engines");
+  const seedPrompts = splitArg("prompts");
+  return {
+    projectId: arg("project") ?? "",
+    brand: arg("brand", "Example"),
+    topic,
+    region: arg("region", "213"),
+    semanticCore,
+    useWordstat: flag("wordstat", false),
+    ...(toolId === "seo_article"
+      ? {
+          articleType: arg("article-type", "informational"),
+          wordCount: Number(arg("word-count", "3000")),
+          ...(arg("tone") ? { tone: arg("tone") } : {}),
+        }
+      : {
+          count: Number(arg("count", "10")),
+          engines: engines.length > 0 ? engines : ["chatgpt", "perplexity"],
+          seedPrompts,
+        }),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -486,6 +517,9 @@ async function main(): Promise<void> {
                                                   ? monitoringInput()
                                                   : toolId === "seo_tags_by_query"
                                                     ? seoTagsByQueryInput()
+                                                    : toolId === "seo_article" ||
+                                                        toolId === "geo_materials"
+                                                      ? contentInput(toolId)
                                                     : toolId === "serp_position_check" ||
                       toolId === "serp_top" ||
                       toolId === "serp_metrics"
@@ -824,6 +858,7 @@ async function main(): Promise<void> {
           neuroMetrics: manifest.neuroMetrics ?? null,
           monitoring: manifest.monitoring ?? null,
           seoTags: manifest.seoTags ?? null,
+          content: manifest.content ?? null,
         },
         null,
         2,

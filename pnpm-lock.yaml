@@ -257,6 +257,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@seo/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@seo/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -297,6 +300,21 @@ importers:
       tsx:
         specifier: ^4.21.0
         version: 4.23.15
+
+  packages/content:
+    dependencies:
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@seo/reports':
+        specifier: workspace:*
+        version: link:../reports
+      '@seo/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/core:
     dependencies:
@@ -408,6 +426,9 @@ importers:
 
   packages/tools:
     dependencies:
+      '@seo/content':
+        specifier: workspace:*
+        version: link:../content
       '@seo/core':
         specifier: workspace:*
         version: link:../core

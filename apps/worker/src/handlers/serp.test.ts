@@ -143,7 +143,11 @@ describe("serp_position_check", () => {
 
   it("истёкший кэш не используется", async () => {
     const { store, state } = createMemoryStore();
-    let now = new Date("2026-11-20T00:00:00Z");
+    // Фикстурный провайдер штампует fetchedAt реальным временем, поэтому
+    // «будущее» считаем от текущего момента, а не от фиксированной даты:
+    // иначе тест зависит от календаря.
+    const firstNow = new Date();
+    let now = firstNow;
     const handler = createSerpHandler(store, { fixtures, now: () => now });
 
     const first = createTestContext({
@@ -154,7 +158,7 @@ describe("serp_position_check", () => {
     await handler.handle(first.ctx);
     expect(state.serpCache).toHaveLength(1);
 
-    now = new Date("2026-11-22T00:00:00Z");
+    now = new Date(firstNow.getTime() + 3 * 24 * 60 * 60 * 1_000);
     const second = createTestContext({
       kind: "serp_position_check",
       method: "cloud",

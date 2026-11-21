@@ -477,3 +477,36 @@ neuro_monitoring`) строится из агрегатов, без данных
 бота), `'wildcard'` (группа `*`) и `'none'` (бот в robots.txt не упомянут). Только
 последнее считается `unknown` — «разрешено по умолчанию» не выдаётся за явное правило.
 Пробные GET с UA бота (`fetchWithBotUa`) по умолчанию выключены.
+
+### Контент и GEO (`packages/content`, F-T3-03)
+
+LLM-контент отделён от транспорта: домен — чистые функции, вызов модели — в воркере.
+
+- `packages/content` не знает ни про БД, ни про сеть: Zod-схемы входа
+  (`articleInputSchema`, `geoInputSchema`, `contentPayloadSchema`), схемы ответа
+  (`articleSchema`, `geoMaterialsSchema`), версионированные промпты
+  (`PROMPT_VERSION = "content.v2"`), хэш входа `contentInputHash` и docx-блоки.
+  Пакет зависит только от `@seo/shared`, `@seo/llm` (типы) и `@seo/reports`.
+- `packages/tools` получил tier `T3` и две карточки: `seo_article` и
+  `geo_materials`. Обе ставят **один** unit `content_generate` с `mode` в
+  payload; смета — `llm.call` ×1 (5 кредитов). Wordstat не собирается: частоты
+  читаются из глобального кэша, поэтому отдельных кредитов нет.
+- `content_generate` — `ALWAYS_SERVICE`: браузер не нужен. Payload валидируется
+  той же схемой, что и форма; ошибка — `validation`, browser-lane —
+  `engine_unavailable`.
+- Кэш: `llm_cache` со `scope=client` и обязательным `project_id` (§28.56).
+  Ключ — `(project_id, input_hash, prompt_version, model)`; `input_hash`
+  нормализует порядок/регистр семядра и промптов, но включает частотность.
+  Хэш не зависит от `prompt_version` — версия входит в ключ отдельно, поэтому
+  старые ответы не переиспользуются после правки промпта.
+- Провайдер вызывается через `completeStructured` с ретраями: при
+  `LLM_SUPPORTS_JSON_SCHEMA=false` точная JSON-форма задана в системном
+  промпте, а ответ проверяется Zod. Раздел статьи без абзаца/списка —
+  невалиден (иначе модель возвращает одно оглавление).
+- Деградация: нет провайдера, `provider_unavailable`, `invalid_output` или
+  `finish_reason=length` → `manifest.content.status = "unavailable"` и
+  `completeness: 0`; `.docx` не пишется, прогон не падает. Это тот же принцип,
+  что у `llm_interpret`, но с отдельным kind: контент — не нарратив к отчёту.
+- `.docx` собирается `buildDocx` из `contentDocxBlocks` и регистрируется в
+  `reports` (`seo_article` / `geo_materials`, `format=docx`); полный ответ и
+  путь к файлу — в `manifest.content`.

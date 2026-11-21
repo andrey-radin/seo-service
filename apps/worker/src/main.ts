@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createDb } from "@seo/db";
+import { createDb, getLlmCache, putLlmCache } from "@seo/db";
 import { createLlmProvider } from "@seo/llm";
 import { parseSerpFixtures } from "@seo/serp";
 import { loadConfig } from "./config";
@@ -74,6 +74,24 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
     config.env.LLM_API_KEY || config.env.LLM_BASE_URL
       ? { providerFactory: (env: typeof config.env) => createLlmProvider(env) }
       : undefined;
+  // F-T3-03: контент кэшируется как scope=client — без project_id нельзя (§28.56).
+  const contentCache = {
+    get: (input: { projectId: string; inputHash: string; promptVersion: string; model: string }) =>
+      getLlmCache(handle.db, { taskKind: "content_generate", scope: "client", ...input }),
+    put: (input: {
+      projectId: string;
+      inputHash: string;
+      promptVersion: string;
+      model: string;
+      output: unknown;
+      cost: number;
+    }) =>
+      putLlmCache(handle.db, {
+        taskKind: "content_generate",
+        scope: "client",
+        ...input,
+      }).then(() => undefined),
+  };
   const worker = new Worker({
     queue,
     config,
@@ -82,6 +100,10 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       serp: loadSerpOptions(options.env ?? process.env),
       indexing: loadIndexingOptions(options.env ?? process.env),
       ...(llm ? { llm } : {}),
+      content: {
+        ...(llm ? { providerFactory: llm.providerFactory } : {}),
+        cache: contentCache,
+      },
     }),
     logger,
   });

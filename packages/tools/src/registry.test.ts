@@ -27,8 +27,8 @@ describe("tool registry (§15)", () => {
 
   it("keeps tiers and traceability to spec cards", () => {
     for (const tool of listTools()) {
-      expect(tool.tier).toMatch(/^T[12]$/);
-      expect(tool.specId).toMatch(/^F-T[12]-\d{2}$/);
+      expect(tool.tier).toMatch(/^T[123]$/);
+      expect(tool.specId).toMatch(/^F-T[123]-\d{2}$/);
       expect(tool.titleRu.length).toBeGreaterThan(0);
     }
   });
@@ -433,6 +433,45 @@ describe("tool unit builders", () => {
     expect(listPipelines().find((pipeline) => pipeline.id === "seo_tags_by_query")?.stepCount).toBe(
       3,
     );
+  });
+
+  it("seo_article: один сервисный unit content_generate, смета — один вызов LLM", () => {
+    const plan = buildToolUnits(
+      "seo_article",
+      {
+        projectId: PROJECT,
+        brand: "Текарт",
+        topic: "продвижение сайта в Москве",
+        region: "213",
+        semanticCore: ["продвижение сайта"],
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("content_generate");
+    expect(plan.units[0]!.payload.mode).toBe("article");
+    expect(plan.creditsTotal).toBe(5);
+    expect(getTool("seo_article").tier).toBe("T3");
+  });
+
+  it("geo_materials: один сервисный unit content_generate, режим geo", () => {
+    const plan = buildToolUnits(
+      "geo_materials",
+      {
+        projectId: PROJECT,
+        brand: "Текарт",
+        topic: "продвижение сайта в Москве",
+        region: "213",
+        semanticCore: ["продвижение сайта"],
+        count: 5,
+        engines: ["chatgpt", "perplexity"],
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("content_generate");
+    expect(plan.units[0]!.payload.mode).toBe("geo");
+    expect(plan.creditsTotal).toBe(5);
   });
 
   it("uses the run project as fallback in payloads", () => {

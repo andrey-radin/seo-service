@@ -1898,6 +1898,93 @@ report`; при отсутствии токенов трафик и индекс
 `source_unavailable` по SERP и пустой отчёт тегов с пометкой — сценарий
 завершается, а не падает.
 
+## §36. F-T3-03: LLM-контент и GEO-материалы
+
+### Что сделано
+
+Новый пакет `packages/content` — чистый домен без БД и сети:
+
+- `input.ts` — Zod-схемы `articleInputSchema`, `geoInputSchema` и
+  `contentPayloadSchema` (общая форма payload с `mode`). `projectId` обязателен:
+  client-кэш без него запрещён (§28.56).
+- `schema.ts` — контракт ответа LLM: `articleSchema` (title/slug/meta/intro/
+  sections/faq/keyPhrases/cta/notes) и `geoMaterialsSchema` (topics/prompts/
+  material/notes). Раздел статьи без абзаца и без списка отклоняется: иначе
+  модель возвращает одно оглавление.
+- `prompts.ts` — `PROMPT_VERSION = "content.v2"`, сборка сообщений и
+  `contentInputHash`. При `LLM_SUPPORTS_JSON_SCHEMA=false` точная JSON-форма
+  перечислена в системном промпте, а ответ проверяется Zod с ретраем.
+- `docx.ts` — `contentDocxBlocks` для обоих режимов; `report.ts` — тип
+  `ContentReport` (`manifest.content`).
+
+`packages/tools` получил tier `T3` и две карточки: `seo_article` и
+`geo_materials`. Обе ставят один unit `content_generate` с `mode` в payload,
+смета — `llm.call` ×1 = **5 кредитов**. Wordstat заново не собирается: частоты
+читаются из глобального кэша (`listWordstatFrequencies`), поэтому отдельных
+кредитов нет.
+
+`content_generate` — новый kind в `JOB_KINDS` и `ALWAYS_SERVICE` (браузер не
+нужен). Воркер (`apps/worker/src/handlers/content.ts`):
+
+- payload валидируется той же схемой, что и форма: ошибка — `validation`;
+  browser-lane — `engine_unavailable`;
+- кэш `llm_cache` со `scope=client`, ключ
+  `(project_id, input_hash, prompt_version, model)`; хэш нормализует порядок и
+  регистр семядра/промптов, но включает частотность;
+- `.docx` собирается `buildDocx` и регистрируется в `reports`
+  (`seo_article`/`geo_materials`, `format=docx`), полный ответ и путь — в
+  `manifest.content`.
+
+### Честность и деградация (§9.6, §28.8)
+
+- Нет `LLM_API_KEY`/`LLM_BASE_URL`, `provider_unavailable`, `invalid_output`
+  или `finish_reason=length` → `status: "unavailable"`, `completeness: 0`,
+  причина в `reason`/`notes`; `.docx` не создаётся, прогон не падает.
+- Нет частотности Wordstat — пометка «частотность недоступна», материал
+  строится без чисел, а не с выдуманными.
+- Модель обязана опираться только на вход; при нехватке данных — пометка в
+  `notes`. GEO-факты идут с `evidence` (основание из входа), а не «из головы».
+
+### Урок e2e: reasoning-модель и `max_tokens`
+
+Первый живой прогон дал `provider_unavailable: LLM returned empty content
+(finish_reason=length)`: `deepseek-v4.1-flash` — reasoning-модель и съела лимит
+на рассуждение. Лимит поднят: статья `min(32000, max(16000, wordCount×6))`,
+GEO 16000, таймаут 300 с. Второй урок: без structured output модель придумала
+свои поля разделов, и Zod молча подставил пустые `paragraphs`. Поэтому форма
+JSON перечислена в промпте явно, а пустой раздел стал ошибкой схемы —
+провайдер переспрашивает вместо тихой генерации оглавления.
+
+### Проверки
+
+`pnpm gates` — зелёные, **890 тестов** (77 файлов). Новые:
+`packages/content/src/content.test.ts` (11: хэш, промпты, docx, схемы) и
+`apps/worker/src/handlers/content.test.ts` (7: успех, кэш-хит, нет провайдера,
+ошибка LLM, browser-lane, validation, GEO); в `registry.test.ts` — смета и
+режимы `seo_article`/`geo_materials` (2). Попутно исправлен флейки-тест
+`serp.test.ts` («истёкший кэш»): «будущее» считается от текущего момента, а не
+от фиксированной даты.
+
+`CORE_HELPERS_VERSION` поднят до **1.0.11** (менялись `JOB_KINDS` и
+`ALWAYS_SERVICE` в `packages/shared`), манифест перегенерирован: **35 правил**,
+`ruleset=4266ebe4f8db`.
+
+### E2E
+
+Живой прогон на e2e-проекте (`example.com`, `deepseek-v4.1-flash`):
+
+- `seo_article`, run `e938b996-b82f-45f7-aa5a-adbea39568da` → `done`:
+  9 разделов с абзацами, 6 FAQ, `.docx` 9 122 байта, `manifest.content.model =
+  deepseek-v4.1-flash`.
+- Повтор с теми же входами (семядро в другом порядке), run
+  `499e4e1c-f558-454a-9628-f2aa372cf2f0` → `cached: true`, `usage: null`,
+  нового вызова LLM нет; в `llm_cache` — `scope=client`,
+  `project_id=72914112-…`, `prompt_version=content.v2`.
+- `geo_materials`, run `06cc7efe-9725-4fbe-86b8-1ada525e3380` → `done`:
+  5 тем, 8 промптов (chatgpt+perplexity), 7 ключевых фактов с `evidence`,
+  `.docx` 4 733 байта; Wordstat без данных дал честную пометку.
+
+
 
 
 
