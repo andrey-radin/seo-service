@@ -21,7 +21,7 @@ packages/neuro/            нейро-мониторинг (F3/F2b)
 packages/reports/          генераторы отчётов «Текарт»
 packages/serp/             SERP-движки (wordstat-api.js донор)
 packages/shared/           Zod-контракты, env, security, PSL, словари, лемматизатор
-packages/skills/           SKILL.md → рубрики/правила/секции (git-managed)
+packages/skills/           SKILL.md (git-managed) + триаж навыков (F4: тип/волна/зависимости)
 packages/tools/            реестр функций + pipeline-шаблоны
 infra/                     Caddyfile, install-скрипты, restic, systemd/WinSW-юниты
 docs/                      архитектура, эксплуатация, пользовательская
