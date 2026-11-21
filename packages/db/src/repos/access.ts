@@ -66,8 +66,7 @@ export async function listAccessibleProjects(db: Database, actor: Actor): Promis
   return db.select().from(projects).where(and(...conditions));
 }
 
-export async function requireAdmin(db: Database, actor: Actor): Promise<void> {
-  if (actor.role !== "admin") {
+export async function requireAdmin(db: Database, actor: Actor): Promise<void> {  if (actor.role !== "admin") {
     throw new ForbiddenError("Admin role required");
   }
   const rows = await db
@@ -78,6 +77,16 @@ export async function requireAdmin(db: Database, actor: Actor): Promise<void> {
   if (!rows[0] || rows[0].blockedAt !== null) {
     throw new ForbiddenError("Account is blocked or missing");
   }
+}
+
+/** Администраторы для системных уведомлений (drift каталога, §9.9). */
+export async function listAdminUsers(
+  db: Database,
+): Promise<Array<{ id: string; workspaceId: string }>> {
+  return db
+    .select({ id: users.id, workspaceId: users.workspaceId })
+    .from(users)
+    .where(and(eq(users.role, "admin"), isNull(users.blockedAt)));
 }
 
 /** Блокировка пользователя инвалидирует сессии (§8): проверка при каждом запросе. */

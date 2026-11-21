@@ -205,6 +205,9 @@ importers:
       '@seo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@seo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -336,6 +339,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../llm
       '@seo/shared':
         specifier: workspace:*
         version: link:../shared

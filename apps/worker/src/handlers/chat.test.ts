@@ -232,7 +232,8 @@ describe("createChatHandler", () => {
     expect(report.status).toBe("done");
   });
 
-  it("без провайдера честно пишет unavailable", async () => {    const { store, state } = createMemoryStore();
+  it("без провайдера честно пишет unavailable", async () => {
+    const { store, state } = createMemoryStore();
     seed(state);
     const { ctx, job } = createTestContext({ kind: "project_chat", payload: payload() });
     const handler = createChatHandler(store);
@@ -283,6 +284,65 @@ describe("createChatHandler", () => {
     expect(report.insufficientData).toBe(true);
     expect(report.model).toBeNull();
     expect((report.retrieval as { hits: number }).hits).toBe(0);
+  });
+
+  it("политика не пропустила ни одну модель — недоступно, LLM не вызывается", async () => {
+    const { store, state } = createMemoryStore();
+    seed(state);
+    const { ctx, job } = createTestContext({ kind: "project_chat", payload: payload() });
+    const calls = { count: 0 };
+    const handler = createChatHandler(store, {
+      providerFactory: () => fakeProvider({ answer: "не должно вызываться" }, calls),
+      resolveModel: async () => null,
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(0);
+    expect(calls.count).toBe(0);
+    const report = chatReport(state, job.runId);
+    expect(report.status).toBe("unavailable");
+    expect(String(report.reason)).toContain("политику");
+  });
+
+  it("модель из резолвера уходит в запрос вместо модели по умолчанию", async () => {
+    const { store, state } = createMemoryStore();
+    seed(state);
+    const { ctx } = createTestContext({ kind: "project_chat", payload: payload() });
+    let requestedModel: string | undefined;
+    const handler = createChatHandler(store, {
+      providerFactory: () => ({
+        name: "test",
+        listModels: async () => [],
+        complete: async () => {
+          throw new Error("unused");
+        },
+        completeStructured: async <T>(input: StructuredInput<T>) => {
+          requestedModel = input.options?.model;
+          const value = {
+            answer: "На странице https://example.com/a не задан title.",
+            citations: [{ ref: "finding:title_missing", note: "title отсутствует" }],
+            insufficientData: false,
+            followUps: [],
+          };
+          return {
+            value: input.schema.parse(value),
+            completion: {
+              text: JSON.stringify(value),
+              model: input.options?.model ?? "test-model",
+              usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+              costUsd: 0,
+              finishReason: "stop",
+            },
+            retries: 0,
+          };
+        },
+      }),
+      resolveModel: async (taskKind) => (taskKind === "project_chat" ? "catalog-model" : null),
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+    expect(requestedModel).toBe("catalog-model");
   });
 
   it("в browser-lane отказывает engine_unavailable", async () => {

@@ -19,7 +19,7 @@ import { LlmError, type LlmProvider, type LlmUsage } from "@seo/llm";
 import { buildDocx } from "@seo/reports";
 import { JobError, type Env } from "@seo/shared";
 import type { DomainStore } from "./store";
-import type { HandlerResult, JobContext, JobHandler } from "./types";
+import type { HandlerResult, JobContext, JobHandler, ModelResolver } from "./types";
 
 /**
  * F-T3-03: LLM-контент и GEO-материалы.
@@ -51,6 +51,8 @@ export interface ContentHandlerOptions {
   providerFactory?: (env: Env) => LlmProvider;
   /** `llm_cache` (§9.12). Без порта шаг работает без кэша, но с LLM. */
   cache?: ContentCachePort;
+  /** §9.3: модель для задачи из каталога и политики. */
+  resolveModel?: ModelResolver;
   now?: () => Date;
 }
 
@@ -193,7 +195,22 @@ export function createContentHandler(
         return { completeness: 0 };
       }
 
-      const model = modelFromEnv(ctx.env);
+      // §9.3: модель задачи — из каталога и политики; env — только фолбэк,
+      // когда резолвер не подключён. `null` при резолвере — политика не
+      // пропускает ни одну модель, и шаг должен стать недоступным.
+      const taskModel = options.resolveModel
+        ? await options.resolveModel(CONTENT_TASK_KIND, job.runId)
+        : null;
+      if (options.resolveModel && taskModel === null) {
+        const report: ContentReport = {
+          ...base,
+          reason: "ни одна модель LLM не проходит политику workspace",
+        };
+        await store.updateRunManifest(job.runId, { content: report });
+        log.warn("content generation blocked by llm policy");
+        return { completeness: 0 };
+      }
+      const model = taskModel ?? modelFromEnv(ctx.env);
       const inputHash = contentInputHash(payload, { wordstat: wordstat.rows });
       const schema = payload.mode === "article" ? articleSchema : geoMaterialsSchema;
 
@@ -233,7 +250,12 @@ export function createContentHandler(
             payload.mode === "article"
               ? Math.min(32_000, Math.max(16_000, payload.wordCount * 6))
               : 16_000;
-          const callOptions = { temperature: 0.4, maxTokens, timeoutMs: 300_000 };
+          const callOptions = {
+            temperature: 0.4,
+            maxTokens,
+            timeoutMs: 300_000,
+            model,
+          };
           const result =
             payload.mode === "article"
               ? await provider.completeStructured({

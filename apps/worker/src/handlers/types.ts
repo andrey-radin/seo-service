@@ -32,6 +32,19 @@ export interface JobHandler {
   handle(ctx: JobContext): Promise<HandlerResult | void>;
 }
 
+/**
+ * §9.3: выбор модели для задачи.
+ *
+ * Обработчик не знает про каталог и политику — он спрашивает резолвер, а
+ * резолвер (в `main.ts`) читает `llm_settings`, факты каталога и политику
+ * workspace. `null` означает «ни одна модель не проходит политику»: шаг должен
+ * честно стать недоступным, а не взять модель из окружения в обход запрета.
+ *
+ * `runId` нужен, чтобы найти workspace: настройки задаются на workspace, а не
+ * на процесс воркера.
+ */
+export type ModelResolver = (taskKind: string, runId: string) => Promise<string | null>;
+
 export class HandlerRegistry {
   private readonly byKind = new Map<JobKind, JobHandler>();
   private readonly fallback: JobHandler;

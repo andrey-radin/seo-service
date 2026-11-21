@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
-import { createDb, getLlmCache, putLlmCache } from "@seo/db";
-import { createLlmProvider } from "@seo/llm";
+import {
+  createDb,
+  getLlmCache,
+  getLlmPolicy,
+  getRunWorkspaceId,
+  listLlmSettings,
+  llmFactsMap,
+  policyConfigOf,
+  putLlmCache,
+} from "@seo/db";
+import { chooseTaskModel, createLlmProvider } from "@seo/llm";
 import { parseSerpFixtures } from "@seo/serp";
 import { loadConfig } from "./config";
 import { buildRegistry, createDbDomainStore } from "./handlers/index";
@@ -74,6 +83,50 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
     config.env.LLM_API_KEY || config.env.LLM_BASE_URL
       ? { providerFactory: (env: typeof config.env) => createLlmProvider(env) }
       : undefined;
+
+  /**
+   * §9.3/§9.4: модель для задачи. Читаем настройку workspace, факты каталога и
+   * политику при каждом вызове — правка в админке применяется без перезапуска
+   * воркера. Модель, которую политика не пропускает, не используется даже если
+   * она записана в настройке: иначе запрет был бы декоративным.
+   */
+  const resolveModel = async (taskKind: string, runId: string): Promise<string | null> => {
+    const defaultModel = config.env.LLM_MODEL ?? config.env.OPENCODE_GO_MODEL ?? "";
+    const workspaceId = await getRunWorkspaceId(handle.db, runId);
+    if (!workspaceId) {
+      // Workspace не найден (run удалён/чужой) — не подставляем чужую
+      // настройку: работаем на модели из окружения.
+      return defaultModel || null;
+    }
+    const [facts, settings, policyRow] = await Promise.all([
+      llmFactsMap(handle.db),
+      listLlmSettings(handle.db, workspaceId),
+      getLlmPolicy(handle.db, workspaceId),
+    ]);
+    // Каталог ещё ни разу не синхронизирован: фактов нет, значит политику
+    // применить не к чему. Работаем на модели из окружения и честно
+    // предупреждаем — иначе первый же запуск после установки молча терял бы
+    // LLM-шаги из-за пустой таблицы.
+    if (facts.size === 0) {
+      logger.warn("llm catalog is empty, using env model without policy check", {
+        taskKind,
+        model: defaultModel,
+      });
+      return defaultModel || null;
+    }
+    const setting = settings.find((row) => row.task === taskKind) ?? null;
+    const choice = chooseTaskModel({
+      preferred: setting?.modelId ?? null,
+      fallback: setting?.fallback ?? [],
+      defaultModel,
+      facts,
+      policy: policyConfigOf(policyRow),
+    });
+    if (choice.model === null) {
+      logger.warn("llm model blocked by policy", { taskKind, skipped: choice.skipped });
+    }
+    return choice.model;
+  };
   // F-T3-03: контент кэшируется как scope=client — без project_id нельзя (§28.56).
   const contentCache = {
     get: (input: { projectId: string; inputHash: string; promptVersion: string; model: string }) =>
@@ -99,13 +152,15 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       store: createDbDomainStore(handle.db),
       serp: loadSerpOptions(options.env ?? process.env),
       indexing: loadIndexingOptions(options.env ?? process.env),
-      ...(llm ? { llm } : {}),
+      ...(llm ? { llm: { ...llm, resolveModel } } : {}),
       content: {
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
         cache: contentCache,
+        resolveModel,
       },
       chat: {
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
+        resolveModel,
       },
     }),
     logger,

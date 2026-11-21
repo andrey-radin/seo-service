@@ -17,7 +17,7 @@ import { LlmError, selectEvidence, type LlmProvider } from "@seo/llm";
 import { RULES_BY_ID } from "@seo/core";
 import { JobError, type Env } from "@seo/shared";
 import type { DomainStore } from "./store";
-import type { HandlerResult, JobContext, JobHandler } from "./types";
+import type { HandlerResult, JobContext, JobHandler, ModelResolver } from "./types";
 
 /**
  * F-T3-04: agent-чат по данным проекта.
@@ -35,6 +35,8 @@ import type { HandlerResult, JobContext, JobHandler } from "./types";
 export interface ChatHandlerOptions {
   /** Фабрика провайдера из env; отсутствует — шаг честно недоступен. */
   providerFactory?: (env: Env) => LlmProvider;
+  /** §9.3: модель для задачи из каталога и политики. */
+  resolveModel?: ModelResolver;
   now?: () => Date;
 }
 
@@ -297,6 +299,22 @@ export function createChatHandler(
       }
 
       try {
+        // §9.3: модель задачи — из каталога и политики, а не из env напрямую.
+        // `null` при настроенном резолвере означает «политика не пропускает
+        // ни одну модель»: честно недоступно, а не вызов «на удачу».
+        const taskModel = options.resolveModel
+          ? await options.resolveModel("project_chat", job.runId)
+          : null;
+        if (options.resolveModel && taskModel === null) {
+          const report: ChatReport = {
+            ...base,
+            reason: "ни одна модель LLM не проходит политику workspace",
+          };
+          await store.updateRunManifest(job.runId, { chat: report });
+          log.warn("project chat blocked by llm policy");
+          return { completeness: 0 };
+        }
+
         const result = await provider.completeStructured({
           taskKind: "project_chat",
           schemaName: "project_chat_answer",
@@ -304,7 +322,12 @@ export function createChatHandler(
           messages: prompt.messages,
           // Reasoning-модель тратит часть лимита на рассуждение: держим запас,
           // иначе finish_reason=length и пустой content (§36).
-          options: { temperature: 0.2, maxTokens: 8_000, timeoutMs: 180_000 },
+          options: {
+            temperature: 0.2,
+            maxTokens: 8_000,
+            timeoutMs: 180_000,
+            ...(taskModel ? { model: taskModel } : {}),
+          },
           maxRetries: 1,
         });
 

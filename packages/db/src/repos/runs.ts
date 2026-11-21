@@ -640,6 +640,24 @@ export interface RunJobContext {
   creditDate: string;
 }
 
+/**
+ * §9.3: workspace, в котором выполняется run.
+ *
+ * Настройки LLM per-task задаются на workspace, а джоба знает только `runId`.
+ * Поэтому воркер спрашивает workspace у run, а не угадывает «единственный
+ * попавшийся»: иначе в мульти-workspace развёртывании модель одной команды
+ * применилась бы к данным другой.
+ */
+export async function getRunWorkspaceId(db: Database, runId: string): Promise<string | null> {
+  const result = await db.execute<{ workspaceId: string }>(sql`
+    SELECT u.workspace_id AS "workspaceId"
+    FROM runs r
+    JOIN users u ON u.id = r.initiated_by
+    WHERE r.id = ${runId}
+  `);
+  return result.rows[0]?.workspaceId ?? null;
+}
+
 /** Контекст run для обработчиков джоб: проект, манифест, плательщик. */
 export async function getRunJobContext(
   db: Database,

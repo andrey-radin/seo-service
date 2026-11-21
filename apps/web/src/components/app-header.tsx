@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Route } from "next";
 import { getCurrentUser } from "@/lib/session";
 
 /** Хедер приложения: авторизация пользователя + ссылки. */
@@ -28,6 +29,11 @@ export default async function AppHeader() {
             <Link href="/settings" className="hover:text-zinc-900">
               Настройки
             </Link>
+            {user.role === "admin" && (
+              <Link href={"/admin/llm" as Route} className="hover:text-zinc-900">
+                LLM
+              </Link>
+            )}
           </nav>
         )}
       </div>

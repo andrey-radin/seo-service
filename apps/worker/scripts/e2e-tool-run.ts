@@ -872,7 +872,6 @@ async function main(): Promise<void> {
           neuroCheck: manifest.neuroCheck ?? null,
           neuroMetrics: manifest.neuroMetrics ?? null,
           monitoring: manifest.monitoring ?? null,
-          seoTags: manifest.seoTags ?? null,
           content: manifest.content ?? null,
           chat: manifest.chat ?? null,
         },

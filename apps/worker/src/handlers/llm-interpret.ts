@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LlmError, type LlmProvider } from "@seo/llm";
 import { JobError, type Env } from "@seo/shared";
 import type { DomainStore } from "./store";
-import type { JobContext, JobHandler, HandlerResult } from "./types";
+import type { JobContext, JobHandler, HandlerResult, ModelResolver } from "./types";
 
 /**
  * F-T2-14, шаг `llm`: краткий нарратив по фактам прогона.
@@ -29,6 +29,8 @@ export type DiagnosticsNarrative = z.infer<typeof narrativeSchema>;
 export interface LlmInterpretOptions {
   /** Фабрика провайдера из env; отсутствует — шаг честно недоступен. */
   providerFactory?: (env: Env) => LlmProvider;
+  /** §9.3: модель для задачи из каталога и политики. */
+  resolveModel?: ModelResolver;
 }
 
 export interface LlmInterpretReport {
@@ -217,6 +219,26 @@ export function createLlmInterpretHandler(
       }
 
       try {
+        // §9.3: модель задачи из каталога/политики; `null` — политика не
+        // пропускает ни одну модель, значит шаг честно недоступен.
+        const taskModel = options.resolveModel
+          ? await options.resolveModel("diagnostics_narrative", job.runId)
+          : null;
+        if (options.resolveModel && taskModel === null) {
+          const report: LlmInterpretReport = {
+            status: "unavailable",
+            model: null,
+            narrative: null,
+            usage: null,
+            costUsd: null,
+            reason: "ни одна модель LLM не проходит политику workspace",
+            generatedAt,
+          };
+          await store.updateRunManifest(job.runId, { llm: report });
+          log.warn("llm interpret blocked by llm policy");
+          return { completeness: 0 };
+        }
+
         const result = await provider.completeStructured<DiagnosticsNarrative>({
           taskKind: "diagnostics_narrative",
           schemaName: "diagnostics_narrative",
@@ -246,7 +268,11 @@ export function createLlmInterpretHandler(
           ],
           // Модель reasoning-класса: часть бюджета уходит на «размышления»,
           // поэтому 1.2k токенов не хватало и ответ приходил пустым (§9.6).
-          options: { temperature: 0.2, maxTokens: 8_000 },
+          options: {
+            temperature: 0.2,
+            maxTokens: 8_000,
+            ...(taskModel ? { model: taskModel } : {}),
+          },
           maxRetries: 1,
         });
 
