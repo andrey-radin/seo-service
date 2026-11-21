@@ -1984,6 +1984,85 @@ JSON перечислена в промпте явно, а пустой разд
   5 тем, 8 промптов (chatgpt+perplexity), 7 ключевых фактов с `evidence`,
   `.docx` 4 733 байта; Wordstat без данных дал честную пометку.
 
+## §37. F-T3-04: agent-чат по данным проекта
+
+### Что сделано
+
+Новый пакет `packages/retrieval` — чистый домен без БД и сети:
+
+- `types.ts` — `RetrievalDoc` (`ref`, `kind`, `title`, `text`) и
+  `RetrievalHit`; `ref` — стабильная ссылка на источник, её же возвращает
+  модель в цитатах.
+- `retrieve.ts` — лексический BM25-lite (`K1=1.2`, `B=0.75`,
+  `TITLE_BOOST=1.5`) по леммам `@seo/shared`. Эмбеддингов нет: провайдер не
+  выбран (F-T3-02), а «похожесть по смыслу» без них не изображается.
+- `digest.ts` — `buildProjectDocs` собирает фрагменты из уже прочитанных
+  строк: краул, находки (агрегированы по правилу с примерами URL), позиции,
+  фильтры, нейро-метрики, конкуренты, TO DO. Нет данных — нет фрагмента;
+  `null`-метрики подписаны «нет данных».
+- `schema.ts` — `chatPayloadSchema` (projectId + question + topK) и
+  `chatAnswerSchema` (answer/citations/insufficientData/followUps).
+- `prompt.ts` — `CHAT_PROMPT_VERSION = "project_chat.v1"`, форма JSON задана
+  явно (structured output у провайдера выключен), ответ проверяется Zod.
+- `report.ts` — `ChatReport` для `manifest.chat`.
+
+`apps/worker/src/handlers/chat.ts` — kind `project_chat` (новый в `JOB_KINDS`
+и `ALWAYS_SERVICE`):
+
+- browser-lane → `engine_unavailable`; payload валидируется той же схемой,
+  что и форма → `validation`;
+- `payload.projectId` сверяется с проектом запуска: чат не читает чужой
+  проект;
+- читает последний краул, находки его run-а, позиции за 30 дней, фильтры,
+  нейро-метрики, конкурентов и открытые TO DO, собирает `ProjectDigest`,
+  затем `buildProjectDocs` → `retrieve` → `buildChatMessages` →
+  `completeStructured` (`maxTokens: 8000`, `maxRetries: 1`);
+- цитаты резолвятся по `ref` из выдачи; выдуманный `ref` отбрасывается и
+  считается в `droppedCitations`; дубликаты схлопываются.
+
+`packages/tools` — карточка `project_chat` (вход `projectId` + `question` +
+`topK`), смета `llm.call` ×1 = **5 кредитов**. `packages/retrieval` добавлен
+в зависимости `@seo/tools` и `@seo/worker`.
+
+### Честность и деградация (§9.6, §28.8)
+
+- Нет фрагментов → LLM **не вызывается**: `status: "done"`,
+  `insufficientData: true`, детерминированный ответ «по данным проекта ничего
+  не найдено». Это не ошибка, но и не «всё хорошо».
+- Нет `LLM_API_KEY`/`LLM_BASE_URL`, `provider_unavailable`, `timeout`,
+  `invalid_output` → `status: "unavailable"`, `completeness: 0`, причина в
+  `reason`; прогон не падает.
+- Модель видит только фрагменты; её знания о сайте не используются. Каждое
+  утверждение должно опираться на `ref`, а несуществующие ссылки не попадают
+  в отчёт.
+
+### Проверки
+
+`pnpm gates` — зелёные, **914 тестов** (79 файлов). Новые:
+`packages/retrieval/src/retrieval.test.ts` (15: лемматизация, сборка
+фрагментов, BM25, промпт, схемы), `apps/worker/src/handlers/chat.test.ts`
+(8: успех с цитатами, выдуманный `ref` отброшен, нет провайдера, ошибка LLM,
+пустые данные без вызова LLM, browser-lane, validation, чужой проект);
+в `registry.test.ts` — смета `project_chat` (1).
+
+`CORE_HELPERS_VERSION` поднят до **1.0.12** (менялись `JOB_KINDS` и
+`ALWAYS_SERVICE` в `packages/shared`), манифест перегенерирован: **35 правил**,
+`ruleset=98ffdf1e039a`.
+
+### E2E
+
+Живой прогон на e2e-проекте (`example.com`, `deepseek-v4.1-flash`):
+
+- Вопрос «Какие критичные находки у проекта и что с позициями по запросам?»,
+  run `19b72836-7827-4327-97ed-51301cb56884` → `done`: 9 фрагментов, 7 в
+  выдаче (3 находки, 3 позиции, 1 краул), 1 839 токенов, 7 цитат,
+  `droppedCitations: 0`. Модель честно сказала, что `critical`-находок нет, и
+  назвала warning/info с числами страниц.
+- Вопрос вне данных «Какая погода в Антарктиде завтра?», run
+  `68eb67aa-886b-4317-b796-8e6a25da0b36` → `done`:
+  `insufficientData: true`, `hits: 0`, `model: null`, `usage: null`, LLM не
+  вызывался — честный отказ вместо домысла.
+
 
 
 

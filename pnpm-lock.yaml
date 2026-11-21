@@ -281,6 +281,9 @@ importers:
       '@seo/reports':
         specifier: workspace:*
         version: link:../../packages/reports
+      '@seo/retrieval':
+        specifier: workspace:*
+        version: link:../../packages/retrieval
       '@seo/serp':
         specifier: workspace:*
         version: link:../../packages/serp
@@ -393,6 +396,18 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/retrieval:
+    dependencies:
+      '@seo/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@seo/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/serp:
     dependencies:
       '@seo/integrations':
@@ -432,6 +447,9 @@ importers:
       '@seo/core':
         specifier: workspace:*
         version: link:../core
+      '@seo/retrieval':
+        specifier: workspace:*
+        version: link:../retrieval
       '@seo/shared':
         specifier: workspace:*
         version: link:../shared

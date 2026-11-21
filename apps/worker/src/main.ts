@@ -104,6 +104,9 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
         cache: contentCache,
       },
+      chat: {
+        ...(llm ? { providerFactory: llm.providerFactory } : {}),
+      },
     }),
     logger,
   });

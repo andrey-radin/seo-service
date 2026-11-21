@@ -1,7 +1,7 @@
 {
-  "core_helpers_version": "1.0.11",
+  "core_helpers_version": "1.0.12",
   "helpers_hash": "b8a66a90051af56d09c4eb2238c9231cfed3600f56848d3aaed28d6b8645166b",
-  "shared_reachable_hash": "de993d373206c6f79825cfbbea17c80d421ec272a9a0e0ea833d147133cba2bf",
+  "shared_reachable_hash": "088b5f2391da75dd4c878e344998bf6d0322fedcf44f335e07be35b1a4e70ccf",
   "rules": [
     {
       "id": "a11y_button_name_missing",
@@ -436,5 +436,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "4266ebe4f8db92f58693017ac0456161f075ca3f3dc354b57426ca51b7171881"
+  "ruleset_version": "98ffdf1e039aa20f9e2d0a0790122139937ad5858fb7cbc57b93bb6f6220bafa"
 }

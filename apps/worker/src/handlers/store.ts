@@ -32,6 +32,7 @@ import {
   listPositionSnapshots,
   listProjectCompetitors,
   listProjectKeywordTargets,
+  listTodoTasks,
   listTrackedKeywords,
   listTrafficDaily,
   listWebmasterDaily,
@@ -119,6 +120,7 @@ import {
   type SerpCacheRecord,
   type SerpCacheRow,
   type SubdomainRecord,
+  type TodoTaskRow,
   type TrackedKeywordRow,
   type TrafficDailyQuery,
   type TrafficDailyRow,
@@ -268,6 +270,8 @@ export interface DomainStore {
   getLatestCrawlGraph(projectId: string): Promise<CrawlGraphRow | null>;
   /** F-T2-07: upsert TO DO с lifecycle §16.3. */
   upsertTodoTasks(input: UpsertTodoTasksInput): Promise<number>;
+  /** F-T3-04: открытые TO DO проекта (для agent-чата). */
+  listTodoTasks(projectId: string, statuses?: readonly string[]): Promise<TodoTaskRow[]>;
   /** F-T2-08: фразы набора (вход кластеризации по ТОП). */
   listKeywordsBySet(setId: string, projectId: string, limit?: number): Promise<KeywordRow[]>;
   /** F-T2-08: частоты Wordstat из глобального кэша (phrase+region). */
@@ -342,6 +346,7 @@ export function createDbDomainStore(db: Database): DomainStore {
       listProjectKeywordTargets(db, projectId, keywordSetId),
     getLatestCrawlGraph: (projectId) => getLatestCrawlGraph(db, projectId),
     upsertTodoTasks: (input) => upsertTodoTasks(db, input),
+    listTodoTasks: (projectId, statuses) => listTodoTasks(db, projectId, statuses),
     listKeywordsBySet: (setId, projectId, limit) => listKeywordsBySet(db, setId, projectId, limit),
     listWordstatFrequencies: (input) => listWordstatFrequencies(db, input),
     replaceClusters: (input) => replaceClusters(db, input),

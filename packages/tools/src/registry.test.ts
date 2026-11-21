@@ -474,6 +474,20 @@ describe("tool unit builders", () => {
     expect(plan.creditsTotal).toBe(5);
   });
 
+  it("project_chat: read-only unit project_chat, смета — один вызов LLM", () => {
+    const plan = buildToolUnits(
+      "project_chat",
+      { projectId: PROJECT, question: "Что не так с title?", topK: 8 },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("project_chat");
+    expect(plan.units[0]!.payload.question).toBe("Что не так с title?");
+    expect(plan.units[0]!.payload.topK).toBe(8);
+    expect(plan.creditsTotal).toBe(5);
+    expect(getTool("project_chat").tier).toBe("T3");
+  });
+
   it("uses the run project as fallback in payloads", () => {
     const plan = buildToolUnits(
       "suggest_collect",

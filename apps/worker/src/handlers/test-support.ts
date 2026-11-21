@@ -47,6 +47,7 @@ import type {
   SaveSerpPositionsResult,
   SerpPositionInput,
   TrackedKeywordRow,
+  TodoTaskRow,
   TodoTaskUpsertRecord,
   TrafficDailyRow,
   WebmasterDailyRow,
@@ -861,6 +862,26 @@ export function createMemoryStore(
         written += 1;
       }
       return written;
+    },
+    async listTodoTasks(projectId: string, statuses: readonly string[] = ["open", "in_progress"]) {
+      const allowed = new Set(statuses);
+      const rows: TodoTaskRow[] = [];
+      for (const [key, task] of state.todoTasks) {
+        if (task.projectId !== projectId) continue;
+        if (!allowed.has(task.status)) continue;
+        rows.push({
+          id: key,
+          taskKey: task.taskKey,
+          ruleId: task.ruleId ?? null,
+          scope: task.scope,
+          scopeRef: task.scopeRef ?? null,
+          titleRu: task.titleRu,
+          priority: task.priority,
+          affected: [...task.affected],
+          status: task.status,
+        });
+      }
+      return rows.sort((left, right) => right.priority - left.priority);
     },
     async listKeywordsBySet(setId, projectId, limit = 5_000) {
       return state.keywordRows

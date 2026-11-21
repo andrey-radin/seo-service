@@ -1,13 +1,18 @@
 import { articleInputSchema, geoInputSchema } from "@seo/content";
+import { chatPayloadSchema } from "@seo/retrieval";
 import { creditsFor } from "@seo/shared";
 import { defineTool } from "./types";
 
 /**
- * T3 — LLM-контент и GEO-материалы (F-T3-03).
+ * T3 — LLM-контент и GEO-материалы (F-T3-03), agent-чат (F-T3-04).
  *
- * Оба инструмента ставят один сервисный unit `content_generate`: вызов LLM,
- * кэш по (project, input, promptVersion, model) и `.docx`-отчёт. Wordstat не
- * собирается заново — читается из глобального кэша, поэтому кредитов за него нет.
+ * `seo_article`/`geo_materials` ставят один сервисный unit `content_generate`:
+ * вызов LLM, кэш по (project, input, promptVersion, model) и `.docx`-отчёт.
+ * Wordstat не собирается заново — читается из глобального кэша.
+ *
+ * `project_chat` — read-only чат по данным проекта: retrieval по строкам БД →
+ * LLM с цитатами-`ref`. Данные не меняются, поэтому действие безопасно без
+ * подтверждения (ТЗ §F-T3-04).
  */
 
 const LLM_CALL_CREDITS = creditsFor("llm.call", 1);
@@ -52,4 +57,24 @@ export const geoMaterials = defineTool({
   },
 });
 
-export const T3_TOOLS = [seoArticle, geoMaterials];
+export const projectChat = defineTool({
+  id: "project_chat",
+  specId: "F-T3-04",
+  tier: "T3",
+  titleRu: "Чат по проекту",
+  descriptionRu:
+    "Read-only вопрос по данным проекта (краул, находки, позиции, фильтры, нейро-видимость, конкуренты, TO DO) с цитатами-ссылками на источники.",
+  schema: chatPayloadSchema,
+  buildUnits(input) {
+    return [
+      {
+        kind: "project_chat",
+        payload: { projectId: input.projectId, question: input.question, topK: input.topK },
+        laneContext: {},
+        costEstimate: LLM_CALL_CREDITS,
+      },
+    ];
+  },
+});
+
+export const T3_TOOLS = [seoArticle, geoMaterials, projectChat];

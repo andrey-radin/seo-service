@@ -54,6 +54,7 @@ const TOOLS = new Set([
   "seo_tags_by_query",
   "seo_article",
   "geo_materials",
+  "project_chat",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -394,6 +395,18 @@ function contentInput(toolId: "seo_article" | "geo_materials"): Record<string, u
   };
 }
 
+function chatInput(): Record<string, unknown> {
+  const question = arg("question");
+  if (!question) {
+    throw new Error('--tool project_chat требует --question "вопрос по данным проекта" (F-T3-04)');
+  }
+  return {
+    projectId: arg("project") ?? "",
+    question,
+    topK: Number(arg("top-k", "12")),
+  };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -517,6 +530,8 @@ async function main(): Promise<void> {
                                                   ? monitoringInput()
                                                   : toolId === "seo_tags_by_query"
                                                     ? seoTagsByQueryInput()
+                                                    : toolId === "project_chat"
+                                                    ? chatInput()
                                                     : toolId === "seo_article" ||
                                                         toolId === "geo_materials"
                                                       ? contentInput(toolId)
@@ -859,6 +874,7 @@ async function main(): Promise<void> {
           monitoring: manifest.monitoring ?? null,
           seoTags: manifest.seoTags ?? null,
           content: manifest.content ?? null,
+          chat: manifest.chat ?? null,
         },
         null,
         2,
@@ -960,6 +976,9 @@ async function main(): Promise<void> {
     }
     if (toolId === "seo_tags_by_query" && !manifest.seoTags) {
       throw new Error("manifest.seoTags пуст");
+    }
+    if (toolId === "project_chat" && !manifest.chat) {
+      throw new Error("manifest.chat пуст");
     }
   } finally {
     await handle.close();

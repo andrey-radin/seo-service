@@ -26,6 +26,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "extra_audit",
   "llm_interpret",
   "content_generate",
+  "project_chat",
   "report_render",
   "topvisor_import",
   "generic_import",

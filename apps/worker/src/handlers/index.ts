@@ -3,6 +3,7 @@ import {
   createCannibalizationHandler,
   type CannibalizationHandlerOptions,
 } from "./cannibalization";
+import { createChatHandler, type ChatHandlerOptions } from "./chat";
 import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
 import { createCopywritingHandler, type CopywritingHandlerOptions } from "./copywriting";
@@ -72,6 +73,7 @@ export interface RegistryDeps {
   integrations?: IntegrationsHandlerOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
+  chat?: ChatHandlerOptions;
   mirrors?: MirrorsHandlerOptions;
   subdomains?: SubdomainsHandlerOptions;
   extraAudit?: ExtraAuditOptions;
@@ -118,6 +120,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createIntegrationsHandler(deps.store, deps.integrations),
       createLlmInterpretHandler(deps.store, deps.llm),
       createContentHandler(deps.store, deps.content),
+      createChatHandler(deps.store, deps.chat),
       createMirrorsHandler(deps.store, deps.mirrors),
       createSubdomainsHandler(deps.store, deps.subdomains),
       createExtraAuditHandler(deps.store, deps.extraAudit),
@@ -333,6 +336,8 @@ export { createLlmInterpretHandler, narrativeSchema, LLM_NARRATIVE_MAX_CHARS } f
 export type { DiagnosticsNarrative, LlmInterpretOptions, LlmInterpretReport } from "./llm-interpret";
 export { createContentHandler } from "./content";
 export type { ContentCachePort, ContentHandlerOptions } from "./content";
+export { createChatHandler } from "./chat";
+export type { ChatHandlerOptions } from "./chat";
 export { refreshSeoScore } from "./score-refresh";
 export type { ScoreRefreshResult } from "./score-refresh";
 export { buildRunTodo, requireProjectId, todoHostFromUrl, TODO_BUILD_LIMIT } from "./todo-build";

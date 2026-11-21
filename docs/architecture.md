@@ -510,3 +510,35 @@ LLM-контент отделён от транспорта: домен — чи
 - `.docx` собирается `buildDocx` из `contentDocxBlocks` и регистрируется в
   `reports` (`seo_article` / `geo_materials`, `format=docx`); полный ответ и
   путь к файлу — в `manifest.content`.
+
+### Agent-чат по данным проекта (`packages/retrieval`, F-T3-04)
+
+Чат read-only: вопрос → retrieval по строкам БД → LLM с цитатами. Модель не
+ходит в БД и не меняет данные; её ответ — текст и ссылки на фрагменты.
+
+- `packages/retrieval` — чистый домен: типы фрагментов (`RetrievalDoc` с
+  `ref`), Zod-схемы `chatPayloadSchema`/`chatAnswerSchema`, сборка фрагментов
+  `buildProjectDocs` из уже прочитанных строк, BM25-lite `retrieve`, промпт
+  `buildChatMessages` и отчёт `ChatReport`. Пакет зависит от `@seo/shared`
+  (лемматизация) и `@seo/llm` (типы); ни БД, ни сети.
+- Поиск **лексический**: BM25 по леммам `@seo/shared`, без эмбеддингов.
+  Провайдер эмбеддингов не выбран (F-T3-02), поэтому «похожесть по смыслу» не
+  изображается. Когда появится `EmbeddingProvider`, сигнатура `retrieve` не
+  меняется — гибридный скор добавляется внутри.
+- Фрагмент строится только из реальных данных: `ref` вида
+  `finding:<rule>`, `position:<phrase>`, `neuro:<engine>`, `todo:<taskKey>`.
+  Нет данных — нет фрагмента (а не «нули»); `null`-метрики подписаны «нет
+  данных».
+- `project_chat` — `ALWAYS_SERVICE`; payload валидируется той же схемой, что и
+  форма (`validation`), browser-lane — `engine_unavailable`. Обработчик
+  дополнительно сверяет `payload.projectId` с проектом запуска: чат не читает
+  чужой проект даже при ошибке постановки.
+- Цитаты модели — только `ref` из выдачи. Несуществующий `ref` отбрасывается и
+  считается в `droppedCitations`; дубликаты схлопываются. Пустая выдача — это
+  `insufficientData: true` и детерминированный ответ без вызова LLM, а не
+  «всё хорошо» (§28.8).
+- Деградация: нет провайдера / ошибка LLM / невалидный ответ →
+  `manifest.chat.status = "unavailable"`, `completeness: 0`, причина в
+  `reason`; прогон не падает.
+- Смета `project_chat` — один `llm.call` (5 кредитов). Кэша нет: вопрос и
+  выдача меняются, а `llm_cache` тут не даёт выигрыша.
