@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { buildSheetXml, buildXlsx, columnName, sheetName, XLSX_MIME } from "./xlsx";
@@ -92,6 +93,22 @@ describe("buildXlsx", () => {
 
   it("детерминирован: одинаковая книга → одинаковые байты", () => {
     expect(buildXlsx(workbook).equals(buildXlsx(workbook))).toBe(true);
+  });
+
+  it("golden: отпечаток всех частей OOXML не изменился", () => {
+    // Эталон снят с текущей реализации. Изменился — значит поменялся сам
+    // отчёт: правка осознанная, и константу нужно обновить вместе с ней.
+    const parts = readZip(buildXlsx(workbook));
+    const hash = createHash("sha256");
+    for (const name of [...parts.keys()].sort()) {
+      hash.update(name);
+      hash.update("\0");
+      hash.update(createHash("sha256").update(parts.get(name)!).digest("hex"));
+      hash.update("\0");
+    }
+    expect(hash.digest("hex")).toBe(
+      "7a804411086fb769a67d63d1d45f1e6c62903b378ace2d4032ddbb303e9f5401",
+    );
   });
 
   it("нормализует имена листов и колонок", () => {

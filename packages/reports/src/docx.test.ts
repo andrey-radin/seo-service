@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { buildDocx, buildDocumentXml, DOCX_MIME } from "./docx";
@@ -51,6 +52,22 @@ function crc32(data: Buffer): number {
     }
   }
   return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Отпечаток содержимого частей: имя + sha256 распакованных данных, по порядку
+ * имён. Не зависит от компрессии и платформы, но меняется от любой правки
+ * OOXML — это и есть «golden» отчёта (QA-04).
+ */
+function partsDigest(parts: Map<string, { data: Buffer }>): string {
+  const hash = createHash("sha256");
+  for (const name of [...parts.keys()].sort()) {
+    hash.update(name);
+    hash.update("\0");
+    hash.update(createHash("sha256").update(parts.get(name)!.data).digest("hex"));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
 }
 
 const document = {
@@ -112,6 +129,14 @@ describe("buildDocx", () => {
 
   it("детерминирован: одинаковый документ → одинаковые байты", () => {
     expect(buildDocx(document).equals(buildDocx(document))).toBe(true);
+  });
+
+  it("golden: отпечаток всех частей OOXML не изменился", () => {
+    // Эталон снят с текущей реализации. Изменился — значит поменялся сам
+    // отчёт: правка осознанная, и константу нужно обновить вместе с ней.
+    expect(partsDigest(readZip(buildDocx(document)))).toBe(
+      "364af43246d79ffa02a157ffe8a81da40ff00dfb484ddc9df146a364f0297abe",
+    );
   });
 
   it("пустой документ остаётся валидным (тело + sectPr)", () => {
