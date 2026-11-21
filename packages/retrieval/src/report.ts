@@ -34,6 +34,8 @@ export interface ChatReport {
   droppedCitations: number;
   insufficientData: boolean;
   followUps: string[];
+  /** Маркеры prompt-injection в переданных фрагментах (§9.4). */
+  injectionSignals: string[];
   usage: LlmUsage | null;
   costUsd: number | null;
   reason: string | null;

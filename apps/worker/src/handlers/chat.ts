@@ -1,7 +1,7 @@
 import {
   CHAT_LIMITS,
   CHAT_PROMPT_VERSION,
-  buildChatMessages,
+  buildChatPrompt,
   buildProjectDocs,
   chatAnswerSchema,
   chatPayloadSchema,
@@ -13,7 +13,8 @@ import {
   type DigestFinding,
   type ProjectDigest,
 } from "@seo/retrieval";
-import { LlmError, type LlmProvider } from "@seo/llm";
+import { LlmError, selectEvidence, type LlmProvider } from "@seo/llm";
+import { RULES_BY_ID } from "@seo/core";
 import { JobError, type Env } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { HandlerResult, JobContext, JobHandler } from "./types";
@@ -68,15 +69,24 @@ function aggregateFindings(
       entry.urls.push(finding.url);
     }
   }
-  return [...byRule.entries()]
-    .map(([ruleId, entry]) => ({
-      ruleId,
-      severity: entry.severity,
-      count: entry.count,
-      sampleUrls: entry.urls,
-    }))
-    .sort((left, right) => right.count - left.count || left.ruleId.localeCompare(right.ruleId))
-    .slice(0, MAX_FINDINGS);
+  const candidates = [...byRule.entries()].map(([ruleId, entry]) => ({
+    ruleId,
+    severity: entry.severity,
+    // impact берём из манифеста правил: «важность» правила — не то же самое,
+    // что количество найденных страниц.
+    impact: RULES_BY_ID.get(ruleId)?.impact,
+    affected: entry.count,
+    examples: entry.urls,
+  }));
+
+  // §9.8: ранг — severity × impact, а не «сколько нашлось»; не больше
+  // MAX_FINDINGS правил и 3 примеров на правило.
+  return selectEvidence(candidates, { maxFindings: MAX_FINDINGS }).items.map((item) => ({
+    ruleId: item.ruleId,
+    severity: item.severity,
+    count: item.affected,
+    sampleUrls: item.examples,
+  }));
 }
 
 async function loadDigest(store: DomainStore, projectId: string): Promise<ProjectDigest> {
@@ -170,6 +180,7 @@ function baseReport(input: {
   question: string;
   retrieval: ChatReport["retrieval"];
   generatedAt: string;
+  injectionSignals?: string[];
 }): ChatReport {
   return {
     status: "unavailable",
@@ -183,6 +194,7 @@ function baseReport(input: {
     droppedCitations: 0,
     insufficientData: false,
     followUps: [],
+    injectionSignals: input.injectionSignals ?? [],
     usage: null,
     costUsd: null,
     reason: null,
@@ -234,6 +246,7 @@ export function createChatHandler(
       const digest = await loadDigest(store, payload.projectId);
       const docs = buildProjectDocs(digest);
       const hits = retrieve(docs, payload.question, { topK: payload.topK });
+      const prompt = buildChatPrompt(payload.question, hits);
       const retrieval = {
         docs: docs.length,
         hits: hits.length,
@@ -245,7 +258,16 @@ export function createChatHandler(
         question: payload.question,
         retrieval,
         generatedAt,
+        injectionSignals: prompt.untrusted.signals,
       });
+
+      if (prompt.untrusted.signals.length > 0) {
+        // Не блокируем ответ: инъекция в данных — это находка, а не повод
+        // молчать. Фиксируем в отчёте и логе, чтобы её было видно в разборе.
+        log.warn("prompt-injection signals in evidence", {
+          signals: prompt.untrusted.signals,
+        });
+      }
 
       if (hits.length === 0) {
         // Нет фрагментов — не зовём модель: она бы начала додумывать. Отвечаем
@@ -279,7 +301,7 @@ export function createChatHandler(
           taskKind: "project_chat",
           schemaName: "project_chat_answer",
           schema: chatAnswerSchema,
-          messages: buildChatMessages(payload.question, hits),
+          messages: prompt.messages,
           // Reasoning-модель тратит часть лимита на рассуждение: держим запас,
           // иначе finish_reason=length и пустой content (§36).
           options: { temperature: 0.2, maxTokens: 8_000, timeoutMs: 180_000 },

@@ -22,6 +22,8 @@ export interface ChatReportView {
   droppedCitations: number;
   insufficientData: boolean;
   followUps: string[];
+  /** Маркеры prompt-injection в данных проекта (§9.4). */
+  injectionSignals?: string[];
   reason: string | null;
   generatedAt: string;
 }

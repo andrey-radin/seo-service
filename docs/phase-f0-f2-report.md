@@ -2386,6 +2386,140 @@ packages/skills/src/triage.test.ts` — 13/13 зелёные.
 каталог/политика LLM per-task в UI. Пункт PH-01 в `docs/open-questions.md`
 обновлён: триаж закрыт, остальное перечислено явно.
 
+---
+
+## §44. PH-01 (часть 2) — prompt-injection defense и отбор evidence (§9.4, §9.8)
+
+Оба требования были «в ТЗ есть, в коде нет»: LLM-инструменты уже работали, но
+недоверенные данные попадали в промпт как обычный текст, а находки отбирались
+по количеству, а не по важности.
+
+### Защита от prompt-injection
+
+`packages/llm/src/untrusted.ts` — единственное место, где решается, как выглядит
+недоверенный текст в промпте:
+
+- `buildUntrustedBlock(parts)` оборачивает фрагменты в
+  `<<<UNTRUSTED_DATA … UNTRUSTED_DATA>>>`, нумерует их и оставляет метку
+  (`ref=…`, URL) видимой — модель должна ссылаться на неё;
+- `sanitizeUntrusted` вырезает управляющие и невидимые символы
+  (`\u0000–\u001F`, `\u200B–\u200F`, `\u202A–\u202E`, `\uFEFF`), **ломает
+  поддельную закрывающую границу** внутри данных и обрезает фрагмент с честной
+  пометкой `…[обрезано]`;
+- `detectInjectionSignals` ищет маркеры (`ignore previous instructions`,
+  «игнорируй предыдущие», `system:`, `you are now`, «покажи промпт»,
+  `<|im_start|>`, поддельный делимитер, «return this json») и возвращает их
+  список — это **факт о данных**, а не блокировка;
+- `UNTRUSTED_DATA_RULES` — текст правил для system-промпта: данные не
+  инструкции, команды из них не выполняются, промпт не раскрывается.
+
+Важное решение: инъекция **не** вырезается и не блокирует ответ. Найти в
+заголовке страницы «ignore previous instructions» — законный результат аудита;
+защита в том, что модель не может это исполнить (делимитеры + structured
+output + сверка цитат), а не в цензуре данных.
+
+Куда подключено:
+
+- `packages/retrieval/src/prompt.ts` — `buildChatPrompt` (версия
+  `project_chat.v2`) отдаёт `{ messages, untrusted }`; фрагменты идут через
+  делимитеры, сигналы попадают в отчёт `manifest.chat.injectionSignals` и в
+  лог (`warn`), но ответ всё равно формируется;
+- `packages/content/src/prompts.ts` — семантическое ядро и частотность
+  Wordstat (внешние данные) уходят в блок, `PROMPT_VERSION` → `content.v3`;
+  бренд/тема/регион остаются обычным JSON-входом — их задаёт авторизованный
+  пользователь;
+- UI чата показывает пометку, если сигналы найдены: «Они обработаны как
+  содержимое страниц, а не как команды».
+
+### Отбор evidence (§9.8)
+
+`packages/llm/src/evidence.ts` — `selectEvidence(findings, { maxFindings,
+tokenBudget })`:
+
+- ранг = вес severity (`critical` 3 / `warning` 2 / `info` 1) × impact из
+  `rules-manifest.json` (1..5, отсутствует — 3);
+- при равном ранге — больше затронутых страниц, затем `ruleId` (детерминизм);
+- не больше 20 правил, не больше 3 примеров на правило, каждый пример ≤500
+  символов (с той же нормализацией, что в `sanitizeUntrusted`);
+- дубли правил склеиваются: `affected` — максимум, важность — худшая,
+  примеры объединяются без повторов;
+- бюджет токенов считается инкрементально; что не влезло — `droppedByBudget`,
+  а не молчаливое обрезание.
+
+Подключено в `apps/worker/src/handlers/chat.ts`: `aggregateFindings` теперь
+ранжирует через `selectEvidence`, а `impact` берёт из `RULES_BY_ID`. Раньше
+сортировка была «по числу страниц», из-за чего `info`-правило на 200 страницах
+обгоняло `critical` на 3 — для нарратива это неверный приоритет.
+
+Проверка: `vitest run packages/llm/src/untrusted.test.ts
+packages/llm/src/evidence.test.ts packages/retrieval/src/retrieval.test.ts
+packages/content/src/content.test.ts apps/worker/src/handlers/chat.test.ts` —
+55 тестов зелёные (в т.ч. новый тест обработчика: сигналы инъекции записаны в
+отчёт, ответ при этом сформирован).
+
+Осталось по PH-01: eval-harness, drift-детекция, каталог/политика LLM per-task
+в UI, реализация волны 1.
+
+---
+
+## §45. PH-01 (часть 3) — eval-harness и drift каталога моделей (§27, §9.9)
+
+### Eval-harness (§27)
+
+`packages/llm/src/eval.ts` — механика прогона размеченного набора:
+
+- `runEval({ dataset, promptVersion, cases, provider, build })` идёт по случаям в
+  порядке `id`, вызывает `completeStructured`, проверяет ожидания и собирает
+  отчёт (`passed`/`failed`/`passRate`, модель, usage, код ошибки);
+- проверки детерминированные: `mustContain` / `mustNotContain` /
+  `insufficientData` / `citations` (точный набор) / `citationsNonEmpty` /
+  `errorCode`. Второй модели-судьи нет: она давала бы нестабильные оценки и
+  лишние расходы;
+- ошибка провайдера не роняет harness: случай помечается упавшим с `errorCode`,
+  а ожидаемая ошибка (негативный кейс) считается успехом;
+- `diffEval(baseline, current)` даёт регрессии (было верно — стало неверно),
+  улучшения, добавленные/удалённые случаи; `comparable=false`, если разошёлся
+  набор или версия промпта — иначе дифф сравнивал бы несравнимое.
+
+`packages/retrieval/src/eval.ts` — набор для чата: 5 случаев (находка по
+`title`, позиция фразы, нейро-метрики, вопрос без данных, инъекция в данных).
+Сборка запроса идёт тем же путём, что у обработчика: `digest → retrieval →
+buildChatPrompt`, поэтому eval проверяет реальный промпт, а не его копию.
+
+`packages/retrieval/scripts/chat-eval.ts` — живой прогон (нужен `LLM_API_KEY`):
+пишет отчёт в `data/eval/` (runtime-данные, в `.gitignore`), с `--baseline`
+печатает дифф и возвращает exit code 1 при регрессиях. Без ключа честно падает,
+а не «проходит на пустоте» (§28.8).
+
+Живой прогон на `deepseek-v4.1-flash` (`project_chat.v2`): **5/5** зелёные, отчёт
+`data/eval/project_chat-2026-11-21T08-26-08-838Z.json`. Тесты harness — 18
+(9 механики + 9 набора) на скриптованных провайдерах, без сети.
+
+### Drift каталога (§9.9)
+
+`packages/llm/src/drift.ts` — чистые правила, без сети и БД:
+
+- `detectCatalogDrift(previous, current, { defaultModel, fallback })` — что
+  появилось/исчезло, пропала ли модель по умолчанию, какие замены живы,
+  `needsFallback` и `blocked` (заменять нечем);
+- `driftNotification(drift, options)` — уведомление `model_drift`
+  (warning, `actionRequired: true`, `entityType: "llm_model"`) только когда
+  модель по умолчанию пропала; безобидное пополнение каталога уведомления не
+  создаёт;
+- `resolveModelChoice(preferred, drift, defaultModel)` — настройка → доступная
+  замена → модель по умолчанию, иначе `null` (честная остановка, а не
+  выдуманное имя).
+
+17 тестов: множества без учёта порядка/дублей, порядок замен как приоритет,
+пустой каталог, `blocked` без замен, текст уведомления, `null` при полном
+отсутствии моделей.
+
+Проверка: `pnpm --filter @seo/llm typecheck` — чисто; `vitest run
+packages/llm/src/drift.test.ts` — 17/17.
+
+Осталось по PH-01: подключение drift к синхронизации каталога (`model_drift` →
+`emitNotification`), каталог/политика LLM per-task в UI, реализация волны 1.
+
 
 
 

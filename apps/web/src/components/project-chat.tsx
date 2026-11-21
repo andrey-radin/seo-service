@@ -49,6 +49,13 @@ function Report({ chat }: { chat: ChatReportView }) {
         </p>
       )}
 
+      {chat.injectionSignals && chat.injectionSignals.length > 0 && (
+        <p className="mt-2 rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-600">
+          В данных проекта найдены указания для модели ({chat.injectionSignals.join(", ")}).
+          Они обработаны как содержимое страниц, а не как команды.
+        </p>
+      )}
+
       {chat.citations.length > 0 && (
         <div className="mt-3">
           <h4 className="text-xs font-medium text-zinc-500">Источники</h4>

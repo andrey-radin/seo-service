@@ -1,5 +1,5 @@
 import { sha256Hex } from "@seo/shared";
-import type { LlmMessage } from "@seo/llm";
+import { UNTRUSTED_DATA_RULES, buildUntrustedBlock, type LlmMessage } from "@seo/llm";
 import type { ContentPayload } from "./input";
 
 /**
@@ -11,7 +11,7 @@ import type { ContentPayload } from "./input";
  * (§9.12), поэтому правка текста промпта обязана поднимать `PROMPT_VERSION`.
  */
 
-export const PROMPT_VERSION = "content.v2";
+export const PROMPT_VERSION = "content.v3";
 
 export const CONTENT_TASK_KIND = "content_generate";
 
@@ -26,21 +26,28 @@ export interface ContentPromptContext {
   wordstat: readonly WordstatHint[];
 }
 
-function wordstatBlock(context: ContentPromptContext): string {
-  if (context.wordstat.length === 0) {
-    return "Частотность Wordstat: данных нет. Не подставляй числа и не оценивай частотность.";
-  }
-  const rows = [...context.wordstat]
-    .sort((left, right) => right.shows - left.shows || left.phrase.localeCompare(right.phrase))
-    .slice(0, 100)
-    .map((row) => `${row.phrase} — ${row.shows} (${row.freqType})`);
-  return `Частотность Wordstat (используй как ориентир, не выдумывай другие числа):\n${rows.join("\n")}`;
-}
-
-function coreBlock(payload: ContentPayload): string {
-  return payload.semanticCore.length > 0
-    ? `Семантическое ядро: ${payload.semanticCore.join("; ")}`
-    : "Семантическое ядро: не передано.";
+/**
+ * Семантика и частотность — внешние данные (§9.4): фразы приходят из Wordstat
+ * и выдачи, а не от нас. Они лежат внутри делимитеров, и правила промпта
+ * запрещают исполнять из них инструкции. Вопросы пользователя (бренд, тема,
+ * регион) остаются в обычном JSON-входе: их задаёт авторизованный пользователь.
+ */
+function untrustedInputs(payload: ContentPayload, context: ContentPromptContext): string {
+  const wordstat =
+    context.wordstat.length === 0
+      ? "данных нет"
+      : [...context.wordstat]
+          .sort((left, right) => right.shows - left.shows || left.phrase.localeCompare(right.phrase))
+          .slice(0, 100)
+          .map((row) => `${row.phrase} — ${row.shows} (${row.freqType})`)
+          .join("\n");
+  return buildUntrustedBlock([
+    {
+      label: "Семантическое ядро",
+      text: payload.semanticCore.length > 0 ? payload.semanticCore.join("; ") : "не передано",
+    },
+    { label: "Частотность Wordstat (ориентир, не выдумывай числа)", text: wordstat },
+  ]).block;
 }
 
 const ARTICLE_RULES = [
@@ -96,14 +103,13 @@ export function buildArticleMessages(
     semanticCore: payload.semanticCore,
   };
   return [
-    { role: "system", content: ARTICLE_RULES },
+    { role: "system", content: `${ARTICLE_RULES}\n${UNTRUSTED_DATA_RULES}` },
     {
       role: "user",
       content: [
         "Вход:",
         JSON.stringify(input, null, 2),
-        coreBlock(payload),
-        wordstatBlock(context),
+        untrustedInputs(payload, context),
         "Верни JSON: title, slug, metaTitle, metaDescription, intro, sections[], faq[], keyPhrases[], cta, notes[].",
       ].join("\n\n"),
     },
@@ -124,14 +130,13 @@ export function buildGeoMessages(
     semanticCore: payload.semanticCore,
   };
   return [
-    { role: "system", content: GEO_RULES },
+    { role: "system", content: `${GEO_RULES}\n${UNTRUSTED_DATA_RULES}` },
     {
       role: "user",
       content: [
         "Вход:",
         JSON.stringify(input, null, 2),
-        coreBlock(payload),
-        wordstatBlock(context),
+        untrustedInputs(payload, context),
         "Верни JSON: topics[], prompts[], material{...}, notes[].",
       ].join("\n\n"),
     },
