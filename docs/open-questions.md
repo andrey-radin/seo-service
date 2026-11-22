@@ -79,7 +79,7 @@
 | PH-01 | F4 — навыки и LLM | Триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика LLM per-task + резолвер модели (§46), волна 2: категории `images`/`outlinks` экстра-аудита (§47), раздел «Конкуренты» `audit-konkurentov` (§48), навыки `seo-metatags` (`meta_tag_edit`, F-T3-05) и `seo-topics` (`topics_generate`, F-T3-03) как LLM-рубрики (§51) готовы. Осталось: внешние навыки (EXT-03/06); частотность Wordstat — при пустом кэше честное «данных нет» (EXT-01) |
 | PH-02 | F6 — прод и SaaS | REST API v1 + ключи (hash/scopes/disabled/rate), guest share (пароль/срок/отзыв/аудит), RLS, нагрузка 10k×3 + SLO |
 | PH-03 | DR drill | `infra/restic/backup.sh` и `restore.sh` есть, восстановление ≤1 ч по DoD **не проверялось** |
-| PH-04 | Docs final | `docs/users.md` — минимальный; разделы UI/Admin UI появятся вместе с UI-01…UI-05 |
+| PH-04 | Docs final | `docs/users.md` — базовый справочник пользователя + раздел Admin UI; `docs/operations.md` — разделы `seo_metatags`/`seo_topics`; `docs/architecture.md` — рубрики волны 2. Сопровождение: EXT-09 в open-questions |
 
 ---
 

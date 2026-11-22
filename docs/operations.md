@@ -1061,6 +1061,72 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   метаданные, структура, FAQ/ключевые фразы либо темы/промпты/цитируемый блок и
   `llms.txt`-фрагмент; `manifest.content` содержит полный ответ и путь к файлу.
 
+### Метатеги по семантике (`seo_metatags`, F-T3-05)
+
+Title и description по кластерам семантического ядра. Отдельный сервисный kind
+`meta_tag_edit` (0.0 браузера, один вызов LLM), результат — CSV.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool seo_metatags --project <project-uuid> `
+  --brand "Текарт" `
+  --pages "https://site.test/|запрос1,запрос2;https://site.test/about|о компании" `
+  --wordstat true --user <admin-uuid> --workspace <workspace-uuid> --timeout 600
+```
+
+- **Входы.** `--pages` — страницы через `;`, внутри каждая
+  `url|кластер|title|description` (title/description необязательны — честный
+  `null`); без `--pages` — одна страница из `--url` + `--queries`. Также
+  `--brand`, `--region`, `--wordstat`, `--tone`.
+- **Частотность только из кэша.** `--wordstat true` читает глобальный кэш
+  `wordstat_frequencies` (§5.8); сбор ждёт EXT-01. Пустой кэш — пометка
+  «данных нет», запросы не ранжируются по несуществующей частоте.
+- **Честность (§28).** Каждая страница из входа покрывается ровно один раз и в
+  порядке входа; если модель пропустила URL, `newTitle/newDescription = null`
+  + пометка «рубрика не вернула» — метатеги не выдумываются.
+- **Кэш:** `llm_cache`, `scope=client`, ключ
+  `(project_id, input_hash, prompt_version=metatags.v1, model)`; рубрика
+  требует `projectId`.
+- **Деградация (§9.6, §28.8):** нет провайдера или ошибка LLM (например,
+  HTTP 402 без баланса — EXT-09) → `manifest.metatags.status = "unavailable"`,
+  `completeness: 0`, причина в `reason`; CSV не создаётся.
+- **Отчёт:** `<run>/meta-tags.csv` (`template=meta_tag_edit`, `format=csv`),
+  полный ответ — `manifest.metatags`.
+
+### Темы для статей (`seo_topics`, F-T3-03)
+
+Уникальные темы по нише и семантическому ядру: H2-структура, ключи из ядра,
+intent, обоснование уникальности. Сервисный kind `topics_generate` (0.0
+браузера, один вызов LLM), результат — CSV.
+
+```powershell
+pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
+  --tool seo_topics --project <project-uuid> `
+  --brand "Текарт" --topic "продвижение сайта" --count 10 `
+  --semantic-core "продвижение сайта,seo москва" `
+  --excluded-topics "Старая тема" --wordstat true `
+  --user <admin-uuid> --workspace <workspace-uuid> --timeout 900
+```
+
+- **Входы.** `--project` и `--topic` обязательны; `--count` (1–50, по умолчанию
+  10), `--semantic-core`, `--excluded-topics`, `--competitor-topics`,
+  `--wordstat`. Sitemap/статьи/конкуренты донорского навыка приходят как
+  списки или честно отсутствуют.
+- **Частотность только из кэша** (см. `seo_metatags`): точное совпадение с
+  кэшем — число, иначе честный `null`; ноль не подставляется.
+- **Честность (§28).** Если модель вернула не столько тем, сколько просили, —
+  пометка «Запрошено N, рубрика вернула M»; темы без частот не удаляются
+  (иначе на пустом кэше локально не осталось бы ничего).
+- **Кэш:** `llm_cache`, `scope=client`, ключ
+  `(project_id, input_hash, prompt_version=topics.v1, model)`.
+- **Деградация:** как у `seo_metatags`; `manifest.topics.status = "unavailable"`,
+  CSV не создаётся.
+- **Отчёт:** `<run>/topics.csv` (`template=topics_generate`, `format=csv`):
+  название, H2-структура, запросы с частотой (или без неё), intent, whyUnique.
+
+Оба kind-а маршрутизируются только в service-lane (§6) и по §25 требуют
+согласий `llm_data_policy`/`go_tos`.
+
 ### Чат по проекту (`project_chat`, F-T3-04)
 
 Read-only вопрос по данным проекта: retrieval по строкам БД → LLM с цитатами.

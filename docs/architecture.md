@@ -515,6 +515,30 @@ LLM-контент отделён от транспорта: домен — чи
   `reports` (`seo_article` / `geo_materials`, `format=docx`); полный ответ и
   путь к файлу — в `manifest.content`.
 
+### Метатеги и темы (`seo_metatags`/`seo_topics`, F-T3-05/F-T3-03)
+
+Волна 2 навыков — две separate LLM-рубрики того же образца, что и контент, но с
+собственными kind-ами и версиями промптов (а не режимами `content_generate`):
+
+- `packages/content/src/metatags/` — `metaTagEditInputSchema` (страницы с
+  кластерами, `useWordstat`), `metaTagEditSchema`, `buildMetaTagMessages`
+  (`META_TAG_PROMPT_VERSION = "metatags.v1"`), `metaTagEditCsv`.
+- `packages/content/src/topics/` — `topicsInputSchema` (ниша, `count`,
+  `excludedTopics`/`competitorTopics`), `topicsOutputSchema`,
+  `buildTopicsMessages` (`TOPICS_PROMPT_VERSION = "topics.v1"`), `topicsCsv`.
+- kind-ы `meta_tag_edit`/`topics_generate`: `ALWAYS_SERVICE` (браузер не нужен),
+  вне `REFERENCE_ALLOWLIST`, по §25 требуют `llm_data_policy`/`go_tos`, входят в
+  `LLM_TASKS` — модель задаётся per-task в админке.
+- Кэш как у контента: `llm_cache`, `scope=client`, ключ
+  `(project_id, input_hash, prompt_version, model)`; promptVersion входит в ключ.
+- Честность §28: частоты только из глобального кэша Wordstat (пусто → «данных
+  нет», EXT-01); пропущенная моделью страница → `null` + пометка; расхождение
+  `count` → пометка; частота ключа — только по точному совпадению, иначе `null`.
+- Отчёты: `<run>/meta-tags.csv` / `<run>/topics.csv`
+  (`template=meta_tag_edit|topics_generate`, `format=csv`), полный ответ —
+  `manifest.metatags` / `manifest.topics`. Деградация — как у контента:
+  `unavailable` + `completeness: 0`, CSV не пишется.
+
 ### Agent-чат по данным проекта (`packages/retrieval`, F-T3-04)
 
 Чат read-only: вопрос → retrieval по строкам БД → LLM с цитатами. Модель не
