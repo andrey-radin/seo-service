@@ -42,7 +42,13 @@ export interface AcceptanceScope {
 const SERP_BROWSER_KINDS = new Set(["serp_collect", "serp_position_check"]);
 
 /** Все kind-и, которые отправляют данные проекта во внешнюю LLM (§25). */
-const LLM_KINDS = new Set(["llm_interpret", "content_generate", "project_chat"]);
+const LLM_KINDS = new Set([
+  "llm_interpret",
+  "content_generate",
+  "meta_tag_edit",
+  "topics_generate",
+  "project_chat",
+]);
 
 export function requiredAcceptances(scope: AcceptanceScope): AcceptanceKind[] {
   const required = new Set<AcceptanceKind>();

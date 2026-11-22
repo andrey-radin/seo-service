@@ -41,6 +41,8 @@ export type LlmAvailableVia = (typeof LLM_AVAILABLE_VIA)[number];
 export const LLM_TASKS = [
   "diagnostics_narrative",
   "content_generate",
+  "meta_tag_edit",
+  "topics_generate",
   "project_chat",
   "rubric",
   "intent",
@@ -51,6 +53,8 @@ export type LlmTask = (typeof LLM_TASKS)[number];
 export const LLM_TASK_LABELS: Record<LlmTask, string> = {
   diagnostics_narrative: "Интерпретация находок",
   content_generate: "Контент и ТЗ",
+  meta_tag_edit: "Метатеги",
+  topics_generate: "Темы для статей",
   project_chat: "Чат по проекту",
   rubric: "Рубрики",
   intent: "Классификация интента",

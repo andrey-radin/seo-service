@@ -56,7 +56,13 @@ describe("requiredAcceptances", () => {
   });
 
   it("любой LLM-kind требует llm_data_policy и go_tos (§25, QA-03)", () => {
-    for (const kind of ["llm_interpret", "content_generate", "project_chat"] as const) {
+    for (const kind of [
+      "llm_interpret",
+      "content_generate",
+      "meta_tag_edit",
+      "topics_generate",
+      "project_chat",
+    ] as const) {
       expect(requiredAcceptances({ kind: "tool", units: [{ kind }] })).toEqual([
         "llm_data_policy",
         "go_tos",

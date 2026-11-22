@@ -2959,9 +2959,43 @@ allowlist не менялся.
 `packages/shared/src/contracts/common.ts` меняет `shared_reachable_hash`
 (модуль достижим из helpers по value-импортам), поэтому по §17.22 поднят
 `CORE_HELPERS_VERSION` `1.0.13 → 1.0.14` и перегенерирован
-`rules-manifest.json`; сами правила и helpers не менялись. Внешний блокер один
+`rules-manifest.json`; сами правила и helpers не менялись. Живой прогон
+добавил правку `lanes.ts` (тоже достижим из helpers) — версия поднята ещё раз,
+`1.0.14 → 1.0.15`. Внешний блокер один
 и тот же: Wordstat (EXT-01) влияет только на наличие частот, но не на
 готовность рубрик — при пустом кэше они честно работают без чисел.
+
+### Живая проверка на стенде (2026-11-22)
+
+Прогон через реальную очередь и БД (`apps/worker/scripts/e2e-tool-run.ts`,
+добавлены флаги `seo_metatags`/`seo_topics`) выявил пробел, который не ловили
+юнит-тесты хендлеров: **новые kind-и не были зарегистрированы в трёх реестрах**,
+и первый же `enqueueRun` упал с `No lane rule for kind=meta_tag_edit`.
+
+- `packages/shared/src/lanes.ts` — `meta_tag_edit`/`topics_generate` добавлены в
+  `ALWAYS_SERVICE` (рубрикам не нужен браузер);
+- `packages/db/src/repos/acceptances.ts` — оба kind-а добавлены в `LLM_KINDS`:
+  без этого постановка не требовала бы `llm_data_policy`/`go_tos` (§25);
+- `packages/llm/src/policy.ts` — оба kind-а добавлены в `LLM_TASKS` с русскими
+  подписями, чтобы per-task модель, админка и `llm-catalog-sync` их видели;
+- регрессия: новый `packages/shared/src/lanes.test.ts` (+2 теста), расширены
+  проверки `acceptances.test.ts` и `policy.test.ts`.
+
+После перезапуска воркера оба прогона прошли постановку и дошли до хендлера:
+`jobs.kind=meta_tag_edit`/`topics_generate`, `lane=service`, `status=done`;
+`manifest.metatags.status`/`manifest.topics.status = "unavailable"`, строк
+отчёта и CSV нет — деградация честная, пометка про пустой кэш Wordstat на месте
+(EXT-01). Причина `unavailable` — **HTTP 402 `insufficient_quota`/`no_funds`**
+от провайдера plusvibe: баланс кабинета пуст. Это внешний блокер **EXT-09**;
+успешный ответ модели и качество метатегов/тем на стенде **не проверены** до
+пополнения баланса. Код и деградация проверены, генерация — нет.
+
+Отдельно: кириллица в inline-аргументах PowerShell доходит до процесса в
+mojibake (как и предупреждает §6 `docs/open-questions.md` для `.ps1`), поэтому
+повторный смоук запускался с ASCII-входами; это ограничение оболочки, не
+приложения.
+
+Тестов теперь **97 файлов / 1096 тестов** (было 96 / 1094), все gates — ✓.
 
 
 

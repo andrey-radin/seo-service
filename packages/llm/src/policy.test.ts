@@ -237,8 +237,14 @@ describe("LLM_TASKS", () => {
     }
   });
 
-  it("все три работающих LLM-шага покрыты списком", () => {
-    for (const task of ["diagnostics_narrative", "content_generate", "project_chat"] as const) {
+  it("все работающие LLM-шаги покрыты списком", () => {
+    for (const task of [
+      "diagnostics_narrative",
+      "content_generate",
+      "meta_tag_edit",
+      "topics_generate",
+      "project_chat",
+    ] as const) {
       expect(LLM_TASKS).toContain(task);
     }
   });

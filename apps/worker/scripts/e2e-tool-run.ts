@@ -54,6 +54,8 @@ const TOOLS = new Set([
   "seo_tags_by_query",
   "seo_article",
   "geo_materials",
+  "seo_metatags",
+  "seo_topics",
   "project_chat",
 ]);
 
@@ -395,6 +397,65 @@ function contentInput(toolId: "seo_article" | "geo_materials"): Record<string, u
   };
 }
 
+/**
+ * `--pages "url1|q1,q2|title|description;url2|q3"` — страницы для метатегов.
+ * Без `--pages` берётся одна страница из `--url` и кластер `--queries`.
+ */
+function metatagsInput(url: string): Record<string, unknown> {
+  const pagesArg = arg("pages");
+  const pages = pagesArg
+    ? pagesArg
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0)
+        .map((entry) => {
+          const [pageUrl, queriesRaw, title, description] = entry.split("|");
+          return {
+            url: (pageUrl ?? "").trim(),
+            title: title?.trim() ? title.trim() : null,
+            description: description?.trim() ? description.trim() : null,
+            queries: (queriesRaw ?? "")
+              .split(",")
+              .map((value) => value.trim())
+              .filter((value) => value.length > 0),
+          };
+        })
+    : [
+        {
+          url,
+          title: arg("title") ?? null,
+          description: arg("description") ?? null,
+          queries: splitArg("queries").length > 0 ? splitArg("queries") : ["seo audit"],
+        },
+      ];
+  return {
+    projectId: arg("project") ?? "",
+    brand: arg("brand", "Example"),
+    region: arg("region", "213"),
+    useWordstat: flag("wordstat", false),
+    pages,
+    ...(arg("tone") ? { tone: arg("tone") } : {}),
+  };
+}
+
+function topicsInput(): Record<string, unknown> {
+  const topic = arg("topic");
+  if (!topic) {
+    throw new Error('--tool seo_topics требует --topic "ниша/тема сайта" (F-T3-03)');
+  }
+  return {
+    projectId: arg("project") ?? "",
+    brand: arg("brand", "Example"),
+    topic,
+    region: arg("region", "213"),
+    count: Number(arg("count", "10")),
+    semanticCore: splitArg("semantic-core"),
+    useWordstat: flag("wordstat", false),
+    excludedTopics: splitArg("excluded-topics"),
+    competitorTopics: splitArg("competitor-topics"),
+  };
+}
+
 function chatInput(): Record<string, unknown> {
   const question = arg("question");
   if (!question) {
@@ -532,7 +593,11 @@ async function main(): Promise<void> {
                                                     ? seoTagsByQueryInput()
                                                     : toolId === "project_chat"
                                                     ? chatInput()
-                                                    : toolId === "seo_article" ||
+                                                    : toolId === "seo_metatags"
+                                                      ? metatagsInput(url)
+                                                      : toolId === "seo_topics"
+                                                        ? topicsInput()
+                                                        : toolId === "seo_article" ||
                                                         toolId === "geo_materials"
                                                       ? contentInput(toolId)
                                                     : toolId === "serp_position_check" ||
@@ -874,6 +939,8 @@ async function main(): Promise<void> {
           monitoring: manifest.monitoring ?? null,
           content: manifest.content ?? null,
           chat: manifest.chat ?? null,
+          metatags: manifest.metatags ?? null,
+          topics: manifest.topics ?? null,
         },
         null,
         2,
@@ -978,6 +1045,12 @@ async function main(): Promise<void> {
     }
     if (toolId === "project_chat" && !manifest.chat) {
       throw new Error("manifest.chat пуст");
+    }
+    if (toolId === "seo_metatags" && !manifest.metatags) {
+      throw new Error("manifest.metatags пуст");
+    }
+    if (toolId === "seo_topics" && !manifest.topics) {
+      throw new Error("manifest.topics пуст");
     }
   } finally {
     await handle.close();
