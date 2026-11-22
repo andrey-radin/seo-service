@@ -66,8 +66,8 @@
 
 | ID | Пункт | Состояние |
 | --- | --- | --- |
-| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта и чат), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | почти готово — остался first-run/acceptances (переносится в UI-05) |
-| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | `todo` — волна 1 (§49): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM (§46); волна 2 (§50): Настройки (честный статус SERP/нейро/краулер/бренд по проектам, env-дефолты, регионы, TopVisor mappings, scoring/rules, notifications, согласия §25). Осталось: first-run/acceptances |
+| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта и чат), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | готово |
+| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | готово (§46, §49, §50): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM, Настройки (честный статус по проектам/env/таблицам); first-run = `/setup`, согласия = `/settings` — закрыто без нового кода |
 
 ---
 
