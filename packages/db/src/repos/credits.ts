@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "../client";
-import { credits, creditLedger } from "../schema/index";
+import { credits, creditLedger, toolCosts, users } from "../schema/index";
 
 /**
  * Кредиты (§14): смета → атомарный резерв → списание за завершённые unit → возврат.
@@ -191,4 +191,135 @@ export async function releaseRunReserve(
     delta: amount,
     reason: `refund:${input.reason}`,
   });
+}
+
+/**
+ * Админ (§14, §25 «Credits»): дневной лимит пользователя на конкретную дату.
+ * Строки credits нет — создаём (лимит = значение владельца), есть — обновляем.
+ * Операция пишется в ledger? Нет: лимит не расход, журнал ведёт Action UI.
+ */
+export async function setUserDailyLimit(
+  db: Database,
+  input: { userId: string; date: string; dailyLimit: number },
+): Promise<void> {
+  const limit = round4(input.dailyLimit);
+  if (limit < 0) throw new Error("Daily limit must be non-negative");
+  await db
+    .insert(credits)
+    .values({ userId: input.userId, date: input.date, used: 0, reserved: 0, dailyLimit: limit })
+    .onConflictDoUpdate({
+      target: [credits.userId, credits.date],
+      set: { dailyLimit: limit },
+    });
+}
+
+export interface AdminCreditRow {
+  userId: string;
+  email: string;
+  name: string;
+  role: string;
+  blockedAt: Date | null;
+  today: {
+    used: number;
+    reserved: number;
+    dailyLimit: number;
+    available: number;
+  } | null;
+  /** Последняя известная dailyLimit (для показа, если на дату нет строки). */
+  fallbackLimit: number;
+}
+
+/**
+ * Админ (§25 «Credits»): состояние кредитов всех пользователей workspace
+ * на дату `date`. Показываем честно: у кого нет строки на дату — `today: null`,
+ * лимит — fallback из последней известной строки.
+ */
+export async function listCreditsByWorkspace(
+  db: Database,
+  workspaceId: string,
+  date: string,
+): Promise<AdminCreditRow[]> {
+  const userRows = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      blockedAt: users.blockedAt,
+    })
+    .from(users)
+    .where(eq(users.workspaceId, workspaceId))
+    .orderBy(users.createdAt);
+
+  const creditRows = await db
+    .select()
+    .from(credits)
+    .where(eq(credits.date, date));
+  const byUser = new Map<string, (typeof creditRows)[number][]>();
+  for (const row of creditRows) {
+    const list = byUser.get(row.userId) ?? [];
+    list.push(row);
+    byUser.set(row.userId, list);
+  }
+
+  return userRows.map((user) => {
+    const rowsForDate = byUser.get(user.id)?.filter((row) => row.date === date) ?? [];
+    const todayRow = rowsForDate[0];
+    const allRows = byUser.get(user.id) ?? [];
+    const lastLimit = allRows.length
+      ? allRows.reduce((latest, row) => (row.date > latest.date ? row : latest)).dailyLimit
+      : null;
+
+    return {
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      blockedAt: user.blockedAt,
+      today: todayRow
+        ? {
+            used: todayRow.used,
+            reserved: todayRow.reserved,
+            dailyLimit: todayRow.dailyLimit,
+            available: round4(todayRow.dailyLimit - todayRow.used - todayRow.reserved),
+          }
+        : null,
+      fallbackLimit: lastLimit ?? 0,
+    };
+  });
+}
+
+/** Операции ledger пользователя (или всех workspace) с разбивкой по дате. */
+export async function listCreditLedger(
+  db: Database,
+  options: { userId?: string; limit?: number } = {},
+): Promise<Array<{ id: string; userId: string; runId: string | null; delta: number; reason: string; createdAt: Date }>> {
+  const limit = Math.min(options.limit ?? 100, 500);
+  const query = db
+    .select({
+      id: creditLedger.id,
+      userId: creditLedger.userId,
+      runId: creditLedger.runId,
+      delta: creditLedger.delta,
+      reason: creditLedger.reason,
+      createdAt: creditLedger.createdAt,
+    })
+    .from(creditLedger)
+    .limit(limit);
+  const rows = options.userId
+    ? await query.where(eq(creditLedger.userId, options.userId))
+    : await query;
+  return rows.map((row) => ({ ...row, delta: row.delta }));
+}
+
+/** Прайс единиц инструментов (§25 «Credits»): сколько стоит единица каждого инструмента. */
+export async function listToolCosts(
+  db: Database,
+): Promise<Array<{ toolId: string; creditsPerUnit: number; unit: string }>> {
+  const rows = await db.select().from(toolCosts).orderBy(toolCosts.toolId);
+  return rows.map((row) => ({
+    toolId: row.toolId,
+    creditsPerUnit: row.creditsPerUnit,
+    unit: row.unit,
+  }));
 }

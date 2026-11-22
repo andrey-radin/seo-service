@@ -30,8 +30,8 @@ export default async function AppHeader() {
               Настройки
             </Link>
             {user.role === "admin" && (
-              <Link href={"/admin/llm" as Route} className="hover:text-zinc-900">
-                LLM
+              <Link href={"/admin" as Route} className="hover:text-zinc-900">
+                Админ
               </Link>
             )}
           </nav>

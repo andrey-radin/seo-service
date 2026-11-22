@@ -8,7 +8,6 @@ import {
   listLlmSettings,
   policyConfigOf,
 } from "@seo/db";
-import AppShell from "@/components/app-shell";
 import LlmAdminPanel from "@/components/llm-admin-panel";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +35,7 @@ export default async function LlmAdminPage() {
   );
 
   return (
-    <AppShell>
+    <>
       <h1 className="text-xl font-semibold text-zinc-900">LLM: каталог и политика</h1>
       <p className="mt-2 max-w-3xl text-sm text-zinc-600">
         Каталог синхронизируется с провайдером, но факты приватности (обучение на
@@ -62,6 +61,6 @@ export default async function LlmAdminPage() {
         settings={settings}
         tasks={LLM_TASKS.map((task) => ({ task, label: LLM_TASK_LABELS[task] }))}
       />
-    </AppShell>
+    </>
   );
 }

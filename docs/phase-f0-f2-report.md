@@ -2732,6 +2732,100 @@ LLM-шаги из-за пустой таблицы неправильно. Ка�
 зависят от `wordstat` — блокированы EXT-01, частоты не собираются); внешние
 навыки остаются `blocked` (EXT-03/06).
 
+## §49. UI-05 — Admin UI, волна 1: каркас и панели обзор/пользователи/кредиты/интеграции/очередь/журнал
+
+Начало UI-05 (§25). До этой волны из Admin UI существовал только `/admin/llm`
+(§46). Построены: общий каркас админки с табами и шесть новых панелей, каждая
+по приёму «server-страница = `requireAdmin()` + данные → client-панель =
+`fetch(api/admin/…)`», с дублирующей проверкой роли в каждом API-маршруте и
+записью действий в `audit_log`.
+
+### Каркас
+
+- `apps/web/src/app/admin/layout.tsx` — вложенный layout: только для `admin`
+  (иначе `redirect("/")`), рендерит `AppShell` и табы (Обзор / Пользователи /
+  Кредиты / Интеграции / Очередь / Журнал / LLM). `/admin/llm` переведён на
+  этот layout (убран свой `AppShell`, чтобы не было двойного хедера).
+- `apps/web/src/components/app-header.tsx` — ссылка «LLM» заменена на «Админ» →
+  `/admin`.
+
+### Панели (server-страница → client-панель → API)
+
+1. **Обзор** `/admin` (read-only, без клиента): `listWorkerHeartbeats`
+   (живость воркеров), сводка `jobs` по статусам + `jobs_archive` (DLQ = статус
+   `dead`), `appliedMigrations`, активный `scoring_config`,
+   `provider_budgets` workspace, статус интеграций по env (без секретов),
+   последние записи аудита. Ничего не выдумывает: нет воркеров/бюджетов — так и
+   пишет.
+2. **Пользователи** `/admin/users`:
+   - `api/admin/users/route.ts` — GET (список workspace + число активных сессий)
+     и POST `create | block | unblock | role | revoke.sessions`;
+   - создание — `hashPassword` (better-auth scrypt) + `users` + `auth_accounts`
+     (закрытая регистрация §8); e-mail уникален по `lower(email)`: дубль → 409,
+     а не 500 от unique-constraint;
+   - блокировка обнуляет сессии и пишет `admin.user.block`; отзыв сессий —
+     удаление `auth_sessions`; каждая операция — в `writeAuditLog`;
+   - guard'ы: нельзя блокировать/понижать/отзывать сессии **себя** (409), нельзя
+     блокировать/понижать **последнего активного админа** (счётчик активных
+     админов workspace, 409);
+   - `components/users-admin-panel.tsx` — форма создания + список с переключением
+     роли, блок/разблок, отзыв сессий.
+3. **Кредиты** `/admin/credits`:
+   - репо `packages/db/src/repos/credits.ts` дополнен: `setUserDailyLimit` (upsert
+     на дату), `listCreditsByWorkspace` (все пользователи workspace + состояние на
+     сегодня + fallback-лимит), `listCreditLedger`, `listToolCosts`;
+   - `api/admin/credits/route.ts` — GET (состояние + ledger + прайс) и POST
+     `limit` (смена дневного лимита + `admin.credits.limit` в аудит);
+   - `components/credits-admin-panel.tsx` — прайс единиц, остатки по
+     пользователям (used/резерв/доступно честно: нет строки на дату — «нет
+     данных»), поле задания лимита, история ledger.
+4. **Интеграции** `/admin/integrations`:
+   - `api/admin/integrations/route.ts` — GET (учётные записи **маскированные**:
+     только scope/provider/kind/status — ciphertext в UI не попадает; браузерные
+     сессии) и POST `session.status` (статус проставляет админ вручную, §13.2);
+   - `components/integrations-admin-panel.tsx` — учётные записи без секретов и
+     сессии с выбором статуса (active/expired/captcha/login_required/unknown).
+5. **Очередь** `/admin/queue`:
+   - новый репо `packages/db/src/repos/queue.ts`: `listAdminJobs` (активная
+     очередь + архив), `retryDeadJob` (dead → queued, сброс повторов),
+     `discardJob` (queued/paused → cancelled);
+   - `api/admin/queue/route.ts` — GET (список) и POST `retry | discard`, только
+     для корректных статусов (иначе 409), с записью в аудит;
+   - `components/queue-admin-panel.tsx` — живая очередь с кнопками «Вернуть в
+     очередь» (для `dead`) и «Отменить», архив с причиной.
+6. **Журнал** `/admin/audit`:
+   - `api/admin/audit/route.ts` — GET со списком и фильтром по `action`;
+   - `components/audit-admin-panel.tsx` — read-only список (действие, объект,
+     пользователь, IP, meta), с клиентской фильтрацией. Журнал не редактируется.
+
+### Безопасность нового API (общий приём)
+
+Каждый `api/admin/*` маршрут: `getCurrentUser()` → 401 без сессии, ручная
+проверка `role !== "admin"` → 403, zod-валидация тела, ошибки 400/404/409/500 с
+русскими сообщениями, IP из `x-forwarded-for`/`x-real-ip` (новый хелпер
+`apps/web/src/lib/client-ip.ts` + тест). Секреты не логируются и не
+возвращаются: в ответах только маскированные статусы.
+
+### Проверка
+
+- `apps/web/src/lib/client-ip.test.ts` — 3 теста (новые); всего 91 файл /
+  1056 тестов (было 90/1053);
+- все gates: typecheck (8 пакетов+приложений), lint, vitest, gitleaks,
+  license-check, import-graph, rules-gate — ✓;
+- живая проверка на стенде (прод-сборка `next start`, временный admin,
+  удалён после проверки): все 7 страниц админки отдают 200 и реальные данные
+  (цены кредитов, браузерная сессия, живая очередь, записи аудита, каталог
+  LLM); через UI/API проверены: создание пользователя, смена роли, блок/
+  разблок, отзыв сессий, смена дневного лимита, дубль e-mail → 409, «себя
+  нельзя» → 409. Тестовые записи вычищены из БД.
+
+Осталось по UI-05 (§25): SERP/нейро/краулер/бренд-настройки, TopVisor
+import_mappings, scoring/rules, notifications prefs, first-run/acceptances.
+Часть из них читает `projects.settings` JSONB и seeded-константы (отдельных
+таблиц нет) — следующая волна.
+
+
+
 
 
 

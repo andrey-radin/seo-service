@@ -1,0 +1,251 @@
+import { eq, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+import { serverEnv } from "@/lib/server-env";
+import {
+  getActiveScoringConfig,
+  jobs,
+  jobsArchive,
+  listAuditLog,
+  listWorkerHeartbeats,
+  appliedMigrations,
+  providerBudgets,
+} from "@seo/db";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * §25 «System & health»: обзорный экран Admin UI.
+ *
+ * Честный статус без выдумок: что реально есть в БД/окружении — показываем,
+ * чего нет — пишем «не настроено». Секретов (ключей, ciphertext) здесь нет.
+ */
+
+const JOB_STATUS_LABELS: Record<string, string> = {
+  queued: "В очереди",
+  running: "Выполняется",
+  paused: "Пауза",
+  done: "Готово",
+  failed: "Ошибка",
+  dead: "Мёртвые (DLQ)",
+  cancelled: "Отменено",
+};
+
+const HEARTBEAT_STALE_SECONDS = 90;
+
+/** Сводки по очередям: живая очередь jobs + архив. */
+async function queueSummary() {
+  const db = getDb();
+  const [jobsByStatus, archiveCount, deadCount] = await Promise.all([
+    db
+      .select({ status: jobs.status, count: sql<number>`count(*)::int` })
+      .from(jobs)
+      .groupBy(jobs.status),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobsArchive),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobs)
+      .where(eq(jobs.status, "dead")),
+  ]);
+
+  const byStatus: Record<string, number> = Object.fromEntries(
+    jobsByStatus.map((row) => [row.status, row.count]),
+  );
+
+  return {
+    byStatus,
+    archive: archiveCount[0]?.count ?? 0,
+    dead: deadCount[0]?.count ?? 0,
+  };
+}
+
+/** Бюджеты провайдеров текущего workspace. */
+async function budgets(workspaceId: string) {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(providerBudgets)
+    .where(eq(providerBudgets.workspaceId, workspaceId))
+    .orderBy(providerBudgets.provider, providerBudgets.period);
+  return rows.map((row) => ({
+    provider: row.provider,
+    period: row.period,
+    limit: row.limitAmount,
+    used: row.usedAmount,
+    reserved: row.reservedAmount,
+    currency: row.currency,
+    hardStop: row.hardStop,
+    resetAt: row.resetAt.toISOString(),
+  }));
+}
+
+export default async function AdminOverviewPage() {
+  const user = await requireAdmin();
+  const db = getDb();
+  const env = serverEnv();
+
+  const [workers, queue, migrations, audit, scoring, budgetRows] = await Promise.all([
+    listWorkerHeartbeats(db, HEARTBEAT_STALE_SECONDS),
+    queueSummary(),
+    appliedMigrations(db),
+    listAuditLog(db, { limit: 10 }),
+    getActiveScoringConfig(db),
+    budgets(user.workspaceId),
+  ]);
+
+  const integrationStatus = [
+    { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
+    { name: "Yandex Cloud Wordstat", enabled: Boolean(env.YANDEX_CLOUD_WORDSTAT_API_KEY && env.YANDEX_CLOUD_WORDSTAT_FOLDER_ID) },
+    { name: "Google PSI", enabled: Boolean(env.GOOGLE_PSI_API_KEY) },
+    { name: "Google Search Console (OAuth)", enabled: Boolean(env.GSC_ACCESS_TOKEN && env.GSC_SITE_URL) },
+    { name: "Индексация (IndexNow)", enabled: Boolean(env.INDEXNOW_KEY) },
+    { name: "LLM (OpenCode Go / API)", enabled: Boolean(env.LLM_BASE_URL || env.OPENCODE_GO_BASE_URL) },
+  ];
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold text-zinc-900">Обзор системы</h1>
+      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+        Состояние воркеров, очередей, миграций и бюджетов. Это диагностический
+        экран: показываем только то, что реально есть в БД и окружении.
+      </p>
+
+      {/* Workers */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Воркеры</h2>
+        {workers.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">
+            Воркеры не подключены. Запустите процесс, который шлёт heartbeat
+            (worker), и он появится здесь.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {workers.map((worker) => (
+              <li key={worker.workerId} className="flex items-center justify-between py-2 text-sm">
+                <div>
+                  <span className="font-mono text-zinc-800">{worker.workerId}</span>
+                  <span className="ml-2 text-zinc-400">
+                    {worker.lane} · v{worker.version}
+                  </span>
+                </div>
+                <span className={worker.stale ? "text-red-600" : "text-emerald-600"}>
+                  {worker.stale ? "нет heartbeat" : `активен · ${worker.lastSeenAt.toISOString()}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Queue / DLQ */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Очередь и DLQ</h2>
+        {Object.keys(queue.byStatus).length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">В очереди пусто.</p>
+        ) : (
+          <ul className="mt-3 space-y-1">
+            {Object.entries(queue.byStatus).map(([status, count]) => (
+              <li key={status} className="flex items-center justify-between text-sm">
+                <span className="text-zinc-700">{JOB_STATUS_LABELS[status] ?? status}</span>
+                <span className={status === "dead" ? "font-semibold text-red-600" : "text-zinc-600"}>
+                  {count}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-zinc-400">
+          Мёртвых заданий в очереди: {queue.dead} · заданий в архиве: {queue.archive}. DLQ — это
+          задания в статусе «мёртвые» (исчерпаны повторы). Они не потеряны: лежат в{" "}
+          <code>jobs</code> и могут быть разобраны на вкладке «Очередь», а завершённые уходят в{" "}
+          <code>jobs_archive</code>.
+        </p>
+      </section>
+
+      {/* Migrations */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Схема БД</h2>
+        <p className="mt-2 text-sm text-zinc-600">
+          Применено миграций: <span className="font-semibold">{migrations.length}</span>
+        </p>
+        <p className="mt-1 text-[11px] leading-4 text-zinc-400">
+          {migrations.join(", ") || "—"}
+        </p>
+        <p className="mt-3 text-sm text-zinc-700">
+          Активный скоринг-конфиг:{" "}
+          <span className="font-semibold">{scoring ? scoring.version : "не задан"}</span>
+        </p>
+      </section>
+
+      {/* Budgets */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Бюджеты провайдеров</h2>
+        {budgetRows.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">Бюджеты для этого workspace не заданы.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {budgetRows.map((budget) => {
+              const percent =
+                budget.limit > 0 ? Math.round((budget.used / budget.limit) * 100) : 0;
+              const nearLimit = budget.limit > 0 && budget.used / budget.limit >= 0.9;
+              return (
+                <li key={`${budget.provider}-${budget.period}`} className="flex items-center justify-between py-2 text-sm">
+                  <div>
+                    <span className="text-zinc-800">{budget.provider}</span>
+                    <span className="ml-2 text-zinc-400">{budget.period}</span>
+                  </div>
+                  <span className={nearLimit ? "font-semibold text-red-600" : "text-zinc-600"}>
+                    {`${budget.used} / ${budget.limit} ${budget.currency} (${percent}%)`}
+                    {budget.hardStop ? " · hard stop" : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* Integrations (env status only) */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Интеграции (статус окружения)</h2>
+        <ul className="mt-3 space-y-2">
+          {integrationStatus.map((integration) => (
+            <li key={integration.name} className="flex items-center justify-between text-sm">
+              <span className="text-zinc-700">{integration.name}</span>
+              <span className={integration.enabled ? "text-emerald-600" : "text-zinc-400"}>
+                {integration.enabled ? "настроено" : "не настроено"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Recent audit */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-medium text-zinc-500">Последние действия (журнал)</h2>
+        {audit.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">Журнал пуст.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {audit.map((entry) => (
+              <li key={entry.id} className="py-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs text-zinc-600">{entry.action}</span>
+                  <span className="text-xs text-zinc-400">
+                    {entry.createdAt.toISOString()}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-xs text-zinc-500">
+                  объект: {entry.target}
+                  {entry.userId ? ` · пользователь: ${entry.userId}` : ""}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
