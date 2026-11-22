@@ -8,6 +8,8 @@ import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
 import { createCopywritingHandler, type CopywritingHandlerOptions } from "./copywriting";
 import { createContentHandler, type ContentHandlerOptions } from "./content";
+import { createMetatagsHandler, type MetatagsHandlerOptions } from "./metatags";
+import { createTopicsHandler, type TopicsHandlerOptions } from "./topics";
 import { createExtraAuditHandler, type ExtraAuditOptions } from "./extra-audit";
 import { createFiltersHandler, type FiltersHandlerOptions } from "./filters-check";
 import {
@@ -73,6 +75,8 @@ export interface RegistryDeps {
   integrations?: IntegrationsHandlerOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
+  metatags?: MetatagsHandlerOptions;
+  topics?: TopicsHandlerOptions;
   chat?: ChatHandlerOptions;
   mirrors?: MirrorsHandlerOptions;
   subdomains?: SubdomainsHandlerOptions;
@@ -120,6 +124,8 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createIntegrationsHandler(deps.store, deps.integrations),
       createLlmInterpretHandler(deps.store, deps.llm),
       createContentHandler(deps.store, deps.content),
+      createMetatagsHandler(deps.store, deps.metatags),
+      createTopicsHandler(deps.store, deps.topics),
       createChatHandler(deps.store, deps.chat),
       createMirrorsHandler(deps.store, deps.mirrors),
       createSubdomainsHandler(deps.store, deps.subdomains),
@@ -336,6 +342,10 @@ export { createLlmInterpretHandler, narrativeSchema, LLM_NARRATIVE_MAX_CHARS } f
 export type { DiagnosticsNarrative, LlmInterpretOptions, LlmInterpretReport } from "./llm-interpret";
 export { createContentHandler } from "./content";
 export type { ContentCachePort, ContentHandlerOptions } from "./content";
+export { createMetatagsHandler } from "./metatags";
+export type { MetatagsCachePort, MetatagsHandlerOptions } from "./metatags";
+export { createTopicsHandler } from "./topics";
+export type { TopicsCachePort, TopicsHandlerOptions } from "./topics";
 export { createChatHandler } from "./chat";
 export type { ChatHandlerOptions } from "./chat";
 export { refreshSeoScore } from "./score-refresh";

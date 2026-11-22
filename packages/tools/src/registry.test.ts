@@ -474,6 +474,46 @@ describe("tool unit builders", () => {
     expect(plan.creditsTotal).toBe(5);
   });
 
+  it("seo_metatags: один сервисный unit meta_tag_edit, смета — один вызов LLM", () => {
+    const plan = buildToolUnits(
+      "seo_metatags",
+      {
+        projectId: PROJECT,
+        brand: "Текарт",
+        region: "213",
+        pages: [{ url: "https://site.test/", queries: ["продвижение сайта"] }],
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("meta_tag_edit");
+    expect(plan.units[0]!.payload.pages).toHaveLength(1);
+    expect(plan.creditsTotal).toBe(5);
+    expect(getTool("seo_metatags").tier).toBe("T3");
+    expect(getTool("seo_metatags").specId).toBe("F-T3-05");
+  });
+
+  it("seo_topics: один сервисный unit topics_generate, смета — один вызов LLM", () => {
+    const plan = buildToolUnits(
+      "seo_topics",
+      {
+        projectId: PROJECT,
+        brand: "Текарт",
+        topic: "продвижение сайта",
+        region: "213",
+        count: 5,
+        semanticCore: ["продвижение сайта"],
+      },
+      CTX,
+    );
+    expect(plan.units).toHaveLength(1);
+    expect(plan.units[0]!.kind).toBe("topics_generate");
+    expect(plan.units[0]!.payload.count).toBe(5);
+    expect(plan.creditsTotal).toBe(5);
+    expect(getTool("seo_topics").tier).toBe("T3");
+    expect(getTool("seo_topics").specId).toBe("F-T3-03");
+  });
+
   it("project_chat: read-only unit project_chat, смета — один вызов LLM", () => {
     const plan = buildToolUnits(
       "project_chat",

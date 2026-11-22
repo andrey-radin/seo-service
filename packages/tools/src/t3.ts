@@ -1,4 +1,4 @@
-import { articleInputSchema, geoInputSchema } from "@seo/content";
+import { articleInputSchema, geoInputSchema, metaTagEditInputSchema, topicsInputSchema } from "@seo/content";
 import { chatPayloadSchema } from "@seo/retrieval";
 import { creditsFor } from "@seo/shared";
 import { defineTool } from "./types";
@@ -57,6 +57,46 @@ export const geoMaterials = defineTool({
   },
 });
 
+export const seoMetatags = defineTool({
+  id: "seo_metatags",
+  specId: "F-T3-05",
+  tier: "T3",
+  titleRu: "Метатеги по семантике",
+  descriptionRu:
+    "Title и description по кластерам семантического ядра: формула «запрос | уточнение | бренд», длины и точка по правилам, частотность — только из кэша Wordstat; результат — таблица CSV.",
+  schema: metaTagEditInputSchema,
+  buildUnits(input) {
+    return [
+      {
+        kind: "meta_tag_edit",
+        payload: { ...input },
+        laneContext: {},
+        costEstimate: LLM_CALL_CREDITS,
+      },
+    ];
+  },
+});
+
+export const seoTopics = defineTool({
+  id: "seo_topics",
+  specId: "F-T3-03",
+  tier: "T3",
+  titleRu: "Темы для статей",
+  descriptionRu:
+    "Уникальные темы для блога по нише и семантическому ядру: H2-структура, ключи из ядра, intent, обоснование уникальности; частотность — только из кэша Wordstat; результат — таблица CSV.",
+  schema: topicsInputSchema,
+  buildUnits(input) {
+    return [
+      {
+        kind: "topics_generate",
+        payload: { ...input },
+        laneContext: {},
+        costEstimate: LLM_CALL_CREDITS,
+      },
+    ];
+  },
+});
+
 export const projectChat = defineTool({
   id: "project_chat",
   specId: "F-T3-04",
@@ -77,4 +117,4 @@ export const projectChat = defineTool({
   },
 });
 
-export const T3_TOOLS = [seoArticle, geoMaterials, projectChat];
+export const T3_TOOLS = [seoArticle, geoMaterials, seoMetatags, seoTopics, projectChat];

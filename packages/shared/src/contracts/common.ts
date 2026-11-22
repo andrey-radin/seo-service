@@ -56,6 +56,8 @@ export const JOB_KINDS = [
   "pipeline_orchestrator",
   "llm_interpret",
   "content_generate",
+  "meta_tag_edit",
+  "topics_generate",
   "project_chat",
   "report_render",
   "lemma",

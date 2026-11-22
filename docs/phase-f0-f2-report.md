@@ -2869,6 +2869,100 @@ admin (удалён после) открыл `/admin/settings` — реальн�
 UI-05 можно считать завершённым по §25; за рамками остались только данные,
 которых нет в чистой установке (см. EXT-01…EXT-08, LLM-01).
 
+## §51. PH-01, волна 2: навыки `seo-metatags` и `seo-topics` (LLM-рубрики)
+
+Два оставшихся навыка волны 2 закрыты как **отдельные LLM-рубрики** по образцу
+`content_generate`, а не расширением существующего контент-шага: у каждого свой
+job kind, своя версия промпта и своя схема ответа. Шаг не ходит в сеть сам —
+только LLM через провайдер; частотность берётся исключительно из глобального
+кэша `wordstat_results` (§5.8).
+
+### Состав
+
+- `packages/content/src/metatags/` — `input.ts` (схема входа: `projectId`,
+  `brand`, `region`, `pages[]` с `url`/`title`/`description`/`queries`,
+  `useWordstat`), `schema.ts` (ответ: `rows[]` с `newTitle`/`newDescription`/
+  `keysUsed`/`notes`), `prompts.ts` (`META_TAG_PROMPT_VERSION = "metatags.v1"`,
+  `META_TAG_TASK_KIND = "meta_tag_edit"`, `buildMetaTagMessages`,
+  `metaTagInputHash`), `report.ts` (`MetaTagEditReport`, `metaTagEditCsv`).
+- `packages/content/src/topics/` — `input.ts` (ниша, `count` 1–50,
+  `semanticCore`, `excludedTopics`, `competitorTopics`, `useWordstat`),
+  `schema.ts` (темы с `intent`/`h2`/`keywords`/`whyUnique`), `prompts.ts`
+  (`TOPICS_PROMPT_VERSION = "topics.v1"`, `TOPICS_TASK_KIND = "topics_generate"`,
+  `buildTopicsMessages`, `topicsInputHash`), `report.ts` (`TopicsReport`,
+  `topicsCsv`).
+- `packages/shared/src/contracts/common.ts` — в `JOB_KINDS` добавлены
+  `meta_tag_edit` и `topics_generate`. Миграция **не нужна**: `jobs.kind` в БД —
+  свободный `text` без `CHECK`, ограничение только на уровне TS-контракта.
+- `packages/tools/src/t3.ts` — тулы `seoMetatags` (id `seo_metatags`) и
+  `seoTopics` (id `seo_topics`), по одному сервисному unit на вызов;
+  `T3_TOOLS` расширен. Трассировка на ТЗ:
+  - `seo-topics` → **F-T3-03** («Порт навыков seo-articles/seo-topics» назван
+    в карточке прямо);
+  - `seo-metatags` в F-T3-01…04 не входит, поэтому трассируется на карточку
+    **F-T3-05 «Прочее (по решению)»** — номер не выдуман, а взята существующая
+    карточка для работ «по решению».
+- `apps/worker/src/handlers/wordstat-cache.ts` — общий `loadWordstatCache` +
+  `frequencyByPhrase` для обеих рубрик.
+- `apps/worker/src/handlers/metatags.ts` / `topics.ts` — хендлеры
+  (`createMetatagsHandler` / `createTopicsHandler`), зарегистрированы в
+  `handlers/index.ts`; в `main.ts` добавлен `rubricCache(taskKind)` и прокинуты
+  опции с `resolveModel`.
+
+### Кэш и политика
+
+Обе рубрики кэшируются с `scope: "client"` (project_id обязателен) в
+`llm_cache`: ключ = (project, `inputHash`, **promptVersion**, model). Версия
+промпта входит в ключ, поэтому правка промпта не «залипает» на старом ответе.
+Новые task kinds намеренно **не** добавлялись в `REFERENCE_ALLOWLIST` —
+allowlist не менялся.
+
+### Честность (§28)
+
+- **Wordstat.** Коллектор `wordstat_results` не реализован (ждёт EXT-01),
+  поэтому на стенде кэш всегда пуст. `loadWordstatCache` в этом случае
+  возвращает `rows: []` и пометку «сбор ждёт EXT-01»; рубрики не выдумывают
+  числа и не ранжируют запросы по несуществующей частоте.
+- **Метатеги.** `joinRows` покрывает каждую входную страницу ровно один раз и в
+  порядке входа. Если модель пропустила URL, отчёт ставит
+  `newTitle/newDescription = null` и note «рубрика не вернула метатеги для этой
+  страницы — не выдумываем».
+- **Темы.** Если модель вернула не столько тем, сколько просили, отчёт пишет
+  «Запрошено N тем, рубрика вернула M — цифра не подгоняется». Частота ключа
+  подставляется только по точному совпадению с кэшем, иначе `null` (не ноль).
+  Темы не удаляются из-за отсутствия частот — иначе на пустом кэше локально не
+  осталось бы ничего.
+- **Деградация.** Нет провайдера → `unavailable` + `completeness: 0`; ошибка
+  LLM → `unavailable` с причиной, шаг не роняет прогон (как в
+  `content_generate`); browser lane → `engine_unavailable`. CSV пишется в
+  `REPORTS_DIR/<runId>/(meta-tags|topics).csv` и регистрируется `replaceReport`
+  (format `csv`); отчёты также кладутся в `manifest.metatags` /
+  `manifest.topics`.
+
+### Триаж навыков
+
+`seo-metatags` и `seo-topics` в `packages/skills/src/triage.ts` переведены в
+`done` с заполненным `coveredBy` (`meta_tag_edit` / `topics_generate`);
+`dependsOn` оставлены как информационные ссылки, а не как блокеры.
+
+### Тесты и gates
+
+- `packages/content/src/metatags/metatags.test.ts` — 9 тестов (схема, промпт,
+  кэш-ключ, CSV); `topics/topics.test.ts` — 8.
+- `apps/worker/src/handlers/metatags.test.ts` / `topics.test.ts` — по 8
+  (успех + CSV, честный пропуск/частота/count, кэш-хит без вызова LLM,
+  `unavailable` без провайдера и при ошибке, browser lane, validation).
+- `packages/tools/src/registry.test.ts` — +2 теста на новые тулы.
+
+Итог: **96 файлов / 1094 теста** (было 92 / 1059), `pnpm typecheck` и
+`pnpm lint` — ✓. Полные `pnpm gates` — ✓. Правка `JOB_KINDS` в
+`packages/shared/src/contracts/common.ts` меняет `shared_reachable_hash`
+(модуль достижим из helpers по value-импортам), поэтому по §17.22 поднят
+`CORE_HELPERS_VERSION` `1.0.13 → 1.0.14` и перегенерирован
+`rules-manifest.json`; сами правила и helpers не менялись. Внешний блокер один
+и тот же: Wordstat (EXT-01) влияет только на наличие частот, но не на
+готовность рубрик — при пустом кэше они честно работают без чисел.
+
 
 
 

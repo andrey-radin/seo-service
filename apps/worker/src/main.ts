@@ -145,6 +145,20 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
         ...input,
       }).then(() => undefined),
   };
+  // PH-01 волна 2: две LLM-рубрики кэшируются так же — scope=client по project_id.
+  const rubricCache = (taskKind: string) => ({
+    get: (input: { projectId: string; inputHash: string; promptVersion: string; model: string }) =>
+      getLlmCache(handle.db, { taskKind, scope: "client", ...input }),
+    put: (input: {
+      projectId: string;
+      inputHash: string;
+      promptVersion: string;
+      model: string;
+      output: unknown;
+      cost: number;
+    }) =>
+      putLlmCache(handle.db, { taskKind, scope: "client", ...input }).then(() => undefined),
+  });
   const worker = new Worker({
     queue,
     config,
@@ -156,6 +170,16 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       content: {
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
         cache: contentCache,
+        resolveModel,
+      },
+      metatags: {
+        ...(llm ? { providerFactory: llm.providerFactory } : {}),
+        cache: rubricCache("meta_tag_edit"),
+        resolveModel,
+      },
+      topics: {
+        ...(llm ? { providerFactory: llm.providerFactory } : {}),
+        cache: rubricCache("topics_generate"),
         resolveModel,
       },
       chat: {
