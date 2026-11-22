@@ -13,6 +13,7 @@ const ADMIN_TABS: { href: string; label: string }[] = [
   { href: "/admin/credits", label: "Кредиты" },
   { href: "/admin/integrations", label: "Интеграции" },
   { href: "/admin/queue", label: "Очередь" },
+  { href: "/admin/settings", label: "Настройки" },
   { href: "/admin/audit", label: "Журнал" },
   { href: "/admin/llm", label: "LLM" },
 ];

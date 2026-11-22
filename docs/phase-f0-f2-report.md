@@ -2819,10 +2819,49 @@ LLM-шаги из-за пустой таблицы неправильно. Ка�
   разблок, отзыв сессий, смена дневного лимита, дубль e-mail → 409, «себя
   нельзя» → 409. Тестовые записи вычищены из БД.
 
-Осталось по UI-05 (§25): SERP/нейро/краулер/бренд-настройки, TopVisor
-import_mappings, scoring/rules, notifications prefs, first-run/acceptances.
-Часть из них читает `projects.settings` JSONB и seeded-константы (отдельных
-таблиц нет) — следующая волна.
+Осталось по UI-05 (§25): first-run/acceptances (перенесены в следующую волну —
+настройки SERP/нейро/краулер/бренд, TopVisor mappings, scoring/rules,
+notifications prefs уже показаны панелью «Настройки», §50).
+
+## §50. UI-05 — Admin UI, волна 2: панель «Настройки» (честный статус)
+
+Read-only серверная страница `/admin/settings` (таб «Настройки» в каркасе,
+§49). По §28 не выдумывает: сервер отдаёт только то, что реально есть в
+`projects.settings` (JSONB), таблицах и env.
+
+- `packages/db/src/repos/settings.ts` — новые репо-функции:
+  - `listProjectSettings` — проекты workspace с настройками SERP/нейро/краулер/
+    бренд как лежат в `projects.settings` (регион, устройство, renderJs,
+    robotsPolicy, authCrawlRef, retention, neuroEnabled, serpMethodDefault);
+  - `listRegions` — каталог регионов;
+  - `listImportMappings` — TopVisor-маппинги импорта (join проектов, число
+    правил, проект);
+  - `listConfigVersions` — история конфигов (scoring/ruleset/…);
+  - `listNotificationRules` / `listNotificationPrefs` — правила уведомлений
+    workspace (§24) и пользовательские предпочтения;
+  - `listAcceptancesPerUser` / `acceptanceCounts` / `countWorkspaceUsers` —
+    согласия §25 пользователей workspace;
+  - `groupAcceptancesByUser` — чистая функция группировки, покрыта тестом.
+- `apps/web/src/app/admin/settings/page.tsx` — серверная страница: `requireAdmin()`
+  + данные, секции:
+  - Проекты — SERP/нейро/краулер/бренд (что задано, чего нет — «не задано»);
+  - Значения по умолчанию из env (краулер User-Agent/глубина/таймаут/лимит,
+    конкурентность SERP/нейро, максимум браузерных сессий, шифрование тома) —
+    без секретов;
+  - Регионы; TopVisor: маппинги импорта; Скоринг и правила (активный
+    scoring-конфиг + версии); Уведомления (правила + предпочтения);
+    Согласия §25 (кто и что принял).
+- `next-env.d.ts` не трогали (таб добавлен в существующий layout). Hтолько
+  `apps/web/src/app/admin/layout.tsx` — новая вкладка «Настройки».
+
+Итог волны: `packages/db/src/repos/settings.test.ts` (+3 теста; всего 92 файла /
+1059 тестов, было 91/1056), все gates — ✓. Живая проверка на стенде: временный
+admin (удалён после) открыл `/admin/settings` — реальные данные: 2 проекта с
+настройками, env-дефолты, 10 регионов, активный scoring 1.0.0, 34 правила
+уведомлений, согласия владельца (go_tos, llm_data_policy, neuro_engine_tos);
+маппингов импорта нет — так и написано («не заданы»), без выдумок.
+
+Осталось по UI-05 (§25): first-run/acceptances.
 
 
 

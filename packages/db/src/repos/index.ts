@@ -13,6 +13,7 @@ export * from "./neuro";
 export * from "./semantics";
 export * from "./serp";
 export * from "./scoring";
+export * from "./settings";
 export * from "./runs";
 export * from "./notifications";
 export * from "./projects";
