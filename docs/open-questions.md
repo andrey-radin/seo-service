@@ -41,7 +41,7 @@
 | EXT-06 | `playwright-core` в окружении | browser-lane: `neuro_check`, SERP `method=browser`, `renderJs` дают `unavailable`; живые нейро-прогоны невозможны | установка пакета + браузерных бинарей |
 | EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | получен пример: `wolfrus_ru_Yandex_(Moscow)_(2026-11-01)_-_(2025-12-01).csv` (`C:\Users\Radin\Downloads\...`). Маппер универсальный, пресеты колонок не проверены на реальном файле. Импорт TopVisor пока не реализован (F-T1-01); нужна среда импорта + утверждённый маппинг | владелец: подтвердить/скорректировать маппинг, включить F-T1-01 |
 | EXT-08 | Стабильность crt.sh | `mirrors_subdomains` может вернуть `source_unavailable` (502/таймаут) — это не ошибка кода, но e2e нестабилен | внешний сервис; при необходимости — Cert Spotter как второй источник |
-| EXT-09 | Баланс LLM-провайдера plusvibe (`https://plusvibeapi.ru/v1`) | живые LLM-прогоны (`content_generate`, `meta_tag_edit`, `topics_generate`, `project_chat`, интерпретация) получают **HTTP 402** `insufficient_quota`/`no_funds`; шаги честно пишут `unavailable`, но реальный ответ модели не проверен | владелец: пополнить баланс кабинета провайдера |
+| EXT-09 | Баланс LLM-провайдера plusvibe (`https://plusvibeapi.ru/v1`) | Проверен: `POST /v1/chat/completions` для `deepseek-v4-flash-0731:free` → **HTTP 200** (usage: prompt 89, completion 50, total 139; ответ пуст, модель выдала 50 reasoning tokens, `text_len=0`) | Живые прогоны `content_generate`, `meta_tag_edit`, `topics_generate`, `project_chat`, интерпретация — не запущены |
 
 ---
 
