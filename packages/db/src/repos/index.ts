@@ -22,4 +22,5 @@ export * from "./projects";
 export * from "./queue";
 export * from "./sessions";
 export * from "./llm-cache";
+export * from "./shares";
 export * from "./workers";

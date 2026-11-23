@@ -1,11 +1,13 @@
 import { requireUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
-import { listAcceptances, listApiKeys } from "@seo/db";
+import { listAcceptances, listApiKeys, listShareLinks } from "@seo/db";
 import { getDb } from "@/lib/db";
 import { ACCEPTANCE_TEXTS } from "@/lib/acceptances";
 import AppShell from "@/components/app-shell";
 import AcceptancesPanel from "@/components/acceptances-panel";
 import ApiKeysPanel from "@/components/api-keys-panel";
+import ShareLinksPanel from "@/components/share-links-panel";
+import type { ShareLinkPublic } from "@seo/db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,23 @@ export default async function SettingsPage() {
     workspaceId: user.workspaceId,
     userId: user.role === "admin" ? undefined : user.id,
   });
+  const shares = await listShareLinks(db, {
+    workspaceId: user.workspaceId,
+    userId: user.id,
+    role: user.role,
+  });
+  const shareLinks = shares.map((link: ShareLinkPublic) => ({
+    id: link.id,
+    targetType: link.targetType,
+    targetId: link.targetId,
+    allowDownload: link.allowDownload,
+    createdByEmail: link.createdByEmail,
+    createdAt: link.createdAt.toISOString(),
+    expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
+    revokedAt: link.revokedAt ? link.revokedAt.toISOString() : null,
+    viewCount: link.viewCount,
+    lastViewAt: link.lastViewAt ? link.lastViewAt.toISOString() : null,
+  }));
 
   const integrations = [
     { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
@@ -49,6 +68,7 @@ export default async function SettingsPage() {
           {user.name} · {user.email} · {user.role}
         </p>
       </section>
+      <ShareLinksPanel showOwner={user.role === "admin"} links={shareLinks} />
       <ApiKeysPanel
         showOwner={user.role === "admin"}
         keys={apiKeys.map((key) => ({

@@ -74,6 +74,10 @@ Browser-профили не имеют доступа к БД; наружу не
   `disabled` и `blocked_at` владельца; scopes (`read`) и лимит — в `api_keys`.
   Чтение идёт через `packages/db` (`repos/api.ts`), наружу не отдаётся
   `runs.manifest`. Контракт — `docs/api-v1.md`.
+- **Guest share (F6)**: `share_links`/`share_link_views` хранят `sha256(token)`,
+  опциональный scrypt-пароль и публичные метаданные (`target_type='report'`
+  добавляется через `reports`/`runs`/`projects`). Секретная ссылка —
+  `/share/<token>`; успешный доступ засчитывает `viewCount`/`lastViewAt`.
 
 ## 5. Уведомления (§24)
 

@@ -1256,3 +1256,20 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
 - Перед миграцией F6 на стенде ключей не было; `0002` добавляет `user_id`,
   `prefix`, `last_used_at`. Legacy-строки без владельца миграция не удаляет, но
   аутентификация их отклоняет (fail-closed).
+
+## 12. Guest share — ссылки на отчёты (F6)
+
+- Только `report`: ссылка создаётся для `reports` в workspace (проверка через
+  `runs`/`projects`); для других `target_type` ответ честно `400 unsupported_target`.
+- Секрет — `base64url` 32 символа; в БД — `sha256`, в UI — не отображается.
+  Пароль хранится как `password_hash` (better-auth/scrypt); сам пароль не логируется.
+- Срок: умолчание **7 дней**, максимум 30 дней (`ttlMs` в `POST /api/shares`);
+  истёкшие ссылки не отдают контент (`404`).
+- Публичная страница `/share/<token>`; API: `GET/POST /api/shares/token/<token>`
+  (`GET` без пароля засчитывает просмотр, `POST` с `{"password":"..."}`).
+- Метрики: `viewCount`, `lastViewAt`; просмотры фиксируются в `share_link_views`
+  с ip/ua. Ссылка отзывается (`revokedAt`); строка сохраняется для истории.
+- Управление: `GET/POST/DELETE /api/shares` (сессия): создание, список по workspace,
+  отзыв; аудит в `audit_log` (`share.create`, `share.revoke`).
+- Гости получают только метаданные отчёта (template/format/path/createdAt);
+  админ видит `createdByEmail` и отозванные ссылки в списке из настроек.
