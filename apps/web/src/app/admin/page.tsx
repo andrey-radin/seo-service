@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
 import {
   getActiveScoringConfig,
@@ -96,7 +97,7 @@ export default async function AdminOverviewPage() {
   ]);
 
   const integrationStatus = [
-    { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
+    { name: "Yandex Search API (cloud)", enabled: hasCloudSearchKey(env) },
     { name: "Yandex Cloud Wordstat", enabled: Boolean(env.YANDEX_CLOUD_WORDSTAT_API_KEY && env.YANDEX_CLOUD_WORDSTAT_FOLDER_ID) },
     { name: "Google PSI", enabled: Boolean(env.GOOGLE_PSI_API_KEY) },
     { name: "Google Search Console (OAuth)", enabled: Boolean(env.GSC_ACCESS_TOKEN && env.GSC_SITE_URL) },

@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/session";
+import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
 import { listAcceptances, listApiKeys, listShareLinks } from "@seo/db";
 import { getDb } from "@/lib/db";
@@ -40,7 +41,7 @@ export default async function SettingsPage() {
   }));
 
   const integrations = [
-    { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
+    { name: "Yandex Search API (cloud)", enabled: hasCloudSearchKey(env) },
     { name: "Yandex Cloud Wordstat", enabled: Boolean(env.YANDEX_CLOUD_WORDSTAT_API_KEY && env.YANDEX_CLOUD_WORDSTAT_FOLDER_ID) },
     { name: "Google PSI", enabled: Boolean(env.GOOGLE_PSI_API_KEY) },
     { name: "OpenCode GO", enabled: Boolean(env.OPENCODE_GO_BASE_URL) },

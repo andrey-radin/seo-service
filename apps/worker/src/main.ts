@@ -32,8 +32,13 @@ export interface RunWorkerOptions {
  */
 function loadSerpOptions(env: NodeJS.ProcessEnv) {
   const cloud = {
-    ...(env.YANDEX_SEARCH_API_KEY ? { apiKey: env.YANDEX_SEARCH_API_KEY } : {}),
-    ...(env.YANDEX_FOLDER_ID ? { folderId: env.YANDEX_FOLDER_ID } : {}),
+    // AI Studio Search API v2: `Api-Key` без folderId для web/search.
+    ...(env.YANDEX_SEARCH_API_KEY || env.YANDEX_CLOUD_SEARCH_API_KEY
+      ? { apiKey: env.YANDEX_SEARCH_API_KEY ?? env.YANDEX_CLOUD_SEARCH_API_KEY }
+      : {}),
+    ...(env.YANDEX_FOLDER_ID || env.YANDEX_CLOUD_SEARCH_FOLDER_ID
+      ? { folderId: env.YANDEX_FOLDER_ID ?? env.YANDEX_CLOUD_SEARCH_FOLDER_ID }
+      : {}),
   };
   const fixtureFile = env.SERP_FIXTURE_FILE;
   if (!fixtureFile) return { cloud };

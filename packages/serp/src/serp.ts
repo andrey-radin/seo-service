@@ -17,6 +17,7 @@
  * `provider: "fixture:*"`, чтобы такие строки нельзя было принять за живой сбор.
  */
 
+import { Buffer } from "node:buffer";
 import { normalizeHostname, registrableDomain } from "@seo/shared";
 import { apiJson, type FetchLike } from "@seo/integrations";
 
@@ -213,11 +214,77 @@ export interface ParsedSerp {
  * `passage`. Позиция всегда пересчитывается по порядку organic, 1-based.
  * `null` — ответ не похож на выдачу (это `invalid_response`, а не пустой ТОП).
  */
+function decodeXmlText(value: string): string {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_match, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
+    .replace(/<hlword>|<\/hlword>/g, "")
+    .replace(/<[^>]+>/g, "");
+}
+
+function firstXmlTag(block: string, tag: string): string | null {
+  const match = new RegExp(`<${tag}(?:\\b[^>]*>([\\s\\S]*?)</${tag}>|\\s*/>)`).exec(block);
+  const value = match?.[1];
+  return value !== undefined && value !== null ? decodeXmlText(value).trim() || null : null;
+}
+
+function xmlTagBlocks(block: string, tag: string): string[] {
+  const re = new RegExp(`<${tag}(?:\\b[^>]*>([\\s\\S]*?)</${tag}>|[^>]*/>)`, "g");
+  const values: string[] = [];
+  for (const match of block.matchAll(re)) {
+    if (match[1] !== undefined) values.push(match[1]);
+  }
+  return values;
+}
+
+/**
+ * Search API v2 (`POST /v2/web/search`): по умолчанию ответ — base64 XML в
+ * `rawData`: `yandexsearch/response/results/grouping/group/doc`. Контракт
+ * `parseYandexSerp` — `documents`, поэтому перегоняем XML в плоский вид.
+ */
+export function parseYandexSerpRawData(rawData: unknown): unknown {
+  if (typeof rawData !== "string" || rawData.length === 0) return null;
+  let xml: string;
+  try {
+    xml = Buffer.from(rawData, "base64").toString("utf8");
+  } catch {
+    return null;
+  }
+
+  const documents: Array<{
+    url: string;
+    title: string | null;
+    passages: string[];
+    snippet: string | null;
+    highlights: string[];
+  }> = [];
+  for (const docBlock of xmlTagBlocks(xml, "doc")) {
+    const url = firstXmlTag(docBlock, "url");
+    if (!url) continue;
+    const passages = xmlTagBlocks(docBlock, "passage")
+      .map((passage) => decodeXmlText(passage).trim())
+      .filter((passage) => passage.length > 0);
+    const snippet = firstXmlTag(docBlock, "passage") ?? firstXmlTag(docBlock, "extended-text");
+    documents.push({
+      url,
+      title: firstXmlTag(docBlock, "title"),
+      passages,
+      snippet,
+      highlights: [],
+    });
+  }
+  return documents.length > 0 ? documents : null;
+}
+
 export function parseYandexSerp(payload: unknown): ParsedSerp | null {
   const record = asRecord(payload);
   if (!record) return null;
 
-  const candidates = [record.documents, record.organic, record.results];
+  const candidates = [record.documents, record.organic, record.results, parseYandexSerpRawData(record.rawData)];
   const rawOrganic = candidates.find((value) => Array.isArray(value));
   if (!Array.isArray(rawOrganic)) return null;
 
@@ -369,6 +436,7 @@ function success(
 
 export interface CloudSerpOptions {
   apiKey?: string;
+  /** Не обязательно для `web/search`; используется в body, если задан. */
   folderId?: string;
   fetchImpl?: FetchLike;
   endpoint?: string;
@@ -401,12 +469,12 @@ export function createCloudSerpProvider(options: CloudSerpOptions = {}): SerpPro
           "Yandex Cloud Search API поддерживает только engine=yandex; Google — только browser",
         );
       }
-      if (!options.apiKey || !options.folderId) {
+      if (!options.apiKey) {
         return failure(
           providerId,
           "cloud",
           "source_unavailable",
-          "нет ключа Yandex Cloud Search API (YANDEX_SEARCH_API_KEY/YANDEX_FOLDER_ID)",
+          "нет ключа Yandex Search API (YANDEX_SEARCH_API_KEY)",
         );
       }
 
@@ -418,7 +486,7 @@ export function createCloudSerpProvider(options: CloudSerpOptions = {}): SerpPro
           familyMode: "FAMILY_MODE_MODERATE",
           page: "0",
         },
-        folderId: options.folderId,
+        ...(options.folderId ? { folderId: options.folderId } : {}),
         lr: request.region,
       };
 

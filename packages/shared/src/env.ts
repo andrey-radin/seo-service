@@ -85,6 +85,10 @@ export const envSchema = z.object({
     .default("false")
     .transform((value) => value === "1" || value === "true"),
 
+  /** AI Studio Search API v2: API-ключ (`ClientID:ClientSecret` или секрет ключа). */
+  YANDEX_SEARCH_API_KEY: z.string().optional(),
+  /** Не обязательно для `web/search`: без folderId эндпоинт работает как обычный веб-поиск. */
+  YANDEX_FOLDER_ID: z.string().optional(),
   YANDEX_CLOUD_SEARCH_API_KEY: z.string().optional(),
   YANDEX_CLOUD_SEARCH_FOLDER_ID: z.string().optional(),
   YANDEX_CLOUD_WORDSTAT_API_KEY: z.string().optional(),
@@ -147,7 +151,10 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
 }
 
 export function hasCloudSearchKey(env: Env): boolean {
-  return Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID);
+  return Boolean(
+    env.YANDEX_SEARCH_API_KEY ||
+      (env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID),
+  );
 }
 
 export function hasCloudWordstatKey(env: Env): boolean {
