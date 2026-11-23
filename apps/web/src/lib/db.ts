@@ -9,7 +9,10 @@ const globalForDb = globalThis as unknown as { __seoDb?: DbHandle };
 
 export function getDatabase(): DbHandle {
   if (!globalForDb.__seoDb) {
-    globalForDb.__seoDb = createDb(serverEnv().DATABASE_URL, { max: 10 });
+    globalForDb.__seoDb = createDb(serverEnv().DATABASE_URL, {
+      max: 10,
+      workspaceId: serverEnv().APP_WORKSPACE_ID ?? undefined,
+    });
   }
   return globalForDb.__seoDb;
 }

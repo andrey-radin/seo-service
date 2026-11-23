@@ -123,6 +123,8 @@ export const envSchema = z.object({
     .transform((value) => value === "1" || value === "true"),
   LLM_SESSION_ID: z.string().optional(),
 
+  /** F6: включает RLS на web/worker через `app.workspace_id` GUC (единый workspace-стенд). */
+  APP_WORKSPACE_ID: z.string().optional(),
   YANDEX_OAUTH_CLIENT_ID: z.string().optional(),
   YANDEX_OAUTH_CLIENT_SECRET: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),

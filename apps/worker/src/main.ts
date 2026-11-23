@@ -80,7 +80,9 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
     );
   }
 
-  const handle = createDb(config.env.DATABASE_URL);
+  const handle = createDb(config.env.DATABASE_URL, {
+    workspaceId: config.env.APP_WORKSPACE_ID ?? undefined,
+  });
   const queue = createDbQueue(handle.db);
   // LLM-провайдер подключается только при наличии ключа/базового URL: иначе
   // шаг llm честно пишет unavailable, а не изображает вызов.

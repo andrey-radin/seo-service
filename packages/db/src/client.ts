@@ -11,11 +11,20 @@ export interface DbHandle {
   close: () => Promise<void>;
 }
 
-export function createDb(connectionString: string, options?: { max?: number }): DbHandle {
+export function createDb(
+  connectionString: string,
+  options?: { max?: number; workspaceId?: string },
+): DbHandle {
+  const workspaceId = options?.workspaceId ?? null;
   const pool = new Pool({
     connectionString,
     max: options?.max ?? 10,
     application_name: "seo-service",
+  });
+  // Единый GUC для RLS: каждое соединение pool-а знает workspace.
+  pool.on("connect", (client) => {
+    if (!workspaceId) return;
+    void client.query("SELECT set_config('app.workspace_id', $1, true)", [workspaceId]).catch(() => undefined);
   });
   const db = drizzle(pool, { schema });
   return {
