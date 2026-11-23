@@ -210,6 +210,98 @@ async function ensureKeyword(
  * занял TopVisor, SERP-строка пишется неканонической: импорт остаётся главным,
  * а spot-проверка сохраняется как дополнительный факт.
  */
+/**
+ * TopVizor: импорт истории позиций в `positions` (source=topvisor, isCanonical).
+ * Устаревшая canonical-строка тем же `(keyword, date, region, device, engine)` обновляется.
+ */
+export interface SaveTopvisorPositionsRow {
+  phrase: string;
+  group?: string | null;
+  date: string;
+  organicPosition: number | null;
+  status: "found" | "not_found" | "unavailable";
+}
+
+export interface SaveTopvisorPositionsInput {
+  projectId: string;
+  setName?: string;
+  region: string;
+  device: "desktop" | "mobile" | "tablet";
+  engine: string;
+  rows: readonly SaveTopvisorPositionsRow[];
+}
+
+export async function saveTopvisorPositions(
+  db: Database,
+  input: SaveTopvisorPositionsInput,
+): Promise<{ setId: string; saved: number; updated: number }> {
+  return db.transaction(async (tx) => {
+    const setId = await ensureKeywordSet(
+      tx,
+      input.projectId,
+      input.setName ?? "TopVisor import",
+    );
+    let saved = 0;
+    let updated = 0;
+    for (const row of input.rows) {
+      if (!row.date) continue;
+      const keywordId = await ensureKeyword(tx, setId, {
+        phrase: row.phrase,
+        region: input.region,
+        device: input.device,
+        engine: input.engine,
+        date: row.date,
+        organicPosition: row.organicPosition,
+        rankingUrl: null,
+        ourUrls: [],
+        serpFeatures: {},
+        status: row.status,
+        depthChecked: null,
+      });
+      const canonical = await tx
+        .select({ id: positions.id, source: positions.source })
+        .from(positions)
+        .where(
+          and(
+            eq(positions.keywordId, keywordId),
+            eq(positions.date, row.date),
+            eq(positions.region, input.region),
+            eq(positions.device, input.device),
+            eq(positions.engine, input.engine),
+            eq(positions.isCanonical, true),
+          ),
+        )
+        .limit(1);
+      const values = {
+        organicPosition: row.organicPosition,
+        rankingUrl: null,
+        ourUrls: [],
+        serpFeatures: {},
+        source: "topvisor" as const,
+        sourceRef: row.group ?? null,
+        status: row.status,
+        depthChecked: null,
+      };
+      if (canonical[0]) {
+        await tx.update(positions).set(values).where(eq(positions.id, canonical[0].id));
+        updated += 1;
+      } else {
+        await tx.insert(positions).values({
+          keywordId,
+          date: row.date,
+          region: input.region,
+          device: input.device,
+          engine: input.engine,
+          isCanonical: true,
+          ...values,
+        });
+        saved += 1;
+      }
+    }
+    return { setId, saved, updated };
+  });
+}
+
 export async function saveSerpPositions(
   db: Database,
   input: SaveSerpPositionsInput,
