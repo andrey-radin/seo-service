@@ -1,10 +1,11 @@
 import { requireUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
-import { listAcceptances } from "@seo/db";
+import { listAcceptances, listApiKeys } from "@seo/db";
 import { getDb } from "@/lib/db";
 import { ACCEPTANCE_TEXTS } from "@/lib/acceptances";
 import AppShell from "@/components/app-shell";
 import AcceptancesPanel from "@/components/acceptances-panel";
+import ApiKeysPanel from "@/components/api-keys-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,12 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireUser();
   const env = serverEnv();
-  const accepted = await listAcceptances(getDb(), user.id);
+  const db = getDb();
+  const accepted = await listAcceptances(db, user.id);
+  const apiKeys = await listApiKeys(db, {
+    workspaceId: user.workspaceId,
+    userId: user.role === "admin" ? undefined : user.id,
+  });
 
   const integrations = [
     { name: "Yandex Cloud Search API", enabled: Boolean(env.YANDEX_CLOUD_SEARCH_API_KEY && env.YANDEX_CLOUD_SEARCH_FOLDER_ID) },
@@ -43,6 +49,20 @@ export default async function SettingsPage() {
           {user.name} · {user.email} · {user.role}
         </p>
       </section>
+      <ApiKeysPanel
+        showOwner={user.role === "admin"}
+        keys={apiKeys.map((key) => ({
+          id: key.id,
+          name: key.name,
+          prefix: key.prefix,
+          scopes: key.scopes,
+          disabled: key.disabled,
+          rateLimit: key.rateLimit,
+          lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
+          createdAt: key.createdAt.toISOString(),
+          ownerEmail: key.ownerEmail,
+        }))}
+      />
       <AcceptancesPanel accepted={accepted} items={ACCEPTANCE_TEXTS} />
     </AppShell>
   );

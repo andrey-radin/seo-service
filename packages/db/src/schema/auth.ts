@@ -245,6 +245,18 @@ export const acceptances = pgTable(
   (t) => [uniqueIndex("acceptances_user_kind_version_uq").on(t.userId, t.kind, t.version)],
 );
 
+/**
+ * §5.1/§8/§26 (F6): машинные ключи REST API v1.
+ *
+ * `hashed` — только sha256 от секрета; сам секрет показывается один раз при
+ * создании и нигде не хранится. `prefix` нужен, чтобы человек узнавал ключ в
+ * списке, не раскрывая секрет. `userId` — владелец: блокировка пользователя
+ * должна инвалидировать его ключи вместе с сессиями.
+ *
+ * Колонка `user_id` намеренно nullable: так миграция безопасна для уже
+ * существующих строк (их не должно быть, но миграция не имеет права падать).
+ * Аутентификация отклоняет ключи без владельца — fail-closed.
+ */
 export const apiKeys = pgTable(
   "api_keys",
   {
@@ -252,12 +264,21 @@ export const apiKeys = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    prefix: text("prefix").notNull().default(""),
     hashed: text("hashed").notNull(),
     scopes: jsonb("scopes").$type<string[]>().notNull().default([]),
     disabled: boolean("disabled").notNull().default(false),
+    /** Лимит запросов в минуту на один ключ. */
     rateLimit: integer("rate_limit").notNull().default(60),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("api_keys_hashed_uq").on(t.hashed)],
+  (t) => [
+    uniqueIndex("api_keys_hashed_uq").on(t.hashed),
+    index("api_keys_workspace_idx").on(t.workspaceId),
+    index("api_keys_user_idx").on(t.userId),
+    check("api_keys_rate_limit_chk", sql`${t.rateLimit} >= 1 AND ${t.rateLimit} <= 600`),
+  ],
 );

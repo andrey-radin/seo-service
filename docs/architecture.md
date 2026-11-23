@@ -68,6 +68,12 @@ Browser-профили не имеют доступа к БД; наружу не
 - Роли `user`/`admin` и `workspace_id` хранятся в нашей таблице `users`
   (better-auth их не знает). `requireAdmin` защищает admin-API.
 - Cookie: HttpOnly, SameSite=Lax, `__Host-` префикс в production.
+- **REST API v1** (F6): `/api/v1/**` аутентифицируется Bearer-ключом внутри
+  route-handler'а, поэтому `proxy.ts` пропускает этот префикс без cookie. Ключ
+  хранится как `sha256`, привязан к `user_id` и `workspace_id`, проверяется на
+  `disabled` и `blocked_at` владельца; scopes (`read`) и лимит — в `api_keys`.
+  Чтение идёт через `packages/db` (`repos/api.ts`), наружу не отдаётся
+  `runs.manifest`. Контракт — `docs/api-v1.md`.
 
 ## 5. Уведомления (§24)
 

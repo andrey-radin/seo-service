@@ -12,6 +12,9 @@ const PUBLIC_PATHS = new Set([
   "/setup",
   "/api/setup",
   "/api/auth",
+  // REST v1 аутентифицируется Bearer-ключом внутри route-handler'ов, а не
+  // cookie-сессией; прокси не должен уводить такие запросы на /login.
+  "/api/v1",
   "/api/healthz",
   "/api/readyz",
   "/_next",

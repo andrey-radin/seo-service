@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+/** §26 (F6): список ключей API + создание (секрет показывается один раз). */
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  disabled: boolean;
+  rateLimit: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+  ownerEmail: string | null;
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return "не использовался";
+  return new Date(value).toLocaleString("ru-RU");
+}
+
+export default function ApiKeysPanel({
+  keys,
+  showOwner,
+}: {
+  keys: ApiKeyView[];
+  showOwner: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [rateLimit, setRateLimit] = useState(60);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const active = keys.filter((key) => !key.disabled);
+  const revoked = keys.filter((key) => key.disabled);
+
+  async function createKey(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const response = await fetch("/api/api-keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, rateLimit }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        token?: string;
+      };
+      if (!response.ok || !data.token) {
+        setError(data.error ?? "Не удалось создать ключ");
+        return;
+      }
+      setSecret(data.token);
+      setName("");
+      router.refresh();
+    } catch {
+      setError("Ошибка сети");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function revokeKey(id: string) {
+    if (!window.confirm("Отозвать ключ? Интеграции с ним перестанут работать.")) return;
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/api-keys", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setError(data.error ?? "Не удалось отозвать ключ");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Ошибка сети");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function copySecret() {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+    } catch {
+      setError("Браузер не дал скопировать — выделите ключ вручную.");
+    }
+  }
+
+  return (
+    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <h2 className="text-sm font-medium text-zinc-500">API-ключи (REST v1)</h2>
+      <p className="mt-2 text-xs text-zinc-500">
+        Ключ даёт read-only доступ к проектам, прогонам и находкам своего
+        пользователя. Секрет показывается один раз; в базе хранится только
+        sha256. Блокировка пользователя отключает его ключи.
+      </p>
+
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+
+      {secret && (
+        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3">
+          <p className="text-xs font-medium text-amber-800">
+            Сохраните ключ сейчас — больше он не покажется:
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded bg-white px-2 py-1 text-xs text-zinc-800">
+              {secret}
+            </code>
+            <button
+              type="button"
+              onClick={copySecret}
+              className="shrink-0 rounded-md border border-amber-400 px-2 py-1 text-xs text-amber-900 hover:bg-amber-100"
+            >
+              {copied ? "скопировано" : "копировать"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSecret(null)}
+              className="shrink-0 rounded-md px-2 py-1 text-xs text-amber-900 hover:bg-amber-100"
+            >
+              скрыть
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={createKey} className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="text-xs text-zinc-600">
+          Название
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+            maxLength={120}
+            placeholder="CI / отчёты"
+            className="mt-1 block w-52 rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900"
+          />
+        </label>
+        <label className="text-xs text-zinc-600">
+          Запросов в минуту
+          <input
+            type="number"
+            value={rateLimit}
+            min={1}
+            max={600}
+            onChange={(event) => setRateLimit(Number(event.target.value))}
+            className="mt-1 block w-28 rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={pending || name.trim().length === 0}
+          className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-500 disabled:opacity-50"
+        >
+          {pending ? "…" : "Создать ключ"}
+        </button>
+      </form>
+
+      <ul className="mt-4 divide-y divide-zinc-100">
+        {active.length === 0 && (
+          <li className="py-3 text-sm text-zinc-500">Активных ключей нет.</li>
+        )}
+        {active.map((key) => (
+          <li key={key.id} className="flex items-start justify-between gap-4 py-3">
+            <div>
+              <div className="text-sm font-medium text-zinc-800">
+                {key.name}{" "}
+                <code className="text-xs font-normal text-zinc-500">{key.prefix}…</code>
+              </div>
+              <p className="mt-1 text-xs text-zinc-600">
+                scopes: {key.scopes.join(", ")} · {key.rateLimit} запросов/мин ·
+                последнее использование: {formatDate(key.lastUsedAt)}
+              </p>
+              {showOwner && key.ownerEmail && (
+                <p className="mt-1 text-xs text-zinc-400">владелец: {key.ownerEmail}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => revokeKey(key.id)}
+              disabled={pending}
+              className="shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-xs text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Отозвать
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {revoked.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs text-zinc-500">
+            Отозванные ключи ({revoked.length})
+          </summary>
+          <ul className="mt-2 divide-y divide-zinc-100">
+            {revoked.map((key) => (
+              <li key={key.id} className="flex items-center justify-between gap-4 py-2">
+                <span className="text-xs text-zinc-500">
+                  {key.name} <code>{key.prefix}…</code>
+                  {showOwner && key.ownerEmail ? ` · ${key.ownerEmail}` : ""}
+                </span>
+                <span className="text-xs text-zinc-400">
+                  создан {formatDate(key.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}

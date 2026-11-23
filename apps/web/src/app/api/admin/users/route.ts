@@ -6,6 +6,7 @@ import { hashPassword } from "better-auth/crypto";
 import {
   authAccounts,
   authSessions,
+  disableApiKeysForUser,
   users,
   writeAuditLog,
 } from "@seo/db";
@@ -224,11 +225,13 @@ export async function POST(request: Request) {
           .where(eq(users.id, body.userId));
         // Блокировка инвалидирует сессии и публичные ключи (§8, §25).
         await db.delete(authSessions).where(eq(authSessions.userId, body.userId));
+        const keysDisabled = await disableApiKeysForUser(db, body.userId);
         await writeAuditLog(db, {
           userId: user.id,
           action: "admin.user.block",
           target: `user:${body.userId}`,
           ip,
+          meta: { keysDisabled },
         });
       } else {
         await db
