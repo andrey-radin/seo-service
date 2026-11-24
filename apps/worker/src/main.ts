@@ -174,6 +174,9 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       serp: loadSerpOptions(options.env ?? process.env),
       indexing: loadIndexingOptions(options.env ?? process.env),
       ...(llm ? { llm: { ...llm, resolveModel } } : {}),
+      // Патч v3.8.1 §2: LLM-уровень качества цитирования в neuro_check —
+      // тот же провайдер окружения и политика выбора модели (§9.3).
+      ...(llm ? { neuro: { citationProviderFactory: llm.providerFactory, resolveModel } } : {}),
       content: {
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
         cache: contentCache,

@@ -1,7 +1,9 @@
-﻿import {
+﻿import { z } from "zod";
+import {
   NEURO_LIMITS,
   NEURO_PROFILES,
   createPlaywrightTransport,
+  citationQualityFromLlmScore,
   heuristicCitationQuality,
   isUsablePrompt,
   parseNeuroAnswer,
@@ -13,14 +15,15 @@
   type SpotSummary,
 } from "@seo/neuro";
 import type { AiCheckRecord, AiCheckSource, NeuroPromptRow, NeuroPromptSetRow } from "@seo/db";
-import { JobError } from "@seo/shared";
+import type { LlmProvider } from "@seo/llm";
+import { JobError, type Env } from "@seo/shared";
 import {
   createNeuroEvidenceSinkFromDir,
   type NeuroEvidenceRefs,
   type NeuroEvidenceSink,
 } from "../evidence/neuro";
 import type { DomainStore } from "./store";
-import type { HandlerResult, JobContext, JobHandler } from "./types";
+import type { HandlerResult, JobContext, JobHandler, ModelResolver } from "./types";
 
 /**
  * F-T2-18 §13 «Нейро-проверка (spot-check)».
@@ -47,6 +50,8 @@ export const NEURO_CHECK_LIMITS = {
   timeoutMs: 90_000,
   /** Имя набора для разового списка промптов. */
   adHocSetName: "ad-hoc",
+  /** Патч v3.8.1 §2: квота LLM-оценок качества цитирования на run. */
+  citationLlmQuota: 20,
 } as const;
 
 export interface NeuroHandlerOptions {
@@ -62,6 +67,74 @@ export interface NeuroHandlerOptions {
   pacingMaxMs?: number;
   timeoutMs?: number;
   maxPromptsPerEngine?: number;
+  /**
+   * Патч v3.8.1 §2: LLM-уровень качества цитирования (по квоте).
+   * Если задан и эвристика не сработала (`passing_mention`/`unknown`),
+   * фрагмент ответа уходит в LLM с промптом 1..4.
+   */
+  citationLlm?: CitationQualityLlm;
+  /** Квота LLM-вызовов качества цитирования на один run (по умолчанию 20). */
+  citationLlmQuota?: number;
+  /**
+   * Патч v3.8.1 §2: LLM-провайдер окружения для оценки качества цитирования
+   * (прод-адаптер строится через createCitationQualityLlm). Тесты
+   * подсовывают готовый citationLlm вместо этого.
+   */
+  citationProviderFactory?: (env: Env) => LlmProvider;
+  /** §9.3: выбор модели для задачи citation_quality из политики workspace. */
+  resolveModel?: ModelResolver;
+}
+
+/** Порт LLM для оценки качества цитирования (патч v3.8.1 §2). */
+export interface CitationQualityLlm {
+  score(input: { answerText: string; url: string }): Promise<1 | 2 | 3 | 4 | null>;
+}
+
+const citationQualitySchema = z.object({
+  score: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+});
+
+/**
+ * Патч v3.8.1 §2: прод-адаптер LLM-уровня качества цитирования. Ошибка LLM
+ * (недоступен, исчерпан бюджет, невалидный JSON) не роняет run (§9.6) —
+ * score возвращает null и остаётся эвристическая оценка.
+ */
+export function createCitationQualityLlm(
+  provider: LlmProvider,
+  runId: string,
+  resolveModel?: ModelResolver,
+): CitationQualityLlm {
+  return {
+    async score({ answerText, url }) {
+      const model = resolveModel ? await resolveModel("citation_quality", runId) : null;
+      if (resolveModel && model === null) return null;
+      try {
+        const result = await provider.completeStructured<{ score: 1 | 2 | 3 | 4 }>({
+          taskKind: "citation_quality",
+          schemaName: "citation_quality",
+          schema: citationQualitySchema,
+          messages: [
+            {
+              role: "system",
+              content:
+                "Ты оцениваешь, как ИИ-поиск цитирует сайт. Шкала: 1 — сайт является основным источником ответа; " +
+                "2 — сайт указан в списке источников среди других; 3 — сайт упомянут в тексте вскользь, без ссылки; " +
+                "4 — упоминание негативное или сайт ошибочно связывают с темой. Ответь строго JSON: {\"score\": 1|2|3|4}.",
+            },
+            {
+              role: "user",
+              content:
+                `Сайт: ${url}\n\nФрагмент ответа ИИ-поиска:\n${answerText.slice(0, 4000)}`,
+            },
+          ],
+          ...(model !== null ? { options: { model } } : {}),
+        });
+        return result.value.score;
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
 export interface NeuroCheckEntry {
@@ -74,6 +147,8 @@ export interface NeuroCheckEntry {
   sources: number;
   siteCited: boolean;
   siteSourcePosition: number | null;
+  /** Патч v3.8.1 §2: качество цитирования (эвристика + LLM-уровень). */
+  citationQuality: string;
   fanoutQueries: string[];
   answerRef: string | null;
   screenshotRef: string | null;
@@ -107,6 +182,8 @@ export interface NeuroCheckReport {
     pacingMinMs: number;
     pacingMaxMs: number;
     timeoutMs: number;
+    /** Патч v3.8.1 §2: квота LLM-оценок качества цитирования. */
+    citationLlmQuota: number;
   };
 }
 
@@ -259,6 +336,9 @@ interface EngineRunInput {
   timeoutMs: number;
   signal: AbortSignal;
   now: () => Date;
+  /** Патч v3.8.1 §2: LLM-уровень качества цитирования + общий счётчик квоты. */
+  citationLlm?: CitationQualityLlm;
+  citationLlmBudget?: { calls: number; applied: number; skipped: number; quota: number };
 }
 
 interface EngineRunResult {
@@ -276,6 +356,8 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
   let pacingMs = input.pacingMinMs;
   let okCount = 0;
   let failures = 0;
+  const citationLlm = input.citationLlm;
+  const budget = input.citationLlmBudget;
 
   for (let index = 0; index < input.prompts.length; index += 1) {
     if (input.signal.aborted) throw aborted();
@@ -317,6 +399,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
         sources: 0,
         siteCited: false,
         siteSourcePosition: null,
+        citationQuality: "unknown",
         fanoutQueries: [],
         answerRef: null,
         screenshotRef: null,
@@ -368,6 +451,39 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       competitorCounts[name] = mention.count;
     }
 
+    // Патч v3.8.1 §2: эвристика бесплатно; если не определила — LLM-уровень
+    // по квоте. LLM недоступен/квота исчерпана → остаётся эвристика.
+    let citationQuality = heuristicCitationQuality({
+      siteDomain: input.set.domain,
+      sources: parsed.sources,
+      answerText: parsed.answerText,
+    });
+    if (
+      citationLlm !== undefined &&
+      budget !== undefined &&
+      status === "ok" &&
+      (citationQuality === "passing_mention" || citationQuality === "unknown") &&
+      parsed.answerText !== null
+    ) {
+      if (budget.calls >= budget.quota) {
+        // Квота исчерпана — честно считаем, сколько осталось на эвристике.
+        budget.skipped += 1;
+      } else {
+        budget.calls += 1;
+        const firstOurs = parsed.sources.find(
+          (source) => source.domain === input.set.domain || source.url.includes(input.set.domain),
+        );
+        const score = await citationLlm.score({
+          answerText: parsed.answerText,
+          url: firstOurs?.url ?? `https://${input.set.domain}/`,
+        });
+        if (score !== null) {
+          citationQuality = citationQualityFromLlmScore(score);
+          budget.applied += 1;
+        }
+      }
+    }
+
     rows.push({
       engine: input.engine,
       status,
@@ -385,6 +501,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       sources: parsed.sources.length,
       siteCited: parsed.siteCited,
       siteSourcePosition: parsed.siteSourcePosition,
+      citationQuality,
       fanoutQueries: parsed.fanoutQueries,
       answerRef: refs.answerRef,
       screenshotRef: refs.screenshotRef,
@@ -406,11 +523,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       fanoutQueries: parsed.fanoutQueries,
       siteCited: parsed.siteCited,
       siteSourcePosition: parsed.siteSourcePosition,
-      citationQuality: heuristicCitationQuality({
-        siteDomain: input.set.domain,
-        sources: parsed.sources,
-        answerText: parsed.answerText,
-      }),
+      citationQuality,
       status,
       sessionId: input.sessionId,
     });
@@ -478,6 +591,22 @@ export function createNeuroCheckHandler(
       const records: AiCheckRecord[] = [];
       let okCount = 0;
       let failures = 0;
+
+      // Патч v3.8.1 §2: LLM-уровень качества цитирования. Порт может быть
+      // подсунут тестами; в проде строится от LLM-провайдера env (§9.3,
+      // модель — из политики workspace). Квота — на весь run (default 20).
+      const citationProvider = options.citationProviderFactory?.(ctx.env) ?? null;
+      const citationLlmPort =
+        options.citationLlm ??
+        (citationProvider
+          ? createCitationQualityLlm(citationProvider, ctx.job.runId, options.resolveModel)
+          : undefined);
+      const citationLlmBudget = {
+        calls: 0,
+        applied: 0,
+        skipped: 0,
+        quota: options.citationLlmQuota ?? NEURO_CHECK_LIMITS.citationLlmQuota,
+      };
 
       for (const engine of engines) {
         if (ctx.signal.aborted) throw aborted();
@@ -548,6 +677,8 @@ export function createNeuroCheckHandler(
           timeoutMs,
           signal: ctx.signal,
           now,
+          ...(citationLlmPort !== undefined ? { citationLlm: citationLlmPort } : {}),
+          citationLlmBudget,
         });
         rows.push(...run.rows);
         entries.push(...run.entries);
@@ -597,6 +728,16 @@ export function createNeuroCheckHandler(
       notes.push(
         "результат зависит от сессии и региона: между разными сессиями сравнивать нельзя (§13.7)",
       );
+      if (citationLlmPort !== undefined && citationLlmBudget.applied > 0) {
+        notes.push(
+          `качество цитирования уточнено LLM в ${citationLlmBudget.applied} проверке(ах) (квота ${citationLlmBudget.quota})`,
+        );
+      }
+      if (citationLlmBudget.skipped > 0) {
+        notes.push(
+          `квота LLM-оценок качества цитирования исчерпана: ${citationLlmBudget.skipped} проверке(й) осталась эвристическая оценка`,
+        );
+      }
 
       const report: NeuroCheckReport = {
         checkedAt,
@@ -619,6 +760,7 @@ export function createNeuroCheckHandler(
           pacingMinMs,
           pacingMaxMs,
           timeoutMs,
+          citationLlmQuota: citationLlmBudget.quota,
         },
       };
 

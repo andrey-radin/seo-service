@@ -47,6 +47,7 @@ export const LLM_TASKS = [
   "rubric",
   "intent",
   "neuro_extract",
+  "citation_quality",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 
@@ -59,6 +60,7 @@ export const LLM_TASK_LABELS: Record<LlmTask, string> = {
   rubric: "Рубрики",
   intent: "Классификация интента",
   neuro_extract: "Нейро-извлечение",
+  citation_quality: "Качество цитирования",
 };
 
 /** Факты о модели: ровно то, что приходит из каталога провайдера/курируемой таблицы. */

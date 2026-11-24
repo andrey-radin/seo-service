@@ -9,9 +9,12 @@ import {
   type NeuroTransport,
 } from "@seo/neuro";
 import type { JobError } from "@seo/shared";
+import type { LlmCompletion, LlmProvider } from "@seo/llm";
 import {
+  createCitationQualityLlm,
   createNeuroCheckHandler,
   NEURO_CHECK_LIMITS,
+  type CitationQualityLlm,
   type NeuroCheckReport,
 } from "./neuro-check";
 import type { NeuroEvidenceSink } from "../evidence/neuro";
@@ -450,5 +453,220 @@ describe("neuro_check handler (F-T2-18)", () => {
     const report = reportOf(store.state, job.runId);
     expect(report.sessions[0]?.sessionId).toBe("yandex-session");
     expect(report.notes.join(" ")).toMatch(/переразрешена/);
+  });
+});
+
+
+/**
+ * Патч v3.8.1 §2: LLM-уровень качества цитирования. Эвристика бесплатна и
+ * детерминирована; LLM подключается только когда она не смогла определить
+ * качество (passing_mention/unknown), в пределах квоты на run.
+ */
+
+const PASSING_MENTION_TEXT =
+  "Текарт — агентство полного цикла, подробности на сайте tecart.ru и в блоге.";
+
+function passingMentionTransport(): FakeTransport {
+  return fakeTransport((input) => ({
+    ok: true,
+    snapshot: snapshot(input.engine, PASSING_MENTION_TEXT, [
+      { href: "https://habr.com/ru/2", text: "Хабр" },
+    ]),
+  }));
+}
+
+function citationLlmStub(
+  scores: readonly (1 | 2 | 3 | 4 | null)[],
+): CitationQualityLlm & { inputs: Array<{ answerText: string; url: string }> } {
+  const queue = [...scores];
+  const inputs: Array<{ answerText: string; url: string }> = [];
+  return {
+    inputs,
+    async score(input) {
+      inputs.push(input);
+      return queue.shift() ?? null;
+    },
+  };
+}
+
+describe("neuro_check: LLM-уровень citation quality (патч v3.8.1 §2)", () => {
+  it("эвристика passing_mention уточняется LLM-оценкой", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["кто делает seo"]);
+    const llm = citationLlmStub([4]);
+
+    const { ctx, job } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: { projectId: PROJECT, engines: ["yandex"], prompts: ["кто делает seo"] },
+    });
+    await createNeuroCheckHandler(store.store, {
+      transport: passingMentionTransport(),
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+      citationLlm: llm,
+    }).handle(ctx);
+
+    const report = reportOf(store.state, job.runId);
+    expect(report.entries[0]?.citationQuality).toBe("negative");
+    expect(store.state.aiChecks[0]?.citationQuality).toBe("negative");
+    expect(llm.inputs).toHaveLength(1);
+    expect(llm.inputs[0]?.url).toContain("tecart.ru");
+    expect(report.notes.join(" ")).toMatch(/уточнено LLM/);
+  });
+
+  it("эвристика primary_source не тратит LLM-вызовы", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["кто делает seo"]);
+    const llm = citationLlmStub([1]);
+
+    const { ctx, job } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: { projectId: PROJECT, engines: ["yandex"], prompts: ["кто делает seo"] },
+    });
+    await createNeuroCheckHandler(store.store, {
+      transport: okTransport(),
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+      citationLlm: llm,
+    }).handle(ctx);
+
+    const report = reportOf(store.state, job.runId);
+    expect(report.entries[0]?.citationQuality).toBe("primary_source");
+    expect(llm.inputs).toHaveLength(0);
+  });
+
+  it("квота исчерпана: хвост проверок остаётся на эвристике, note честный", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["промпт один", "промпт два", "промпт три"]);
+    const llm = citationLlmStub([4, 2, 3]);
+
+    const { ctx, job } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: {
+        projectId: PROJECT,
+        engines: ["yandex"],
+        prompts: ["промпт один", "промпт два", "промпт три"],
+      },
+    });
+    await createNeuroCheckHandler(store.store, {
+      transport: passingMentionTransport(),
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+      citationLlm: llm,
+      citationLlmQuota: 1,
+    }).handle(ctx);
+
+    const report = reportOf(store.state, job.runId);
+    expect(llm.inputs).toHaveLength(1);
+    expect(report.entries[0]?.citationQuality).toBe("negative");
+    expect(report.entries[1]?.citationQuality).toBe("passing_mention");
+    expect(report.entries[2]?.citationQuality).toBe("passing_mention");
+    expect(report.notes.join(" ")).toMatch(/квота LLM-оценок.*исчерпана: 2/);
+    expect(report.limits.citationLlmQuota).toBe(1);
+  });
+
+  it("LLM недоступен (null) — остаётся эвристика, run не падает", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["кто делает seo"]);
+    const llm = citationLlmStub([null]);
+
+    const { ctx, job } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: { projectId: PROJECT, engines: ["yandex"], prompts: ["кто делает seo"] },
+    });
+    await createNeuroCheckHandler(store.store, {
+      transport: passingMentionTransport(),
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+      citationLlm: llm,
+    }).handle(ctx);
+
+    const report = reportOf(store.state, job.runId);
+    expect(report.entries[0]?.citationQuality).toBe("passing_mention");
+    expect(report.notes.join(" ")).not.toMatch(/уточнено LLM/);
+  });
+});
+
+describe("createCitationQualityLlm (прод-адаптер)", () => {
+  const completion: LlmCompletion = {
+    text: '{"score":2}',
+    model: "test-model",
+    usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+    costUsd: 0,
+    finishReason: "stop",
+  };
+
+  function fakeProvider(
+    structured: (input: { taskKind: string; options?: { model?: string } }) => unknown,
+  ): LlmProvider & { calls: number } {
+    const provider: LlmProvider & { calls: number } = {
+      calls: 0,
+      name: "fake",
+      listModels: async () => [],
+      complete: async () => {
+        throw new Error("complete не используется адаптером");
+      },
+      completeStructured: (async (input: { taskKind: string; options?: { model?: string } }) => {
+        provider.calls += 1;
+        return await structured(input);
+      }) as LlmProvider["completeStructured"],
+    };
+    return provider;
+  }
+
+  it("успешный structured-ответ маппится в score 1..4", async () => {
+    const provider = fakeProvider(() => ({ value: { score: 2 }, completion, retries: 0 }));
+    const llm = createCitationQualityLlm(provider, "run-1");
+    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBe(2);
+    expect(provider.calls).toBe(1);
+  });
+
+  it("taskKind citation_quality уходит в провайдер", async () => {
+    let seenTask = "";
+    const provider = fakeProvider((input) => {
+      seenTask = input.taskKind;
+      return { value: { score: 1 }, completion, retries: 0 };
+    });
+    const llm = createCitationQualityLlm(provider, "run-1");
+    await llm.score({ answerText: "ответ", url: "https://tecart.ru/" });
+    expect(seenTask).toBe("citation_quality");
+  });
+
+  it("resolveModel подставляет модель из политики workspace", async () => {
+    let seenModel: string | undefined;
+    const provider = fakeProvider((input) => {
+      seenModel = input.options?.model;
+      return { value: { score: 3 }, completion, retries: 0 };
+    });
+    const llm = createCitationQualityLlm(provider, "run-1", async () => "policy-model");
+    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBe(3);
+    expect(seenModel).toBe("policy-model");
+  });
+
+  it("политика запретила модель (null) — провайдер не вызывается", async () => {
+    const provider = fakeProvider(() => ({ value: { score: 1 }, completion, retries: 0 }));
+    const llm = createCitationQualityLlm(provider, "run-1", async () => null);
+    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBeNull();
+    expect(provider.calls).toBe(0);
+  });
+
+  it("ошибка провайдера → null, эвристика остаётся (§9.6)", async () => {
+    const provider = fakeProvider(() => {
+      throw new Error("provider down");
+    });
+    const llm = createCitationQualityLlm(provider, "run-1");
+    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBeNull();
   });
 });
