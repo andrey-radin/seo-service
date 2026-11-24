@@ -387,6 +387,27 @@ const fullDiagnostics = definePipeline({
       },
     },
     {
+      // F-T2-22: PSI по топ-страницам краула (0.5 кредита/URL, лимит 10).
+      stepId: "psi_top",
+      order: 45,
+      kind: "psi_bulk",
+      toolId: "psi_bulk",
+      dependsOn: ["crawl"],
+      build(input) {
+        return {
+          kind: "psi_bulk",
+          payload: {
+            projectId: input.projectId,
+            strategy: "mobile",
+            fromCrawl: true,
+            crawlLimit: 10,
+          },
+          laneContext: {},
+          costEstimate: creditsFor("psi.url", 10),
+        };
+      },
+    },
+    {
       stepId: "scores",
       order: 50,
       kind: "tool_run",
@@ -433,7 +454,7 @@ const fullDiagnostics = definePipeline({
       order: 90,
       kind: "report_render",
       toolId: "report_render",
-      dependsOn: ["crawl", "sitemap", "checks", "integrations", "scores", "llm", "todo"],
+      dependsOn: ["crawl", "sitemap", "checks", "integrations", "psi_top", "scores", "llm", "todo"],
       build(input) {
         return {
           kind: "report_render",

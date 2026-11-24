@@ -39,6 +39,7 @@ export const JOB_KINDS = [
   "crawl",
   "checks",
   "integration_sync",
+  "psi_bulk",
   "token_refresh",
   "wordstat_collect",
   "serp_collect",

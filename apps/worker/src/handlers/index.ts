@@ -24,6 +24,7 @@ import { createEvidenceGcHandler, type EvidenceGcOptions } from "./evidence-gc";
 import { createDomainFactsHandler, type DomainFactsHandlerOptions } from "./domain-facts";
 import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
+import { createPsiBulkHandler, type PsiBulkHandlerOptions } from "./psi-bulk";
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
 import { createNeuroCheckHandler, type NeuroHandlerOptions } from "./neuro-check";
@@ -73,6 +74,7 @@ export interface RegistryDeps {
   optimizationScore?: OptimizationScoreHandlerOptions;
   copywriting?: CopywritingHandlerOptions;
   integrations?: IntegrationsHandlerOptions;
+  psiBulk?: PsiBulkHandlerOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
   metatags?: MetatagsHandlerOptions;
@@ -122,6 +124,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
         ...deps.copywriting,
       }),
       createIntegrationsHandler(deps.store, deps.integrations),
+      createPsiBulkHandler(deps.store, deps.psiBulk),
       createLlmInterpretHandler(deps.store, deps.llm),
       createContentHandler(deps.store, deps.content),
       createMetatagsHandler(deps.store, deps.metatags),

@@ -121,19 +121,20 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.units[2]!.dependsOn).toEqual([0, 1]);
   });
 
-  it("builds full diagnostics as crawl → checks → integrations → scores → LLM → TO DO → report", () => {
+  it("builds full diagnostics as crawl → checks → integrations → psi_top → scores → LLM → TO DO → report", () => {
     const plan = buildPipelineUnits("full_diagnostics", FIXTURES["full_diagnostics"], CTX);
     expect(plan.steps.map((step) => step.stepId)).toEqual([
       "crawl",
       "sitemap",
       "checks",
       "integrations",
+      "psi_top",
       "scores",
       "llm",
       "todo",
       "report",
     ]);
-    expect(plan.creditsTotal).toBe(105);
+    expect(plan.creditsTotal).toBe(110);
     expect(plan.units[0]!.payload.mode).toBe("full_diagnostics");
 
     // Проверки берут URL из краула этого run-а: на момент плана их ещё нет.
@@ -141,19 +142,20 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.units[2]!.payload).toMatchObject({ mode: "tech_checks", fromCrawl: true });
 
     // Нарратив и TO DO идут после данных, отчёт — последним.
-    expect(plan.units[5]!.dependsOn).toEqual([2, 3, 4]);
-    expect(plan.units[6]!.dependsOn).toEqual([4]);
+    expect(plan.units[6]!.dependsOn).toEqual([2, 3, 5]);
+    expect(plan.units[7]!.dependsOn).toEqual([5]);
     const report = plan.steps.find((step) => step.stepId === "report")!;
     expect(report.dependsOn).toEqual([
       "crawl",
       "sitemap",
       "checks",
       "integrations",
+      "psi_top",
       "scores",
       "llm",
       "todo",
     ]);
-    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("rejects unknown full diagnostics inputs (filters moved out of the template)", () => {

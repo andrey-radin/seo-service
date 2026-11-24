@@ -40,6 +40,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "cannibalization",
   "linking_recs",
   "integration_sync",
+  "psi_bulk",
   "token_refresh",
   "evidence_gc",
   "catalog_sync",

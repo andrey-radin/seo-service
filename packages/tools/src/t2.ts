@@ -717,6 +717,48 @@ export const seoTagsByQuery = defineTool({
   },
 });
 
+export const psiBulk = defineTool({
+  id: "psi_bulk",
+  specId: "F-T2-22",
+  tier: "T2",
+  titleRu: "Массовая проверка PageSpeed",
+  descriptionRu:
+    "PageSpeed Insights v5 для списка URL (или топа страниц краула): scores, LCP/CLS/INP, lab+field.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    urls: urlsSchema(50).optional(),
+    strategy: z.enum(["mobile", "desktop"]).default("mobile"),
+    /** Из краула текущего run, если urls не задан. */
+    fromCrawl: z.boolean().default(true),
+    crawlLimit: limitSchema(1, 50).default(10),
+  }),
+  buildUnits(input, ctx) {
+    const explicit = input.urls ?? [];
+    if (explicit.length === 0 && !input.fromCrawl) {
+      throw new ToolInputError("psi_bulk", ["Задайте urls или fromCrawl=true (взять страницы из краула)"]);
+    }
+    // Один unit на весь список: PSI API по одному URL за вызов, но они
+    // обрабатываются в handler последовательно с честными ошибками по URL.
+    return [
+      {
+        kind: "psi_bulk",
+        payload: {
+          projectId: input.projectId ?? ctx.projectId,
+          urls: explicit,
+          strategy: input.strategy,
+          fromCrawl: input.fromCrawl,
+          crawlLimit: input.crawlLimit,
+        },
+        laneContext: {},
+        costEstimate: creditsFor(
+          "psi.url",
+          explicit.length > 0 ? explicit.length : input.crawlLimit,
+        ),
+      },
+    ];
+  },
+});
+
 export const T2_TOOLS = [
   serpPositionCheck,
   serpTop,
@@ -740,4 +782,5 @@ export const T2_TOOLS = [
   neuroMonitoring,
   monitoring,
   seoTagsByQuery,
+  psiBulk,
 ] as const;
