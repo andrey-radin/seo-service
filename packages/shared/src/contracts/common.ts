@@ -80,6 +80,7 @@ export const JOB_KINDS = [
   "neuro_check",
   "neuro_session_health",
   "neuro_aggregate",
+  "parser_canary",
   "monitoring_aggregate",
   "fanout_probe",
   "evidence_gc",

@@ -169,6 +169,14 @@ export interface MemoryStoreState {
   browserSessions: BrowserSessionRow[];
   /** F-T2-19: дневные агрегаты нейро-метрик (§13.6). */
   neuroMetrics: NeuroMetricDailyRow[];
+  neuroEngineHealth: Array<{
+    engine: string;
+    status: "ok" | "drifted" | "paused";
+    reason: string | null;
+    driftPercent: number | null;
+    lastCanaryAt: Date;
+    updatedAt: Date;
+  }>;
 }
 
 export interface MemoryStore {
@@ -220,6 +228,7 @@ export function createMemoryStore(
     aiChecks: [],
     browserSessions: [],
     neuroMetrics: [],
+    neuroEngineHealth: [],
   };
 
   /** Общий селектор проверок для listAiChecks/countAiChecks (F-T2-19). */
@@ -843,6 +852,25 @@ export function createMemoryStore(
         }
       }
       return records.length;
+    },
+    async upsertNeuroEngineHealth(record) {
+      const index = state.neuroEngineHealth.findIndex((row) => row.engine === record.engine);
+      const row = {
+        engine: record.engine,
+        status: record.status,
+        reason: record.reason ?? null,
+        driftPercent: record.driftPercent ?? null,
+        lastCanaryAt: record.lastCanaryAt ?? new Date(),
+        updatedAt: new Date(),
+      };
+      if (index >= 0) state.neuroEngineHealth[index] = row;
+      else state.neuroEngineHealth.push(row);
+    },
+    async listNeuroEngineHealth() {
+      return [...state.neuroEngineHealth];
+    },
+    async getNeuroEngineHealth(engine: string) {
+      return state.neuroEngineHealth.find((row) => row.engine === engine) ?? null;
     },
     async listNeuroMetricsDaily(query) {
       return state.neuroMetrics

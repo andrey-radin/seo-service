@@ -481,6 +481,18 @@ export function createNeuroCheckHandler(
 
       for (const engine of engines) {
         if (ctx.signal.aborted) throw aborted();
+
+        // Патч v3.8.1 §4: drifted-парсер не проверяем — пауза до обновления
+        // селекторов, чтобы не засорять ai_checks некорректными ответами.
+        const health = await store.getNeuroEngineHealth(engine);
+        if (health?.status === "drifted" || health?.status === "paused") {
+          notes.push(
+            `${engine}: парсер ${health.status} (canary) — проверки на паузе, требуется обновление селекторов`,
+          );
+          missingSessions.push(engine);
+          continue;
+        }
+
         const resolved = await store.findNeuroSession(projectId, engine);
         if ("missing" in resolved) {
           missingSessions.push(engine);

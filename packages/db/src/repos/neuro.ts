@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import {
   aiChecks,
+  neuroEngineHealth,
   neuroMetricsDaily,
   neuroPrompts,
   neuroPromptSets,
@@ -518,4 +519,85 @@ export async function listNeuroMetricsDaily(
     .where(and(...filters))
     .orderBy(asc(neuroMetricsDaily.date), asc(neuroMetricsDaily.engine))
     .limit(query.limit ?? 1_000);
+}
+
+
+
+// ---
+// Патч v3.8.1 §4: статусы парсеров (canary drift).
+// ---
+
+export type NeuroEngineHealthStatus = "ok" | "drifted" | "paused";
+
+export interface NeuroEngineHealthRow {
+  engine: string;
+  status: NeuroEngineHealthStatus;
+  reason: string | null;
+  driftPercent: number | null;
+  lastCanaryAt: Date | null;
+  updatedAt: Date;
+}
+
+/** Текущий статус парсера движка; нет строки = ok. */
+export async function getNeuroEngineHealth(
+  db: Database,
+  engine: string,
+): Promise<NeuroEngineHealthRow | null> {
+  const rows = await db
+    .select()
+    .from(neuroEngineHealth)
+    .where(eq(neuroEngineHealth.engine, engine))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    engine: row.engine,
+    status: row.status as NeuroEngineHealthStatus,
+    reason: row.reason,
+    driftPercent: row.driftPercent,
+    lastCanaryAt: row.lastCanaryAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export async function listNeuroEngineHealth(db: Database): Promise<NeuroEngineHealthRow[]> {
+  const rows = await db.select().from(neuroEngineHealth);
+  return rows.map((row) => ({
+    engine: row.engine,
+    status: row.status as NeuroEngineHealthStatus,
+    reason: row.reason,
+    driftPercent: row.driftPercent,
+    lastCanaryAt: row.lastCanaryAt,
+    updatedAt: row.updatedAt,
+  }));
+}
+
+/** Идемпотентная запись статуса: canary перезаписывает строку движка. */
+export async function upsertNeuroEngineHealth(db: Database, record: {
+  engine: string;
+  status: NeuroEngineHealthStatus;
+  reason?: string | null;
+  driftPercent?: number | null;
+  lastCanaryAt?: Date;
+}): Promise<void> {
+  await db
+    .insert(neuroEngineHealth)
+    .values({
+      engine: record.engine,
+      status: record.status,
+      reason: record.reason ?? null,
+      driftPercent: record.driftPercent ?? null,
+      lastCanaryAt: record.lastCanaryAt ?? new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: neuroEngineHealth.engine,
+      set: {
+        status: sql`excluded.status`,
+        reason: sql`excluded.reason`,
+        driftPercent: sql`excluded.drift_percent`,
+        lastCanaryAt: sql`excluded.last_canary_at`,
+        updatedAt: sql`excluded.updated_at`,
+      },
+    });
 }

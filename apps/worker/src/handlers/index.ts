@@ -39,6 +39,10 @@ import {
   type NeuroSessionHealthHandlerOptions,
 } from "./neuro-session-health";
 import {
+  createParserCanaryHandler,
+  type ParserCanaryHandlerOptions,
+} from "./parser-canary";
+import {
   createMonitoringAggregateHandler,
   type MonitoringHandlerOptions,
 } from "./monitoring-aggregate";
@@ -91,6 +95,7 @@ export interface RegistryDeps {
   neuro?: NeuroHandlerOptions;
   neuroAggregate?: NeuroAggregateHandlerOptions;
   neuroHealth?: NeuroSessionHealthHandlerOptions;
+  parserCanary?: ParserCanaryHandlerOptions;
   monitoring?: MonitoringHandlerOptions;
 }
 
@@ -145,6 +150,10 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createNeuroSessionHealthHandler(deps.store, {
         ...(deps.neuro?.transport ? { transport: deps.neuro.transport } : {}),
         ...deps.neuroHealth,
+      }),
+      createParserCanaryHandler(deps.store, {
+        ...(deps.neuro?.transport ? { transport: deps.neuro.transport } : {}),
+        ...deps.parserCanary,
       }),
       createMonitoringAggregateHandler(deps.store, deps.monitoring),
       createReportHandler(deps.store),
@@ -414,6 +423,15 @@ export type {
   NeuroSessionHealthHandlerOptions,
   NeuroSessionHealthReport,
 } from "./neuro-session-health";
+export {
+  createParserCanaryHandler,
+  PARSER_CANARY_LIMITS,
+} from "./parser-canary";
+export type {
+  ParserCanaryEntry,
+  ParserCanaryHandlerOptions,
+  ParserCanaryReport,
+} from "./parser-canary";
 export {
   createMonitoringAggregateHandler,
   MONITORING_LIMITS,

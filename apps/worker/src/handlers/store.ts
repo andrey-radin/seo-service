@@ -20,6 +20,9 @@ import {
   insertCrawlPage,
   insertReportEvidenceRefs,
   listAiChecks,
+  listNeuroEngineHealth,
+  getNeuroEngineHealth,
+  upsertNeuroEngineHealth,
   listCrawlPages,
   listDomainCitationCounts,
   listDomainFacts,
@@ -264,6 +267,32 @@ export interface DomainStore {
   listDomainCitationCounts(projectId: string, since: Date): Promise<DomainCitationCountRow[]>;
   /** F-T2-19: идемпотентная запись агрегата. */
   saveNeuroMetricsDaily(records: readonly NeuroMetricDailyRecord[]): Promise<number>;
+  /** Патч v3.8.1 §4: статусы парсеров (canary drift). */
+  upsertNeuroEngineHealth(record: {
+    engine: string;
+    status: "ok" | "drifted" | "paused";
+    reason?: string | null;
+    driftPercent?: number | null;
+    lastCanaryAt?: Date;
+  }): Promise<void>;
+  listNeuroEngineHealth(): Promise<
+    Array<{
+      engine: string;
+      status: "ok" | "drifted" | "paused";
+      reason: string | null;
+      driftPercent: number | null;
+      lastCanaryAt: Date | null;
+      updatedAt: Date;
+    }>
+  >;
+  getNeuroEngineHealth(engine: string): Promise<{
+    engine: string;
+    status: "ok" | "drifted" | "paused";
+    reason: string | null;
+    driftPercent: number | null;
+    lastCanaryAt: Date | null;
+    updatedAt: Date;
+  } | null>;
   listNeuroMetricsDaily(query: ListNeuroMetricsQuery): Promise<NeuroMetricDailyRow[]>;
   /** F-T2-19 §13.2: нейро-сессии проекта (для health-check). */
   listNeuroSessions(projectId: string | null): Promise<BrowserSessionRow[]>;
@@ -349,6 +378,9 @@ export function createDbDomainStore(db: Database): DomainStore {
     listDomainCitationCounts: (projectId, since) =>
       listDomainCitationCounts(db, projectId, since),
     saveNeuroMetricsDaily: (records) => saveNeuroMetricsDaily(db, records),
+    upsertNeuroEngineHealth: (record) => upsertNeuroEngineHealth(db, record),
+    listNeuroEngineHealth: () => listNeuroEngineHealth(db),
+    getNeuroEngineHealth: (engine) => getNeuroEngineHealth(db, engine),
     listNeuroMetricsDaily: (query) => listNeuroMetricsDaily(db, query),
     listNeuroSessions: (projectId) => listNeuroSessions(db, projectId),
     markSessionStatus: (sessionId, status, lastError) =>
