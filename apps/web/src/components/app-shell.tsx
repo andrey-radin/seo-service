@@ -1,11 +1,43 @@
 import AppHeader from "./app-header";
+import AppSidebar from "./app-sidebar";
+import { getCurrentUser } from "@/lib/session";
+import { getDb } from "@/lib/db";
+import { listAccessibleProjects } from "@seo/db";
 
-/** Разметка защищённых страниц: хедер + контент. */
-export default function AppShell({ children }: { children: React.ReactNode }) {
+/**
+ * Разметка защищённых страниц: левая навигация + хедер + контент.
+ * Сайдбар требует сессию; на публичных страницах (login, share) AppShell
+ * не используется.
+ */
+export default async function AppShell({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    // Запасной вариант: shell без сайдбара (не должен случаться за requireUser).
+    return (
+      <div className="min-h-screen bg-zinc-50">
+        <AppHeader />
+        <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+      </div>
+    );
+  }
+
+  const projects = await listAccessibleProjects(getDb(), {
+    userId: user.id,
+    workspaceId: user.workspaceId,
+    role: user.role,
+  });
+
   return (
-    <div className="min-h-screen bg-zinc-50">
-      <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+    <div className="flex min-h-screen bg-zinc-50">
+      <AppSidebar
+        user={{ id: user.id, name: user.name, role: user.role }}
+        projects={projects.map((p) => ({ id: p.id, name: p.name, domain: p.domain }))}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader />
+        <main className="flex-1 px-8 py-8">{children}</main>
+      </div>
     </div>
   );
 }
