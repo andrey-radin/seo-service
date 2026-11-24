@@ -105,6 +105,37 @@ export default async function AdminOverviewPage() {
     { name: "LLM (OpenCode Go / API)", enabled: Boolean(env.LLM_BASE_URL || env.OPENCODE_GO_BASE_URL) },
   ];
 
+  const activeWorkers = workers.filter((w) => !w.stale).length;
+  const integrationsOn = integrationStatus.filter((i) => i.enabled).length;
+  const deadJobs = queue.dead;
+  const kpis = [
+    {
+      label: "Воркеры активны",
+      value: `${activeWorkers}/${workers.length}`,
+      tone: activeWorkers === 0 ? "text-red-600" : "text-emerald-600",
+    },
+    {
+      label: "Мёртвых в DLQ",
+      value: String(deadJobs),
+      tone: deadJobs > 0 ? "text-red-600" : "text-zinc-800",
+    },
+    {
+      label: "Миграций применено",
+      value: String(migrations.length),
+      tone: "text-zinc-800",
+    },
+    {
+      label: "Интеграций настроено",
+      value: `${integrationsOn}/${integrationStatus.length}`,
+      tone: "text-zinc-800",
+    },
+    {
+      label: "Скоринг-конфиг",
+      value: scoring ? scoring.version : "—",
+      tone: "text-zinc-800",
+    },
+  ];
+
   return (
     <>
       <h1 className="text-xl font-semibold text-zinc-900">Обзор системы</h1>
@@ -112,6 +143,16 @@ export default async function AdminOverviewPage() {
         Состояние воркеров, очередей, миграций и бюджетов. Это диагностический
         экран: показываем только то, что реально есть в БД и окружении.
       </p>
+
+      {/* KPI-плитки в стиле AutoSEO Admin */}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {kpis.map((kpi) => (
+          <div key={kpi.label} className="rounded-lg border border-zinc-200 bg-white p-4">
+            <div className="text-xs text-zinc-500">{kpi.label}</div>
+            <div className={`mt-1 text-2xl font-semibold ${kpi.tone}`}>{kpi.value}</div>
+          </div>
+        ))}
+      </div>
 
       {/* Workers */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">

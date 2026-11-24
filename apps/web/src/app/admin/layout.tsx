@@ -6,16 +6,29 @@ import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-/** Таб-навигация внутри Admin UI (§25). Вкладки группируют домены админки. */
-const ADMIN_TABS: { href: string; label: string }[] = [
-  { href: "/admin", label: "Обзор" },
-  { href: "/admin/users", label: "Пользователи" },
-  { href: "/admin/credits", label: "Кредиты" },
-  { href: "/admin/integrations", label: "Интеграции" },
-  { href: "/admin/queue", label: "Очередь" },
-  { href: "/admin/settings", label: "Настройки" },
-  { href: "/admin/audit", label: "Журнал" },
-  { href: "/admin/llm", label: "LLM" },
+/** Таб-навигация внутри Admin UI (§25), сгруппирована как в AutoSEO Admin. */
+const ADMIN_TABS: { title: string; items: { href: string; label: string }[] }[] = [
+  {
+    title: "Instance",
+    items: [
+      { href: "/admin", label: "Обзор" },
+      { href: "/admin/queue", label: "Очередь" },
+      { href: "/admin/audit", label: "Журнал" },
+    ],
+  },
+  {
+    title: "People & Access",
+    items: [{ href: "/admin/users", label: "Пользователи" }],
+  },
+  {
+    title: "Configuration",
+    items: [
+      { href: "/admin/credits", label: "Кредиты" },
+      { href: "/admin/integrations", label: "Интеграции" },
+      { href: "/admin/llm", label: "LLM" },
+      { href: "/admin/settings", label: "Настройки" },
+    ],
+  },
 ];
 
 /**
@@ -33,15 +46,24 @@ export default async function AdminLayout({
   return (
     <AppShell>
       <div className="flex gap-6">
-        <nav className="flex w-44 shrink-0 flex-col gap-1">
-          {ADMIN_TABS.map((tab) => (
-            <Link
-              key={tab.href}
-              href={tab.href as Route}
-              className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
-            >
-              {tab.label}
-            </Link>
+        <nav className="flex w-48 shrink-0 flex-col gap-5">
+          {ADMIN_TABS.map((group) => (
+            <div key={group.title}>
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                {group.title}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((tab) => (
+                  <Link
+                    key={tab.href}
+                    href={tab.href as Route}
+                    className="block rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+                  >
+                    {tab.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
         <div className="min-w-0 flex-1">{children}</div>
