@@ -1,0 +1,335 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Route } from "next";
+import { uuidSchema } from "@seo/shared";
+import { NotFoundError, assertProjectAccess, runs } from "@seo/db";
+import { eq } from "drizzle-orm";
+import { requireUser } from "@/lib/session";
+import { getDb } from "@/lib/db";
+import AppShell from "@/components/app-shell";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Детали запуска (§7): статус, кредиты и человекочитаемая сводка манифеста.
+ * Патч v3.8.1 §6: для SERP считается «экономия кредитов» по cacheSource
+ * (project/internal_cache — результат не ходил в провайдер); §4 — drifted
+ * парсеры; §2 — качество цитирования; §3 — cold-start notes из агрегата.
+ */
+
+const STATUS_STYLES: Record<string, string> = {
+  completed: "bg-emerald-100 text-emerald-700",
+  ok: "bg-emerald-100 text-emerald-700",
+  success: "bg-emerald-100 text-emerald-700",
+  running: "bg-blue-100 text-blue-700",
+  queued: "bg-zinc-100 text-zinc-600",
+  pending: "bg-zinc-100 text-zinc-600",
+  failed: "bg-red-100 text-red-700",
+  error: "bg-red-100 text-red-700",
+  cancelled: "bg-zinc-100 text-zinc-500",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  completed: "завершён",
+  ok: "завершён",
+  success: "завершён",
+  running: "выполняется",
+  queued: "в очереди",
+  pending: "ожидает",
+  failed: "ошибка",
+  error: "ошибка",
+  cancelled: "отменён",
+};
+
+const CACHE_SOURCE_LABELS: Record<string, string> = {
+  fresh: "свежий сбор",
+  project: "кэш проекта",
+  internal_cache: "кэш workspace (другой проект)",
+};
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return isObject(value) ? value : null;
+}
+
+function stringList(value: unknown): string[] {
+  return asArray(value).filter((item): item is string => typeof item === "string");
+}
+
+function Section({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <h2 className="text-sm font-medium text-zinc-500">{title}</h2>
+      {subtitle && <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-zinc-500">{children}</p>;
+}
+
+function Notes({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-600">
+      {items.map((note, index) => (
+        <li key={index}>{note}</li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function RunDetailPage({ params }: { params: Promise<{ runId: string }> }) {
+  const user = await requireUser();
+  const { runId } = await params;
+  if (!uuidSchema.safeParse(runId).success) notFound();
+
+  const db = getDb();
+  const runRows = await db.select().from(runs).where(eq(runs.id, runId)).limit(1);
+  const run = runRows[0];
+  if (run === undefined) notFound();
+
+  if (run.projectId !== null) {
+    try {
+      await assertProjectAccess(
+        db,
+        { userId: user.id, workspaceId: user.workspaceId, role: user.role },
+        run.projectId,
+      );
+    } catch (error) {
+      if (error instanceof NotFoundError) notFound();
+      throw error;
+    }
+  } else if (run.initiatedBy !== user.id) {
+    notFound();
+  }
+
+  const manifest = isObject(run.manifest) ? run.manifest : {};
+
+  const serpItems = asArray(manifest.serp)
+    .map((item) => asRecord(item))
+    .filter((item): item is Record<string, unknown> => item !== null)
+    .map((item) => ({
+      query: typeof item.query === "string" ? item.query : "?",
+      engine: typeof item.engine === "string" ? item.engine : "?",
+      status: typeof item.status === "string" ? item.status : "?",
+      organicPosition: typeof item.organicPosition === "number" ? item.organicPosition : null,
+      cached: item.cached === true,
+      cacheSource: typeof item.cacheSource === "string" ? item.cacheSource : "fresh",
+    }));
+  const serpBySource = new Map<string, number>();
+  for (const item of serpItems) {
+    serpBySource.set(item.cacheSource, (serpBySource.get(item.cacheSource) ?? 0) + 1);
+  }
+  const fromCache = (serpBySource.get("project") ?? 0) + (serpBySource.get("internal_cache") ?? 0);
+
+  const neuroCheck = asRecord(manifest.neuroCheck);
+  const neuroMetrics = asRecord(manifest.neuroMetrics);
+  const parserCanary = asRecord(manifest.parserCanary);
+  const aiBotLogs = asRecord(manifest.aiBotLogs);
+  const sessionHealth = asRecord(manifest.neuroSessionHealth);
+  const degradations = stringList(run.degradations);
+
+  const duration =
+    run.finishedAt && run.createdAt
+      ? Math.round((run.finishedAt.getTime() - run.createdAt.getTime()) / 1000)
+      : null;
+
+  return (
+    <AppShell>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-900">
+            {run.toolId ?? run.kind} · запуск
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {run.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+            {duration !== null && duration >= 0 ? ` · ${duration}с` : ""} · кредиты{" "}
+            {run.creditsUsed}/{run.creditsReserved}
+            {run.projectId !== null && (
+              <>
+                {" · "}
+                <Link
+                  href={`/projects/${run.projectId}` as Route}
+                  className="text-emerald-700 hover:underline"
+                >
+                  проект
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
+        <span
+          className={`rounded px-2 py-0.5 text-xs ${
+            STATUS_STYLES[run.status] ?? "bg-zinc-100 text-zinc-600"
+          }`}
+        >
+          {STATUS_LABELS[run.status] ?? run.status}
+        </span>
+      </div>
+
+      {degradations.length > 0 && (
+        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Деградации: {degradations.join(", ")}
+        </p>
+      )}
+
+      <Section
+        title="SERP: источники результатов"
+        subtitle="Патч v3.8.1 §6: internal_cache — результат собран другим проектом workspace, повторного сбора не было."
+      >
+        {serpItems.length === 0 ? (
+          <Empty>Позиции не собирались (или инструмент другой).</Empty>
+        ) : (
+          <div>
+            <p className="text-sm text-zinc-700">
+              Запросов: {serpItems.length}
+              {fromCache > 0 && (
+                <span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                  экономия кредитов: {fromCache} из кэша
+                </span>
+              )}
+            </p>
+            <ul className="mt-2 space-y-1 text-xs text-zinc-500">
+              {[...serpBySource.entries()].map(([source, count]) => (
+                <li key={source}>
+                  {CACHE_SOURCE_LABELS[source] ?? source}: {count}
+                </li>
+              ))}
+            </ul>
+            <table className="mt-3 w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
+                  <th className="py-2 pr-4">Запрос</th>
+                  <th className="py-2 pr-4">Движок</th>
+                  <th className="py-2 pr-4">Позиция</th>
+                  <th className="py-2">Источник</th>
+                </tr>
+              </thead>
+              <tbody>
+                {serpItems.slice(0, 50).map((item, index) => (
+                  <tr key={index} className="border-b border-zinc-100">
+                    <td className="py-1.5 pr-4 text-zinc-800">{item.query}</td>
+                    <td className="py-1.5 pr-4 text-zinc-600">{item.engine}</td>
+                    <td className="py-1.5 pr-4 text-zinc-600">
+                      {item.status === "ok" ? (item.organicPosition ?? "—") : item.status}
+                    </td>
+                    <td className="py-1.5 text-xs">
+                      <span
+                        className={`rounded px-1.5 py-0.5 ${
+                          item.cacheSource === "internal_cache"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : item.cacheSource === "project"
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {CACHE_SOURCE_LABELS[item.cacheSource] ?? item.cacheSource}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      {neuroCheck !== null && (
+        <Section
+          title="Нейро-проверки"
+          subtitle="Патч v3.8.1 §2: citation_quality — эвристика + LLM-уровень по квоте."
+        >
+          <Notes items={stringList(neuroCheck.notes)} />
+        </Section>
+      )}
+
+      {neuroMetrics !== null && (
+        <Section
+          title="Нейро-агрегат"
+          subtitle="Патч v3.8.1 §3: при checks < 12 агрегат честно помечает холодный старт."
+        >
+          <Notes items={stringList(neuroMetrics.notes)} />
+        </Section>
+      )}
+
+      {parserCanary !== null && (
+        <Section
+          title="Canary парсеров"
+          subtitle="Патч v3.8.1 §4: отклонение структуры ответа > 20% ставит парсер на паузу."
+        >
+          {asArray(parserCanary.drifted).length > 0 ? (
+            <p className="text-sm text-red-700">
+              Дрейф парсеров: {asArray(parserCanary.drifted).join(", ")} — новые проверки на
+              паузе до обновления селекторов.
+            </p>
+          ) : (
+            <p className="text-sm text-emerald-700">Отклонений не найдено: парсеры в порядке.</p>
+          )}
+          <div className="mt-2">
+            <Notes items={stringList(parserCanary.notes)} />
+          </div>
+        </Section>
+      )}
+
+      {sessionHealth !== null && (
+        <Section title="Health-check сессий" subtitle="§13.2: живость сессий движков.">
+          <p className="text-sm text-zinc-700">
+            Проверено: {typeof sessionHealth.checked === "number" ? sessionHealth.checked : "?"} ·
+            OK: {typeof sessionHealth.ok === "number" ? sessionHealth.ok : "?"}
+          </p>
+          <div className="mt-2">
+            <Notes items={stringList(sessionHealth.notes)} />
+          </div>
+        </Section>
+      )}
+
+      {aiBotLogs !== null && (
+        <Section
+          title="AI-боты в логах"
+          subtitle="Патч v3.8.1 §5: сканирование access-лога, 0 кредитов."
+        >
+          <p className="text-sm text-zinc-700">
+            Строк: {typeof aiBotLogs.totalLines === "number" ? aiBotLogs.totalLines : "?"} ·
+            совпало: {typeof aiBotLogs.matchedLines === "number" ? aiBotLogs.matchedLines : "?"}
+          </p>
+          {Array.isArray(aiBotLogs.byBot) && aiBotLogs.byBot.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-sm text-zinc-600">
+              {asArray(aiBotLogs.byBot)
+                .map((row) => asRecord(row))
+                .filter((row): row is Record<string, unknown> => row !== null)
+                .slice(0, 10)
+                .map((row, index) => (
+                  <li key={index}>
+                    {typeof row.bot === "string" ? row.bot : "?"}:{" "}
+                    {typeof row.hits === "number" ? row.hits : "?"} (
+                    {typeof row.uniqueIps === "number" ? row.uniqueIps : "?"} IP)
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+          <div className="mt-2">
+            <Notes items={stringList(aiBotLogs.notes)} />
+          </div>
+        </Section>
+      )}
+    </AppShell>
+  );
+}

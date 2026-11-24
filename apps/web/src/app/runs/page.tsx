@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import Link from "next/link";
+import type { Route } from "next";
 import { runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
 
@@ -88,7 +90,14 @@ export default async function RunsPage() {
                         <span className="ml-1 text-xs text-zinc-400">· {duration}с</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-medium text-zinc-800">{run.toolId ?? "—"}</td>
+                    <td className="px-4 py-3 font-medium text-zinc-800">
+                      <Link
+                        href={`/runs/${run.id}` as Route}
+                        className="hover:text-emerald-700 hover:underline"
+                      >
+                        {run.toolId ?? "—"}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3 text-zinc-600">{run.kind}</td>
                     <td className="px-4 py-3">
                       <span

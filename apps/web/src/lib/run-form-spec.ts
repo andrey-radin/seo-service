@@ -4,7 +4,7 @@
  * страница (схемы читаются в `lib/tool-form.ts`).
  */
 
-export type FieldKind = "string" | "number" | "boolean" | "enum" | "lines" | "json";
+export type FieldKind = "string" | "number" | "boolean" | "enum" | "lines" | "json" | "file";
 
 export interface FormField {
   name: string;
@@ -56,6 +56,10 @@ export function formValuesToInput(
     switch (field.kind) {
       case "boolean":
         input[field.name] = raw === "true";
+        break;
+      case "file":
+        // Файл логов: путь на сервере (подставляется загрузкой или вводится вручную).
+        input[field.name] = raw;
         break;
       case "number": {
         const parsed = Number(raw);

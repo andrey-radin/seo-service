@@ -116,6 +116,7 @@ const LABELS: Record<string, string> = {
   metrics: "Метрики (JSON)",
   params: "Параметры (JSON)",
   pairs: "Пары (JSON)",
+  filePath: "Файл логов AI-ботов (.log / .gz)",
 };
 
 const HINTS: Record<string, string> = {
@@ -123,6 +124,8 @@ const HINTS: Record<string, string> = {
   promptSetId: "UUID набора промптов нейро-мониторинга",
   region: "Код региона Яндекса: 213 — Москва, 2 — Санкт-Петербург, 65 — Новосибирск",
   method: "auto резолвится при постановке: для cloud нужен ключ Yandex Cloud",
+  filePath:
+    "Путь к файлу на сервере (nginx combined / Apache / Bitrix) или загрузите лог — путь подставится сам; до 100 МБ, .log или .gz",
 };
 
 interface JsonProperty {
@@ -165,7 +168,9 @@ function fieldsFromSchema(schema: z.ZodType): { fields: FormField[]; acceptsProj
       acceptsProject = true;
       continue;
     }
-    const kind = detectKind(prop);
+    const kind: FieldKind =
+      // Патч v3.8.1 §5: поле файла логов AI-ботов рендерится с выбором файла.
+      name === "filePath" ? "file" : detectKind(prop);
     const options = Array.isArray(prop.enum) ? prop.enum.map((value) => String(value)) : undefined;
     const hint = HINTS[name] ?? prop.description;
     fields.push({

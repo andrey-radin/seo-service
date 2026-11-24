@@ -26,6 +26,31 @@ export default function RunForm({
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  // Патч v3.8.1 §5: окно ai_bot_logs — загрузка файла лога на сервер.
+  const [uploading, setUploading] = useState(false);
+  const [uploadNote, setUploadNote] = useState<string | null>(null);
+
+  async function onFilePicked(field: { name: string; label: string }, file: File) {
+    setUploadNote(null);
+    setError(null);
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/uploads", { method: "POST", body });
+      const data = (await response.json()) as { path?: string; error?: string };
+      if (!response.ok || typeof data.path !== "string") {
+        setError(data.error ?? "Не удалось загрузить файл");
+        return;
+      }
+      setValues((prev) => ({ ...prev, [field.name]: data.path as string }));
+      setUploadNote(`${field.label}: файл загружен (${file.name})`);
+    } catch {
+      setError("Ошибка сети при загрузке файла");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -133,6 +158,31 @@ export default function RunForm({
               spellCheck={false}
               className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
             />
+          ) : field.kind === "file" ? (
+            <div className="mt-1 space-y-1">
+              <input
+                type="file"
+                accept=".log,.gz"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void onFilePicked(field, file);
+                }}
+                className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
+              />
+              <input
+                type="text"
+                value={values[field.name] ?? ""}
+                onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                placeholder="или путь к файлу на сервере"
+                spellCheck={false}
+                className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+              />
+              {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
+              {uploadNote && !uploading && (
+                <p className="text-xs text-emerald-600">{uploadNote}</p>
+              )}
+            </div>
           ) : (
             <input
               type={field.kind === "number" ? "number" : "text"}

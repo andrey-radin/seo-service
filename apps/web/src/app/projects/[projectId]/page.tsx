@@ -7,6 +7,7 @@ import {
   getLatestRunWithFindings,
   getLatestRunWithScores,
   listFindings,
+  listNeuroEngineHealth,
   listNeuroMetricsDaily,
   listProjectClusters,
   listProjectCompetitors,
@@ -120,6 +121,54 @@ function percent(value: number | null): string {
   return `${Math.round(value * 1000) / 10}%`;
 }
 
+/**
+ * Патч v3.8.1 §3: холодный старт — меньше 12 проверок на движок
+ * (COLD_START_MIN_CHECKS из @seo/neuro/aggregate); метрики не репрезентативны.
+ */
+const COLD_START_MIN_CHECKS = 12;
+
+/** Патч v3.8.1 §2: сегменты диаграммы «Качество упоминаний» (ai_checks.citation_quality). */
+const QUALITY_SEGMENTS: Array<{ key: string; label: string; color: string }> = [
+  { key: "primary_source", label: "основной источник", color: "#10b981" },
+  { key: "listed_among_others", label: "в списке источников", color: "#3b82f6" },
+  { key: "passing_mention", label: "упоминание без ссылки", color: "#f59e0b" },
+  { key: "negative", label: "негативное", color: "#ef4444" },
+];
+
+/** Полоса «Качество упоминаний»: доли primary_source / listed / passing / negative. */
+function QualityBar({ counts }: { counts: Record<string, number> | null }) {
+  const entries = QUALITY_SEGMENTS.map((segment) => ({
+    ...segment,
+    value: counts?.[segment.key] ?? 0,
+  }));
+  const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+  if (total === 0) {
+    return <span className="text-xs text-zinc-400">нет данных</span>;
+  }
+  const parts = entries
+    .filter((entry) => entry.value > 0)
+    .map((entry) => `${entry.label}: ${entry.value}/${total}`);
+  return (
+    <div>
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+        {entries
+          .filter((entry) => entry.value > 0)
+          .map((entry) => (
+            <div
+              key={entry.key}
+              title={`${entry.label}: ${entry.value}/${total}`}
+              style={{
+                backgroundColor: entry.color,
+                width: `${Math.round((entry.value / total) * 1000) / 10}%`,
+              }}
+            />
+          ))}
+      </div>
+      <p className="mt-1 text-[11px] leading-tight text-zinc-500">{parts.join(" · ")}</p>
+    </div>
+  );
+}
+
 /** «1 фраза», «3 фразы», «11 фраз» — иначе в таблицах читается криво. */
 function phrases(count: number): string {
   const mod10 = count % 10;
@@ -158,7 +207,8 @@ export default async function ProjectPage({
     throw error;
   }
 
-  const [runs, keywordSets, clusters, todo, reports, competitors, neuro] = await Promise.all([
+  const [runs, keywordSets, clusters, todo, reports, competitors, neuro, neuroHealth] =
+    await Promise.all([
     listProjectRuns(db, projectId, 20),
     listProjectKeywordSets(db, projectId),
     listProjectClusters(db, projectId, 10),
@@ -166,6 +216,7 @@ export default async function ProjectPage({
     listProjectReports(db, projectId, 20),
     listProjectCompetitors(db, projectId),
     listNeuroMetricsDaily(db, { projectId, limit: 200 }),
+    listNeuroEngineHealth(db),
   ]);
 
   // Находки и оценки — из последних прогонов, где они реально есть: последним
@@ -442,7 +493,10 @@ export default async function ProjectPage({
         )}
       </Section>
 
-      <Section title="Нейро-метрики" subtitle="Последняя дата по каждому движку.">
+      <Section
+        title="Нейро-метрики"
+        subtitle="Последняя дата по каждому движку. Полоса — качество упоминаний (патч v3.8.1 §2)."
+      >
         {latestNeuro.size === 0 ? (
           <Empty>
             Данных нет: нейро-мониторинг не запускался (или браузерный движок недоступен).
@@ -456,20 +510,52 @@ export default async function ProjectPage({
                 <th className="py-2 pr-4">Промптов</th>
                 <th className="py-2 pr-4">Упоминания</th>
                 <th className="py-2 pr-4">Цитирования</th>
+                <th className="py-2 pr-4">Качество упоминаний</th>
                 <th className="py-2">SoV</th>
               </tr>
             </thead>
             <tbody>
-              {[...latestNeuro.values()].map((row) => (
-                <tr key={row.engine} className="border-b border-zinc-100">
-                  <td className="py-2 pr-4">{row.engine}</td>
-                  <td className="py-2 pr-4">{row.date}</td>
-                  <td className="py-2 pr-4">{row.promptsChecked}</td>
-                  <td className="py-2 pr-4">{percent(row.mentionRate)}</td>
-                  <td className="py-2 pr-4">{percent(row.citationRate)}</td>
-                  <td className="py-2">{percent(row.sov)}</td>
-                </tr>
-              ))}
+              {[...latestNeuro.values()].map((row) => {
+                const health = neuroHealth.find((entry) => entry.engine === row.engine);
+                const coldStart =
+                  row.baseSize > 0 && row.baseSize < COLD_START_MIN_CHECKS;
+                return (
+                  <tr key={row.engine} className="border-b border-zinc-100">
+                    <td className="py-2 pr-4">
+                      <span className="inline-flex items-center gap-2">
+                        {row.engine}
+                        {health !== undefined && health.status !== "ok" ? (
+                          <span
+                            title={
+                              health.reason ??
+                              `canary: drift ${health.driftPercent ?? "?"}% — требуется обновление селекторов парсера`
+                            }
+                            className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+                          >
+                            на паузе
+                          </span>
+                        ) : null}
+                        {coldStart ? (
+                          <span
+                            title={`Мало проверок (${row.baseSize} < ${COLD_START_MIN_CHECKS}): метрики не репрезентативны, фокус на on-site GEO readiness`}
+                            className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                          >
+                            холодный старт
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4">{row.date}</td>
+                    <td className="py-2 pr-4">{row.promptsChecked}</td>
+                    <td className="py-2 pr-4">{percent(row.mentionRate)}</td>
+                    <td className="py-2 pr-4">{percent(row.citationRate)}</td>
+                    <td className="py-2 pr-4">
+                      <QualityBar counts={row.citationQualityCounts ?? null} />
+                    </td>
+                    <td className="py-2">{percent(row.sov)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
