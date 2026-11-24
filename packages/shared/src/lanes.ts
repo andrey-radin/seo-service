@@ -41,6 +41,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "linking_recs",
   "integration_sync",
   "psi_bulk",
+  "speller_check",
   "token_refresh",
   "evidence_gc",
   "catalog_sync",

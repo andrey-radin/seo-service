@@ -759,6 +759,48 @@ export const psiBulk = defineTool({
   },
 });
 
+export const spellerCheck = defineTool({
+  id: "speller_check",
+  specId: "F-T2-24",
+  tier: "T2",
+  titleRu: "Проверка орфографии",
+  descriptionRu:
+    "Яндекс.Спеллер по страницам сайта (из списка URL или краула): опечатки с вариантами замены.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    urls: urlsSchema(50).optional(),
+    /** Взять страницы из краула текущего run, если urls не задан. */
+    fromCrawl: z.boolean().default(true),
+    crawlLimit: limitSchema(1, 50).default(10),
+    lang: z.enum(["ru", "en", "ru,en"]).default("ru"),
+  }),
+  buildUnits(input, ctx) {
+    const explicit = input.urls ?? [];
+    if (explicit.length === 0 && !input.fromCrawl) {
+      throw new ToolInputError("speller_check", [
+        "Задайте urls или fromCrawl=true (взять страницы из краула)",
+      ]);
+    }
+    return [
+      {
+        kind: "speller_check",
+        payload: {
+          projectId: input.projectId ?? ctx.projectId,
+          urls: explicit,
+          fromCrawl: input.fromCrawl,
+          crawlLimit: input.crawlLimit,
+          lang: input.lang,
+        },
+        laneContext: {},
+        costEstimate: creditsFor(
+          "speller.page",
+          explicit.length > 0 ? explicit.length : input.crawlLimit,
+        ),
+      },
+    ];
+  },
+});
+
 export const T2_TOOLS = [
   serpPositionCheck,
   serpTop,
@@ -783,4 +825,5 @@ export const T2_TOOLS = [
   monitoring,
   seoTagsByQuery,
   psiBulk,
+  spellerCheck,
 ] as const;

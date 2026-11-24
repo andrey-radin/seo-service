@@ -25,6 +25,7 @@ import { createDomainFactsHandler, type DomainFactsHandlerOptions } from "./doma
 import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
 import { createPsiBulkHandler, type PsiBulkHandlerOptions } from "./psi-bulk";
+import { createSpellerHandler, type SpellerHandlerOptions } from "./speller";
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
 import { createNeuroCheckHandler, type NeuroHandlerOptions } from "./neuro-check";
@@ -75,6 +76,7 @@ export interface RegistryDeps {
   copywriting?: CopywritingHandlerOptions;
   integrations?: IntegrationsHandlerOptions;
   psiBulk?: PsiBulkHandlerOptions;
+  speller?: SpellerHandlerOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
   metatags?: MetatagsHandlerOptions;
@@ -125,6 +127,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       }),
       createIntegrationsHandler(deps.store, deps.integrations),
       createPsiBulkHandler(deps.store, deps.psiBulk),
+      createSpellerHandler(deps.store, deps.speller),
       createLlmInterpretHandler(deps.store, deps.llm),
       createContentHandler(deps.store, deps.content),
       createMetatagsHandler(deps.store, deps.metatags),
