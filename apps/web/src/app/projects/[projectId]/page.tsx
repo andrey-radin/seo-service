@@ -75,6 +75,46 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-zinc-500">{children}</p>;
 }
 
+/** Кольцо health-score в стиле AutoSEO: SVG circle с процентной обводкой. */
+function HealthRing({ value, color }: { value: number; color: string }) {
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  const filled = (Math.max(0, Math.min(100, value)) / 100) * circumference;
+  return (
+    <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0">
+      <circle cx="60" cy="60" r={radius} fill="none" stroke="#e4e4e7" strokeWidth="10" />
+      <circle
+        cx="60"
+        cy="60"
+        r={radius}
+        fill="none"
+        stroke={color}
+        strokeWidth="10"
+        strokeLinecap="round"
+        strokeDasharray={`${filled} ${circumference - filled}`}
+        transform="rotate(-90 60 60)"
+      />
+      <text x="60" y="58" textAnchor="middle" className="fill-zinc-900 text-2xl font-semibold">
+        {value}
+      </text>
+      <text x="60" y="76" textAnchor="middle" className="fill-zinc-400 text-[9px]">
+        SITE HEALTH
+      </text>
+    </svg>
+  );
+}
+
+const SCORE_COLORS: Record<string, string> = {
+  seo: "#10b981",
+  geo: "#3b82f6",
+  aeo: "#8b5cf6",
+  a11y: "#f59e0b",
+  perf: "#06b6d4",
+  neuro: "#ec4899",
+  text: "#14b8a6",
+  optimization: "#84cc16",
+};
+
 function percent(value: number | null): string {
   if (value === null) return "н/д";
   return `${Math.round(value * 1000) / 10}%`;
@@ -174,6 +214,84 @@ export default async function ProjectPage({
           Чат по проекту →
         </Link>
       </div>
+
+      {/* Hero: health + KPI в одну полосу (стиль AutoSEO). */}
+      {(() => {
+        const seoScore = latestScores.find((s) => s.kind === "seo" && s.scope === "site");
+        const anyScore = seoScore ?? latestScores[0];
+        const health = anyScore ? Math.round(anyScore.value) : null;
+        const critical = findingsBySeverity.get("critical") ?? 0;
+        const warning = findingsBySeverity.get("warning") ?? 0;
+        const info = findingsBySeverity.get("info") ?? 0;
+        const ringColor = health === null ? "#a1a1aa" : health >= 80 ? "#10b981" : health >= 50 ? "#f59e0b" : "#ef4444";
+        return (
+          <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="flex flex-wrap items-center gap-8">
+              <HealthRing value={health ?? 0} color={ringColor} />
+              <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
+                <div>
+                  <div className="text-xs text-zinc-500">Критичные</div>
+                  <div className="text-xl font-semibold text-red-600">{critical}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Предупреждения</div>
+                  <div className="text-xl font-semibold text-amber-600">{warning}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Инфо</div>
+                  <div className="text-xl font-semibold text-zinc-700">{info}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Фраз в семантике</div>
+                  <div className="text-xl font-semibold text-zinc-800">{keywordTotal}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">TO DO открыто</div>
+                  <div className="text-xl font-semibold text-zinc-800">{todo.length}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Запусков (последние)</div>
+                  <div className="text-xl font-semibold text-zinc-800">{runs.length}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Конкурентов</div>
+                  <div className="text-xl font-semibold text-zinc-800">{competitors.length}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-500">Отчётов</div>
+                  <div className="text-xl font-semibold text-zinc-800">{reports.length}</div>
+                </div>
+              </div>
+            </div>
+            {/* Мини-полоса оценок по видам аудита */}
+            {latestScores.length > 0 && (
+              <div className="mt-5 border-t border-zinc-100 pt-4">
+                <div className="flex flex-wrap gap-4">
+                  {latestScores.slice(0, 8).map((score) => (
+                    <div key={`${score.kind}:${score.scope}:${score.url ?? ""}`} className="min-w-24">
+                      <div className="text-[11px] text-zinc-500">
+                        {SCORE_LABELS[score.kind] ?? score.kind}
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(0, Math.min(100, score.value))}%`,
+                              background: SCORE_COLORS[score.kind] ?? "#71717a",
+                            }}
+                          />
+                        </div>
+                        <span className="text-sm font-semibold text-zinc-800">{score.value}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       <Section
         title="Оценки"
