@@ -8,6 +8,8 @@ import {
   findNeuroPromptSet,
   findNeuroSession,
   findSerpCache,
+  findWorkspaceSerpCache,
+  getProjectWorkspaceId,
   getNeuroPromptSet,
   getActiveScoringConfig,
   getDictionary,
@@ -119,6 +121,7 @@ import {
   type SerpCacheLookup,
   type SerpCacheRecord,
   type SerpCacheRow,
+  type WorkspaceSerpCacheRow,
   type SubdomainRecord,
   type TodoTaskRow,
   type TrackedKeywordRow,
@@ -183,7 +186,18 @@ export interface DomainStore {
     lookup: SerpCacheLookup,
     maxAgeMs: number,
     now?: Date,
+    projectId?: string,
   ): Promise<SerpCacheRow | null>;
+  /** Патч v3.8.1 §6: cross-project cache — выдача любого проекта workspace. */
+  findWorkspaceSerpCache(
+    workspaceId: string,
+    lookup: SerpCacheLookup,
+    maxAgeMs: number,
+    now?: Date,
+    excludeProjectId?: string,
+  ): Promise<WorkspaceSerpCacheRow | null>;
+  /** Workspace проекта (для cross-project cache). */
+  getProjectWorkspaceId(projectId: string): Promise<string | null>;
   /** §11.7: сохранить выгрузку выдачи. */
   saveSerpCache(record: SerpCacheRecord): Promise<string>;
   /** §11.6: точечные позиции SERP → positions (TopVisor не перезаписывается). */
@@ -306,7 +320,11 @@ export function createDbDomainStore(db: Database): DomainStore {
     deleteEvidence: (shas) => deleteEvidenceObjects(db, shas),
     listExpiredEvidence: (now, limit) => listExpiredEvidence(db, now, limit),
     getEvidenceUsage: () => sumEvidenceBytes(db),
-    findSerpCache: (lookup, maxAgeMs, now) => findSerpCache(db, lookup, maxAgeMs, now),
+    findSerpCache: (lookup, maxAgeMs, now, projectId) =>
+      findSerpCache(db, lookup, maxAgeMs, now, projectId),
+    findWorkspaceSerpCache: (workspaceId, lookup, maxAgeMs, now, excludeProjectId) =>
+      findWorkspaceSerpCache(db, workspaceId, lookup, maxAgeMs, now, excludeProjectId),
+    getProjectWorkspaceId: (projectId) => getProjectWorkspaceId(db, projectId),
     saveSerpCache: (record) => saveSerpCache(db, record),
     saveSerpPositions: (input) => saveSerpPositions(db, input),
     listTrackedKeywords: (projectId, limit) => listTrackedKeywords(db, projectId, limit),

@@ -141,6 +141,38 @@ describe("serp_position_check", () => {
     expect(cachedReport?.organicPosition).toBe(2);
   });
 
+  it("workspace-кэш: запрос, собранный другим проектом workspace, переиспользуется (патч v3.8.1 §6)", async () => {
+    const { store, state } = createMemoryStore();
+    const handler = createSerpHandler(store, { fixtures });
+
+    const firstProject = randomUUID();
+    await handler.handle(
+      createTestContext({
+        kind: "serp_position_check",
+        method: "cloud",
+        payload: positionPayload({ projectId: firstProject }),
+      }).ctx,
+    );
+    expect(state.serpCache).toHaveLength(1);
+
+    // Второй проект того же workspace: тот же запрос — должен взять
+    // workspace-кэш, а не ходить в провайдер.
+    const secondProject = randomUUID();
+    const second = createTestContext({
+      kind: "serp_position_check",
+      method: "cloud",
+      payload: positionPayload({ projectId: secondProject }),
+    });
+    await handler.handle(second.ctx);
+
+    // Новая строка кэша не пишется: результат переиспользован.
+    expect(state.serpCache).toHaveLength(1);
+    const report = serpItems(state, second.job.runId)[0];
+    expect(report?.cached).toBe(true);
+    expect(report?.cacheSource).toBe("internal_cache");
+    expect(report?.organicPosition).toBe(2);
+  });
+
   it("истёкший кэш не используется", async () => {
     const { store, state } = createMemoryStore();
     // Фикстурный провайдер штампует fetchedAt реальным временем, поэтому
@@ -165,8 +197,13 @@ describe("serp_position_check", () => {
       payload: positionPayload(),
     });
     await handler.handle(second.ctx);
-    expect(state.serpCache).toHaveLength(2);
-    expect(serpItems(state, second.job.runId)[0]?.cached).toBe(false);
+    // Патч v3.8.1 §6: project-кэш истёк (TTL 24ч), но workspace-кэш жив
+    // (TTL 7 дней) — результат переиспользуется (internal_cache), новая
+    // строка кэша не пишется.
+    expect(state.serpCache).toHaveLength(1);
+    const report = serpItems(state, second.job.runId)[0];
+    expect(report?.cached).toBe(true);
+    expect(report?.cacheSource).toBe("internal_cache");
   });
 
   it("пустая выдача — not_found с depthChecked=0", async () => {

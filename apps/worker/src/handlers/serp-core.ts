@@ -29,6 +29,8 @@ import type { JobContext } from "./types";
 export const SERP_LIMITS = {
   maxQueriesPerRun: 1_000,
   cacheTtlMs: 24 * 60 * 60 * 1000,
+  /** Патч v3.8.1 §6: TTL cross-project кэша workspace — 7 дней. */
+  workspaceCacheTtlMs: 7 * 24 * 60 * 60 * 1000,
   minDepth: 10,
   maxDepth: 200,
 } as const;
@@ -50,6 +52,8 @@ export interface SerpUnitReport {
   /** Несколько наших URL в выдаче — сигнал каннибализации (§11.6). */
   cannibalization: boolean;
   cached: boolean;
+  /** Патч v3.8.1 §6: `internal_cache`, если результат из кэша другого проекта workspace. */
+  cacheSource: "project" | "internal_cache" | "fresh";
   depthChecked: number | null;
   features: SerpFeatures;
   organic: SerpOrganicResult[];
@@ -68,6 +72,12 @@ export interface SerpHandlerOptions {
    */
   method?: SerpCacheMethod;
   cacheTtlMs?: number;
+  /**
+   * Патч v3.8.1 §6: cross-project cache — при промахе своего кэша искать
+   * выдачу, собранную другим проектом workspace (по умолчанию включено).
+   */
+  workspaceCache?: boolean;
+  workspaceCacheTtlMs?: number;
   maxQueries?: number;
   /** Инъекция времени для проверки TTL. */
   now?: () => Date;
@@ -261,10 +271,14 @@ export async function collectSerpTarget(
     },
     ttl,
     now,
+    // Патч v3.8.1 §6: project-кэш — только свои записи.
+    target.projectId ?? undefined,
   );
 
-  let outcome: SerpOutcome;
+  let outcome: SerpOutcome | null = null;
   let cached = false;
+  /** Патч v3.8.1 §6: результат взят из кэша другого проекта workspace. */
+  let internalCache: { fetchedAt: string; originProjectId: string | null } | null = null;
   if (cachedRow) {
     outcome = {
       ok: true,
@@ -276,6 +290,43 @@ export async function collectSerpTarget(
     };
     cached = true;
   } else {
+    // §11.7 + патч v3.8.1 §6: своего кэша нет — проверяем workspace-кэш.
+    const workspaceId = options.workspaceCache !== false
+      ? await store.getProjectWorkspaceId(target.projectId ?? "")
+      : null;
+    const workspaceRow =
+      workspaceId !== null
+        ? await store.findWorkspaceSerpCache(
+            workspaceId,
+            {
+              engine: request.engine,
+              query: request.query,
+              region: request.region,
+              device: request.device,
+              method: selection.provider.method,
+            },
+            options.workspaceCacheTtlMs ?? SERP_LIMITS.workspaceCacheTtlMs,
+            now,
+            target.projectId ?? undefined,
+          )
+        : null;
+    if (workspaceRow) {
+      outcome = {
+        ok: true,
+        provider: workspaceRow.provider,
+        method: workspaceRow.method === "browser" ? "browser" : "cloud",
+        fetchedAt: workspaceRow.fetchedAt.toISOString(),
+        organic: normalizeOrganic(workspaceRow.organicResults),
+        features: normalizeFeatures(workspaceRow.serpFeatures),
+      };
+      cached = true;
+      internalCache = {
+        fetchedAt: workspaceRow.fetchedAt.toISOString(),
+        originProjectId: workspaceRow.originProjectId,
+      };
+    }
+  }
+  if (outcome === null) {
     outcome = await selection.provider.fetch(request);
     if (outcome.ok) {
       await store.saveSerpCache({
@@ -307,6 +358,7 @@ export async function collectSerpTarget(
       ourUrls: [],
       cannibalization: false,
       cached,
+      cacheSource: "fresh",
       depthChecked: null,
       features: emptyFeatures(),
       organic: [],
@@ -344,6 +396,7 @@ export async function collectSerpTarget(
     ourUrls,
     cannibalization: ourUrls.length > 1,
     cached,
+    cacheSource: internalCache ? "internal_cache" : cached ? "project" : "fresh",
     depthChecked: outcome.organic.length,
     features: outcome.features,
     organic: outcome.organic,

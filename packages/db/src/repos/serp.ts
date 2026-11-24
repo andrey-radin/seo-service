@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import {
   competitorCandidates,
@@ -60,8 +60,21 @@ export async function findSerpCache(
   lookup: SerpCacheLookup,
   maxAgeMs: number,
   now: Date = new Date(),
+  projectId?: string,
 ): Promise<SerpCacheRow | null> {
   const cutoff = new Date(now.getTime() - maxAgeMs);
+  const conditions = [
+    eq(serpCache.engine, lookup.engine),
+    eq(serpCache.query, lookup.query),
+    eq(serpCache.region, lookup.region),
+    eq(serpCache.device, lookup.device),
+    eq(serpCache.method, lookup.method),
+    gte(serpCache.fetchedAt, cutoff),
+  ];
+  // Патч v3.8.1 §6: project-кэш — только записи своего проекта; записи других
+  // проектов workspace достаются через findWorkspaceSerpCache с пометкой
+  // internal_cache (честная отчётность об источнике результата).
+  if (projectId !== undefined) conditions.push(eq(serpCache.projectId, projectId));
   const rows = await db
     .select({
       id: serpCache.id,
@@ -76,16 +89,62 @@ export async function findSerpCache(
       serpFeatures: serpCache.serpFeatures,
     })
     .from(serpCache)
-    .where(
-      and(
-        eq(serpCache.engine, lookup.engine),
-        eq(serpCache.query, lookup.query),
-        eq(serpCache.region, lookup.region),
-        eq(serpCache.device, lookup.device),
-        eq(serpCache.method, lookup.method),
-        gte(serpCache.fetchedAt, cutoff),
-      ),
-    )
+    .where(and(...conditions))
+    .orderBy(desc(serpCache.fetchedAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Патч v3.8.1 §6: cross-project cache на уровне workspace.
+ *
+ * Тот же ключ (engine, query, region, device, method), но без фильтра по
+ * проекту: если другой проект workspace уже собирал этот запрос в пределах
+ * maxAgeMs (по умолчанию 7 дней), результат переиспользуется с пометкой
+ * `internal_cache` — экономия кредитов вместо повторной выдачи.
+ */
+export interface WorkspaceSerpCacheRow extends SerpCacheRow {
+  originProjectId: string | null;
+}
+
+export async function findWorkspaceSerpCache(
+  db: Database,
+  workspaceId: string,
+  lookup: SerpCacheLookup,
+  maxAgeMs: number,
+  now: Date = new Date(),
+  excludeProjectId?: string,
+): Promise<WorkspaceSerpCacheRow | null> {
+  const cutoff = new Date(now.getTime() - maxAgeMs);
+  const conditions = [
+    eq(projects.workspaceId, workspaceId),
+    eq(serpCache.engine, lookup.engine),
+    eq(serpCache.query, lookup.query),
+    eq(serpCache.region, lookup.region),
+    eq(serpCache.device, lookup.device),
+    eq(serpCache.method, lookup.method),
+    gte(serpCache.fetchedAt, cutoff),
+  ];
+  if (excludeProjectId !== undefined) {
+    conditions.push(ne(serpCache.projectId, excludeProjectId));
+  }
+  const rows = await db
+    .select({
+      id: serpCache.id,
+      engine: serpCache.engine,
+      query: serpCache.query,
+      region: serpCache.region,
+      device: serpCache.device,
+      method: serpCache.method,
+      provider: serpCache.provider,
+      fetchedAt: serpCache.fetchedAt,
+      organicResults: serpCache.organicResults,
+      serpFeatures: serpCache.serpFeatures,
+      originProjectId: serpCache.projectId,
+    })
+    .from(serpCache)
+    .innerJoin(projects, eq(serpCache.projectId, projects.id))
+    .where(and(...conditions))
     .orderBy(desc(serpCache.fetchedAt))
     .limit(1);
   return rows[0] ?? null;
@@ -112,6 +171,19 @@ export async function saveSerpCache(db: Database, record: SerpCacheRecord): Prom
   const row = rows[0];
   if (!row) throw new Error("serp_cache: вставка не вернула строку");
   return row.id;
+}
+
+/** Workspace проекта (для cross-project cache, патч v3.8.1 §6). */
+export async function getProjectWorkspaceId(
+  db: Database,
+  projectId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ workspaceId: projects.workspaceId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return rows[0]?.workspaceId ?? null;
 }
 
 export type PositionStatus = "found" | "not_found" | "unavailable";

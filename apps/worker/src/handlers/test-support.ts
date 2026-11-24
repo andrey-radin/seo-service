@@ -466,11 +466,17 @@ export function createMemoryStore(
       for (const entry of state.evidence.values()) bytes += entry.size;
       return { objects: state.evidence.size, bytes };
     },
-    async findSerpCache(lookup: SerpCacheLookup, maxAgeMs: number, now: Date = new Date()) {
+    async findSerpCache(
+      lookup: SerpCacheLookup,
+      maxAgeMs: number,
+      now: Date = new Date(),
+      projectId?: string,
+    ) {
       const cutoff = now.getTime() - maxAgeMs;
       const matches = state.serpCache
         .filter(
           (row) =>
+            (projectId === undefined || row.projectId === projectId) &&
             row.engine === lookup.engine &&
             row.query === lookup.query &&
             row.region === lookup.region &&
@@ -480,6 +486,35 @@ export function createMemoryStore(
         )
         .sort((left, right) => right.fetchedAt.getTime() - left.fetchedAt.getTime());
       return matches[0] ?? null;
+    },
+    async findWorkspaceSerpCache(
+      _workspaceId: string,
+      lookup: SerpCacheLookup,
+      maxAgeMs: number,
+      now: Date = new Date(),
+      excludeProjectId?: string,
+    ) {
+      // В памяти workspace один: workspace-кэш = записи любого проекта,
+      // кроме исключённого (патч v3.8.1 §6).
+      const cutoff = now.getTime() - maxAgeMs;
+      const matches = state.serpCache
+        .filter(
+          (row) =>
+            (excludeProjectId === undefined || row.projectId !== excludeProjectId) &&
+            row.engine === lookup.engine &&
+            row.query === lookup.query &&
+            row.region === lookup.region &&
+            row.device === lookup.device &&
+            row.method === lookup.method &&
+            row.fetchedAt.getTime() >= cutoff,
+        )
+        .sort((left, right) => right.fetchedAt.getTime() - left.fetchedAt.getTime());
+      const found = matches[0];
+      return found ? { ...found, originProjectId: found.projectId } : null;
+    },
+    async getProjectWorkspaceId(_projectId: string) {
+      // В памяти workspace один; вернём фиктивный id, если проект известен.
+      return "workspace-test";
     },
     async saveSerpCache(record: SerpCacheRecord) {
       const id = randomUUID();
