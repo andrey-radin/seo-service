@@ -9,6 +9,9 @@ export const methodSchema = collectionMethodSchema;
 export const serpEngineSchema = z.enum(["yandex", "google"]);
 export const neuroEngineSchema = engineSchema;
 
+/** Патч v3.8.1: 10 движков нейро (9 целевых + qwen legacy). */
+export const NEURO_ENGINE_LIMIT = 10;
+
 export const phrasesSchema = (max: number) =>
   z
     .array(z.string().trim().min(1).max(500))

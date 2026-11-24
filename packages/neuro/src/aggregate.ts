@@ -13,12 +13,37 @@ import type { NeuroCheckStatus } from "./types";
 
 export const GEO_RANK_WINDOW_DAYS = 180;
 
+/**
+ * Патч v3.8.1 §3: cold start. Пока у интента меньше проверок или проекту
+ * меньше 90 дней, исторические метрики помечаются нерепрезентативными.
+ */
+export const COLD_START_MIN_CHECKS = 12;
+export const COLD_START_DAYS = 90;
+
+/** Старт агрегатной базы — передаётся handler'ом (created_at проекта). */
+export function isColdStart(input: {
+  checksCount: number;
+  projectCreatedAt?: Date;
+  now?: Date;
+}): boolean {
+  if (input.checksCount < COLD_START_MIN_CHECKS) return true;
+  if (input.projectCreatedAt && input.now) {
+    const ageDays = (input.now.getTime() - input.projectCreatedAt.getTime()) / 86_400_000;
+    if (ageDays < COLD_START_DAYS) return true;
+  }
+  return false;
+}
+
 export interface AggregateCheck {
   engine: string;
   status: NeuroCheckStatus | string;
   brandMentioned: boolean;
   siteCited: boolean;
   siteSourcePosition: number | null;
+  /** Патч v3.8.1 §2: качество цитирования; отсутствует → unknown. */
+  citationQuality?: string;
+  /** Патч v3.8.1 §1: имя интента (для intent_mention_rate по вариациям). */
+  intentName?: string | null;
   /** Упоминания конкурентов: имя или домен → число вхождений. */
   competitorMentions: Record<string, number>;
   /** Домены источников ответа (уже нормализованные, без доменов движка). */
@@ -52,6 +77,10 @@ export interface NeuroDailyMetricRecord {
   sov: number | null;
   sovTracked: number | null;
   geoRank: number | null;
+  /** Патч v3.8.1 §1: доля вариаций интента с упоминанием бренда. */
+  intentMentionRate: number | null;
+  /** Патч v3.8.1 §2: счётчики citation_quality. */
+  citationQualityCounts: Record<string, number>;
   baseSize: number;
   trackedSetHash: string;
   breakdown: Record<string, unknown>;
@@ -200,6 +229,10 @@ interface EngineSlice {
   competitorMentions: number;
   trackedMentions: number;
   failedByStatus: Record<string, number>;
+  /** Патч v3.8.1 §2: счётчики citation_quality по ok-проверкам. */
+  citationQuality: Record<string, number>;
+  /** Патч v3.8.1 §1: map intentName → [{ok, mentioned}] по проверкам. */
+  intentChecks: Map<string, Array<{ status: string; brandMentioned: boolean }>>;
 }
 
 function emptySlice(): EngineSlice {
@@ -213,6 +246,8 @@ function emptySlice(): EngineSlice {
     competitorMentions: 0,
     trackedMentions: 0,
     failedByStatus: {},
+    citationQuality: {},
+    intentChecks: new Map(),
   };
 }
 
@@ -251,6 +286,12 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
     slice.ourMentions += check.brandMentioned ? 1 : 0;
     slice.competitorMentions += competitorMentionsTotal(check);
     slice.trackedMentions += trackedMentionsTotal(check, trackedKeys);
+    const quality = check.citationQuality ?? "unknown";
+    slice.citationQuality[quality] = (slice.citationQuality[quality] ?? 0) + 1;
+    const intentKey = check.intentName ?? check.engine;
+    const intentRows = slice.intentChecks.get(intentKey) ?? [];
+    intentRows.push({ status: check.status, brandMentioned: check.brandMentioned });
+    slice.intentChecks.set(intentKey, intentRows);
   }
 
   const metrics: NeuroDailyMetricRecord[] = [...slices.entries()]
@@ -258,6 +299,17 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
     .map(([engine, slice]) => {
       const sovDenominator = slice.ourMentions + slice.competitorMentions;
       const sovTrackedDenominator = slice.ourMentions + slice.trackedMentions;
+      // Патч v3.8.1 §1: доля вариаций с упоминанием бренда (среднее по интентам).
+      const intentRates = [...slice.intentChecks.values()].map((rows) => {
+        const ok = rows.filter((row) => row.status === "ok");
+        if (ok.length === 0) return null;
+        return ok.filter((row) => row.brandMentioned).length / ok.length;
+      });
+      const validIntentRates = intentRates.filter((rate): rate is number => rate !== null);
+      const intentMentionRate =
+        validIntentRates.length > 0
+          ? round4(validIntentRates.reduce((acc, rate) => acc + rate, 0) / validIntentRates.length)
+          : null;
       return {
         engine,
         promptsChecked: slice.ok,
@@ -267,6 +319,8 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
         sov: ratio(slice.ourMentions, sovDenominator),
         sovTracked: ratio(slice.ourMentions, sovTrackedDenominator),
         geoRank: geo.value,
+        intentMentionRate,
+        citationQualityCounts: slice.citationQuality,
         baseSize: input.baseSize,
         trackedSetHash: hash,
         breakdown: {
@@ -295,6 +349,12 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
     `метрики по нашей базе проверок, ${input.baseSize} строк (§13.5)`,
     "GEO Rank проектно-локален: знаменатель — максимум цитирований в базе этого проекта за 180 дней, между проектами несравним (§13.9)",
   ];
+  // Патч v3.8.1 §3: честная пометка cold start.
+  if (input.baseSize < COLD_START_MIN_CHECKS) {
+    notes.push(
+      `накопление статистики (${input.baseSize} < ${COLD_START_MIN_CHECKS} проверок): метрики низкой репрезентативности, фокус на on-site GEO readiness`,
+    );
+  }
   const noOk = metrics.filter((metric) => metric.promptsChecked === 0);
   if (noOk.length > 0) {
     notes.push(

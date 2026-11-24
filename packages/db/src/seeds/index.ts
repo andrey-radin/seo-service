@@ -108,21 +108,29 @@ export const AGGREGATOR_DOMAINS_SEED = [
   "vseinstrumenti.ru",
 ] as const;
 
-/** Community ai-robots.txt — стартовый набор, обновляется psl_sync/catalog_sync (spike §18.10). */
+/** Community ai-robots.txt — стартовый набор (§18.10, патч v3.8.1 §7.2: расширен). */
 export const AI_BOTS_SEED = [
   "GPTBot",
   "OAI-SearchBot",
   "ChatGPT-User",
   "ClaudeBot",
   "Claude-Web",
+  "claude-bot",
+  "anthropic-ai",
   "PerplexityBot",
   "Google-Extended",
   "Applebot-Extended",
   "Amazonbot",
   "Bytespider",
   "CCBot",
+  "Omgilibot",
+  "FacebookBot",
+  "Meta-ExternalAgent",
   "YandexGPT",
   "YandexAdditional",
+  "Yandex-Neuro",
+  "GigaChat",
+  "SberBot",
 ] as const;
 
 /** Синонимы колонок TopVisor (RU/EN) для автопредложения маппинга (§12.3). */

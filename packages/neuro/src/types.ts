@@ -8,19 +8,23 @@ import type { Engine } from "@seo/shared";
 
 export const NEURO_ENGINES = [
   "yandex",
+  "alisa",
   "google",
+  "gemini",
   "chatgpt",
+  "claude",
   "perplexity",
   "deepseek",
   "qwen",
+  "gigachat",
 ] as const;
 export type NeuroEngine = (typeof NEURO_ENGINES)[number];
 
 /** §13.4: лимиты по умолчанию (переопределяются конфигом). */
 export const NEURO_LIMITS = {
-  /** ≤20 промптов на запуск на движок. */
+  /** ≤20 промптов на запуск на движок (патч v3.8.1: включая вариации интентов). */
   maxPromptsPerRun: 20,
-  /** 6 движков §13.1. */
+  /** 10 движков (патч v3.8.1 §7.1: 9 + qwen legacy). */
   maxEngines: NEURO_ENGINES.length,
   /** Pacing 20–60 с адаптивно (§13.4). */
   pacingMinMs: 20_000,
@@ -40,6 +44,19 @@ export const NEURO_CHECK_STATUSES = [
   "no_answer",
 ] as const;
 export type NeuroCheckStatus = (typeof NEURO_CHECK_STATUSES)[number];
+
+/**
+ * Патч v3.8.1 §2: качество цитирования. Эвристика парсера (бесплатно) или
+ * LLM-оценка по квоте; `unknown` — не определить.
+ */
+export const CITATION_QUALITIES = [
+  "primary_source",
+  "listed_among_others",
+  "passing_mention",
+  "negative",
+  "unknown",
+] as const;
+export type CitationQuality = (typeof CITATION_QUALITIES)[number];
 
 /** Цитата из ответа. `position` — 1-based порядок появления в ответе. */
 export interface NeuroSource {

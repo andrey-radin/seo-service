@@ -241,7 +241,7 @@ describe("createToolRunHandler (ai_bot_access)", () => {
     expect(report.llmsTxtCoverage).toEqual({ crawlUrls: 1, listed: 1, missing: 0 });
   });
 
-  it("без справочника в БД использует AI_BOTS_SEED (13 ботов)", async () => {
+  it("без справочника в БД использует AI_BOTS_SEED (21 бот)", async () => {
     const { store, state } = createMemoryStore();
     seedPage(state, { url: "https://site.test/" });
 
@@ -256,7 +256,7 @@ describe("createToolRunHandler (ai_bot_access)", () => {
     await handler.handle(ctx);
 
     const report = state.manifests.get(job.runId)?.aiBotAccess as Record<string, unknown>;
-    expect(report.bots).toHaveLength(13);
+    expect(report.bots).toHaveLength(21);
     expect(report.unknownCount).toBe(0);
   });
 

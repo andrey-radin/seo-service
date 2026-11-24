@@ -24,8 +24,8 @@ function seedSet(state: MemoryStoreState): void {
     language: "ru",
   });
   state.neuroPrompts.push(
-    { id: "prompt-1", setId: SET_ID, text: "кто делает seo", intentTag: null, priority: 0 },
-    { id: "prompt-2", setId: SET_ID, text: "seo агентство", intentTag: null, priority: 1 },
+    { id: "prompt-1", setId: SET_ID, text: "кто делает seo", intentName: null, variations: [], intentTag: null, priority: 0 },
+    { id: "prompt-2", setId: SET_ID, text: "seo агентство", intentName: null, variations: [], intentTag: null, priority: 1 },
   );
 }
 

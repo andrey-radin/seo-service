@@ -26,6 +26,7 @@ import { createIndexingHandler, type IndexingHandlerOptions } from "./indexing";
 import { createIntegrationsHandler, type IntegrationsHandlerOptions } from "./integrations";
 import { createPsiBulkHandler, type PsiBulkHandlerOptions } from "./psi-bulk";
 import { createSpellerHandler, type SpellerHandlerOptions } from "./speller";
+import { createAiBotLogsHandler, type AiBotLogsHandlerOptions } from "./ai-bot-logs";
 import { createLlmInterpretHandler, type LlmInterpretOptions } from "./llm-interpret";
 import { createMirrorsHandler, type MirrorsHandlerOptions } from "./mirrors";
 import { createNeuroCheckHandler, type NeuroHandlerOptions } from "./neuro-check";
@@ -77,6 +78,7 @@ export interface RegistryDeps {
   integrations?: IntegrationsHandlerOptions;
   psiBulk?: PsiBulkHandlerOptions;
   speller?: SpellerHandlerOptions;
+  aiBotLogs?: AiBotLogsHandlerOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
   metatags?: MetatagsHandlerOptions;
@@ -128,6 +130,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createIntegrationsHandler(deps.store, deps.integrations),
       createPsiBulkHandler(deps.store, deps.psiBulk),
       createSpellerHandler(deps.store, deps.speller),
+      createAiBotLogsHandler(deps.store, deps.aiBotLogs),
       createLlmInterpretHandler(deps.store, deps.llm),
       createContentHandler(deps.store, deps.content),
       createMetatagsHandler(deps.store, deps.metatags),

@@ -128,6 +128,7 @@ function toAggregateCheck(row: AiCheckRow): AggregateCheck {
     brandMentioned: brandMentionCount(row.brandMentions),
     siteCited: row.siteCited,
     siteSourcePosition: row.siteSourcePosition,
+    citationQuality: row.citationQuality,
     competitorMentions: competitorMentions(row.competitorMentions),
     sourceDomains: row.sources
       .map((source) => source.domain)
@@ -153,6 +154,8 @@ function toDailyRecord(
     sov: metric.sov,
     sovTracked: metric.sovTracked,
     geoRank: metric.geoRank,
+    intentMentionRate: metric.intentMentionRate ?? null,
+    citationQualityCounts: metric.citationQualityCounts ?? {},
     baseSize: metric.baseSize,
     breakdown: metric.breakdown,
     trackedSetHash: metric.trackedSetHash,
@@ -183,6 +186,8 @@ function toMetricRecord(row: NeuroMetricDailyRow): NeuroDailyMetricRecord {
     sov: row.sov,
     sovTracked: row.sovTracked,
     geoRank: row.geoRank,
+    intentMentionRate: row.intentMentionRate ?? null,
+    citationQualityCounts: row.citationQualityCounts ?? {},
     baseSize: row.baseSize,
     trackedSetHash: row.trackedSetHash ?? "",
     breakdown: row.breakdown,

@@ -39,6 +39,10 @@ export const neuroPrompts = pgTable(
       .notNull()
       .references(() => neuroPromptSets.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
+    /** Патч v3.8.1 §1: имя интента («выбор котла», «цены», …). */
+    intentName: text("intent_name"),
+    /** Дополнительные формулировки того же интента; text — главная вариация. */
+    variations: jsonb("variations").$type<string[]>().notNull().default([]),
     intentTag: text("intent_tag"),
     priority: integer("priority").notNull().default(0),
   },
@@ -75,6 +79,8 @@ export const aiChecks = pgTable(
     fanoutQueries: jsonb("fanout_queries").$type<string[]>().notNull().default([]),
     siteCited: boolean("site_cited").notNull().default(false),
     siteSourcePosition: integer("site_source_position"),
+    /** Патч v3.8.1 §2: характер упоминания URL (эвристика парсера или LLM). */
+    citationQuality: text("citation_quality").notNull().default("unknown"),
     status: text("status").notNull(),
     method: text("method").notNull().default("browser"),
     sessionId: uuid("session_id"),
@@ -85,8 +91,16 @@ export const aiChecks = pgTable(
       sql`${t.status} IN ('ok', 'login_required', 'captcha', 'unavailable', 'no_answer')`,
     ),
     check("ai_checks_method_chk", sql`${t.method} = 'browser'`),
-    check("ai_checks_engine_chk", sql`${t.engine} IN ('yandex','google','chatgpt','perplexity','deepseek','qwen')`),
+    check(
+      "ai_checks_engine_chk",
+      sql`${t.engine} IN ('yandex','alisa','google','gemini','chatgpt','claude','perplexity','deepseek','qwen','gigachat')`,
+    ),
+    check(
+      "ai_checks_citation_quality_chk",
+      sql`${t.citationQuality} IN ('primary_source','listed_among_others','passing_mention','negative','unknown')`,
+    ),
     index("ai_checks_prompt_engine_idx").on(t.promptId, t.engine, t.checkedAt),
+    index("ai_checks_prompt_id_idx").on(t.promptId, t.status),
   ],
 );
 
@@ -109,6 +123,13 @@ export const neuroMetricsDaily = pgTable(
     sov: numeric("sov", { precision: 6, scale: 4, mode: "number" }),
     sovTracked: numeric("sov_tracked", { precision: 6, scale: 4, mode: "number" }),
     geoRank: numeric("geo_rank", { precision: 5, scale: 2, mode: "number" }),
+    /** Патч v3.8.1 §1: доля вариаций интентов с упоминанием бренда. */
+    intentMentionRate: numeric("intent_mention_rate", { precision: 5, scale: 4, mode: "number" }),
+    /** Патч v3.8.1 §2: счётчики citation_quality (ключи — значения enum). */
+    citationQualityCounts: jsonb("citation_quality_counts")
+      .$type<Record<string, number>>()
+      .notNull()
+      .default({}),
     baseSize: integer("base_size").notNull().default(0),
     breakdown: jsonb("breakdown").$type<Record<string, unknown>>().notNull().default({}),
     trackedSetHash: text("tracked_set_hash"),
@@ -116,11 +137,27 @@ export const neuroMetricsDaily = pgTable(
   (t) => [
     check(
       "neuro_metrics_engine_chk",
-      sql`${t.engine} IN ('yandex','google','chatgpt','perplexity','deepseek','qwen')`,
+      sql`${t.engine} IN ('yandex','alisa','google','gemini','chatgpt','claude','perplexity','deepseek','qwen','gigachat')`,
     ),
     index("neuro_metrics_tracked_hash_idx").on(t.projectId, t.trackedSetHash),
     // Один агрегат на (проект, набор, движок, дата): повторный расчёт
     // перезаписывает строку, а не размножает её (§13.6).
     uniqueIndex("neuro_metrics_daily_uq").on(t.projectId, t.setId, t.engine, t.date),
+  ],
+);
+
+/** Патч v3.8.1 §4: статус парсера движка (canary drift). */
+export const neuroEngineHealth = pgTable(
+  "neuro_engine_health",
+  {
+    engine: text("engine").primaryKey(),
+    status: text("status").notNull().default("ok"),
+    reason: text("reason"),
+    driftPercent: numeric("drift_percent", { precision: 5, scale: 2, mode: "number" }),
+    lastCanaryAt: timestamp("last_canary_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("neuro_engine_health_status_chk", sql`${t.status} IN ('ok', 'drifted', 'paused')`),
   ],
 );

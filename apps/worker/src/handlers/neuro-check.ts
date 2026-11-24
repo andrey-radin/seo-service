@@ -2,6 +2,7 @@
   NEURO_LIMITS,
   NEURO_PROFILES,
   createPlaywrightTransport,
+  heuristicCitationQuality,
   isUsablePrompt,
   parseNeuroAnswer,
   summarizeSpot,
@@ -334,6 +335,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
         fanoutQueries: [],
         siteCited: false,
         siteSourcePosition: null,
+        citationQuality: "unknown",
         status: asked.status,
         sessionId: input.sessionId,
       });
@@ -404,6 +406,11 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       fanoutQueries: parsed.fanoutQueries,
       siteCited: parsed.siteCited,
       siteSourcePosition: parsed.siteSourcePosition,
+      citationQuality: heuristicCitationQuality({
+        siteDomain: input.set.domain,
+        sources: parsed.sources,
+        answerText: parsed.answerText,
+      }),
       status,
       sessionId: input.sessionId,
     });

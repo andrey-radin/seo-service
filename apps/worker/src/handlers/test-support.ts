@@ -266,6 +266,7 @@ export function createMemoryStore(
         competitorMentions: record.competitorMentions,
         siteCited: record.siteCited,
         siteSourcePosition: record.siteSourcePosition,
+        citationQuality: record.citationQuality ?? "unknown",
         status: record.status,
         sessionId: record.sessionId ?? null,
       }));
@@ -734,6 +735,8 @@ export function createMemoryStore(
           id: randomUUID(),
           setId,
           text,
+          intentName: prompt.intentName ?? null,
+          variations: [...(prompt.variations ?? [])],
           intentTag: prompt.intentTag ?? null,
           priority: prompt.priority ?? nextPriority,
         });

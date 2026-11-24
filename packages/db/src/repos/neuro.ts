@@ -30,6 +30,8 @@ export interface NeuroPromptRow {
   id: string;
   setId: string;
   text: string;
+  intentName: string | null;
+  variations: string[];
   intentTag: string | null;
   priority: number;
 }
@@ -46,6 +48,9 @@ export interface NeuroPromptSetRecord {
 
 export interface NeuroPromptRecord {
   text: string;
+  intentName?: string | null;
+  /** Патч v3.8.1 §1: дополнительные формулировки интента (text — главная). */
+  variations?: readonly string[];
   intentTag?: string | null;
   priority?: number;
 }
@@ -149,6 +154,8 @@ export async function upsertNeuroPrompts(
       id: neuroPrompts.id,
       setId: neuroPrompts.setId,
       text: neuroPrompts.text,
+      intentName: neuroPrompts.intentName,
+      variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
     })
@@ -162,6 +169,8 @@ export async function upsertNeuroPrompts(
       missing.map((prompt, index) => ({
         setId,
         text: prompt.text.trim(),
+        intentName: prompt.intentName ?? null,
+        variations: [...(prompt.variations ?? [])],
         intentTag: prompt.intentTag ?? null,
         priority: prompt.priority ?? index,
       })),
@@ -173,6 +182,8 @@ export async function upsertNeuroPrompts(
       id: neuroPrompts.id,
       setId: neuroPrompts.setId,
       text: neuroPrompts.text,
+      intentName: neuroPrompts.intentName,
+      variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
     })
@@ -191,6 +202,8 @@ export async function listNeuroPrompts(
       id: neuroPrompts.id,
       setId: neuroPrompts.setId,
       text: neuroPrompts.text,
+      intentName: neuroPrompts.intentName,
+      variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
     })
@@ -215,6 +228,8 @@ export interface AiCheckRecord {
   fanoutQueries: readonly string[];
   siteCited: boolean;
   siteSourcePosition: number | null;
+  /** Патч v3.8.1 §2: качество цитирования (эвристика/LLM); default unknown. */
+  citationQuality?: string;
   status: string;
   sessionId?: string | null;
 }
@@ -234,6 +249,7 @@ export interface AiCheckRow {
   competitorMentions: Record<string, unknown>;
   siteCited: boolean;
   siteSourcePosition: number | null;
+  citationQuality: string;
   status: string;
   sessionId: string | null;
 }
@@ -259,6 +275,7 @@ export async function saveAiChecks(
       fanoutQueries: [...record.fanoutQueries],
       siteCited: record.siteCited,
       siteSourcePosition: record.siteSourcePosition,
+      citationQuality: record.citationQuality ?? "unknown",
       status: record.status,
       sessionId: record.sessionId ?? null,
     })),
@@ -314,6 +331,7 @@ export async function listAiChecks(
       competitorMentions: aiChecks.competitorMentions,
       siteCited: aiChecks.siteCited,
       siteSourcePosition: aiChecks.siteSourcePosition,
+      citationQuality: aiChecks.citationQuality,
       status: aiChecks.status,
       sessionId: aiChecks.sessionId,
     })
@@ -389,6 +407,10 @@ export interface NeuroMetricDailyRecord {
   sov: number | null;
   sovTracked: number | null;
   geoRank: number | null;
+  /** Патч v3.8.1 §1: доля вариаций с упоминанием бренда. */
+  intentMentionRate?: number | null;
+  /** Патч v3.8.1 §2: счётчики citation_quality. */
+  citationQualityCounts?: Record<string, number>;
   baseSize: number;
   breakdown: Record<string, unknown>;
   trackedSetHash: string | null;
@@ -419,6 +441,8 @@ export async function saveNeuroMetricsDaily(
         sov: record.sov,
         sovTracked: record.sovTracked,
         geoRank: record.geoRank,
+        intentMentionRate: record.intentMentionRate ?? null,
+        citationQualityCounts: record.citationQualityCounts ?? {},
         baseSize: record.baseSize,
         breakdown: record.breakdown,
         trackedSetHash: record.trackedSetHash,
@@ -439,6 +463,8 @@ export async function saveNeuroMetricsDaily(
         sov: sql`excluded.sov`,
         sovTracked: sql`excluded.sov_tracked`,
         geoRank: sql`excluded.geo_rank`,
+        intentMentionRate: sql`excluded.intent_mention_rate`,
+        citationQualityCounts: sql`excluded.citation_quality_counts`,
         baseSize: sql`excluded.base_size`,
         breakdown: sql`excluded.breakdown`,
         trackedSetHash: sql`excluded.tracked_set_hash`,

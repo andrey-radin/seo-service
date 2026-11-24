@@ -161,6 +161,8 @@ describe("aggregateDaily (F-T2-19)", () => {
       sov: 0.3,
       sovTracked: 0.3,
       geoRank: 40,
+      intentMentionRate: null,
+      citationQualityCounts: {},
       baseSize: 100,
       trackedSetHash: "aaaa",
       breakdown: {},

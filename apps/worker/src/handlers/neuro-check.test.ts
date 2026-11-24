@@ -112,6 +112,8 @@ function seedAdHocSet(state: MemoryStoreState, prompts: string[]): string {
       id: `prompt-${index}`,
       setId,
       text,
+      intentName: null,
+      variations: [],
       intentTag: null,
       priority: index,
     });

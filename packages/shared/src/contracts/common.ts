@@ -41,6 +41,7 @@ export const JOB_KINDS = [
   "integration_sync",
   "psi_bulk",
   "speller_check",
+  "ai_bot_logs",
   "token_refresh",
   "wordstat_collect",
   "serp_collect",
@@ -102,11 +103,23 @@ export type CollectionMethod = z.infer<typeof collectionMethodSchema>;
 
 export const RESOLVED_METHODS = ["cloud", "browser"] as const;
 
-export const ENGINES = ["yandex", "google", "chatgpt", "perplexity", "deepseek", "qwen"] as const;
+// Патч v3.8.1 §7.1: 10 движков (9 целевых + qwen legacy; исторические данные в ai_checks).
+export const ENGINES = [
+  "yandex",
+  "alisa",
+  "google",
+  "gemini",
+  "chatgpt",
+  "claude",
+  "perplexity",
+  "deepseek",
+  "qwen",
+  "gigachat",
+] as const;
 export const engineSchema = z.enum(ENGINES);
 export type Engine = z.infer<typeof engineSchema>;
 
-export const PROMPT_ENGINES = ["yandex", "google", "chatgpt", "perplexity", "deepseek", "qwen"] as const;
+export const PROMPT_ENGINES = ENGINES;
 
 export const BROWSER_SESSION_PURPOSES = ["wordstat", "serp", "neuro", "render"] as const;
 export const browserSessionPurposeSchema = z.enum(BROWSER_SESSION_PURPOSES);

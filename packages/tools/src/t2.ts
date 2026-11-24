@@ -15,6 +15,7 @@ import {
   methodSchema,
   minusWordsSchema,
   neuroEngineSchema,
+  NEURO_ENGINE_LIMIT,
   phrasesSchema,
   regionDeviceSchema,
   regionSchema,
@@ -632,7 +633,7 @@ export const neuroSpotCheck = defineTool({
     projectId: uuidSchema,
     promptSetId: uuidSchema.optional(),
     prompts: z.array(z.string().min(1).max(2000)).min(1).max(20).optional(),
-    engines: z.array(neuroEngineSchema).min(1).max(6),
+    engines: z.array(neuroEngineSchema).min(1).max(NEURO_ENGINE_LIMIT),
     region: regionSchema,
     language: z.string().min(2).max(10).default("ru"),
   }),
@@ -801,6 +802,33 @@ export const spellerCheck = defineTool({
   },
 });
 
+export const aiBotLogs = defineTool({
+  id: "ai_bot_logs",
+  specId: "F-T2-25",
+  tier: "T2",
+  titleRu: "Активность AI-ботов (анализ логов)",
+  descriptionRu:
+    "Патч v3.8.1 §5: парсинг логов веб-сервера (.log/.gz) — реальная частота сканирования сайта ИИ-ботами (GPTBot, ClaudeBot, PerplexityBot и др.). 0 кредитов: локальная обработка.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    /** Путь к файлу лога на сервере (.log или .gz; nginx combined / Apache / Bitrix). */
+    filePath: z.string().min(1).max(1024),
+  }),
+  buildUnits(input, ctx) {
+    return [
+      {
+        kind: "ai_bot_logs" as const,
+        payload: {
+          projectId: input.projectId ?? ctx.projectId,
+          filePath: input.filePath,
+        },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
 export const T2_TOOLS = [
   serpPositionCheck,
   serpTop,
@@ -826,4 +854,5 @@ export const T2_TOOLS = [
   seoTagsByQuery,
   psiBulk,
   spellerCheck,
+  aiBotLogs,
 ] as const;

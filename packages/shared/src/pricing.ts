@@ -27,6 +27,8 @@ export const TOOL_COSTS: readonly ToolCost[] = [
   { toolId: "subdomain.check", creditsPerUnit: 0.1, unit: "subdomain" },
   { toolId: "psi.url", creditsPerUnit: 0.5, unit: "url" },
   { toolId: "speller.page", creditsPerUnit: 0.1, unit: "url" },
+  // Патч v3.8.1 §5: локальная обработка файла, без внешних API — 0 кредитов.
+  { toolId: "ai_bot_logs.file", creditsPerUnit: 0, unit: "file" },
 ] as const;
 
 const COST_BY_ID = new Map(TOOL_COSTS.map((entry) => [entry.toolId, entry]));

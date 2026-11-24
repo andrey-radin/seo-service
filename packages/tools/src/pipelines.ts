@@ -14,6 +14,7 @@ import {
   limitSchema,
   methodSchema,
   neuroEngineSchema,
+  NEURO_ENGINE_LIMIT,
   phrasesSchema,
   regionSchema,
   serpEngineSchema,
@@ -77,7 +78,7 @@ export const neuroMonitoringInputSchema = z.object({
   promptSetId: uuidSchema,
   /** Количество промптов в наборе на момент постановки (для сметы проверок). */
   promptCount: limitSchema(1, 500).default(10),
-  engines: z.array(neuroEngineSchema).min(1).max(6),
+  engines: z.array(neuroEngineSchema).min(1).max(NEURO_ENGINE_LIMIT),
   schedule: z.enum(["daily", "weekly", "monthly"]).default("weekly"),
   region: regionSchema,
 });
