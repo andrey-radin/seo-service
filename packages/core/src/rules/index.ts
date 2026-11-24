@@ -9,6 +9,7 @@ import { imgAltMissing } from "./img-alt-missing";
 import { noindexPresent } from "./noindex-present";
 import { schemaInvalidJson } from "./schema-invalid-jsonld";
 import { schemaMissing } from "./schema-missing";
+import { schemaMissingProperties } from "./schema-missing-properties";
 import { thinContent } from "./thin-content";
 import { titleLength } from "./title-length";
 import { titleMissing } from "./title-missing";
@@ -30,6 +31,7 @@ export const RULES: readonly RuleDefinition[] = [
   noindexPresent,
   schemaInvalidJson,
   schemaMissing,
+  schemaMissingProperties,
   thinContent,
   titleLength,
   titleMissing,
@@ -51,6 +53,7 @@ export {
   noindexPresent,
   schemaInvalidJson,
   schemaMissing,
+  schemaMissingProperties,
   thinContent,
   titleLength,
   titleMissing,

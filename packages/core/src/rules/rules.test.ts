@@ -60,6 +60,25 @@ describe("page extraction", () => {
     expect(PAGE.lang).toBe("ru");
     expect(PAGE.schemaTypes).toContain("Product");
     expect(PAGE.metaRobots).toBe("index, follow");
+    // Product без offers попадает в schemaIssues (D: валидация обязательных).
+    expect(PAGE.schemaIssues).toContain("Product: нет offers");
+  });
+
+  it("validates required schema.org properties (D)", () => {
+    const complete = extractPageFacts(
+      `<html><head><script type="application/ld+json">{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Как?"}]}</script></head><body></body></html>`,
+      "https://example.ru/faq/",
+    );
+    expect(complete.schemaIssues).toHaveLength(0);
+    expect(complete.schemaTypes).toContain("FAQPage");
+
+    const multiple = extractPageFacts(
+      `<html><head><script type="application/ld+json">{"@type":"Article","headline":"Заголовок"}</script></head><body><div itemscope itemtype="https://schema.org/LocalBusiness"><span itemprop="name">Кофейня</span></div></body></html>`,
+      "https://example.ru/article/",
+    );
+    expect(multiple.schemaIssues).toContain("Article: нет datePublished, author");
+    // microdata itemtype тоже попадает в типы
+    expect(multiple.schemaTypes).toContain("LocalBusiness");
   });
 
   it("extracts headings and images", () => {

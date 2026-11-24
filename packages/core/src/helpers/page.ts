@@ -39,6 +39,12 @@ export interface PageFacts {
   images: PageImage[];
   links: PageLink[];
   schemaTypes: string[];
+  /**
+   * D: проблемы локальной валидации JSON-LD по обязательным свойствам
+   * популярных Schema.org-типов («Тип: нет prop1, prop2»). Микродата
+   * (itemprop) валидатором не покрывается — только подсчёт itemtype.
+   */
+  schemaIssues: string[];
   hreflang: HreflangEntry[];
   htmlBytes: number;
   ttfbMs: number | null;
@@ -141,6 +147,51 @@ export function extractPageFacts(
     .filter((entry) => entry.lang && entry.href);
 
   const schemaTypes: string[] = [];
+  const schemaIssues: string[] = [];
+
+  /**
+   * D: локальная валидация обязательных свойств популярных Schema.org типов
+   * (аналог Rich Results Test по документации, без внешних API). Проверяются
+   * только JSON-LD-объекты; находки — строки «Тип: нет prop».
+   */
+  const SCHEMA_REQUIRED_PROPS: Record<string, readonly string[]> = {
+    Article: ["headline", "datePublished", "author"],
+    NewsArticle: ["headline", "datePublished", "author"],
+    BlogPosting: ["headline", "datePublished", "author"],
+    Product: ["name", "offers"],
+    FAQPage: ["mainEntity"],
+    HowTo: ["name", "step"],
+    BreadcrumbList: ["itemListElement"],
+    Organization: ["name", "url"],
+    LocalBusiness: ["name", "address", "telephone"],
+    Event: ["name", "startDate", "location"],
+    Recipe: ["name", "image"],
+    VideoObject: ["name", "thumbnailUrl", "uploadDate"],
+    JobPosting: ["title", "datePosted", "hiringOrganization"],
+    Course: ["name", "description", "provider"],
+  };
+
+  const validateObject = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(validateObject);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    const type = record["@type"];
+    const types = typeof type === "string" ? [type] : Array.isArray(type) ? type.filter((t): t is string => typeof t === "string") : [];
+    for (const single of types) {
+      const required = SCHEMA_REQUIRED_PROPS[single];
+      if (required) {
+        const missing = required.filter((prop) => record[prop] === undefined || record[prop] === null || record[prop] === "");
+        if (missing.length > 0) {
+          schemaIssues.push(`${single}: нет ${missing.join(", ")}`);
+        }
+      }
+    }
+    validateObject(record["@graph"]);
+  };
+
   for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     const payload = match[1] ?? "";
     try {
@@ -159,9 +210,16 @@ export function extractPageFacts(
         }
       };
       collect(parsed);
+      validateObject(parsed);
     } catch {
       schemaTypes.push("__invalid_jsonld__");
     }
+  }
+
+  // Microdata: типы из itemtype — чтобы правило schema_missing их тоже видело.
+  for (const match of html.matchAll(/itemtype\s*=\s*["']https?:\/\/schema\.org\/([A-Za-z]+)["']/gi)) {
+    const type = match[1];
+    if (type) schemaTypes.push(type);
   }
 
   const text = stripTags(
@@ -187,6 +245,7 @@ export function extractPageFacts(
     images,
     links,
     schemaTypes: [...new Set(schemaTypes)],
+    schemaIssues,
     hreflang,
     htmlBytes: Buffer.byteLength(html, "utf8"),
     ttfbMs: options.ttfbMs ?? null,
