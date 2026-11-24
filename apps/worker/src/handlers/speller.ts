@@ -53,7 +53,7 @@ export interface SpellerReport {
   notes: string[];
 }
 
-const SPELLER_URL = "http://webmaster.yandex.ru/spellcheck.xml";
+const SPELLER_URL = "https://speller.yandex.net/services/spellservice.json/checkText";
 const MAX_CHUNK_BYTES = 9_000;
 const DEFAULT_MAX_URLS = 50;
 const CONCURRENCY = 3;
@@ -80,50 +80,54 @@ function chunkText(text: string, maxBytes: number): string[] {
   return chunks;
 }
 
-interface SpellCheckXmlResult {
+interface SpellCheckResult {
   ok: boolean;
   error?: string;
   findings: SpellerFinding[];
 }
 
-/** Парсинг XML-ответа Спеллера без внешних зависимостей. */
-function parseSpellCheckXml(xml: string): SpellerFinding[] {
-  const findings: SpellerFinding[] = [];
-  const errorRe = /<error>([\s\S]*?)<\/error>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = errorRe.exec(xml)) !== null) {
-    const block = match[1] ?? "";
-    const num = (tag: string): number | null => {
-      const m = block.match(new RegExp(`<${tag}>(\\d+)</${tag}>`));
-      return m ? Number(m[1]) : null;
-    };
-    const text = (tag: string): string => {
-      const m = block.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
-      return m ? m[1] ?? "" : "";
-    };
-    const word = text("word");
-    if (!word) continue;
-    findings.push({
-      url: "",
-      code: num("code") ?? 0,
-      pos: num("pos") ?? 0,
-      len: num("len") ?? 0,
-      word,
-      suggestions: [...block.matchAll(/<c>([\s\S]*?)<\/c>/gi)].map((s) => s[1] ?? ""),
-    });
-  }
-  return findings;
+/** Ошибка Спеллера (JSON API checkText). */
+interface SpellerApiError {
+  code?: unknown;
+  pos?: unknown;
+  row?: unknown;
+  col?: unknown;
+  len?: unknown;
+  word?: unknown;
+  s?: unknown;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Парсинг JSON-ответа checkText: массив ошибок с вариантами замены. */
+function parseSpellCheckJson(json: unknown, url: string): SpellerFinding[] {
+  if (!Array.isArray(json)) return [];
+  return json
+    .filter((entry): entry is SpellerApiError => typeof entry === "object" && entry !== null)
+    .map((entry) => ({
+      url,
+      code: num(entry.code) ?? 0,
+      pos: num(entry.pos) ?? 0,
+      len: num(entry.len) ?? 0,
+      word: typeof entry.word === "string" ? entry.word : "",
+      suggestions: Array.isArray(entry.s)
+        ? entry.s.filter((s): s is string => typeof s === "string")
+        : [],
+    }))
+    .filter((finding) => finding.word.length > 0);
 }
 
 async function checkChunk(
   text: string,
   lang: string,
   fetchImpl: ((url: string, init?: RequestInit) => Promise<Response>) | undefined,
-): Promise<SpellCheckXmlResult> {
+): Promise<SpellCheckResult> {
   const body = new URLSearchParams({
     text,
     lang,
-    format: "", // plain text
+    format: "plain",
     options: "4", // IGNORE_DIGITS: не проверять слова с цифрами
   }).toString();
   try {
@@ -134,14 +138,12 @@ async function checkChunk(
       body,
       signal: AbortSignal.timeout(20_000),
     });
-    const xml = await response.text();
     if (!response.ok) {
       return { ok: false, error: `HTTP ${response.status}`, findings: [] };
     }
-    if (xml.includes("<SpellError") || xml.includes("<error>")) {
-      return { ok: true, findings: parseSpellCheckXml(xml) };
-    }
-    return { ok: true, findings: [] };
+    const json: unknown = await response.json().catch(() => null);
+    if (json === null) return { ok: false, error: "ответ Спеллера не JSON", findings: [] };
+    return { ok: true, findings: parseSpellCheckJson(json, "") };
   } catch (error) {
     return { ok: false, error: (error as Error).message, findings: [] };
   }

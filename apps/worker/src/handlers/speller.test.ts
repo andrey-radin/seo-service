@@ -40,18 +40,13 @@ function mockLoader(pages: Record<string, string | number>): typeof fetchPage {
   };
 }
 
-function spellerResponseXml(pairs: Array<[string, string]>): string {
+function spellerResponseJson(pairs: Array<[string, string]>): unknown[] {
   let pos = 0;
-  const errors = pairs
-    .map(([word, suggestion]) => {
-      const xml =
-        `<error><code>1</code><pos>${pos}</pos><len>${word.length}</len>` +
-        `<word>${word}</word><c>${suggestion}</c></error>`;
-      pos += word.length + 1;
-      return xml;
-    })
-    .join("");
-  return `<?xml version="1.0"?><SpellResult>${errors}</SpellResult>`;
+  return pairs.map(([word, ...suggestions]) => {
+    const entry = { code: 1, pos, row: 0, col: pos, len: word.length, word, s: suggestions };
+    pos += word.length + 1;
+    return entry;
+  });
 }
 
 describe("createSpellerHandler", () => {
@@ -62,7 +57,7 @@ describe("createSpellerHandler", () => {
       "https://site.test/pricing": PAGE_HTML,
     });
     const spellerFetch = async () =>
-      new Response(spellerResponseXml([["Превет", "Привет"], ["Превета", "Привета"]]), { status: 200 });
+      new Response(JSON.stringify(spellerResponseJson([["Превет", "Привет"]])), { status: 200 });
 
     const { ctx, job } = createTestContext({
       kind: "speller_check",
@@ -78,7 +73,7 @@ describe("createSpellerHandler", () => {
     const report = state.manifests.get(job.runId)?.speller as SpellerReport;
     expect(report.checked).toBe(2);
     expect(report.failed).toBe(0);
-    expect(report.totalFindings).toBe(4);
+    expect(report.totalFindings).toBe(2);
     expect(report.pages[0]?.ok).toBe(true);
     expect(report.pages[0]?.findings[0]?.word).toBe("Превет");
     expect(report.pages[0]?.findings[0]?.suggestions[0]).toBe("Привет");
@@ -87,7 +82,7 @@ describe("createSpellerHandler", () => {
   it("ошибка загрузки страницы не роняет прогон, остальные проверяются", async () => {
     const { store, state } = createMemoryStore();
     const loader = mockLoader({ "https://site.test/": PAGE_HTML, "https://broken.test/": 500 });
-    const spellerFetch = async () => new Response("<SpellResult></SpellResult>", { status: 200 });
+    const spellerFetch = async () => new Response("[]", { status: 200 });
 
     const { ctx, job } = createTestContext({
       kind: "speller_check",
