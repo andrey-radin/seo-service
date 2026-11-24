@@ -544,11 +544,25 @@ const monitoring = definePipeline({
       },
     },
     {
+      // F-T2-23: срез внешних ссылок Вебмастера (без OAuth — честный отказ).
+      stepId: "links",
+      order: 45,
+      kind: "integration_sync",
+      toolId: "webmaster_links",
+      dependsOn: [],
+      build(input) {
+        return zero("integration_sync", {
+          target: "webmaster_links",
+          projectId: input.projectId,
+        });
+      },
+    },
+    {
       stepId: "aggregate",
       order: 50,
       kind: "monitoring_aggregate",
       toolId: "monitoring_aggregate",
-      dependsOn: ["traffic", "positions", "index", "filters"],
+      dependsOn: ["traffic", "positions", "index", "filters", "links"],
       build(input) {
         return zero("monitoring_aggregate", {
           projectId: input.projectId,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { psiCheck } from "./google";
 import { gscSites, gscQueries } from "./google";
-import { wordstatFrequency, webmasterHosts, metrikaSummary } from "./yandex-cloud";
+import { wordstatFrequency, webmasterHosts, webmasterLinks, metrikaSummary } from "./yandex-cloud";
 import type { FetchResponse, FetchLike } from "./http";
 
 /**
@@ -138,6 +138,54 @@ describe("webmasterHosts", () => {
     const result = await webmasterHosts({ token: "t", fetchImpl });
     expect(result.ok).toBe(true);
     expect(calls.filter((u) => u.includes("hosts"))).toHaveLength(1);
+  });
+});
+
+describe("webmasterLinks", () => {
+  it("внешние ссылки: samples-эндпоинт, парсинг и total", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({
+        count: 2,
+        links: [
+          {
+            source_url: "https://donor.test/page/",
+            destination_url: "https://example.test/",
+            discovery_date: "2026-11-01T00:00:00",
+            source_last_access_date: "2026-11-20",
+          },
+          { source_url: "https://donor2.test/", destination_url: "https://example.test/pricing/" },
+        ],
+      });
+    };
+    const result = await webmasterLinks({ token: "t", hostId: "https:example.test:443", limit: 10, fetchImpl });
+    expect(result.ok).toBe(true);
+    const samplesCall = calls.find((u) => u.includes("/links/external/samples"));
+    expect(samplesCall).toBeTruthy();
+    expect(samplesCall).toContain("limit=10");
+    expect(samplesCall).toContain("offset=0");
+    const data = result.data as { total: number | null; links: Array<{ sourceUrl: string; discoveryDate: string; lastAccessDate: string | null }> };
+    expect(data.total).toBe(2);
+    expect(data.links).toHaveLength(2);
+    expect(data.links[0]).toMatchObject({
+      sourceUrl: "https://donor.test/page/",
+      discoveryDate: "2026-11-01",
+      lastAccessDate: "2026-11-20",
+    });
+    expect(data.links[1]?.discoveryDate).toBe("");
+    expect(data.links[1]?.lastAccessDate).toBeNull();
+  });
+
+  it("ошибка API возвращается как отказ без выброса", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return { ok: false, status: 403, text: async () => "", json: async () => ({}) };
+    };
+    const result = await webmasterLinks({ token: "t", hostId: "https:example.test:443", fetchImpl });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("403");
   });
 });
 

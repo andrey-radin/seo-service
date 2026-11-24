@@ -1,4 +1,4 @@
-import { psiCheck, webmasterIndexing, type FetchLike } from "@seo/integrations";
+import { psiCheck, webmasterIndexing, webmasterLinks, type FetchLike } from "@seo/integrations";
 import { JobError, safeIntegrationResult, type IntegrationResult } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -24,6 +24,12 @@ export interface IntegrationsReport {
   psi: IntegrationResult;
   yandex: IntegrationResult;
   notes: string[];
+}
+
+/** F-T2-23: срез внешних ссылок Вебмастера (шаг `links` сценария мониторинга). */
+export interface WebmasterLinksReport {
+  checkedAt: string;
+  result: IntegrationResult;
 }
 
 /** F-T2-20: шаг `traffic` сценария мониторинга — честный статус источников. */
@@ -112,6 +118,30 @@ export function createIntegrationsHandler(
           webmaster: report.sources.webmaster,
         });
         return { completeness: 0 };
+      }
+
+      if (payloadString(job.payload, "target") === "webmaster_links") {
+        // F-T2-23: срез внешних ссылок Вебмастера для сценария мониторинга.
+        // Без OAuth-токена/host_id — честный unavailable, сценарий продолжается.
+        const links = env.YANDEX_WEBMASTER_TOKEN && env.YANDEX_WEBMASTER_HOST_ID
+          ? await webmasterLinks({
+              token: env.YANDEX_WEBMASTER_TOKEN,
+              hostId: env.YANDEX_WEBMASTER_HOST_ID,
+              limit: 100,
+              ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+            })
+          : unavailable(
+              "webmaster",
+              "Яндекс.Вебмастер: нет привязки проекта",
+              "Нужны OAuth-токен и host_id — без них ссылки не запрашиваются (не симулируются)",
+            );
+        const report: WebmasterLinksReport = {
+          checkedAt: new Date().toISOString(),
+          result: links,
+        };
+        await store.updateRunManifest(job.runId, { webmasterLinks: report });
+        ctx.log.info("webmaster links fetched", { ok: links.ok });
+        return { completeness: links.ok ? 1 : 0 };
       }
 
       if (url === null) {

@@ -143,6 +143,77 @@ export async function webmasterIndexing(input: WebmasterIndexingInput): Promise<
   });
 }
 
+// --- Внешние ссылки (Вебмастер, links/incoming) ---
+
+export interface WebmasterLinksInput {
+  token: string;
+  hostId: string;
+  /** Смещение пагинации (API отдаёт до 100 записей за вызов). */
+  offset?: number;
+  /** Лимит записей за вызов (1–100 по API v4, дефолт 50). */
+  limit?: number;
+  fetchImpl?: FetchLike;
+}
+
+/** Входящая внешняя ссылка (Вебмастер, «Ссылки → Внешние», links/external/samples). */
+export interface WebmasterLink {
+  sourceUrl: string;
+  targetUrl: string;
+  /** Дата обнаружения ссылки (YYYY-MM-DD). */
+  discoveryDate: string;
+  /** Дата последнего посещения роботом страницы-источника (YYYY-MM-DD). */
+  lastAccessDate: string | null;
+}
+
+export async function webmasterLinks(input: WebmasterLinksInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Вебмастер: внешние ссылки ${input.hostId}`;
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const offset = typeof input.offset === "number" && input.offset >= 0 ? Math.trunc(input.offset) : 0;
+  const limit =
+    typeof input.limit === "number" && input.limit > 0
+      ? Math.min(100, Math.trunc(input.limit))
+      : 50;
+
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const url = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/links/external/samples?${params.toString()}`;
+  const response = await apiJson<{
+    count?: unknown;
+    links?: Array<{
+      source_url?: unknown;
+      destination_url?: unknown;
+      discovery_date?: unknown;
+      source_last_access_date?: unknown;
+    }>;
+  }>(input.fetchImpl, url, { headers: auth("OAuth", input.token) });
+  if (!response.ok) return fail("webmaster", summary, response.error);
+
+  const links: WebmasterLink[] = (response.json?.links ?? [])
+    .map((link) => ({
+      sourceUrl: String(link?.source_url ?? ""),
+      targetUrl: String(link?.destination_url ?? ""),
+      discoveryDate:
+        typeof link?.discovery_date === "string" ? link.discovery_date.slice(0, 10) : "",
+      lastAccessDate:
+        typeof link?.source_last_access_date === "string"
+          ? link.source_last_access_date.slice(0, 10)
+          : null,
+    }))
+    .filter((link) => link.sourceUrl && link.targetUrl);
+
+  const count = num(response.json?.count);
+  return safeIntegrationResult({
+    ok: true,
+    kind: "webmaster",
+    summary: `Яндекс.Вебмастер ${input.hostId}: ${links.length} внешних ссылок${count !== null ? ` (всего ${count})` : ""}`,
+    data: { hostId: input.hostId, offset, total: count, links },
+  });
+}
+
 // --- Яндекс.Метрика (OAuth-токен) ---
 
 interface MetrikaRow {

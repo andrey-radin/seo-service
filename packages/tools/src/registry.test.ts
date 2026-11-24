@@ -415,9 +415,9 @@ describe("tool unit builders", () => {
     expect(plan.units).toHaveLength(1);
     expect(plan.units[0]!.kind).toBe("pipeline_orchestrator");
     expect(plan.units[0]!.payload.templateId).toBe("monitoring");
-    // Трафик/индексация/фильтры/агрегат/отчёт — 0; SERP — 10 фраз × 1 кредит.
+    // Трафик/ссылки/индексация/фильтры/агрегат/отчёт — 0; SERP — 10 фраз × 1 кредит.
     expect(plan.creditsTotal).toBe(10);
-    expect(listPipelines().find((pipeline) => pipeline.id === "monitoring")?.stepCount).toBe(6);
+    expect(listPipelines().find((pipeline) => pipeline.id === "monitoring")?.stepCount).toBe(7);
   });
 
   it("seo_tags_by_query: один orchestrator-unit, смета по SERP-глубине, 3 шага", () => {
