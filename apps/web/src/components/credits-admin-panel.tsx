@@ -104,7 +104,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
 
       {/* Прайс */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Стоимость единиц</h2>
+        <h2 className="text-base font-medium text-zinc-500">Стоимость единиц</h2>
         {costs.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Прайс не заполнен.</p>
         ) : (
@@ -123,7 +123,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
 
       {/* Пользователи */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Остатки на сегодня</h2>
+        <h2 className="text-base font-medium text-zinc-500">Остатки на сегодня</h2>
         {initialCredits.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Нет пользователей.</p>
         ) : (
@@ -225,7 +225,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
 
       {/* Ledger */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">История операций (ledger)</h2>
+        <h2 className="text-base font-medium text-zinc-500">История операций (ledger)</h2>
         {initialLedger.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Операций пока нет.</p>
         ) : (

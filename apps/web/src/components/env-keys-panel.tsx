@@ -78,7 +78,7 @@ export default function EnvKeysPanel({ initialKeys }: { initialKeys: EnvKeyView[
 
   return (
     <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-      <h2 className="text-sm font-medium text-zinc-500">
+      <h2 className="text-base font-medium text-zinc-500">
         Ключи интеграций <span className="text-zinc-400">· только для админа</span>
       </h2>
       <p className="mt-1 text-xs text-zinc-400">

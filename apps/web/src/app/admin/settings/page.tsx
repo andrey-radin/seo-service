@@ -126,7 +126,7 @@ export default async function AdminSettingsPage() {
 
       {/* Per-project settings: SERP / нейро / краулер / бренд */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">
+        <h2 className="text-base font-medium text-zinc-500">
           Проекты — SERP / нейро / краулер / бренд
         </h2>
         {projects.length === 0 ? (
@@ -210,7 +210,7 @@ export default async function AdminSettingsPage() {
 
       {/* Env defaults: crawler / serp / neuro / browser */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Значения по умолчанию (окружение)</h2>
+        <h2 className="text-base font-medium text-zinc-500">Значения по умолчанию (окружение)</h2>
         <ul className="mt-3 divide-y divide-zinc-100">
           {envStatus.map((item) => (
             <li key={item.name} className="flex items-center justify-between py-1.5 text-sm">
@@ -223,7 +223,7 @@ export default async function AdminSettingsPage() {
 
       {/* Regions */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Регионы ({regions.length})</h2>
+        <h2 className="text-base font-medium text-zinc-500">Регионы ({regions.length})</h2>
         {regions.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Каталог регионов пуст.</p>
         ) : (
@@ -245,7 +245,7 @@ export default async function AdminSettingsPage() {
 
       {/* TopVisor mappings */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">
+        <h2 className="text-base font-medium text-zinc-500">
           TopVisor: маппинги импорта ({mappings.length})
         </h2>
         {mappings.length === 0 ? (
@@ -275,7 +275,7 @@ export default async function AdminSettingsPage() {
 
       {/* Scoring / rules */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Скоринг и правила</h2>
+        <h2 className="text-base font-medium text-zinc-500">Скоринг и правила</h2>
         <p className="mt-2 text-sm text-zinc-700">
           Активный скоринг-конфиг:{" "}
           <span className="font-semibold">{activeScoring ? activeScoring.version : "не задан"}</span>
@@ -303,7 +303,7 @@ export default async function AdminSettingsPage() {
 
       {/* Notifications */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">
+        <h2 className="text-base font-medium text-zinc-500">
           Уведомления: правила ({rules.length}) и предпочтения
         </h2>
         {rules.length === 0 ? (
@@ -345,7 +345,7 @@ export default async function AdminSettingsPage() {
 
       {/* Acceptances */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Согласия (§25)</h2>
+        <h2 className="text-base font-medium text-zinc-500">Согласия (§25)</h2>
         <p className="mt-2 text-sm text-zinc-700">
           Пользователей в workspace: <span className="font-semibold">{userCount}</span> · приняли
           отмеченные согласия:

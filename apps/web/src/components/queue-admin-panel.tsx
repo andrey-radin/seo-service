@@ -105,7 +105,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
       )}
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Живая очередь</h2>
+        <h2 className="text-base font-medium text-zinc-500">Живая очередь</h2>
         {initialJobs.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">В очереди пусто.</p>
         ) : (
@@ -169,7 +169,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
       </section>
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Архив</h2>
+        <h2 className="text-base font-medium text-zinc-500">Архив</h2>
         {initialArchive.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Архив пуст.</p>
         ) : (

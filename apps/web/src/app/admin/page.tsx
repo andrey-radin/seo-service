@@ -156,7 +156,7 @@ export default async function AdminOverviewPage() {
 
       {/* Workers */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Воркеры</h2>
+        <h2 className="text-base font-medium text-zinc-500">Воркеры</h2>
         {workers.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">
             Воркеры не подключены. Запустите процесс, который шлёт heartbeat
@@ -183,7 +183,7 @@ export default async function AdminOverviewPage() {
 
       {/* Queue / DLQ */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Очередь и DLQ</h2>
+        <h2 className="text-base font-medium text-zinc-500">Очередь и DLQ</h2>
         {Object.keys(queue.byStatus).length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">В очереди пусто.</p>
         ) : (
@@ -208,7 +208,7 @@ export default async function AdminOverviewPage() {
 
       {/* Migrations */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Схема БД</h2>
+        <h2 className="text-base font-medium text-zinc-500">Схема БД</h2>
         <p className="mt-2 text-sm text-zinc-600">
           Применено миграций: <span className="font-semibold">{migrations.length}</span>
         </p>
@@ -223,7 +223,7 @@ export default async function AdminOverviewPage() {
 
       {/* Budgets */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Бюджеты провайдеров</h2>
+        <h2 className="text-base font-medium text-zinc-500">Бюджеты провайдеров</h2>
         {budgetRows.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Бюджеты для этого workspace не заданы.</p>
         ) : (
@@ -251,7 +251,7 @@ export default async function AdminOverviewPage() {
 
       {/* Integrations (env status only) */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Интеграции (статус окружения)</h2>
+        <h2 className="text-base font-medium text-zinc-500">Интеграции (статус окружения)</h2>
         <ul className="mt-3 space-y-2">
           {integrationStatus.map((integration) => (
             <li key={integration.name} className="flex items-center justify-between text-sm">
@@ -266,7 +266,7 @@ export default async function AdminOverviewPage() {
 
       {/* Recent audit */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Последние действия (журнал)</h2>
+        <h2 className="text-base font-medium text-zinc-500">Последние действия (журнал)</h2>
         {audit.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">Журнал пуст.</p>
         ) : (

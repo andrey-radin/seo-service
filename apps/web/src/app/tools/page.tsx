@@ -16,7 +16,7 @@ export default async function ToolsPage() {
     <AppShell>
       <h1 className="text-xl font-semibold text-zinc-900">Инструменты</h1>
       <section className="mt-6">
-        <h2 className="text-sm font-medium text-zinc-500">Инструменты</h2>
+        <h2 className="text-base font-medium text-zinc-500">Инструменты</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {tools.map((tool) => (
             <Link
@@ -37,7 +37,7 @@ export default async function ToolsPage() {
         </div>
       </section>
       <section className="mt-8">
-        <h2 className="text-sm font-medium text-zinc-500">Сценарии</h2>
+        <h2 className="text-base font-medium text-zinc-500">Сценарии</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {pipelines.map((pipeline) => (
             <Link

@@ -149,7 +149,7 @@ export default function AppSidebar({
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {groups.map((group) => (
-          <div key={group.title}>
+          <div key={group.title} className="mt-2">
             <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
               {group.title}
             </div>

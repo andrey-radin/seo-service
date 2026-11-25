@@ -46,7 +46,7 @@ export default async function HomePage() {
 
   return (
     <AppShell>
-      <h1 className="text-2xl font-semibold text-zinc-900">
+      <h1 className="text-xl font-semibold text-zinc-900">
         Добро пожаловать в SEO-центр
       </h1>
       <p className="mt-2 text-sm text-zinc-600">
@@ -55,7 +55,7 @@ export default async function HomePage() {
 
       {user ? (
         <>
-          <h2 className="mt-8 text-sm font-medium text-zinc-500">Проекты</h2>
+          <h2 className="mt-8 text-base font-semibold text-zinc-500">Проекты</h2>
           {projects.length === 0 ? (
             <p className="mt-3 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-500">
               Проектов пока нет. Проект создаётся вместе с первым аудитом или через Admin UI.

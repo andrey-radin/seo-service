@@ -136,7 +136,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
 
       {/* Создание пользователя */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Новый пользователь</h2>
+        <h2 className="text-base font-medium text-zinc-500">Новый пользователь</h2>
         <form onSubmit={(event) => void createUser(event)} className="mt-3 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
@@ -196,7 +196,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
 
       {/* Список пользователей */}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">
+        <h2 className="text-base font-medium text-zinc-500">
           Учётные записи ({initialUsers.length})
         </h2>
         {initialUsers.length === 0 ? (

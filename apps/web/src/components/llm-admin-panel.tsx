@@ -165,7 +165,7 @@ export default function LlmAdminPanel({
 
       <section className="rounded-lg border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-zinc-500">Политика данных</h2>
+          <h2 className="text-base font-medium text-zinc-500">Политика данных</h2>
           <span className="text-xs text-zinc-400">версия {policy.version}</span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -196,7 +196,7 @@ export default function LlmAdminPanel({
 
       <section className="rounded-lg border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-zinc-500">Каталог моделей</h2>
+          <h2 className="text-base font-medium text-zinc-500">Каталог моделей</h2>
           <button
             type="button"
             onClick={() => void sync()}
@@ -287,7 +287,7 @@ export default function LlmAdminPanel({
       </section>
 
       <section className="rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Модель по умолчанию для задачи</h2>
+        <h2 className="text-base font-medium text-zinc-500">Модель по умолчанию для задачи</h2>
         <p className="mt-2 text-xs text-zinc-500">
           Если настроенная модель не проходит политику, берётся первая доступная из
           цепочки замен, иначе — модель из окружения. Если не проходит ни одна,

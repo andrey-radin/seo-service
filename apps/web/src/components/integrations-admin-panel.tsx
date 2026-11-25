@@ -107,7 +107,7 @@ export function IntegrationsAdminPanel({
       )}
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Учётные записи</h2>
+        <h2 className="text-base font-medium text-zinc-500">Учётные записи</h2>
         {initialCredentials.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">
             Учётные записи интеграций не добавлены. Ключи шифруются при хранении;
@@ -155,7 +155,7 @@ export function IntegrationsAdminPanel({
       </section>
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-medium text-zinc-500">Браузерные сессии</h2>
+        <h2 className="text-base font-medium text-zinc-500">Браузерные сессии</h2>
         {initialSessions.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">
             Браузерных сессий нет. Сессии создаются только через Admin UI.

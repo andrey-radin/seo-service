@@ -241,7 +241,7 @@ export default function ProjectChat({
         Один вопрос — 5 кредитов; если фрагментов нет, модель не вызывается.
       </p>
 
-      <h2 className="mt-8 text-sm font-medium text-zinc-500">История вопросов</h2>
+      <h2 className="mt-8 text-base font-medium text-zinc-500">История вопросов</h2>
       {chats.length === 0 ? (
         <p className="mt-2 text-sm text-zinc-500">
           Вопросов ещё не было. Ответы хранятся в запуске проекта и не пропадают.

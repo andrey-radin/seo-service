@@ -103,7 +103,7 @@ export default function ApiKeysPanel({
 
   return (
     <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-      <h2 className="text-sm font-medium text-zinc-500">API-ключи (REST v1)</h2>
+      <h2 className="text-base font-medium text-zinc-500">API-ключи (REST v1)</h2>
       <p className="mt-2 text-xs text-zinc-500">
         Ключ даёт read-only доступ к проектам, прогонам и находкам своего
         пользователя. Секрет показывается один раз; в базе хранится только

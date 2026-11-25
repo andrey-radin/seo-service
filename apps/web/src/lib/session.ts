@@ -66,6 +66,3 @@ export async function requireAdmin(): Promise<SessionUser> {
   return user;
 }
 
-export function isAdmin(user: SessionUser): boolean {
-  return user.role === "admin";
-}

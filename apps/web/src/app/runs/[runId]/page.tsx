@@ -74,7 +74,7 @@ function Section({
 }) {
   return (
     <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-      <h2 className="text-sm font-medium text-zinc-500">{title}</h2>
+      <h2 className="text-base font-medium text-zinc-500">{title}</h2>
       {subtitle && <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>}
       <div className="mt-3">{children}</div>
     </section>

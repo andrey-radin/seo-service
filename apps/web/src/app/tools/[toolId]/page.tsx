@@ -17,8 +17,11 @@ const STATUS_STYLES: Record<string, string> = {
   ok: "bg-emerald-100 text-emerald-700",
   success: "bg-emerald-100 text-emerald-700",
   running: "bg-blue-100 text-blue-700",
+  paused: "bg-zinc-100 text-zinc-600",
   queued: "bg-zinc-100 text-zinc-600",
+  done: "bg-emerald-100 text-emerald-700",
   pending: "bg-zinc-100 text-zinc-600",
+  partial: "bg-amber-100 text-amber-800",
   failed: "bg-red-100 text-red-700",
   error: "bg-red-100 text-red-700",
   cancelled: "bg-zinc-100 text-zinc-500",
@@ -82,7 +85,7 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
 
       <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="w-full max-w-2xl rounded-lg border border-zinc-200 bg-white p-4 lg:w-2/3">
-          <h2 className="text-sm font-medium text-zinc-500">Запуск</h2>
+          <h2 className="text-base font-medium text-zinc-500">Запуск</h2>
           <div className="mt-3">
             <RunForm
               spec={spec}
@@ -96,7 +99,7 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
         </div>
 
         <div className="w-full rounded-lg border border-zinc-200 bg-white p-4 lg:w-1/3">
-          <h2 className="text-sm font-medium text-zinc-500">
+          <h2 className="text-base font-medium text-zinc-500">
             История прогонов <span className="text-zinc-400">· последние 10</span>
           </h2>
           {recentRuns.length === 0 ? (
