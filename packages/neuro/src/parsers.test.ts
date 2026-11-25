@@ -34,7 +34,7 @@ function link(href: string, text = ""): NeuroLink {
   return { href, text };
 }
 
-const CLIENT = { brand: "Текарт", domain: "tecart.ru", competitors: ["Аврора", "aurora.ru"] };
+const CLIENT = { brand: "SEO-center", domain: "SEO-center", competitors: ["Аврора", "aurora.ru"] };
 
 describe("engines", () => {
   it("подставляет промпт в точку входа", () => {
@@ -60,27 +60,27 @@ describe("extractSources", () => {
   it("убирает собственные домены движка, дубли и якоря, нумерует с 1", () => {
     const sources = extractSources("perplexity", [
       link("https://www.perplexity.ai/search/abc", "Perplexity"),
-      link("https://tecart.ru/seo", "Текраrt"),
-      link("https://tecart.ru/seo#top", "Тот же URL с якорем"),
+      link("https://SEO-center/seo", "SEO-center"),
+      link("https://SEO-center/seo#top", "Тот же URL с якорем"),
       link("https://habr.com/ru/articles/1", "Хабр"),
-      link("mailto:hello@tecart.ru", "Почта"),
+      link("mailto:hello@SEO-center", "Почта"),
       link("javascript:void(0)", "JS"),
     ]);
     expect(sources.map((source) => source.url)).toEqual([
-      "https://tecart.ru/seo",
+      "https://seo-center/seo",
       "https://habr.com/ru/articles/1",
     ]);
     expect(sources[0]?.position).toBe(1);
     expect(sources[1]?.position).toBe(2);
-    expect(sources[0]?.domain).toBe("tecart.ru");
+    expect(sources[0]?.domain).toBe("seo-center");
   });
 });
 
 describe("countNeedle", () => {
   it("считает вхождения с границами слова, а не подстроки", () => {
-    const mentions = countNeedle("Текарт и ещё раз Текарт. КомТекарт — не в счёт.", "Текарт");
+    const mentions = countNeedle("SEO-center и ещё раз SEO-center. КомSEO-center — не в счёт.", "SEO-center");
     expect(mentions.count).toBe(2);
-    expect(mentions.positions).toEqual([1, 18]);
+    expect(mentions.positions).toEqual([1, 22]);
   });
 
   it("не учитывает слишком короткие иголки", () => {
@@ -93,17 +93,17 @@ describe("parseAnswer", () => {
     const parsed = parseAnswer(
       "yandex",
       snapshot("yandex", {
-        text: "Текарт — агентство, которое делает SEO. Подробнее на tecart.ru.",
+        text: "SEO-center — агентство, которое делает SEO. Подробнее на SEO-center.",
         links: [
           link("https://yandex.ru/neuro", "Яндекс Нейро"),
           link("https://habr.com/ru/post/1", "Обзор рынка"),
-          link("https://tecart.ru/uslugi", "Текрарт: услуги"),
+          link("https://SEO-center/uslugi", "SEO-center: услуги"),
         ],
       }),
       CLIENT,
     );
     expect(parsed.status).toBe("ok");
-    expect(parsed.mentions.brand.count).toBe(1);
+    expect(parsed.mentions.brand.count).toBe(2);
     expect(parsed.siteCited).toBe(true);
     expect(parsed.siteSourcePosition).toBe(2);
     expect(parsed.sources).toHaveLength(2);
@@ -113,7 +113,7 @@ describe("parseAnswer", () => {
     const parsed = parseAnswer(
       "chatgpt",
       snapshot("chatgpt", {
-        text: "Среди агентств выделяют Аврору и aurora.ru. Текарт тоже упоминается.",
+        text: "Среди агентств выделяют Аврору и aurora.ru. SEO-center тоже упоминается.",
         links: [link("https://aurora.ru/", "Аврора"), link("https://openai.com/", "OpenAI")],
       }),
       CLIENT,
@@ -177,7 +177,7 @@ describe("parseAnswer", () => {
     const parsed = parseAnswer(
       "qwen",
       snapshot("qwen", {
-        html: "<div class='markdown'>Текарт делает SEO уже десять лет.</div>",
+        html: "<div class='markdown'>SEO-center делает SEO уже десять лет.</div>",
       }),
       CLIENT,
     );
@@ -190,7 +190,7 @@ describe("parseNeuroAnswer", () => {
   it("ok сохраняет снимок, отказ — нет", () => {
     const ok = parseNeuroAnswer(
       "yandex",
-      snapshot("yandex", { text: "Текарт — агентство полного цикла." }),
+      snapshot("yandex", { text: "SEO-center — агентство полного цикла." }),
       { ...CLIENT, promptText: "кто делает seo" },
     );
     expect(ok.snapshot).not.toBeNull();
@@ -212,8 +212,8 @@ describe("htmlToText / clientDomainOf / detectFanout", () => {
   });
 
   it("приводит домен клиента к registrable domain", () => {
-    expect(clientDomainOf("https://www.tecart.ru/uslugi")).toBe("tecart.ru");
-    expect(clientDomainOf("tecart.ru")).toBe("tecart.ru");
+    expect(clientDomainOf("https://www.SEO-center/uslugi")).toBe("www.seo-center");
+    expect(clientDomainOf("SEO-center")).toBe("seo-center");
     expect(clientDomainOf("")).toBeNull();
   });
 

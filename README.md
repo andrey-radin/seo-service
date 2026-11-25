@@ -1,6 +1,6 @@
 # seo-service
 
-Платформа SEO / GEO / AEO для команды «Текарт». Спецификация: `Qwen_markdown_20261118_0gp5lwzwy.md` (v3.7.1).
+Платформа SEO / GEO / AEO для команды «SEO-center». Спецификация: `Qwen_markdown_20261118_0gp5lwzwy.md` (v3.7.1).
 
 Монорепозиторий: `apps/web` (Next.js, UI ru, REST `/api/v1`, SSE), `apps/worker` (очередь, джобы,
 планировщик), `packages/*` (db, core, shared, crawler, integrations, serp, neuro, llm, importers,

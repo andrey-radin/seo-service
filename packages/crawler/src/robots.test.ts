@@ -16,7 +16,7 @@ Allow: /admin/public
 Disallow: /*.pdf$
 Crawl-delay: 2
 
-User-agent: TekartSeoBot
+User-agent: SeoCenterBot
 User-agent: OtherBot
 Disallow: /
 
@@ -29,7 +29,7 @@ describe("parseRobots", () => {
     const file = parseRobots(SAMPLE);
     expect(file.groups).toHaveLength(3);
     expect(file.groups[0]?.agents).toEqual(["*"]);
-    expect(file.groups[1]?.agents).toEqual(["tekartseobot", "otherbot"]);
+    expect(file.groups[1]?.agents).toEqual(["seocenterbot", "otherbot"]);
     expect(file.groups[0]?.rules).toHaveLength(3);
     expect(file.groups[0]?.crawlDelayMs).toBe(2000);
   });
@@ -48,8 +48,8 @@ describe("parseRobots", () => {
 describe("selectGroup", () => {
   it("берёт самое длинное совпадение UA, иначе *", () => {
     const file = parseRobots(SAMPLE);
-    expect(selectGroup(file, "Mozilla/5.0 TekartSeoBot/1.0")?.agents).toEqual([
-      "tekartseobot",
+    expect(selectGroup(file, "Mozilla/5.0 SeoCenterBot/1.0")?.agents).toEqual([
+      "seocenterbot",
       "otherbot",
     ]);
     expect(selectGroup(file, "UnknownBot/1.0")?.agents).toEqual(["*"]);
@@ -75,7 +75,7 @@ describe("isAllowedByRobots", () => {
   });
 
   it("специфичная группа перекрывает *", () => {
-    expect(isAllowedByRobots(file, "https://site.test/", "TekartSeoBot")).toBe(false);
+    expect(isAllowedByRobots(file, "https://site.test/", "SeoCenterBot")).toBe(false);
     expect(isAllowedByRobots(file, "https://site.test/", "UnknownBot")).toBe(true);
   });
 
@@ -93,7 +93,7 @@ describe("selectGroupMatch / robotsDecision", () => {
   const file = parseRobots(SAMPLE);
 
   it("различает свою группу бота, `*` и отсутствие группы", () => {
-    expect(selectGroupMatch(file, "TekartSeoBot/1.0").kind).toBe("specific");
+    expect(selectGroupMatch(file, "SeoCenterBot/1.0").kind).toBe("specific");
     expect(selectGroupMatch(file, "UnknownBot/1.0").kind).toBe("wildcard");
     expect(selectGroupMatch(parseRobots(""), "bot").kind).toBe("none");
   });
@@ -104,7 +104,7 @@ describe("selectGroupMatch / robotsDecision", () => {
       group: "wildcard",
       rule: { allow: false, pattern: "/admin" },
     });
-    expect(robotsDecision(file, "https://site.test/", "TekartSeoBot")).toMatchObject({
+    expect(robotsDecision(file, "https://site.test/", "SeoCenterBot")).toMatchObject({
       allowed: false,
       group: "specific",
       rule: { allow: false, pattern: "/" },

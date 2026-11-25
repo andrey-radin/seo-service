@@ -38,8 +38,8 @@ function snapshot(engine: NeuroEngine, text: string, links: Array<{ href: string
 }
 
 const YANDEX_ANSWER =
-  "Текарт — агентство полного цикла. Подробнее на tecart.ru. Аврора тоже упоминается.";
-const PERPLEXITY_ANSWER = "Лучшие агентства: Аврора и Текарт. Источник — tecart.ru.";
+  "SEO-center — агентство полного цикла. Подробнее на SEO-center. Аврора тоже упоминается.";
+const PERPLEXITY_ANSWER = "Лучшие агентства: Аврора и SEO-center. Источник — SEO-center.";
 
 interface FakeTransport extends NeuroTransport {
   calls: NeuroAskInput[];
@@ -65,7 +65,7 @@ function okTransport(): FakeTransport {
       return {
         ok: true,
         snapshot: snapshot("yandex", YANDEX_ANSWER, [
-          { href: "https://tecart.ru/uslugi", text: "Текрарт: услуги" },
+          { href: "https://SEO-center/uslugi", text: "SEO-center: услуги" },
           { href: "https://habr.com/ru/1", text: "Хабр" },
         ]),
       };
@@ -73,7 +73,7 @@ function okTransport(): FakeTransport {
     return {
       ok: true,
       snapshot: snapshot("perplexity", PERPLEXITY_ANSWER, [
-        { href: "https://tecart.ru/", text: "Текрарт" },
+        { href: "https://SEO-center/", text: "SEO-center" },
       ]),
     };
   });
@@ -104,8 +104,8 @@ function seedAdHocSet(state: MemoryStoreState, prompts: string[]): string {
     id: setId,
     projectId: PROJECT,
     name: NEURO_CHECK_LIMITS.adHocSetName,
-    brand: "Текарт",
-    domain: "tecart.ru",
+    brand: "SEO-center",
+    domain: "SEO-center",
     competitors: ["Аврора", "aurora.ru"],
     region: "213",
     language: "ru",
@@ -203,7 +203,7 @@ describe("neuro_check handler (F-T2-18)", () => {
     expect(state.aiChecks[0]?.answerRef).toBe("answer-1");
     expect(state.aiChecks[0]?.screenshotRef).toBe("shot-1");
     expect(state.aiChecks[0]?.sources[0]).toMatchObject({
-      domain: "tecart.ru",
+      domain: "seo-center",
       position: 1,
     });
 
@@ -308,7 +308,7 @@ describe("neuro_check handler (F-T2-18)", () => {
 
   it("разовый список промптов: ≤20 на движок и pacing между запросами", async () => {
     const store = createMemoryStore();
-    store.state.projectDomains.set(PROJECT, "tecart.ru");
+    store.state.projectDomains.set(PROJECT, "SEO-center");
     seedSession(store.state, "yandex");
 
     const prompts = Array.from({ length: 25 }, (_, index) => `промпт номер ${index + 1}`);
@@ -358,8 +358,8 @@ describe("neuro_check handler (F-T2-18)", () => {
 
     const report = reportOf(store.state, job.runId);
     expect(report.setId).toBe(setId);
-    expect(report.brand).toBe("Текарт");
-    expect(report.domain).toBe("tecart.ru");
+    expect(report.brand).toBe("SEO-center");
+    expect(report.domain).toBe("SEO-center");
     expect(report.entries[0]?.brandMentions).toBeGreaterThan(0);
 
     const otherProject = "22222222-2222-4222-8222-222222222222";
@@ -464,7 +464,7 @@ describe("neuro_check handler (F-T2-18)", () => {
  */
 
 const PASSING_MENTION_TEXT =
-  "Текарт — агентство полного цикла, подробности на сайте tecart.ru и в блоге.";
+  "SEO-center — агентство полного цикла, подробности на сайте SEO-center и в блоге.";
 
 function passingMentionTransport(): FakeTransport {
   return fakeTransport((input) => ({
@@ -513,7 +513,7 @@ describe("neuro_check: LLM-уровень citation quality (патч v3.8.1 §2)
     expect(report.entries[0]?.citationQuality).toBe("negative");
     expect(store.state.aiChecks[0]?.citationQuality).toBe("negative");
     expect(llm.inputs).toHaveLength(1);
-    expect(llm.inputs[0]?.url).toContain("tecart.ru");
+    expect(llm.inputs[0]?.url).toContain("SEO-center");
     expect(report.notes.join(" ")).toMatch(/уточнено LLM/);
   });
 
@@ -629,7 +629,7 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
   it("успешный structured-ответ маппится в score 1..4", async () => {
     const provider = fakeProvider(() => ({ value: { score: 2 }, completion, retries: 0 }));
     const llm = createCitationQualityLlm(provider, "run-1");
-    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBe(2);
+    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBe(2);
     expect(provider.calls).toBe(1);
   });
 
@@ -640,7 +640,7 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       return { value: { score: 1 }, completion, retries: 0 };
     });
     const llm = createCitationQualityLlm(provider, "run-1");
-    await llm.score({ answerText: "ответ", url: "https://tecart.ru/" });
+    await llm.score({ answerText: "ответ", url: "https://SEO-center/" });
     expect(seenTask).toBe("citation_quality");
   });
 
@@ -651,14 +651,14 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       return { value: { score: 3 }, completion, retries: 0 };
     });
     const llm = createCitationQualityLlm(provider, "run-1", async () => "policy-model");
-    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBe(3);
+    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBe(3);
     expect(seenModel).toBe("policy-model");
   });
 
   it("политика запретила модель (null) — провайдер не вызывается", async () => {
     const provider = fakeProvider(() => ({ value: { score: 1 }, completion, retries: 0 }));
     const llm = createCitationQualityLlm(provider, "run-1", async () => null);
-    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBeNull();
+    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
     expect(provider.calls).toBe(0);
   });
 
@@ -667,6 +667,6 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       throw new Error("provider down");
     });
     const llm = createCitationQualityLlm(provider, "run-1");
-    expect(await llm.score({ answerText: "ответ", url: "https://tecart.ru/" })).toBeNull();
+    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
   });
 });

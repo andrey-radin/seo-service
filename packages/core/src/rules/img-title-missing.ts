@@ -5,7 +5,7 @@ import type { RuleDefinition } from "./types";
  * 2.4 «Изображения»: у `<img>` нет `title`.
  *
  * `title` не влияет на индексацию так, как `alt`, поэтому это замечание, а не
- * ошибка: методика «Текарт» просит его отметить, но не считает критичным.
+ * ошибка: методика «SEO-center» просит его отметить, но не считает критичным.
  */
 export const imgTitleMissing: RuleDefinition = {
   id: "img_title_missing",

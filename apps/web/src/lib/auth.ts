@@ -59,7 +59,7 @@ export function getAuth(): ReturnType<typeof betterAuth> {
 
   const cookies = authCookieConfig(env.APP_URL);
   const auth = betterAuth({
-    appName: "SEO-центр «Текарт»",
+    appName: "SEO-центр «SEO-center»",
     baseURL: env.APP_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), {

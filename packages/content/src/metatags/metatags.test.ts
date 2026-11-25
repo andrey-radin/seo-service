@@ -9,7 +9,7 @@ import { metaTagEditSchema } from "./schema";
 function payload(overrides: Record<string, unknown> = {}): MetaTagEditInput {
   return metaTagEditInputSchema.parse({
     projectId: "11111111-1111-4111-8111-111111111111",
-    brand: "Текарт",
+    brand: "SEO-center",
     region: "213",
     pages: [
       {
@@ -27,8 +27,8 @@ const OUTPUT = {
   rows: [
     {
       url: "https://site.test/",
-      newTitle: "Продвижение сайта в Москве | Текарт",
-      newDescription: "Продвижение сайта в Москве: аудит, семантика, техника. Закажите расчёт у «Текарт».",
+      newTitle: "Продвижение сайта в Москве | SEO-center",
+      newDescription: "Продвижение сайта в Москве: аудит, семантика, техника. Закажите расчёт у «SEO-center».",
       keysUsed: ["продвижение сайта"],
       notes: [],
     },
@@ -56,7 +56,7 @@ describe("metaTagEditInputSchema", () => {
   it("без title/description ставит честный null", () => {
     const parsed = metaTagEditInputSchema.parse({
       projectId: "11111111-1111-4111-8111-111111111111",
-      brand: "Текарт",
+      brand: "SEO-center",
       pages: [{ url: "https://site.test/", queries: ["seo"] }],
     });
     expect(parsed.pages[0]!.title).toBeNull();
@@ -71,7 +71,7 @@ describe("buildMetaTagMessages", () => {
     expect(system?.content).toMatch(/150–170/);
     expect(system?.content).toContain("|");
     expect(system?.content).toMatch(/Не придумывай запросы/);
-    expect(user?.content).toContain("Текарт");
+    expect(user?.content).toContain("SEO-center");
     expect(user?.content).toContain("https://site.test/");
   });
 
@@ -139,7 +139,7 @@ describe("metaTagEditCsv", () => {
       costUsd: null,
       reason: null,
       generatedAt: "2026-11-22T00:00:00.000Z",
-      brand: "Текарт",
+      brand: "SEO-center",
       region: "213",
       pageCount: 1,
       wordstat: { requested: false, rows: [], note: null },

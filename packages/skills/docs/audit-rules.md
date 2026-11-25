@@ -1,6 +1,6 @@
 <!--
   Порты донорского .opencode/rules/audit-rules.md (seo-center, SHA 459da797..),
-  методический документ «Текарт». См. THIRD_PARTY_NOTICES.md. Modified: шапка, ссылки на slop_check неактуальны.
+  методический документ «SEO-center». См. THIRD_PARTY_NOTICES.md. Modified: шапка, ссылки на slop_check неактуальны.
 -->
 # Правила SEO-аудита (обязательны в каждом прогоне)
 

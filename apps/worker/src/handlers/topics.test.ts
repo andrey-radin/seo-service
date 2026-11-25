@@ -60,7 +60,7 @@ const failingProvider: LlmProvider = {
 function payload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     projectId: PROJECT,
-    brand: "Текарт",
+    brand: "SEO-center",
     topic: "продвижение сайта",
     region: "213",
     count: 1,
@@ -201,7 +201,7 @@ describe("createTopicsHandler", () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({
       kind: "topics_generate",
-      payload: { brand: "Текарт" },
+      payload: { brand: "SEO-center" },
     });
     const handler = createTopicsHandler(store, { providerFactory: () => fakeProvider(OUTPUT) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });

@@ -58,7 +58,7 @@ export async function bootstrapAdmin(db: Database, input: BootstrapInput): Promi
     const tx = txc as unknown as Database;
     const workspaceRows = await tx
       .insert(workspaces)
-      .values({ name: input.workspaceName ?? "Текарт" })
+      .values({ name: input.workspaceName ?? "SEO-center" })
       .returning({ id: workspaces.id });
     const workspaceId = workspaceRows[0]!.id;
 

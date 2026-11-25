@@ -440,7 +440,7 @@ describe("tool unit builders", () => {
       "seo_article",
       {
         projectId: PROJECT,
-        brand: "Текарт",
+        brand: "SEO-center",
         topic: "продвижение сайта в Москве",
         region: "213",
         semanticCore: ["продвижение сайта"],
@@ -459,7 +459,7 @@ describe("tool unit builders", () => {
       "geo_materials",
       {
         projectId: PROJECT,
-        brand: "Текарт",
+        brand: "SEO-center",
         topic: "продвижение сайта в Москве",
         region: "213",
         semanticCore: ["продвижение сайта"],
@@ -479,7 +479,7 @@ describe("tool unit builders", () => {
       "seo_metatags",
       {
         projectId: PROJECT,
-        brand: "Текарт",
+        brand: "SEO-center",
         region: "213",
         pages: [{ url: "https://site.test/", queries: ["продвижение сайта"] }],
       },
@@ -498,7 +498,7 @@ describe("tool unit builders", () => {
       "seo_topics",
       {
         projectId: PROJECT,
-        brand: "Текарт",
+        brand: "SEO-center",
         topic: "продвижение сайта",
         region: "213",
         count: 5,

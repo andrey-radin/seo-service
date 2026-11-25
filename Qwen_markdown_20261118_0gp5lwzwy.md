@@ -1,4 +1,4 @@
-# ТЗ: seo-service — платформа SEO | GEO | AEO для команды «Текарт»
+# ТЗ: seo-service — платформа SEO | GEO | AEO для команды «SEO-center»
 Версия 3.7.1 (финальная) · 2026-11-18 · Владелец: Андрей
 Самодостаточный документ для передачи ИИ-агенту в разработку.
 
@@ -24,7 +24,7 @@
 Веб-сервис для команды 5–10 человек: каталог точечных инструментов + комплексные сценарии + проекты +
 TO DO + отчёты. Ориентир по функциям — tools.pixelplus.ru, адаптированный под бесплатную инфраструктуру и РФ.
 - Коллеги — только браузер, без установок. UI русский с первого дня.
-- РФ: Яндекс Вебмастер, Метрика, Wordstat, GSC, PSI; отчёты .docx/.xlsx «Текарт».
+- РФ: Яндекс Вебмастер, Метрика, Wordstat, GSC, PSI; отчёты .docx/.xlsx «SEO-center».
 - Бюджет на API = 0. OpenCode Go ($10/мес) — LLM-ресурс. Yandex Cloud триал — Wordstat/Search API.
 - Хостинг: ПК владельца, нативные процессы (§23).
 - Сайты клиентов: Bitrix/Laravel, серверный рендер; JS-рендер опционально.
@@ -82,7 +82,7 @@ packages/serp/         SerpProvider(cloud|browser), парсеры выдачи 
 packages/neuro/        NeuroProvider per-engine, сессии, парсеры ответов/источников, метрики базы
 packages/llm/          LlmProvider, адаптеры, каталог, политика, кэш, бюджет; EmbeddingProvider (T3)
 packages/importers/    TopVisor + универсальный CSV/XLSX/TSV маппер
-packages/reports/      генераторы «Текарт»
+packages/reports/      генераторы «SEO-center»
 packages/skills/       SKILL.md → рубрики/правила/секции (git-managed)
 packages/tools/        реестр функций + пайплайн-шаблоны
 packages/shared/       Zod-контракты, security, PSL, charset, словари, лемматизатор
@@ -425,7 +425,7 @@ Lane-маршрутизация: любой Playwright — только browser-
   действия из контента, только structured output, никаких auto-apply к сайтам.
 - Redaction Cookie/Set-Cookie/Authorization/токены/query-секреты из evidence и логов ДО сохранения.
 - robots fail-closed; Crawl-delay; ignore-robots осознанный флаг; исключение sitemap из Вебмастера при флаге.
-- Общий per-origin throttle на все джобы; backoff 429/5xx; UA TecartSEOBot/1.0 (+URL; contact);
+- Общий per-origin throttle на все джобы; backoff 429/5xx; UA SeoCenterBot/1.0 (+URL; contact);
   403/429 ≠ битая ссылка; UA/IP документировать для whitelist.
 - Авторизованный краул: per-project Basic/cookie, шифр., строго host-scoped (не передаётся off-host).
 - Браузер-профили (wordstat/serp/neuro) шифр. at-rest на томе под BitLocker/LUKS + ACL; доступ только worker;
@@ -935,7 +935,7 @@ UI: проект→Конкуренты (кнопка Найти, кандида
 #### F-T2-12 ТЗ на SEO-копирайтинг
 Назначение: ТЗ копирайтеру на основе TOP-10 (агентская ценность).
 Входы: запрос, регион, device, метод, опц. наш URL.
-Выходы: рекомендованный объём/структура/LSI/подсветки, .docx «Текарт».
+Выходы: рекомендованный объём/структура/LSI/подсветки, .docx «SEO-center».
 Алгоритм: §17.7.
 Кредиты: SERP + краул TOP + LLM. UI: /tools. Отчёт: ТЗ. Тесты: golden docx, tf-idf.
 #### F-T2-13 Визуальный HTML-редактор
@@ -1185,7 +1185,7 @@ SERP-модуль: модель/парсеры референс. перезау�
 Взять портом в TS: url_safety.py (validate_url_strict+pinned helpers); page_checks.py;
 schema_ecommerce_validate.py; browser_proxy.py референс.
 ### seo-center — github.com/andreyradin2017-beep/seo-center (только донор)
-Взять: lib/integrations.ts; lib/security.ts; skills/* (24); генераторы «Текарт»;
+Взять: lib/integrations.ts; lib/security.ts; skills/* (24); генераторы «SEO-center»;
 skills/wordstat/wordstat-api.js; audit-store.ts схему (wordstatKey/wordstatFolderId:319-320);
 генераторы robots/sitemap/JSON-LD.
 Критично не брать: plugin/seo-ui.ts монолит; .queue.json; LLM-вызов скриптовых шагов; backup.ps1;
@@ -1264,7 +1264,7 @@ captcha_rate, ProxyConfig, мобильный IP.
 TopVisor: import_mappings пресеты, история импортов, ошибки.
 Crawler defaults: UA/contact, scope, лимиты, robots, render, param-strip, auth-crawl.
 Scoring/rules: версии scoring_config/ruleset (создание новой, не молчаливое), словари, регионы.
-Reports/branding: ассеты «Текарт», шаблоны git, golden.
+Reports/branding: ассеты «SEO-center», шаблоны git, golden.
 Notifications prefs.
 System/health: очередь/DLQ inspect-retry-discard, heartbeat, диск, бэкапы, бюджет, кредиты, captcha,
 токены, audit-log viewer, версии/миграции.
@@ -1294,7 +1294,7 @@ auth-crawl, JS-рендер эвристика.
 F3-noncrawl 3–4 (параллелен F2b ПОСЛЕ F2a): интеграции/OAuth/binding/синки, TopVisor импорт-маппер,
 lemma-spike, центр уведомлений, Admin Integrations, url_groups/project_events CRUD, export/delete project.
 F3-crawl 3–4 (требует F2a+F2b): T1 краул-зависимые функции (F-T1-11, F-T1-14, опции-надстройки 08/13/16
-требующие корпуса краула), отчёты «Текарт» v1 (golden), быстрый аудит.
+требующие корпуса краула), отчёты «SEO-center» v1 (golden), быстрый аудит.
 Приёмка F3 (= F3-noncrawl + F3-crawl) — только после F2b. Первый релиз = конец F3.
 F4 Навыки+LLM+TO DO+каталог 4–6: триаж 24 (волна1 8–12); каталог/политика/UI per-task/fallback/usage;
 адаптеры A/B; бюджет; кэш; версии; отбор evidence; prompt-injection defense; eval-harness;

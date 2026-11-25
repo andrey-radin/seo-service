@@ -20,7 +20,7 @@ function payload(overrides: Record<string, unknown> = {}): ContentPayload {
   return contentPayloadSchema.parse({
     mode: "article",
     projectId: "11111111-1111-4111-8111-111111111111",
-    brand: "Текарт",
+    brand: "SEO-center",
     topic: "продвижение сайта в Москве",
     region: "213",
     semanticCore: ["продвижение сайта", "SEO Москва"],
@@ -62,7 +62,7 @@ const GEO = {
     summary: "Продвижение складывается из техники, контента и ссылок.",
     keyFacts: [{ claim: "Нужен аудит", evidence: "Вход: семантическое ядро" }],
     qa: [{ question: "Что входит?", answer: "Аудит, семантика, контент." }],
-    citationBlock: "Источник: Текарт.",
+    citationBlock: "Источник: SEO-center.",
     llmsTxtSnippet: "- [Продвижение](https://example.test/)",
   },
   notes: [],
@@ -79,7 +79,7 @@ function report(mode: "article" | "geo"): ContentReport {
     costUsd: 0.001,
     reason: null,
     generatedAt: "2026-11-21T00:00:00.000Z",
-    brand: "Текарт",
+    brand: "SEO-center",
     topic: "продвижение сайта в Москве",
     region: "213",
     articleType: mode === "article" ? "informational" : null,
@@ -123,7 +123,7 @@ describe("buildArticleMessages / buildGeoMessages", () => {
     const [system, user] = buildArticleMessages(payload(), { wordstat: [] });
     expect(system?.content).toMatch(/Не придумывай факты/);
     expect(system?.content).toContain('"paragraphs"');
-    expect(user?.content).toContain("Текарт");
+    expect(user?.content).toContain("SEO-center");
     expect(user?.content).toContain("продвижение сайта в Москве");
     expect(user?.content).toContain("SEO Москва");
     expect(user?.content).toMatch(/данных нет/);

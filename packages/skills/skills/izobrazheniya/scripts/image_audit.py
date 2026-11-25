@@ -2,7 +2,7 @@
 # ported from seo-center (SHA 459da7977084), .opencode/skills/izobrazheniya/scripts/image_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
-Пункт 2.4 «Изображения» (технический SEO-аудит, методология «Текарт»).
+Пункт 2.4 «Изображения» (технический SEO-аудит, методология «SEO-center»).
 
 Обходит все страницы сайта (sitemap.xml + перелинковка), собирает все изображения,
 проверяет: вес, сжатие/формат, реальные и отображаемые размеры, атрибуты alt, title,

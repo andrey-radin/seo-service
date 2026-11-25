@@ -22,9 +22,11 @@ export function heuristicCitationQuality(input: {
 }): CitationQuality {
   const { siteDomain, sources, answerText } = input;
 
-  const ours = sources.filter(
-    (source) => source.domain === siteDomain || source.url.includes(siteDomain),
-  );
+  const ours = sources.filter((source) => {
+    const sourceDomain = source.domain?.toLowerCase() ?? "";
+    const site = siteDomain.toLowerCase();
+    return sourceDomain === site || source.url.toLowerCase().includes(site);
+  });
   if (ours.length > 0) {
     const firstOursPosition = Math.min(...ours.map((source) => source.position));
     // Первый (или единственный) источник в ответе с несколькими ссылками

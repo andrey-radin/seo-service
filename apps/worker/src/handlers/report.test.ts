@@ -506,7 +506,7 @@ describe("createReportHandler: monitoring (F-T2-20)", () => {
             previousDate: "2026-03-24",
             previousPosition: 5,
             status: "found",
-            rankingUrl: "https://tecart.ru/seo",
+            rankingUrl: "https://SEO-center/seo",
           },
         ],
       },
@@ -540,7 +540,7 @@ describe("createReportHandler: monitoring (F-T2-20)", () => {
         unknown: 0,
         rows: [
           {
-            url: "https://tecart.ru/",
+            url: "https://SEO-center/",
             source: "webmaster",
             status: "indexed",
             approximate: false,
@@ -553,7 +553,7 @@ describe("createReportHandler: monitoring (F-T2-20)", () => {
         verdicts: [{ verdict: "рисков не найдено", count: 1 }],
         entries: [
           {
-            url: "https://tecart.ru/",
+            url: "https://SEO-center/",
             verdict: "рисков не найдено",
             confidence: 80,
             checkedAt: "2026-03-30T10:00:00.000Z",
@@ -637,8 +637,8 @@ describe("createReportHandler: seo_tags (F-T2-21)", () => {
       findingsCount: 1,
       rows: [
         {
-          url: "https://tecart.ru/",
-          finalUrl: "https://tecart.ru/",
+          url: "https://SEO-center/",
+          finalUrl: "https://SEO-center/",
           status: 200,
           title: "SEO-агентство",
           titlePx: 120,
@@ -650,8 +650,8 @@ describe("createReportHandler: seo_tags (F-T2-21)", () => {
           error: null,
         },
         {
-          url: "https://tecart.ru/seo",
-          finalUrl: "https://tecart.ru/seo",
+          url: "https://SEO-center/seo",
+          finalUrl: "https://SEO-center/seo",
           status: 200,
           title: "SEO-агентство",
           titlePx: 120,
@@ -665,7 +665,7 @@ describe("createReportHandler: seo_tags (F-T2-21)", () => {
       ],
       duplicates: {
         titles: [
-          { value: "SEO-агентство", count: 2, urls: ["https://tecart.ru/", "https://tecart.ru/seo"] },
+          { value: "SEO-агентство", count: 2, urls: ["https://SEO-center/", "https://SEO-center/seo"] },
         ],
         descriptions: [],
       },

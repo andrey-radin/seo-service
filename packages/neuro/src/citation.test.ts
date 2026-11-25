@@ -13,8 +13,8 @@ describe("citation quality (патч v3.8.1 §2)", () => {
 
   it("первый источник с развёрнутым ответом — primary_source", () => {
     const quality = heuristicCitationQuality({
-      siteDomain: "tecart.ru",
-      sources: [source("tecart.ru", 1), source("aurora.ru", 2)],
+      siteDomain: "SEO-center",
+      sources: [source("SEO-center", 1), source("aurora.ru", 2)],
       answerText: "T".repeat(500),
     });
     expect(quality).toBe("primary_source");
@@ -22,8 +22,8 @@ describe("citation quality (патч v3.8.1 §2)", () => {
 
   it("в списке из 3+ источников — listed_among_others", () => {
     const quality = heuristicCitationQuality({
-      siteDomain: "tecart.ru",
-      sources: [source("aurora.ru", 1), source("other.ru", 2), source("tecart.ru", 3)],
+      siteDomain: "SEO-center",
+      sources: [source("aurora.ru", 1), source("other.ru", 2), source("SEO-center", 3)],
       answerText: "короткий ответ",
     });
     expect(quality).toBe("listed_among_others");
@@ -31,16 +31,16 @@ describe("citation quality (патч v3.8.1 §2)", () => {
 
   it("упоминание домена без ссылки — passing_mention", () => {
     const quality = heuristicCitationQuality({
-      siteDomain: "tecart.ru",
+      siteDomain: "SEO-center",
       sources: [source("aurora.ru", 1)],
-      answerText: "подробный ответ про Tecart.ru и других подрядчиков",
+      answerText: "подробный ответ про SEO-center и других подрядчиков",
     });
     expect(quality).toBe("passing_mention");
   });
 
   it("ни ссылок, ни упоминаний — unknown", () => {
     expect(
-      heuristicCitationQuality({ siteDomain: "tecart.ru", sources: [], answerText: "ничего" }),
+      heuristicCitationQuality({ siteDomain: "SEO-center", sources: [], answerText: "ничего" }),
     ).toBe("unknown");
   });
 

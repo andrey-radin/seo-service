@@ -39,7 +39,7 @@ import type { JobContext, JobHandler, HandlerResult } from "./types";
  * хуже детерминированных чисел. Всё, что не удалось собрать, помечается
  * (`null`/`unavailable` + `notes`), а не подменяется нулём.
  *
- * Файл — `.docx «Текарт»` в `REPORTS_DIR/<runId>` и строка в `reports`
+ * Файл — `.docx «SEO-center»` в `REPORTS_DIR/<runId>` и строка в `reports`
  * (`format=docx`), чтобы отчёт жил в общей модели, а не только на диске.
  */
 

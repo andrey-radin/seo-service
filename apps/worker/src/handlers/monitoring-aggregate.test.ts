@@ -53,8 +53,8 @@ function seed(state: MemoryStoreState): void {
       region: "213",
       device: "desktop",
       organicPosition: 5,
-      rankingUrl: "https://tecart.ru/seo",
-      ourUrls: ["https://tecart.ru/seo"],
+      rankingUrl: "https://SEO-center/seo",
+      ourUrls: ["https://SEO-center/seo"],
       status: "found",
     },
     {
@@ -65,8 +65,8 @@ function seed(state: MemoryStoreState): void {
       region: "213",
       device: "desktop",
       organicPosition: 3,
-      rankingUrl: "https://tecart.ru/seo",
-      ourUrls: ["https://tecart.ru/seo"],
+      rankingUrl: "https://SEO-center/seo",
+      ourUrls: ["https://SEO-center/seo"],
       status: "found",
     },
     {
@@ -77,8 +77,8 @@ function seed(state: MemoryStoreState): void {
       region: "213",
       device: "desktop",
       organicPosition: 2,
-      rankingUrl: "https://tecart.ru/",
-      ourUrls: ["https://tecart.ru/"],
+      rankingUrl: "https://SEO-center/",
+      ourUrls: ["https://SEO-center/"],
       status: "found",
     },
     {
@@ -89,8 +89,8 @@ function seed(state: MemoryStoreState): void {
       region: "213",
       device: "desktop",
       organicPosition: 7,
-      rankingUrl: "https://tecart.ru/",
-      ourUrls: ["https://tecart.ru/"],
+      rankingUrl: "https://SEO-center/",
+      ourUrls: ["https://SEO-center/"],
       status: "found",
     },
     {
@@ -109,7 +109,7 @@ function seed(state: MemoryStoreState): void {
   state.filterChecks.push({
     id: "filter-1",
     projectId: PROJECT,
-    url: "https://tecart.ru/",
+    url: "https://SEO-center/",
     signals: { traffic_drop: { value: true }, spam: { value: false } },
     verdict: "рисков не найдено",
     confidence: 80,
@@ -156,7 +156,7 @@ describe("monitoring_aggregate handler (F-T2-20)", () => {
           unknown: 2,
           rows: [
             {
-              url: "https://tecart.ru/",
+              url: "https://SEO-center/",
               source: "webmaster",
               status: "unknown",
               approximate: false,

@@ -9,7 +9,7 @@ import { topicsOutputSchema } from "./schema";
 function payload(overrides: Record<string, unknown> = {}): TopicsInput {
   return topicsInputSchema.parse({
     projectId: "11111111-1111-4111-8111-111111111111",
-    brand: "Текарт",
+    brand: "SEO-center",
     topic: "продвижение сайта",
     region: "213",
     count: 2,
@@ -36,7 +36,7 @@ describe("topicsInputSchema", () => {
   it("ставит дефолты: count=10, пустое ядро и пустые исключения", () => {
     const parsed = topicsInputSchema.parse({
       projectId: "11111111-1111-4111-8111-111111111111",
-      brand: "Текарт",
+      brand: "SEO-center",
       topic: "продвижение сайта",
     });
     expect(parsed.count).toBe(10);
@@ -57,7 +57,7 @@ describe("buildTopicsMessages", () => {
     expect(system?.content).toMatch(/Ровно count тем/);
     expect(system?.content).toMatch(/только из семантического ядра/);
     expect(system?.content).toMatch(/не называй чисел/);
-    expect(user?.content).toContain("Текарт");
+    expect(user?.content).toContain("SEO-center");
     expect(user?.content).toContain("SEO Москва");
   });
 
@@ -119,7 +119,7 @@ describe("topicsCsv", () => {
       costUsd: null,
       reason: null,
       generatedAt: "2026-11-22T00:00:00.000Z",
-      brand: "Текарт",
+      brand: "SEO-center",
       topic: "продвижение сайта",
       region: "213",
       count: 1,

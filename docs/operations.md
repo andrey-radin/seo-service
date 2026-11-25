@@ -1,4 +1,4 @@
-# Эксплуатация (operations) — SEO-центр «Текарт»
+# Эксплуатация (operations) — SEO-центр «SEO-center»
 
 Нативный деплой на ПК владельца (Windows или Linux). Целевая среда: §23 ТЗ.
 
@@ -1023,7 +1023,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 ```powershell
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   --tool seo_article --project <project-uuid> `
-  --topic "продвижение сайта в Москве" --brand "Текарт" `
+  --topic "продвижение сайта в Москве" --brand "SEO-center" `
   --semantic-core "продвижение сайта,seo москва,seo агентство" `
   --word-count 1500 --wordstat true `
   --user <admin-uuid> --workspace <workspace-uuid> --timeout 1200
@@ -1069,7 +1069,7 @@ Title и description по кластерам семантического ядр
 ```powershell
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   --tool seo_metatags --project <project-uuid> `
-  --brand "Текарт" `
+  --brand "SEO-center" `
   --pages "https://site.test/|запрос1,запрос2;https://site.test/about|о компании" `
   --wordstat true --user <admin-uuid> --workspace <workspace-uuid> --timeout 600
 ```
@@ -1102,7 +1102,7 @@ intent, обоснование уникальности. Сервисный kind
 ```powershell
 pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   --tool seo_topics --project <project-uuid> `
-  --brand "Текарт" --topic "продвижение сайта" --count 10 `
+  --brand "SEO-center" --topic "продвижение сайта" --count 10 `
   --semantic-core "продвижение сайта,seo москва" `
   --excluded-topics "Старая тема" --wordstat true `
   --user <admin-uuid> --workspace <workspace-uuid> --timeout 900

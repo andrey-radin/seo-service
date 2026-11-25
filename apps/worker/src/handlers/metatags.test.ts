@@ -12,8 +12,8 @@ const OUTPUT = {
   rows: [
     {
       url: "https://site.test/",
-      newTitle: "Продвижение сайта в Москве | Текарт",
-      newDescription: "Продвижение сайта в Москве: аудит, семантика, техника. Закажите расчёт у «Текарт».",
+      newTitle: "Продвижение сайта в Москве | SEO-center",
+      newDescription: "Продвижение сайта в Москве: аудит, семантика, техника. Закажите расчёт у «SEO-center».",
       keysUsed: ["продвижение сайта"],
       notes: [],
     },
@@ -59,7 +59,7 @@ const failingProvider: LlmProvider = {
 function payload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     projectId: PROJECT,
-    brand: "Текарт",
+    brand: "SEO-center",
     region: "213",
     pages: [
       {
@@ -214,7 +214,7 @@ describe("createMetatagsHandler", () => {
 
   it("невалидный payload — validation", async () => {
     const { store } = createMemoryStore();
-    const { ctx } = createTestContext({ kind: "meta_tag_edit", payload: { brand: "Текарт" } });
+    const { ctx } = createTestContext({ kind: "meta_tag_edit", payload: { brand: "SEO-center" } });
     const handler = createMetatagsHandler(store, { providerFactory: () => fakeProvider(OUTPUT) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
   });

@@ -26,7 +26,7 @@ function check(overrides: Partial<AggregateCheck> = {}): AggregateCheck {
 
 const GEO_BASE = [
   { domain: "habr.com", citations: 10, checks: 8 },
-  { domain: "tecart.ru", citations: 5, checks: 4 },
+  { domain: "SEO-center", citations: 5, checks: 4 },
   { domain: "vc.ru", citations: 10, checks: 9 },
 ];
 
@@ -34,7 +34,7 @@ describe("aggregateDaily (F-T2-19)", () => {
   it("считает метрики по ok и не берёт отказы в знаменатель", () => {
     const result = aggregateDaily({
       date: "2026-03-31",
-      ourDomain: "tecart.ru",
+      ourDomain: "SEO-center",
       tracked: ["Аврора", "aurora.ru"],
       baseSize: 120,
       geoBase: GEO_BASE,
@@ -44,7 +44,7 @@ describe("aggregateDaily (F-T2-19)", () => {
           siteCited: true,
           siteSourcePosition: 1,
           competitorMentions: { Аврора: 2 },
-          sourceDomains: ["tecart.ru", "habr.com"],
+          sourceDomains: ["SEO-center", "habr.com"],
         }),
         check({ competitorMentions: { "aurora.ru": 1 }, sourceDomains: ["aurora.ru"] }),
         check({ status: "login_required" }),
@@ -56,7 +56,7 @@ describe("aggregateDaily (F-T2-19)", () => {
       ],
     });
 
-    expect(result.trackedSetHash).toBe(trackedSetHash(["tecart.ru", "Аврора", "aurora.ru"]));
+    expect(result.trackedSetHash).toBe(trackedSetHash(["SEO-center", "Аврора", "aurora.ru"]));
 
     const yandex = result.metrics.find((metric) => metric.engine === "yandex");
     expect(yandex).toMatchObject({
@@ -93,7 +93,7 @@ describe("aggregateDaily (F-T2-19)", () => {
   it("ноль успешных проверок — «н/д», а не нули", () => {
     const result = aggregateDaily({
       date: "2026-03-31",
-      ourDomain: "tecart.ru",
+      ourDomain: "SEO-center",
       tracked: [],
       baseSize: 7,
       geoBase: GEO_BASE,
@@ -111,7 +111,7 @@ describe("aggregateDaily (F-T2-19)", () => {
   });
 
   it("пустая база — GEO Rank «н/д», нулевое цитирование при непустой базе — 0", () => {
-    const empty = computeGeoRank({ ourDomain: "tecart.ru", base: [] });
+    const empty = computeGeoRank({ ourDomain: "SEO-center", base: [] });
     expect(empty).toMatchObject({
       value: null,
       denominatorDomain: null,
@@ -119,7 +119,7 @@ describe("aggregateDaily (F-T2-19)", () => {
       ourCitations: 0,
     });
 
-    const notCited = computeGeoRank({ ourDomain: "tecart.ru", base: GEO_BASE });
+    const notCited = computeGeoRank({ ourDomain: "SEO-center", base: GEO_BASE });
     expect(notCited.value).toBe(50);
 
     const zero = computeGeoRank({
@@ -132,23 +132,23 @@ describe("aggregateDaily (F-T2-19)", () => {
 
   it("GEO Rank проектно-локален и не выходит за 100", () => {
     const result = computeGeoRank({
-      ourDomain: "https://www.tecart.ru/",
+      ourDomain: "https://www.SEO-center/",
       base: [
-        { domain: "tecart.ru", citations: 12, checks: 9 },
+        { domain: "SEO-center", citations: 12, checks: 9 },
         { domain: "habr.com", citations: 4, checks: 3 },
       ],
     });
     expect(result.value).toBe(100);
-    expect(result.denominatorDomain).toBe("tecart.ru");
+    expect(result.denominatorDomain).toBe("seo-center");
   });
 
   it("маркер набора отслеживаемых стабилен и не зависит от порядка/регистра", () => {
-    const a = trackedSetHash(["tecart.ru", "Аврора", "aurora.ru"]);
-    const b = trackedSetHash(["AURORA.RU", "tecart.ru", "аврора"]);
+    const a = trackedSetHash(["SEO-center", "Аврора", "aurora.ru"]);
+    const b = trackedSetHash(["AURORA.RU", "SEO-center", "аврора"]);
     expect(a).toBe(b);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
-    expect(trackedSetHash(["tecart.ru"])).not.toBe(a);
-    expect(normalizeDomainKey("https://WWW.Tecart.ru/page")).toBe("tecart.ru");
+    expect(trackedSetHash(["SEO-center"])).not.toBe(a);
+    expect(normalizeDomainKey("https://WWW.SEO-center/page")).toBe("seo-center");
   });
 
   it("динамика к прошлому агрегату и честная пометка при смене набора", () => {

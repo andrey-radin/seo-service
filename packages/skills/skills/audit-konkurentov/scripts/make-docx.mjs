@@ -135,7 +135,7 @@ for (const block of (s2.blocks || [])) {
 }
 
 const doc = new Document({
-  creator: cfg.creator || 'Текарт',
+  creator: cfg.creator || 'SEO-center',
   title: cfg.title || 'Анализ конкурентов',
   styles: { default: { document: { run: { font: FONT, size: SIZE } } } },
   sections: [{

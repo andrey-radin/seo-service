@@ -2,7 +2,7 @@
 # ported from seo-center (SHA 459da7977084), .opencode/skills/skorost-zagruzki/scripts/speed_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
-Пункт 4.1 «Скорость загрузки страниц» (технический SEO-аудит, методология «Текарт»).
+Пункт 4.1 «Скорость загрузки страниц» (технический SEO-аудит, методология «SEO-center»).
 
 Прогоняет все страницы сайта через Google PageSpeed и формирует:
   - «Скорость_<хост>.xlsx» — листы «Десктоп» и «Мобильные» (url, Оценка, LCP, TBT, FCP, SI, TTI, CLS);

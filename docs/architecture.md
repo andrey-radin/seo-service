@@ -1,4 +1,4 @@
-# Архитектура SEO-центра «Текарт»
+# Архитектура SEO-центра «SEO-center»
 
 Платформа SEO/GEO/AEO-аудита и мониторинга. Монорепозиторий TypeScript (strict),
 PNPM workspace, Next.js (web), отдельный worker-процесс, PostgreSQL (Drizzle ORM).
@@ -18,7 +18,7 @@ packages/importers/        импорт TopVisor/файлов
 packages/integrations/     адаптеры Яндекс Cloud / Google PSI / OpenCode Go
 packages/llm/              LLM-провайдеры и политика бюджета
 packages/neuro/            нейро-мониторинг (F3/F2b)
-packages/reports/          генераторы отчётов «Текарт»
+packages/reports/          генераторы отчётов «SEO-center»
 packages/serp/             SERP-движки (wordstat-api.js донор)
 packages/shared/           Zod-контракты, env, security, PSL, словари, лемматизатор
 packages/skills/           SKILL.md (git-managed) + триаж навыков (F4: тип/волна/зависимости)

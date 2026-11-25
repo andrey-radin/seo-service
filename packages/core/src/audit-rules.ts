@@ -1,5 +1,5 @@
 /**
- * Методические пороговые значения аудита «Текарт».
+ * Методические пороговые значения аудита «SEO-center».
  * Порт донорского .opencode/rules/audit-rules.json (seo-center, SHA 459da797..).
  * См. THIRD_PARTY_NOTICES.md.
  *

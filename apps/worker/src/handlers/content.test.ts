@@ -40,7 +40,7 @@ const GEO = {
     summary: "Продвижение складывается из техники, контента и ссылок.",
     keyFacts: [{ claim: "Нужен аудит", evidence: "Вход: семантическое ядро" }],
     qa: [{ question: "Что входит?", answer: "Аудит, семантика, контент." }],
-    citationBlock: "Источник: Текарт.",
+    citationBlock: "Источник: SEO-center.",
     llmsTxtSnippet: "- [Продвижение](https://example.test/)",
   },
   notes: [],
@@ -85,7 +85,7 @@ function articlePayload(): Record<string, unknown> {
   return {
     mode: "article",
     projectId: "11111111-1111-4111-8111-111111111111",
-    brand: "Текарт",
+    brand: "SEO-center",
     topic: "продвижение сайта в Москве",
     region: "213",
     semanticCore: ["продвижение сайта"],
@@ -197,7 +197,7 @@ describe("createContentHandler (article)", () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({
       kind: "content_generate",
-      payload: { mode: "article", brand: "Текарт" },
+      payload: { mode: "article", brand: "SEO-center" },
     });
     const handler = createContentHandler(store, { providerFactory: () => fakeProvider(ARTICLE) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
@@ -212,7 +212,7 @@ describe("createContentHandler (geo)", () => {
       payload: {
         mode: "geo",
         projectId: "11111111-1111-4111-8111-111111111111",
-        brand: "Текарт",
+        brand: "SEO-center",
         topic: "продвижение сайта в Москве",
         region: "213",
         semanticCore: ["продвижение сайта"],

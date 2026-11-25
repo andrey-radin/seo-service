@@ -5,7 +5,7 @@
 Пункт 5.1 «GEO/AEO аудит» — готовность сайта к ИИ-поисковикам
 (Digital/Generative Engine Optimization, Answer Engine Optimization).
 
-Проверяет и формирует раздел в итоговом .docx (методология «Текарт»):
+Проверяет и формирует раздел в итоговом .docx (методология «SEO-center»):
   - доступность для ИИ-краулеров (GPTBot, Google-Extended, ClaudeBot,
     PerplexityBot, anthropic-ai, cohere-ai, AI2 и др.) в robots.txt;
   - наличие и корректность llms.txt в корне сайта;

@@ -2,7 +2,7 @@
 # ported from seo-center (SHA 459da7977084), .opencode/skills/pereboi-v-rabote/scripts/uptime_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
-Пункт 4.2 «Перебои в работе сайта» (технический SEO-аудит, методология «Текарт»).
+Пункт 4.2 «Перебои в работе сайта» (технический SEO-аудит, методология «SEO-center»).
 
 Запускает бесплатную проверку доступности сайта на ping-admin.com/free_test/ только из точек РФ,
 дожидается результата, разбирает его и формирует отчёт:
