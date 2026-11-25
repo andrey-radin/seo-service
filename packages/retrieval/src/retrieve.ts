@@ -2,12 +2,10 @@ import { RU_STOPWORDS, lemma, tokenize } from "@seo/shared";
 import type { RetrievalDoc, RetrievalHit, RetrievalOptions } from "./types";
 
 /**
- * F-T3-04: лексический retrieval по данным проекта.
- *
- * Эмбеддинги (F-T3-02) не используются: по ТЗ провайдер только облачный, а
- * ключа нет. Поэтому поиск честно лексический — BM25 по леммам, без «похожести
- * по смыслу», которой на самом деле нет. Когда появится EmbeddingProvider,
- * сигнатура `retrieve` не меняется: гибридный скор добавляется внутри.
+ * F-T3-04: лексический retrieval по данным проекта. С F-T3-02 при наличии
+ * `options.vectorScores` добавляется гибридный скор: BM25 + вес × косинус.
+ * Векторы считает провайдер эмбеддингов, близость ищется в pgvector; домен
+ * получает готовую карту `ref → similarity` и не знает про БД.
  */
 
 const K1 = 1.2;
@@ -39,6 +37,8 @@ export function retrieve(
 ): RetrievalHit[] {
   const topK = options.topK ?? 12;
   const minScore = options.minScore ?? 0;
+  const vectorScores = options.vectorScores;
+  const vectorWeight = vectorScores ? (options.vectorWeight ?? 0.25) : 0;
   const queryTerms = [...new Set(termsOf(query))];
   if (queryTerms.length === 0 || docs.length === 0) return [];
 
@@ -80,7 +80,15 @@ export function retrieve(
       const weighted = bodyCount + titleCount * TITLE_BOOST;
       score += idf * ((weighted * (K1 + 1)) / (weighted + norm));
     }
-    if (score > minScore) hits.push({ ...entry.doc, score });
+    const similarity = vectorScores?.get(entry.doc.ref) ?? null;
+    // Гибрид: вектор может вытащить фрагмент без точного совпадения лемм,
+    // но только с неслучайной близостью (порог 0.3), а не «просто потому что».
+    if (score > minScore || (similarity !== null && similarity > 0.3)) {
+      hits.push({
+        ...entry.doc,
+        score: similarity === null ? score : score + vectorWeight * similarity,
+      });
+    }
   }
 
   return hits

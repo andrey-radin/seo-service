@@ -39,4 +39,10 @@ export interface RetrievalOptions {
   topK?: number;
   /** Минимальный балл: 0 — не отсекать (по умолчанию). */
   minScore?: number;
+  /**
+   * F-T3-02: косинусная близость по `ref` из pgvector. Передаётся вызывающей
+   * стороной (чистый домен не знает про БД). Вес 0..1; 0 — чистый BM25.
+   */
+  vectorScores?: ReadonlyMap<string, number>;
+  vectorWeight?: number;
 }

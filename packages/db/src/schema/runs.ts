@@ -236,7 +236,7 @@ export const reports = pgTable(
     evidenceComplete: boolean("evidence_complete").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("reports_format_chk", sql`${t.format} IN ('docx', 'xlsx', 'csv', 'pdf')`)],
+  (t) => [check("reports_format_chk", sql`${t.format} IN ('docx', 'xlsx', 'csv', 'pdf', 'zip')`)],
 );
 
 export const reportEvidenceRefs = pgTable(

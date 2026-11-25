@@ -5,6 +5,15 @@ import {
   countAiChecks,
   createNeuroPromptSet,
   deleteEvidenceObjects,
+  hasProjectEmbeddings,
+  getImportFile,
+  updateImportFileStats,
+  saveTopvisorPositions,
+  upsertUrlGroup,
+  createProjectEvent,
+  deleteProjectChecked,
+  replaceProjectEmbeddings,
+  searchProjectEmbeddings,
   findNeuroPromptSet,
   findNeuroSession,
   findSerpCache,
@@ -61,6 +70,7 @@ import {
   saveNeuroMetricsDaily,
   saveQueryMetrics,
   saveWordstatFrequencies,
+  saveTrafficDaily,
   saveSerpCache,
   saveSerpPositions,
   saveSubdomains,
@@ -229,6 +239,15 @@ export interface DomainStore {
   saveSubdomains(records: readonly SubdomainRecord[]): Promise<number>;
   /** F-T2-17 §17.4: дневная история визитов за окно (Метрика/GSC). */
   listTrafficDaily(projectId: string, query: TrafficDailyQuery): Promise<TrafficDailyRow[]>;
+  /** F-T1-18: upsert реальных дневных срезов Метрики/ГSC. */
+  saveTrafficDaily(rows: readonly {
+    projectId: string;
+    date: string;
+    source: "metrika" | "gsc";
+    channel?: string;
+    sessions: number;
+    users: number;
+  }[]): Promise<number>;
   /** F-T2-17 §17.4: дневные показы Вебмастера за окно. */
   listWebmasterDaily(
     projectId: string,
@@ -329,6 +348,75 @@ export interface DomainStore {
   saveWordstatFrequencies(input: SaveWordstatFrequenciesInput): Promise<number>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
+  /** F-T3-02: заменить векторы проекта (идемпотентно по project+model). */
+  replaceProjectEmbeddings(input: {
+    projectId: string;
+    model: string;
+    rows: readonly {
+      docRef: string;
+      kind: string;
+      title: string;
+      contentHash: string;
+      embedding: readonly number[];
+    }[];
+  }): Promise<number>;
+  /** F-T3-02: косинусный top-K поиск в pgvector. */
+  searchProjectEmbeddings(input: {
+    projectId: string;
+    model: string;
+    embedding: readonly number[];
+    limit?: number;
+  }): Promise<Array<{ docRef: string; similarity: number }>>;
+  /** F-T3-02: есть ли векторы у проекта (для честного «н/д»). */
+  hasProjectEmbeddings(projectId: string): Promise<boolean>;
+  /** F-T1-01/02: привязка загруженного файла импорта. */
+  getImportFile(id: string): Promise<{
+    id: string;
+    projectId: string;
+    kind: "topvisor" | "keywords" | "urls" | "generic";
+    originalName: string;
+    path: string | null;
+  } | null>;
+  updateImportFileStats(
+    id: string,
+    stats: { rowsTotal: number; rowsOk: number; rowsError: number; status: string },
+  ): Promise<void>;
+  /** F-T1-01: сохранение позиций TopVisor как канонического источника. */
+  saveTopvisorPositions(input: {
+    projectId: string;
+    setName?: string;
+    region: string;
+    device: "desktop" | "mobile" | "tablet";
+    engine: string;
+    rows: readonly {
+      phrase: string;
+      group?: string | null;
+      date: string;
+      organicPosition: number | null;
+      status: "found" | "not_found" | "unavailable";
+    }[];
+  }): Promise<{ setId: string; saved: number; updated: number }>;
+  /** F-T1-21: создать/обновить группу URL и привязать ключи. */
+  upsertUrlGroup(input: {
+    projectId: string;
+    name: string;
+    urls: readonly string[];
+    keywordIds?: readonly string[];
+  }): Promise<{ id: string; created: boolean }>;
+  /** F-T1-22: аннотация на таймлайне проекта. */
+  createProjectEvent(input: {
+    projectId: string;
+    date: string;
+    title: string;
+    kind: "edit" | "release" | "campaign" | "external" | "todo_done";
+    description?: string;
+    urlGroupId?: string;
+  }): Promise<string>;
+  /** F-T1-20: удаление проекта только при совпадении домена подтверждения. */
+  deleteProjectChecked(input: {
+    projectId: string;
+    confirmDomain: string;
+  }): Promise<{ deleted: boolean; reason?: string }>;
 }
 
 export function createDbDomainStore(db: Database): DomainStore {
@@ -391,6 +479,7 @@ export function createDbDomainStore(db: Database): DomainStore {
       markSessionStatus(db, sessionId, status, lastError),
     saveAiChecks: (records) => saveAiChecks(db, records),
     listTrafficDaily: (projectId, query) => listTrafficDaily(db, projectId, query),
+    saveTrafficDaily: (rows) => saveTrafficDaily(db, rows),
     listWebmasterDaily: (projectId, query) => listWebmasterDaily(db, projectId, query),
     listDomainFacts: (domains) => listDomainFacts(db, domains),
     saveFilterChecks: (records) => saveFilterChecks(db, records),
@@ -407,5 +496,14 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveQueryMetrics: (rows) => saveQueryMetrics(db, rows),
     saveWordstatFrequencies: (input) => saveWordstatFrequencies(db, input),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
+    replaceProjectEmbeddings: (input) => replaceProjectEmbeddings(db, input),
+    searchProjectEmbeddings: (input) => searchProjectEmbeddings(db, input),
+    hasProjectEmbeddings: (projectId) => hasProjectEmbeddings(db, projectId),
+    getImportFile: (id) => getImportFile(db, id),
+    updateImportFileStats: (id, stats) => updateImportFileStats(db, id, stats),
+    saveTopvisorPositions: (input) => saveTopvisorPositions(db, input),
+    upsertUrlGroup: (input) => upsertUrlGroup(db, input),
+    createProjectEvent: (input) => createProjectEvent(db, input),
+    deleteProjectChecked: (input) => deleteProjectChecked(db, input),
   };
 }

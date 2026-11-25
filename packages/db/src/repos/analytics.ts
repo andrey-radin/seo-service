@@ -11,6 +11,61 @@ import {
 import type { Database } from "../client";
 
 /**
+ * F-T1-18 / F-T2-20: реальные дневные срезы трафика. Источник и канал —
+ * часть уникального ключа, поэтому повторная синхронизация обновляет строку,
+ * а не плодит дубликаты.
+ */
+export interface TrafficDailyRecord {
+  projectId: string;
+  date: string;
+  source: "metrika" | "gsc";
+  channel?: string;
+  sessions: number;
+  users: number;
+  bounceRate?: number | null;
+  avgDuration?: number | null;
+  depth?: number | null;
+  goals?: Record<string, number>;
+}
+
+export async function saveTrafficDaily(
+  db: Database,
+  rows: readonly TrafficDailyRecord[],
+): Promise<number> {
+  for (let offset = 0; offset < rows.length; offset += 500) {
+    const chunk = rows.slice(offset, offset + 500);
+    await db
+      .insert(trafficDaily)
+      .values(
+        chunk.map((row) => ({
+          projectId: row.projectId,
+          date: row.date,
+          source: row.source,
+          channel: row.channel ?? "all",
+          sessions: row.sessions,
+          users: row.users,
+          ...(row.bounceRate !== undefined ? { bounceRate: row.bounceRate } : {}),
+          ...(row.avgDuration !== undefined ? { avgDuration: row.avgDuration } : {}),
+          ...(row.depth !== undefined ? { depth: row.depth } : {}),
+          ...(row.goals !== undefined ? { goals: row.goals } : {}),
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [trafficDaily.projectId, trafficDaily.date, trafficDaily.source, trafficDaily.channel],
+        set: {
+          sessions: sql`excluded.sessions`,
+          users: sql`excluded.users`,
+          bounceRate: sql`excluded.bounce_rate`,
+          avgDuration: sql`excluded.avg_duration`,
+          depth: sql`excluded.depth`,
+          goals: sql`excluded.goals`,
+        },
+      });
+  }
+  return rows.length;
+}
+
+/**
  * F-T2-05: `index_checks` (§5.5). Строка — результат одной проверки URL:
  * источник (`gsc_inspection` | `webmaster` | `serp_site`) и статус
  * (`indexed` | `not_indexed` | `unknown`). Approximate-пометка живёт в отчёте

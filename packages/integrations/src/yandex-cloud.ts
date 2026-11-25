@@ -279,6 +279,58 @@ export async function metrikaSummary(input: MetrikaSummaryInput): Promise<Integr
   });
 }
 
+export interface MetrikaDailyRow {
+  date: string;
+  sessions: number;
+  users: number;
+  pageviews: number;
+}
+
+/** Дневные срезы Метрики: dimension `ym:s:date`, без выдуманных нулей. */
+export async function metrikaDaily(input: MetrikaSummaryInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Метрика ${input.counterId}: дневные срезы ${input.startDate}..${input.endDate}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("metrika", summary, invalidDate);
+
+  const params = new URLSearchParams({
+    ids: input.counterId,
+    metrics: "ym:s:visits,ym:s:users,ym:s:pageviews",
+    dimensions: "ym:s:date",
+    date1: input.startDate,
+    date2: input.endDate,
+    accuracy: "full",
+    sort: "ym:s:date",
+    limit: "400",
+  });
+  const response = await apiJson<{ data?: MetrikaRow[] }>(
+    input.fetchImpl,
+    `${METRIKA_URL}?${params.toString()}`,
+    { headers: auth("OAuth", input.token) },
+  );
+  if (!response.ok) return fail("metrika", summary, response.error);
+
+  const rows: MetrikaDailyRow[] = [];
+  for (const row of response.json.data ?? []) {
+    const dimension = row.dimensions?.[0] as { id?: unknown; name?: unknown } | undefined;
+    const rawDate = dimension?.name ?? dimension?.id;
+    const date = typeof rawDate === "string" ? rawDate : null;
+    if (!date) continue;
+    const metrics = row.metrics ?? [];
+    rows.push({
+      date,
+      sessions: num(metrics[0]) ?? 0,
+      users: num(metrics[1]) ?? 0,
+      pageviews: num(metrics[2]) ?? 0,
+    });
+  }
+  return safeIntegrationResult({
+    ok: true,
+    kind: "metrika",
+    summary: `${summary}: получено дней ${rows.length}`,
+    data: rows,
+  });
+}
+
 export interface MetrikaSourcesInput {
   token: string;
   counterId: string;

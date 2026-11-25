@@ -24,3 +24,6 @@ export * from "./sessions";
 export * from "./llm-cache";
 export * from "./shares";
 export * from "./workers";
+export * from "./embeddings";
+export * from "./imports";
+export * from "./project-tools";

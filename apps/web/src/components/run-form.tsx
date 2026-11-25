@@ -146,6 +146,47 @@ export default function RunForm({
     }
   }
 
+  async function onImportFilePicked(field: { name: string; label: string }, file: File) {
+    setUploadNote(null);
+    setError(null);
+    setUploading(true);
+    try {
+      if (!projectId) {
+        setError("Сначала выберите проект");
+        return;
+      }
+      const kind =
+        spec.id === "topvisor_import"
+          ? "topvisor"
+          : values.kind === "urls" || values.kind === "generic"
+            ? values.kind
+            : "keywords";
+      const body = new FormData();
+      body.append("projectId", projectId);
+      body.append("kind", kind);
+      body.append("file", file);
+      const response = await fetch("/api/import-files", { method: "POST", body });
+      const data = (await response.json()) as { importFileId?: string; originalName?: string; error?: string };
+      if (!response.ok || typeof data.importFileId !== "string") {
+        setError(data.error ?? "Не удалось загрузить файл импорта");
+        return;
+      }
+      setValue(
+        field.name,
+        JSON.stringify(
+          [{ importFileId: data.importFileId, originalName: data.originalName ?? file.name }],
+          null,
+          2,
+        ),
+      );
+      setUploadNote(`${field.label}: файл загружен (${file.name})`);
+    } catch {
+      setError("Ошибка сети при загрузке файла импорта");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -374,6 +415,28 @@ export default function RunForm({
                 spellCheck={false}
                 className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
               />
+            ) : field.kind === "importFiles" ? (
+              <div className="mt-1 space-y-1">
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt"
+                  disabled={uploading || !projectId}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void onImportFilePicked(field, file);
+                  }}
+                  className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
+                />
+                <textarea
+                  value={values[field.name] ?? ""}
+                  onChange={(e) => setValue(field.name, e.target.value)}
+                  rows={3}
+                  spellCheck={false}
+                  className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                />
+                {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
+                {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}
+              </div>
             ) : field.kind === "file" ? (
               <div className="mt-1 space-y-1">
                 <input

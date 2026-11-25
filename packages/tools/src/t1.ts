@@ -527,8 +527,15 @@ export const kpiCalculator = defineTool({
   schema: z.object({
     metrics: z.record(z.string(), z.number().finite()),
   }),
-  buildUnits() {
-    return [{ kind: "tool_run", payload: { toolId: "kpi_calculator" }, laneContext: {}, costEstimate: 0 }];
+  buildUnits(input) {
+    return [
+      {
+        kind: "tool_run",
+        payload: { toolId: "kpi_calculator", metrics: input.metrics },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
   },
 });
 

@@ -11,6 +11,29 @@ import {
   scores,
 } from "../schema/index";
 
+import { projects } from "../schema/index";
+
+/**
+ * F-T1-20: каскадное удаление проекта. Потверждение домена обязательно:
+ * инструмент не удаляет проект по одному UUID без явного совпадения домена.
+ */
+export async function deleteProjectChecked(
+  db: Database,
+  input: { projectId: string; confirmDomain: string },
+): Promise<{ deleted: boolean; reason?: string }> {
+  const [project] = await db
+    .select({ id: projects.id, domain: projects.domain })
+    .from(projects)
+    .where(eq(projects.id, input.projectId))
+    .limit(1);
+  if (!project) return { deleted: false, reason: "project_not_found" };
+  if (project.domain.trim().toLowerCase() !== input.confirmDomain.trim().toLowerCase()) {
+    return { deleted: false, reason: "domain_mismatch" };
+  }
+  await db.delete(projects).where(eq(projects.id, input.projectId));
+  return { deleted: true };
+}
+
 /**
  * Чтение «обзорных» данных проекта для страницы `/projects/[projectId]` (UI-03).
  * Записи сюда не идут: только агрегаты, которые нужны одной странице, чтобы не

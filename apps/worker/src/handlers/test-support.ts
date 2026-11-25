@@ -100,6 +100,13 @@ export interface MemoryStoreState {
   serpPositions: Array<SerpPositionInput & { projectId: string; setId: string }>;
   /** Атомарно дописанные элементы manifest.<key>. */
   manifestItems: Map<string, Map<string, unknown[]>>;
+  /** F-T3-02: projectId → (docRef → запись с вектором). */
+  embeddings: Map<string, Map<string, { model: string; embedding: number[] }>>;
+  /** F-T1-01/02: загруженные файлы импорта. */
+  importFiles: Map<string, { id: string; projectId: string; kind: string; originalName: string; path: string | null }>;
+  topvisorPositions: Array<{ projectId: string; rows: unknown[] }>;
+  urlGroups: Array<{ projectId: string; name: string; urls: string[] }>;
+  projectEvents: Array<{ projectId: string; date: string; title: string; kind: string }>;
   /** Домены проектов (для tracked_keywords). */
   projectDomains: Map<string, string>;
   /** §F-T2-04: позиции конкурентов из discovery. */
@@ -202,6 +209,11 @@ export function createMemoryStore(
     serpCache: [],
     serpPositions: [],
     manifestItems: new Map(),
+    embeddings: new Map(),
+    importFiles: new Map(),
+    topvisorPositions: [],
+    urlGroups: [],
+    projectEvents: [],
     projectDomains: new Map(),
     competitorPositions: [],
     competitorCandidates: [],
@@ -685,6 +697,21 @@ export function createMemoryStore(
           users,
         }));
     },
+    async saveTrafficDaily(rows) {
+      for (const row of rows) {
+        const index = state.trafficDaily.findIndex(
+          (item) =>
+            item.projectId === row.projectId &&
+            item.date === row.date &&
+            item.source === row.source &&
+            item.channel === (row.channel ?? "all"),
+        );
+        const entry = { ...row, channel: row.channel ?? "all" } as never;
+        if (index >= 0) state.trafficDaily[index] = entry;
+        else state.trafficDaily.push(entry);
+      }
+      return rows.length;
+    },
     async listWebmasterDaily(projectId, query) {
       return state.webmasterDaily
         .filter(
@@ -1016,6 +1043,91 @@ export function createMemoryStore(
       list.push(item);
       byKey.set(key, list);
       state.manifestItems.set(runId, byKey);
+    },
+    async replaceProjectEmbeddings(input) {
+      const byRef = state.embeddings.get(input.projectId) ?? new Map();
+      for (const [ref, row] of byRef) {
+        if (row.model === input.model) byRef.delete(ref);
+      }
+      for (const row of input.rows) {
+        byRef.set(row.docRef, { model: input.model, embedding: [...row.embedding] });
+      }
+      state.embeddings.set(input.projectId, byRef);
+      return input.rows.length;
+    },
+    async searchProjectEmbeddings(input) {
+      const byRef = state.embeddings.get(input.projectId);
+      if (!byRef) return [];
+      const score = (a: readonly number[], b: readonly number[]): number => {
+        let dot = 0;
+        let na = 0;
+        let nb = 0;
+        for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+          const x = a[i] ?? 0;
+          const y = b[i] ?? 0;
+          dot += x * y;
+          na += x * x;
+          nb += y * y;
+        }
+        return na === 0 || nb === 0 ? 0 : dot / (Math.sqrt(na) * Math.sqrt(nb));
+      };
+      return [...byRef.entries()]
+        .filter(([, row]) => row.model === input.model)
+        .map(([docRef, row]) => ({ docRef, similarity: score(input.embedding, row.embedding) }))
+        .sort((a, b) => b.similarity - a.similarity)
+        .slice(0, input.limit ?? 12);
+    },
+    async hasProjectEmbeddings(projectId) {
+      return (state.embeddings.get(projectId)?.size ?? 0) > 0;
+    },
+    async getImportFile(id) {
+      const file = state.importFiles.get(id);
+      if (!file) return null;
+      return {
+        id: file.id,
+        projectId: file.projectId,
+        kind: file.kind as "topvisor" | "keywords" | "urls" | "generic",
+        originalName: file.originalName,
+        path: file.path,
+      };
+    },
+    async updateImportFileStats(id, stats) {
+      const file = state.importFiles.get(id);
+      if (file) Object.assign(file, stats);
+    },
+    async saveTopvisorPositions(input) {
+      state.topvisorPositions.push({ projectId: input.projectId, rows: [...input.rows] });
+      return { setId: "topvisor-set", saved: input.rows.length, updated: 0 };
+    },
+    async upsertUrlGroup(input) {
+      const existing = state.urlGroups.find(
+        (group) => group.projectId === input.projectId && group.name === input.name,
+      );
+      if (existing) {
+        existing.urls = [...input.urls];
+        return { id: existing.name, created: false };
+      }
+      const group = { projectId: input.projectId, name: input.name, urls: [...input.urls] };
+      state.urlGroups.push(group);
+      return { id: group.name, created: true };
+    },
+    async createProjectEvent(input) {
+      state.projectEvents.push({
+        projectId: input.projectId,
+        date: input.date,
+        title: input.title,
+        kind: input.kind,
+      });
+      return `${input.projectId}:${input.title}`;
+    },
+    async deleteProjectChecked(input) {
+      const domain = state.projectDomains.get(input.projectId);
+      if (!domain) return { deleted: false, reason: "project_not_found" };
+      if (domain.toLowerCase() !== input.confirmDomain.trim().toLowerCase()) {
+        return { deleted: false, reason: "domain_mismatch" };
+      }
+      state.projectDomains.delete(input.projectId);
+      return { deleted: true };
     },
   };
 

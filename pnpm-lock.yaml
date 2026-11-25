@@ -272,6 +272,9 @@ importers:
       '@seo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@seo/importers':
+        specifier: workspace:*
+        version: link:../../packages/importers
       '@seo/integrations':
         specifier: workspace:*
         version: link:../../packages/integrations

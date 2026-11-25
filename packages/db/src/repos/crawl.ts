@@ -341,7 +341,7 @@ export async function getScore(
 
 export interface ReportRecord {
   template: string;
-  format: "docx" | "xlsx" | "csv" | "pdf";
+  format: "docx" | "xlsx" | "csv" | "pdf" | "zip";
   path: string | null;
   evidenceComplete?: boolean;
 }

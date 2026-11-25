@@ -57,6 +57,10 @@ import { createTechChecksHandler, type TechChecksHandlerOptions } from "./tech-c
 import { createTextAnalyzerHandler, type TextAnalyzerHandlerOptions } from "./text-analyzer";
 import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
 import { createWordstatCollectHandler, type WordstatCollectOptions } from "./wordstat-collect";
+import { createEmbeddingBuildHandler, type EmbeddingBuildOptions } from "./embedding-build";
+import { createGenericImportHandler, createTopvisorImportHandler } from "./import-tools";
+import { createSuggestCollectHandler } from "./suggest-collect";
+import { createProjectLifecycleHandler } from "./project-lifecycle";
 import { HandlerRegistry, type JobHandler } from "./types";
 import type { DomainStore } from "./store";
 
@@ -85,6 +89,7 @@ export interface RegistryDeps {
   speller?: SpellerHandlerOptions;
   aiBotLogs?: AiBotLogsHandlerOptions;
   wordstatCollect?: WordstatCollectOptions;
+  embeddingBuild?: EmbeddingBuildOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
   metatags?: MetatagsHandlerOptions;
@@ -112,6 +117,11 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
       createListOpsHandler(deps.store),
       createWordstatCollectHandler(deps.store, deps.wordstatCollect),
+      createEmbeddingBuildHandler(deps.store, deps.embeddingBuild),
+      createGenericImportHandler(deps.store),
+      createTopvisorImportHandler(deps.store),
+      createSuggestCollectHandler(deps.store),
+      createProjectLifecycleHandler(deps.store),
       createSerpHandler(deps.store, deps.serp),
       createCompetitorDiscoveryHandler(deps.store, deps.serp),
       createIndexingHandler(deps.store, {

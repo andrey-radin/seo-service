@@ -17,6 +17,7 @@
     "@seo/core": "workspace:*",
     "@seo/crawler": "workspace:*",
     "@seo/db": "workspace:*",
+    "@seo/importers": "workspace:*",
     "@seo/integrations": "workspace:*",
     "@seo/llm": "workspace:*",
     "@seo/neuro": "workspace:*",

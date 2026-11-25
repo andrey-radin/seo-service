@@ -113,6 +113,44 @@ pnpm db:generate       # генерация новой миграции (drizzle
 - Куки и браузерный профиль живут только на ПК владельца; в бэкап и git не входят.
   Обновление сессии — вручную через экспорт куков из браузера.
 
+### Векторные подписи (F-T3-02, pgvector)
+
+- pgvector **0.8.6** установлен из `vector.v0.8.6-pg18` в `C:\Program Files\PostgreSQL\18`
+  (расширение `lib/vector.dll`, SQL-файлы `share/extension`, заголовки `include/server/extension/vector`).
+  При установке PostgreSQL/service останавливался, `CREATE EXTENSION IF NOT EXISTS vector`
+  выполнен от суперпользователя; конфиг `pg_hba.conf` возвращён к `scram-sha-256`.
+- Проверка: `SELECT extname, extversion FROM pg_extension WHERE extname='vector';` → `vector | 0.8.6`.
+- Миграция `0106_embeddings.sql`: таблица `embedding_vectors` (вектор 256) + unique
+  `(project_id, doc_ref)` + HNSW `vector_cosine_ops`; `0107_project_export_zip.sql`
+  добавляет формат `zip` в `reports_format_chk`.
+- Провайдер по умолчанию локальный (`EMBEDDING_PROVIDER=local`, feature hashing 256,
+  детерминирован, без сети). Внешний: `EMBEDDING_PROVIDER=openai`,
+  `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`.
+- Инструмент «Векторные подписи проекта» (`embedding_build`) пересобирает подписи
+  идемпотентно; чат использует гибрид `BM25 + 0.25 × cosine`, при пустом векторном
+  кэше — честный BM25.
+
+### Импорт файлов (F-T1-01/02)
+
+- `POST /api/import-files` (multipart: `file`, `projectId`, `kind=topvisor|keywords|urls|generic`)
+  принимает `.csv/.tsv/.txt` до 50 МБ, кладёт файл в `UPLOAD_DIR/imports` и возвращает
+  `importFileId`. Только авторизованный пользователь; путь к файлу в форму не попадает.
+- В джобу передаётся `importFileId`; обработчик читает путь из `import_files`, разбирает
+  строки, применяет минус-слова и `dryRun`, обновляет `rows_total/rows_ok/rows_error`.
+- TopVisor: канонические позиции пишутся с `source=topvisor` и не перезаписывают
+  SERP-строку; для проверки маппинга сначала запустите с `dryRun=true`.
+
+### Яндекс.Метрика и Вебмастер (F-T1-07/17/18)
+
+- В `.env` (не коммитится): `METRIKA_OAUTH_TOKEN`, `METRIKA_COUNTER_ID`,
+  `YANDEX_WEBMASTER_TOKEN`, `YANDEX_WEBMASTER_USER_ID`, `YANDEX_WEBMASTER_HOST_ID`,
+  `YANDEX_OAUTH_CLIENT_ID`. Токен для Метрики рабочий, счётчик `qegg.ru` = 95208675;
+  токен Вебмастера рабочий (`user_id=161655272`, host `lapka-online.ru`).
+- `traffic_sync` запрашивает дневные срезы (`ym:s:date`) и upsert'ит `traffic_daily`;
+  пустые источники помечаются «н/д», а не нулями.
+- Endpoint'ы Вебмастера для поисковых запросов/региона текущему токену недоступны —
+  честный `unavailable`, не симуляция. GSC OAuth не подключён.
+
 ## 8. Инциденты/порядок
 
 - Очередь встала: проверьте `worker_heartbeats`, `/readyz`; перезапустите службу,

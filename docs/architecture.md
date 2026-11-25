@@ -216,6 +216,18 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `speller` | проверка орфографии текста страницы через Яндекс.Спеллер (живой endpoint `spellservice.json/checkText`) | `manifest.speller` + находки |
 | `ai_bot_logs` | разбор логов обращений AI-ботов из загруженного файла (file picker в UI), lane добавлен отдельным fix | `manifest.aiBotLogs` |
 | `parser_canary` | ежедневная canary-проверка парсеров нейро-ответов: детекция дрейфа разметки движков до массового сбора | `manifest.parserCanary` + уведомление |
+| `embedding_build` (F-T3-02) | строит векторные подписи фрагментов проекта (`@seo/llm`: локальный feature-hashing либо OpenAI `/embeddings`) и пишет в `embedding_vectors` (pgvector 0.8.6, HNSW `vector_cosine_ops`) | `manifest.embeddingBuild` + `embedding_vectors(project_id, doc_ref, model)` |
+| `generic_import` / `topvisor_import` (F-T1-01/02) | читают загруженный файл по `importFileId` из `import_files` (путь не принимается от пользователя), разбирают CSV/TSV/TXT, применяют минус-слова/`dryRun`, пишут `keyword_sets` или канонические `positions(source=topvisor)` | `manifest.genericImport` / `manifest.topvisorImport` + `import_files.rows_*` |
+| `suggest_collect` (F-T1-05) | публичные подсказки Яндекса (`suggest-ya.cgi`) и Google (`complete/search`) с рекурсией 1–3 и минус-словами; при `projectId` — набор фраз `source=suggest` | `manifest.suggest` + `keyword_sets` |
+| `project_export` / `project_delete` (F-T1-20) | детерминированный zip с данными проекта через `buildZip`; удаление — только при совпадении `confirmDomain` с доменом проекта | `reports(format=zip)` + `manifest.projectExport` / `manifest.projectDelete` |
+
+`integration_sync` с `target=traffic` теперь запрашивает **реальную** Метрику
+(`metrikaDaily`: dimension `ym:s:date`) и upsert'ит дневные строки в `traffic_daily`;
+без токена/счётчика — честный `unavailable`. `webmaster_queries` и `region_binding`
+честно сообщают, что endpoint для текущих scopes недоступен.
+
+`project_chat` использует гибридный retrieval: `BM25 + 0.25 × cosine` по `ref`,
+взятым из pgvector; без векторов остаётся чистый BM25 (честная деградация).
 
 > Эволюция частотности: изначально сбор отсутствовал и все рубрики читали только
 > глобальный кэш `wordstat_results` («данных нет» при пустом кэше, EXT-01). Теперь

@@ -100,6 +100,15 @@ export const envSchema = z.object({
   YANDEX_WEBMASTER_TOKEN: z.string().optional(),
   YANDEX_WEBMASTER_USER_ID: z.string().optional(),
   YANDEX_WEBMASTER_HOST_ID: z.string().optional(),
+  /** Yandex.Metrika (F-T1-18): OAuth-токен и номер счётчика. */
+  METRIKA_OAUTH_TOKEN: z.string().optional(),
+  METRIKA_COUNTER_ID: z.string().optional(),
+  /** F-T3-02: local (feature hashing) или OpenAI-совместимый /embeddings. */
+  EMBEDDING_PROVIDER: z.enum(["local", "openai"]).default("local"),
+  EMBEDDING_BASE_URL: z.string().optional(),
+  EMBEDDING_API_KEY: z.string().optional(),
+  EMBEDDING_MODEL: z.string().optional(),
+  EMBEDDING_DIMENSIONS: z.coerce.number().int().min(64).max(4096).default(256),
   /** Ключ IndexNow; key-файл обязан лежать на целевом домене (§10.6). */
   INDEXNOW_KEY: z.string().optional(),
 

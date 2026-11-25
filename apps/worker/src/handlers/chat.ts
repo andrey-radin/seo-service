@@ -13,7 +13,7 @@ import {
   type DigestFinding,
   type ProjectDigest,
 } from "@seo/retrieval";
-import { LlmError, selectEvidence, type LlmProvider } from "@seo/llm";
+import { LlmError, createEmbeddingProvider, selectEvidence, type EmbeddingProvider, type LlmProvider } from "@seo/llm";
 import { RULES_BY_ID } from "@seo/core";
 import { JobError, type Env } from "@seo/shared";
 import type { DomainStore } from "./store";
@@ -38,6 +38,8 @@ export interface ChatHandlerOptions {
   /** §9.3: модель для задачи из каталога и политики. */
   resolveModel?: ModelResolver;
   now?: () => Date;
+  /** F-T3-02: гибридный retrieval; без векторов — честный BM25. */
+  embeddingProviderFactory?: (env: Env) => EmbeddingProvider;
 }
 
 const POSITION_WINDOW_DAYS = 30;
@@ -91,7 +93,7 @@ function aggregateFindings(
   }));
 }
 
-async function loadDigest(store: DomainStore, projectId: string): Promise<ProjectDigest> {
+export async function loadDigest(store: DomainStore, projectId: string): Promise<ProjectDigest> {
   const [domain, crawlGraph, positions, filters, neuro, competitors, todos] = await Promise.all([
     store.getProjectDomain(projectId),
     store.getLatestCrawlGraph(projectId),
@@ -247,7 +249,31 @@ export function createChatHandler(
 
       const digest = await loadDigest(store, payload.projectId);
       const docs = buildProjectDocs(digest);
-      const hits = retrieve(docs, payload.question, { topK: payload.topK });
+      const vectorScores = new Map<string, number>();
+      if (docs.length > 0) {
+        try {
+          const embedder = options.embeddingProviderFactory
+            ? options.embeddingProviderFactory(ctx.env)
+            : createEmbeddingProvider(ctx.env);
+          const [queryVector] = await embedder.embed([payload.question]);
+          if (queryVector) {
+            const found = await store.searchProjectEmbeddings({
+              projectId: payload.projectId,
+              model: embedder.model,
+              embedding: queryVector,
+              limit: Math.max(20, payload.topK),
+            });
+            for (const row of found) vectorScores.set(row.docRef, row.similarity);
+          }
+        } catch {
+          // Векторов нет или провайдер недоступен — остаётся честный BM25.
+        }
+      }
+      const hits = retrieve(docs, payload.question, {
+        topK: payload.topK,
+        vectorScores,
+        vectorWeight: 0.25,
+      });
       const prompt = buildChatPrompt(payload.question, hits);
       const retrieval = {
         docs: docs.length,

@@ -12,9 +12,9 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-25 (Wordstat: браузерный сбор вместо cloud API; Search API v2
-заработал; TopVisor-парсер, F6+DR, патч v3.8.1, UX-пасс и ренейминг — см.
-`docs/status.md`; ранее §43–§51 и EXT/T3/UI/PH).
+Обновлено: 2026-11-25 (вечер): Метрика и Вебмастер подключены, pgvector 0.8.6
+установлен, T1-бэклог и T3-02 реализованы, приватность принята владельцем;
+ранее — Wordstat-браузер, Search API v2, F6/DR, патч v3.8.1, UX-пасс и ренейминг).
 
 Сводка «сделано/не сделано» по всем фазам — `docs/status.md`; здесь остаются только
 пункты, которые ещё требуют решения владельца или внешнего доступа.
@@ -28,23 +28,20 @@
   `llm_interpret`) отказываются запускаться по §25. Также по мере надобности:
   `serp_tos`+`home_ip` (SERP браузером), `wordstat_tos` (Wordstat агентом),
   `neuro_engine_tos` (+ `neuro_shared_account` для workspace-сессии).
-- **Подтвердить факты приватности провайдера LLM (LLM-01)**: на стенде стоит
-  `relaxed` + точечный `allowTrainsOnData` для `deepseek-v4.1-flash`, потому что
-  провайдер не сообщает, обучается ли на данных. Если провайдер подтвердит
-  «не обучается» — снять override, вернуть `strict` и внести факты в
-  `/admin/llm` (это попадёт в `audit_log`).
+- **Приватность LLM (LLM-01) закрыта владельцем**: «всё принято, всё устраивает»;
+  на стенде остаётся `relaxed` + точечный `allowTrainsOnData` — это осознанный выбор.
 
 ## 1. Блокеры внешних доступов
 
 | ID | Что нужно | Влияние | Кто/что разблокирует |
 | --- | --- | --- | --- |
 | EXT-01 | Yandex Cloud | **частично снят**: Search API v2 работает с AI Studio-ключом (`YANDEX_SEARCH_API_KEY`), `serp_collect`/`serp_position_check` в cloud-режиме больше не «source_unavailable»; **cloud Wordstat API не используется по решению владельца** — частоты собирает `wordstat_collect` в browser-lane с куками (файл вне репозитория, `WORDSTAT_COOKIES_PATH`). Открытым остаётся только cloud Wordstat как альтернатива | владелец: при желании выдать `YANDEX_CLOUD_WORDSTAT_API_KEY` + folder_id |
-| EXT-02 | OAuth GSC / Яндекс.Вебмастер / Метрика | **частично**: Вебмастер-токен и host_id заданы в `.env`; GSC OAuth и Метрика по-прежнему отсутствуют → `traffic_daily`, `region_binding`, `traffic_sync`, GSC-ветка `index_check` остаются недоступны | владелец: client id/secret + refresh token для GSC и Метрики |
+| EXT-02 | OAuth GSC / Яндекс.Вебмастер / Метрика | **Метрика и Вебмастер подключены**: токен Метрики работает (счётчик `qegg.ru` 95208675, живой запрос вернул 24 дня), токен Вебмастера работает (`user_id` 161655272, host `lapka-online.ru`). GSC OAuth отсутствует; поисковые запросы/регион через Вебмастер для этого токена недоступны | владелец: GSC OAuth + scopes Вебмастера для `search-queries`/`region` |
 | EXT-03 | `GOOGLE_PSI_API_KEY` | `integrations.psi` честно отказывает, perf-данные CrUX/PSI не собираются | владелец: ключ |
 | EXT-04 | Аккаунт Яндекс.Директа + OAuth сервисного аккаунта | F-T3-01 (прогноз бюджета / подбор слов) не начат | владелец: «сильно позже», тогда spike |
-| EXT-05 | Провайдер эмбеддингов + решение по pgvector | F-T3-02 не начат: plusvibe `/embeddings` → **403**; pgvector в нативном PostgreSQL 18 отсутствует, сборка требует MSVC Build Tools (нет `vswhere`/`cl`/`nmake`, нет winget/choco/scoop) | владелец: выбрать Jina/HF/Cloudflare; альтернатива pgvector — `float4[]`/`jsonb` + косинус в SQL |
+| EXT-05 | Провайдер эмбеддингов + pgvector | **закрыт**: скачанный `vector 0.8.6-pg18` установлен в `C:\Program Files\PostgreSQL\18`, `CREATE EXTENSION vector` выполнен; миграция 0106 создаёт `embedding_vectors` + HNSW; локальный провайдер работает без ключа, OpenAI-совместимый — по желанию | — |
 | EXT-06 | `playwright-core` в окружении | **снят для Wordstat**: пакет установлен в `apps/worker`, `wordstat_collect` работает в browser-lane (динамический import, куки из файла вне репозитория). Для `neuro_check`, SERP `method=browser` и `renderJs` живой рантайм отдельно не проверялся | владелец: при необходимости — прогон neuro/SERP в браузере |
-| EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | пример получен (`wolfrus_ru_Yandex_(Moscow)_(2026-11-01)_-_(2025-12-01).csv`); CSV-парсер (`@seo/importers`) и `saveTopvisorPositions` (`@seo/db`) готовы; **обработчика-джобы и UI-потока нет** — карточка `topvisor_import` уходит в `not_implemented` | владелец: утвердить маппинг колонок; затем дописать handler и форму импорта |
+| EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | **закрыт**: пример получен; загрузка через `POST /api/import-files` (только `importFileId` в джобу), хендлер `topvisor_import` с `dryRun`, парсер и `saveTopvisorPositions` работают | — |
 | EXT-08 | Стабильность crt.sh | `mirrors_subdomains` может вернуть `source_unavailable` (502/таймаут) — это не ошибка кода, но e2e нестабилен | внешний сервис; при необходимости — Cert Spotter как второй источник |
 | EXT-09 | Баланс LLM-провайдера plusvibe (`https://plusvibeapi.ru/v1`) | Проверен: `POST /v1/chat/completions` для `deepseek-v4-flash-0731:free` → **HTTP 200** (usage: prompt 89, completion 50, total 139; ответ пуст, модель выдала 50 reasoning tokens, `text_len=0`) | Живые прогоны `content_generate`, `meta_tag_edit`, `topics_generate`, `project_chat`, интерпретация — не запущены |
 
@@ -55,8 +52,8 @@
 | ID | Пункт | Состояние | Что нужно для старта |
 | --- | --- | --- | --- |
 | T3-01 | Яндекс Директ: прогноз бюджета / подбор слов (`DirectProvider`, `wordstat_results(source=direct)`) | `blocked` (EXT-04) | аккаунт + spike (сервисы/методы, квоты units) |
-| T3-02 | Семантические эмбеддинги (`EmbeddingProvider`, `embedding_vectors`, similarity, кластеры) | `blocked` (EXT-05) | провайдер + способ хранения векторов |
-| T3-05 | «Прочее»: PDF-отчёты (print CSS), Web Push/email, автоимпорт TopVisor, ПФ-аудит Метрики, рекламные блоки Директа в SERP, LanguageTool, эмодзи/QR/синтаксис | `todo` — не начато | по ТЗ каждое — **отдельная карточка** перед реализацией; приоритет выбирает владелец |
+| T3-02 | Семантические эмбеддинги (`EmbeddingProvider`, `embedding_vectors`, similarity, кластеры) | **готово**: pgvector 0.8.6, хендлер `embedding_build`, гибрид BM25+cosine в чате | — |
+| T3-05 | «Прочее»: PDF-отчёты (print CSS), Web Push/email, ПФ-аудит Метрики, рекламные блоки Директа в SERP, LanguageTool, эмодзи/QR/синтаксис | `todo` — не начато (автоимпорт TopVisor закрыт: EXT-07) | по ТЗ каждое — **отдельная карточка** перед реализацией; приоритет выбирает владелец |
 
 ---
 
@@ -64,7 +61,7 @@
 
 | ID | Пункт | Состояние | Что нужно |
 | --- | --- | --- | --- |
-| LLM-01 | Факты приватности провайдера LLM (обучается ли на данных, срок хранения) неизвестны | `todo` — на стенде `relaxed` + opt-in для `deepseek-v4.1-flash` (см. §0) | владелец: подтвердить по договору/политике провайдера, внести в `/admin/llm`, вернуть `strict` |
+| LLM-01 | Факты приватности провайдера LLM | **закрыт по решению владельца**: «по приватности всё принято, всё устраивает»; `relaxed` + opt-in для модели допустимы | — |
 
 ---
 
@@ -74,7 +71,7 @@
 | --- | --- | --- |
 | UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта и чат), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | готово |
 | UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | готово (§46, §49, §50): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM, Настройки (честный статус по проектам/env/таблицам); first-run = `/setup`, согласия = `/settings` — закрыто без нового кода |
-| UI-02 | Карточки инструментов без обработчика | **todo**: реестр §15 показывает все 53 карточки, включая 10 нереализованных T1 и `topvisor_import`; запуск такой карточки падает `handler_not_implemented`. Показать/скрыть их или явно пометить «скоро» — решение владельца (см. `docs/status.md` §4) |
+| UI-02 | Карточки инструментов без обработчика | **закрыто**: 21 из 23 T1-карточек имеют обработчики; 2 оставшиеся честно сообщают `unavailable` по внешнему API. Загрузка файлов импорта — `POST /api/import-files`, пути в джобу не передаются |
 
 ---
 

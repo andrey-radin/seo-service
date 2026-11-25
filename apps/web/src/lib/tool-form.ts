@@ -272,6 +272,7 @@ const KIND_OVERRIDES: Record<string, FieldKind> = {
   keywordSetId: "keywordSet",
   promptSetId: "promptSet",
   filePath: "file",
+  files: "importFiles",
 };
 
 interface JsonProperty {

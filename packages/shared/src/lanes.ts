@@ -48,6 +48,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "catalog_sync",
   "psl_sync",
   "parser_canary",
+  "embedding_build",
   "project_export",
   "project_delete",
   "neuro_aggregate",

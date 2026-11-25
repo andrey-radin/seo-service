@@ -21,7 +21,9 @@ export type FieldKind =
   /** Набор промптов проекта (выпадающий список нейро-мониторинга). */
   | "promptSet"
   /** Массив значений enum (чек-боксы). */
-  | "multiEnum";
+  | "multiEnum"
+  /** Файл(ы) импорта: пикер загружает через /api/import-files и ставит importFileId. */
+  | "importFiles";
 
 export interface FormField {
   name: string;
@@ -148,6 +150,7 @@ export function formValuesToInputs(
         base[field.name] = splitList(raw);
         break;
       case "json":
+      case "importFiles":
         try {
           const parsed: unknown = JSON.parse(raw);
           if (!isObject(parsed) && !Array.isArray(parsed)) {

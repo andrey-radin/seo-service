@@ -1,6 +1,7 @@
 import { articleInputSchema, geoInputSchema, metaTagEditInputSchema, topicsInputSchema } from "@seo/content";
 import { chatPayloadSchema } from "@seo/retrieval";
 import { creditsFor } from "@seo/shared";
+import { z } from "zod";
 import { defineTool } from "./types";
 
 /**
@@ -117,4 +118,26 @@ export const projectChat = defineTool({
   },
 });
 
-export const T3_TOOLS = [seoArticle, geoMaterials, seoMetatags, seoTopics, projectChat];
+export const embeddingBuild = defineTool({
+  id: "embedding_build",
+  specId: "F-T3-02",
+  tier: "T3",
+  titleRu: "Векторные подписи проекта",
+  descriptionRu:
+    "Строит векторные подписи фрагментов проекта в pgvector для гибридного поиска в чате. Без внешнего ключа работает локальный детерминированный провайдер.",
+  schema: z.object({ projectId: z.string().uuid() }),
+  buildUnits(input) {
+    return [
+      { kind: "embedding_build", payload: { ...input }, laneContext: {}, costEstimate: 0 },
+    ];
+  },
+});
+
+export const T3_TOOLS = [
+  seoArticle,
+  geoMaterials,
+  seoMetatags,
+  seoTopics,
+  projectChat,
+  embeddingBuild,
+];

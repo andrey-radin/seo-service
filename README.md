@@ -98,7 +98,8 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
 SERP, 25 карточек T2), F6 (REST v1, guest share, RLS, нагрузка, DR). Добавлены
 браузерный сбор частот Wordstat (`wordstat_collect`, куки вне репозитория), патч
 v3.8.1 (GEO/AEO Advanced, cross-project SERP cache, `parser_canary`, LLM citation
-quality), TopVisor CSV-парсер и инструменты PSI/Speller/ai_bot_logs. Полный список —
+quality), TopVisor CSV-импорт, инструменты PSI/Speller/ai_bot_logs, pgvector 0.8.6
+с гибридным retrieval, реальная Метрика/Вебмастер и весь T1-бэклог. Полный список —
 `docs/status.md`.
 
 LLM (§9.5): адаптер A работает с любым [OI]-совместимым API — задайте `LLM_BASE_URL`,

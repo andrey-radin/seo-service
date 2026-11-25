@@ -5,3 +5,4 @@ export * from "./semantics";
 export * from "./analytics";
 export * from "./neuro";
 export * from "./ops";
+export * from "./embeddings";

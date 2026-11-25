@@ -1,4 +1,4 @@
-import { psiCheck, webmasterIndexing, webmasterLinks, type FetchLike } from "@seo/integrations";
+import { metrikaDaily, psiCheck, webmasterIndexing, webmasterLinks, type FetchLike } from "@seo/integrations";
 import { JobError, safeIntegrationResult, type IntegrationResult } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -49,30 +49,61 @@ function payloadInt(payload: Record<string, unknown>, key: string, fallback: num
     : fallback;
 }
 
-function trafficSyncReport(
+async function trafficSyncReport(
   ctx: JobContext,
+  store: DomainStore,
   projectId: string | null,
-): TrafficSyncReport {
-  const gsc = Boolean(ctx.env.GSC_ACCESS_TOKEN && ctx.env.GSC_SITE_URL);
-  const webmaster = Boolean(ctx.env.YANDEX_WEBMASTER_TOKEN && ctx.env.YANDEX_WEBMASTER_HOST_ID);
-  const notes: string[] = [
-    "импорт трафика по API в этом шаге не выполняется: клиента Метрики в сервисе нет — данные не выдумываются (§28.8)",
-  ];
-  if (!gsc && !webmaster) {
-    notes.push("нет OAuth-токенов GSC/Вебмастера — источники трафика не подключены");
-  } else {
-    if (gsc) notes.push("GSC-токен настроен: дневные срезы читаются из базы, если загружены импортом");
-    if (webmaster) {
-      notes.push("Вебмастер-токен настроен: дневные показы читаются из базы, если загружены импортом");
+  fetchImpl: FetchLike | undefined,
+): Promise<TrafficSyncReport> {
+  const { env } = ctx;
+  const gsc = Boolean(env.GSC_ACCESS_TOKEN && env.GSC_SITE_URL);
+  const webmaster = Boolean(env.YANDEX_WEBMASTER_TOKEN && env.YANDEX_WEBMASTER_HOST_ID);
+  const metrika = Boolean(env.METRIKA_OAUTH_TOKEN && env.METRIKA_COUNTER_ID);
+  const notes: string[] = [];
+  const periodDays = payloadInt(ctx.job.payload, "periodDays", 28);
+
+  const end = new Date();
+  end.setUTCDate(end.getUTCDate() - 1);
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - periodDays + 1);
+  const fmt = (date: Date) => date.toISOString().slice(0, 10);
+
+  let saved = 0;
+  if (metrika && projectId) {
+    const result = await metrikaDaily({
+      token: env.METRIKA_OAUTH_TOKEN ?? "",
+      counterId: env.METRIKA_COUNTER_ID ?? "",
+      startDate: fmt(start),
+      endDate: fmt(end),
+      ...(fetchImpl ? { fetchImpl } : {}),
+    });
+    if (result.ok && Array.isArray(result.data)) {
+      saved = await store.saveTrafficDaily(
+        (result.data as Array<{ date: string; sessions: number; users: number }>).map((row) => ({
+          projectId,
+          date: row.date,
+          source: "metrika" as const,
+          sessions: row.sessions,
+          users: row.users,
+        })),
+      );
+      notes.push(`Метрика: получено и сохранено дней ${saved}`);
+    } else {
+      notes.push(`Метрика недоступна: ${result.error ?? "нет данных"}`);
     }
+  } else {
+    notes.push(metrika ? "нет projectId — дневные срезы не куда сохранить" : "Метрика не подключена");
   }
+
+  if (!gsc) notes.push("GSC OAuth отсутствует — данные GSC не запрашиваются");
+  if (!webmaster) notes.push("Вебмастер не привязан — данные индексации не запрашиваются");
   notes.push("отчёт «Мониторинг» читает traffic_daily/webmaster_daily как есть и помечает пустоту «н/д»");
 
   return {
     checkedAt: new Date().toISOString(),
     projectId,
-    status: "unavailable",
-    periodDays: payloadInt(ctx.job.payload, "periodDays", 28),
+    status: saved > 0 ? "ok" : "unavailable",
+    periodDays,
     sources: { gsc, webmaster },
     notes,
   };
@@ -110,14 +141,15 @@ export function createIntegrationsHandler(
         // F-T2-20: шаг трафика сценария мониторинга. Токенов нет — честный
         // `unavailable`, а не выдуманные визиты; сценарий продолжается.
         const projectId = payloadString(job.payload, "projectId");
-        const report = trafficSyncReport(ctx, projectId);
+        const report = await trafficSyncReport(ctx, store, projectId, options.fetchImpl);
         await store.updateRunManifest(job.runId, { trafficSync: report });
-        ctx.log.info("traffic sync: источники недоступны", {
+        ctx.log.info("traffic sync", {
           projectId,
+          status: report.status,
           gsc: report.sources.gsc,
           webmaster: report.sources.webmaster,
         });
-        return { completeness: 0 };
+        return { completeness: report.status === "ok" ? 1 : 0 };
       }
 
       if (payloadString(job.payload, "target") === "webmaster_links") {

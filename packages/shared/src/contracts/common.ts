@@ -44,6 +44,7 @@ export const JOB_KINDS = [
   "ai_bot_logs",
   "token_refresh",
   "wordstat_collect",
+  "embedding_build",
   "serp_collect",
   "serp_position_check",
   "suggest_collect",

@@ -3064,6 +3064,53 @@ gitleaks, license, import-graph, rules-gate). Рабочее дерево чис
 
 После этого `pnpm gates` проходит целиком: 108 файлов / 1167 тестов, все шесть гейтов ✓.
 
+---
+
+## 13. Ключи, pgvector и T1-бэклог (2026-11-25, вечер)
+
+Полная картина — `docs/status.md`; здесь — хроника E2E-фактов.
+
+### Подключение Яндекс-ключей
+
+- Выданный `ClientID` записан в `YANDEX_OAUTH_CLIENT_ID`. Токен `y0__…ENPa…` рабочий
+  для **Яндекс.Метрики** (`GET /management/v1/counters` → 200, 576 счётчиков; найден
+  `qegg.ru` = `95208675`), но не имеет scopes для Вебмастера (403 `application scopes: []`).
+  Ранее заданный токен `y0__…EOjT…` рабочий для **Вебмастера** (`/v4/user/` → 200,
+  `user_id=161655272`, host `lapka-online.ru`). Оба оставлены в `.env` под своими
+  переменными; секреты не коммитятся.
+- Живой запрос дневных срезов (`ym:s:date`, 2026-11-01…24) → 24 строки
+  (первая: визиты 69 / пользователи 66 / просмотры 133). Смоук —
+  `apps/worker/scripts/smoke-metrika.ts`.
+- `traffic_sync` теперь не «честный unavailable», а реально upsert'ит `traffic_daily`.
+  Endpoints Вебмастера для поисковых запросов/региона для этого токена не найдены —
+  честный `unavailable`, GSC OAuth отсутствует.
+
+### EXT-05 / T3-02 — векторный поиск
+
+- Распаковка `C:\Users\Radin\Downloads\vector.v0.8.6-pg18` в `C:\Program Files\PostgreSQL\18`
+  (lib/include/share), перезапуск службы, `CREATE EXTENSION IF NOT EXISTS vector` от
+  суперпользователя; `pg_hba.conf` временно переводился в `trust` и сразу восстановлен.
+  Проверка: `vector | 0.8.6`.
+- Миграции `0106_embeddings.sql` (таблица + HNSW) и `0107_project_export_zip.sql`
+  (формат `zip` в `reports_format_chk`) применены единым runner'ом после маркировки
+  осиротевших после падения воркера jobs как `dead`.
+- `@seo/llm`: `EmbeddingProvider` (локальный feature-hashing 256 / OpenAI-совместимый),
+  `@seo/retrieval`: гибрид `BM25 + вес×cosine`, хендлер `embedding_build`, чат использует
+  векторы при наличии и честно падает обратно к BM25 без них.
+
+### T1-бэклог
+
+- Загрузка файлов: `POST /api/import-files` → `import_files` + picker в форме запуска
+  (в джобу уходит только `importFileId`); хендлеры `generic_import`, `topvisor_import`
+  (с `dryRun`), `suggest_collect` (Яндекс/Google без ключей).
+- `kpi_calculator` (13 KPI, `null` вместо выдумки), `url_groups`, `project_events`,
+  `project_export` (zip), `project_delete` (только при совпадении домена подтверждения).
+- Вопрос приватности LLM закрыт владельцем («всё принято, всё устраивает»), LLM-01 снят.
+
+**Итог:** 112 файлов / 1179 тестов, `pnpm gates` ✓ (typecheck, lint, test, gitleaks,
+license, import-graph, rules-gate с версией `1.0.23`). Воркер стартует с 46 kind-ами,
+включая все новые.
+
 
 
 

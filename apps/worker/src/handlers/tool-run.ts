@@ -13,6 +13,7 @@ import {
   type GeneratorThresholds,
 } from "./generators";
 import { buildHtmlEditorReport } from "./html-editor";
+import { computeKpis } from "./kpi";
 import { refreshSeoScore } from "./score-refresh";
 import { buildRunTodo, requireProjectId, todoHostFromUrl } from "./todo-build";
 import { auditSeoTags, type SeoTagsReport } from "./seo-tags";
@@ -430,6 +431,57 @@ export function createToolRunHandler(
           tasks: report.tasks.length,
           persisted: report.persisted,
         });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "kpi_calculator") {
+        const metrics = ctx.job.payload.metrics;
+        if (!metrics || typeof metrics !== "object" || Array.isArray(metrics)) {
+          throw new JobError("validation", "tool_run: kpi_calculator требует payload.metrics");
+        }
+        const kpis = computeKpis(metrics as Record<string, number>);
+        await store.updateRunManifest(ctx.job.runId, {
+          kpi: { count: kpis.length, calculated: kpis.filter((item) => item.value !== null).length, items: kpis },
+        });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "url_groups") {
+        const { projectId, name, urls, keywordIds } = ctx.job.payload;
+        if (typeof projectId !== "string" || typeof name !== "string" || !Array.isArray(urls)) {
+          throw new JobError("validation", "tool_run: url_groups требует projectId, name, urls");
+        }
+        const group = await store.upsertUrlGroup({
+          projectId,
+          name,
+          urls: urls.filter((item): item is string => typeof item === "string"),
+          keywordIds: Array.isArray(keywordIds)
+            ? keywordIds.filter((item): item is string => typeof item === "string")
+            : [],
+        });
+        await store.updateRunManifest(ctx.job.runId, { urlGroup: group });
+        return { completeness: 1 };
+      }
+
+      if (toolId === "project_events") {
+        const { projectId, date, title, kind, description, urlGroupId } = ctx.job.payload;
+        if (
+          typeof projectId !== "string" ||
+          typeof date !== "string" ||
+          typeof title !== "string" ||
+          typeof kind !== "string"
+        ) {
+          throw new JobError("validation", "tool_run: project_events требует projectId, date, title, kind");
+        }
+        const id = await store.createProjectEvent({
+          projectId,
+          date,
+          title,
+          kind: kind as "edit" | "release" | "campaign" | "external" | "todo_done",
+          ...(typeof description === "string" ? { description } : {}),
+          ...(typeof urlGroupId === "string" ? { urlGroupId } : {}),
+        });
+        await store.updateRunManifest(ctx.job.runId, { projectEvent: { id } });
         return { completeness: 1 };
       }
 
