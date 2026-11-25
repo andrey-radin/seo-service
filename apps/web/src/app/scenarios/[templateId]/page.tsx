@@ -6,6 +6,7 @@ import { PipelineNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { pipelineFormSpec } from "@/lib/tool-form";
+import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
 import RunForm from "@/components/run-form";
 
@@ -33,6 +34,7 @@ export default async function ScenarioRunPage({
     workspaceId: user.workspaceId,
     role: user.role,
   });
+  const runOptions = await loadRunFormOptions(getDb(), projects);
 
   const steps = Object.entries(spec.stepTitlesRu ?? {});
 
@@ -70,7 +72,11 @@ export default async function ScenarioRunPage({
             id: project.id,
             name: project.name,
             domain: project.domain,
+            regions: project.settings.region ?? [],
           }))}
+          regions={runOptions.regions}
+          keywordSetsByProject={runOptions.keywordSetsByProject}
+          promptSetsByProject={runOptions.promptSetsByProject}
         />
       </div>
     </AppShell>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formValuesToInput, type RunFormSpec } from "./run-form-spec";
+import { formValuesToInputs, type RunFormSpec } from "./run-form-spec";
 import { pipelineFormSpec, toolFormSpec } from "./tool-form";
 
 /** Форма запуска (§15): схема → поля, значения → вход инструмента. */
@@ -23,6 +23,28 @@ describe("toolFormSpec", () => {
     expect(device?.options).toEqual(["desktop", "mobile", "tablet"]);
   });
 
+  it("регион — множественный выбор, набор фраз — выпадающий список проекта", () => {
+    const spec = toolFormSpec("competitors_discovery");
+    const region = spec.fields.find((field) => field.name === "region");
+    expect(region?.kind).toBe("regions");
+
+    const pipeline = pipelineFormSpec("competitors");
+    const keywordSet = pipeline.fields.find((field) => field.name === "keywordSetId");
+    expect(keywordSet?.kind).toBe("keywordSet");
+    expect(keywordSet?.requiresProject).toBe(true);
+
+    // seedCrawl — служебный флаг, обычному пользователю не показываем.
+    const seed = pipeline.fields.find((field) => field.name === "seedCrawl");
+    expect(seed).toBeUndefined();
+  });
+
+  it("массив enum рендерится как чек-боксы", () => {
+    const spec = toolFormSpec("extra_audit_categories");
+    const categories = spec.fields.find((field) => field.name === "categories");
+    expect(categories?.kind).toBe("multiEnum");
+    expect(categories?.options).toContain("a11y");
+  });
+
   it("сценарий отдаёт число шагов", () => {
     const spec = pipelineFormSpec("quick_audit");
     expect(spec.kind).toBe("pipeline");
@@ -34,7 +56,7 @@ describe("toolFormSpec", () => {
   });
 });
 
-describe("formValuesToInput", () => {
+describe("formValuesToInputs", () => {
   const spec: RunFormSpec = {
     kind: "tool",
     id: "test",
@@ -51,7 +73,7 @@ describe("formValuesToInput", () => {
   };
 
   it("приводит типы и прокидывает projectId", () => {
-    const { input, issues } = formValuesToInput(
+    const { inputs, issues } = formValuesToInputs(
       spec,
       {
         url: "https://example.com/",
@@ -63,7 +85,8 @@ describe("formValuesToInput", () => {
       "11111111-1111-4111-8111-111111111111",
     );
     expect(issues).toEqual([]);
-    expect(input).toEqual({
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toEqual({
       projectId: "11111111-1111-4111-8111-111111111111",
       url: "https://example.com/",
       limit: 500,
@@ -74,13 +97,13 @@ describe("formValuesToInput", () => {
   });
 
   it("пустые необязательные поля опускаются — работают defaults схемы", () => {
-    const { input, issues } = formValuesToInput(spec, { url: "https://example.com/" }, null);
+    const { inputs, issues } = formValuesToInputs(spec, { url: "https://example.com/" }, null);
     expect(issues).toEqual([]);
-    expect(input).toEqual({ url: "https://example.com/" });
+    expect(inputs[0]).toEqual({ url: "https://example.com/" });
   });
 
   it("сообщает об обязательных, битых числах и JSON", () => {
-    const { issues } = formValuesToInput(
+    const { issues } = formValuesToInputs(
       spec,
       { url: "", limit: "abc", params: "{oops}" },
       null,
@@ -89,5 +112,44 @@ describe("formValuesToInput", () => {
     expect(issues[0]).toContain("URL");
     expect(issues[1]).toContain("Лимит");
     expect(issues[2]).toContain("Параметры");
+  });
+
+  it("несколько регионов раскрываются в отдельные запуски", () => {
+    const regionSpec: RunFormSpec = {
+      kind: "tool",
+      id: "test",
+      titleRu: "Тест",
+      descriptionRu: "",
+      acceptsProject: false,
+      fields: [
+        { name: "region", label: "Регионы", kind: "regions", required: true, defaultValue: "" },
+        { name: "checks", label: "Проверки", kind: "multiEnum", required: false, defaultValue: "", options: ["a11y", "perf"] },
+      ],
+    };
+    const { inputs, issues } = formValuesToInputs(
+      regionSpec,
+      { region: "213,2", checks: "a11y,perf" },
+      null,
+    );
+    expect(issues).toEqual([]);
+    expect(inputs).toEqual([
+      { region: "213", checks: ["a11y", "perf"] },
+      { region: "2", checks: ["a11y", "perf"] },
+    ]);
+  });
+
+  it("пустой обязательный регион — ошибка", () => {
+    const regionSpec: RunFormSpec = {
+      kind: "tool",
+      id: "test",
+      titleRu: "Тест",
+      descriptionRu: "",
+      acceptsProject: false,
+      fields: [
+        { name: "region", label: "Регионы", kind: "regions", required: true, defaultValue: "" },
+      ],
+    };
+    const { issues } = formValuesToInputs(regionSpec, { region: "" }, null);
+    expect(issues[0]).toContain("регион");
   });
 });

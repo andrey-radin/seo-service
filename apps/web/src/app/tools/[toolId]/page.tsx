@@ -5,6 +5,7 @@ import { ToolNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { toolFormSpec } from "@/lib/tool-form";
+import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
 import RunForm from "@/components/run-form";
 import { runs } from "@seo/db";
@@ -46,6 +47,7 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
     workspaceId: user.workspaceId,
     role: user.role,
   });
+  const runOptions = await loadRunFormOptions(db, projects);
 
   // История прогонов именно этого инструмента в доступных проектах.
   const projectIds = projects.map((p) => p.id);
@@ -93,7 +95,11 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
                 id: project.id,
                 name: project.name,
                 domain: project.domain,
+                regions: project.settings.region ?? [],
               }))}
+              regions={runOptions.regions}
+              keywordSetsByProject={runOptions.keywordSetsByProject}
+              promptSetsByProject={runOptions.promptSetsByProject}
             />
           </div>
         </div>

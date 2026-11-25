@@ -1,34 +1,128 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formValuesToInput, type RunFormSpec } from "@/lib/run-form-spec";
+import {
+  formValuesToInputs,
+  type FormField,
+  type KeywordSetChoice,
+  type PromptSetChoice,
+  type RegionChoice,
+  type RunFormProject,
+  type RunFormSpec,
+} from "@/lib/run-form-spec";
 
-export interface ProjectOption {
-  id: string;
-  name: string;
-  domain: string;
+function splitCodes(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(/[\n,;]+/)
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+/** Грамматика русского «N запуск(а/ов)» и «N регион(а/ов)». */
+function decline(n: number, one: string, few: string, many: string): string {
+  const rest100 = n % 100;
+  const rest10 = n % 10;
+  if (rest100 >= 11 && rest100 <= 14) return many;
+  if (rest10 === 1) return one;
+  if (rest10 >= 2 && rest10 <= 4) return few;
+  return many;
+}
+
+function runCountWord(n: number): string {
+  return decline(n, "запуск", "запуска", "запусков");
+}
+
+function regionCountWord(n: number): string {
+  return decline(n, "регион", "региона", "регионов");
 }
 
 /** Форма запуска: поля из схемы инструмента, проект, отправка в /api/runs. */
 export default function RunForm({
   spec,
   projects,
+  regions,
+  keywordSetsByProject,
+  promptSetsByProject,
 }: {
   spec: RunFormSpec;
-  projects: ProjectOption[];
+  projects: RunFormProject[];
+  regions: RegionChoice[];
+  keywordSetsByProject: Record<string, KeywordSetChoice[]>;
+  promptSetsByProject: Record<string, PromptSetChoice[]>;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(spec.fields.map((field) => [field.name, field.defaultValue])),
-  );
-  const [projectId, setProjectId] = useState<string>(projects[0]?.id ?? "");
+  const defaultProjectId = projects[0]?.id ?? "";
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial = Object.fromEntries(spec.fields.map((field) => [field.name, field.defaultValue]));
+    // Регион — самый частый обязательный выбор: подставляем регион проекта.
+    for (const field of spec.fields) {
+      if (field.kind === "regions" && !initial[field.name]) {
+        const project = projects.find((item) => item.id === defaultProjectId);
+        initial[field.name] = project?.regions?.[0] ?? regions[0]?.code ?? "213";
+      }
+    }
+    return initial;
+  });
+  const [projectId, setProjectId] = useState<string>(defaultProjectId);
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  // Патч v3.8.1 §5: окно ai_bot_logs — загрузка файла лога на сервер.
   const [uploading, setUploading] = useState(false);
   const [uploadNote, setUploadNote] = useState<string | null>(null);
+
+  const activeProject = projects.find((project) => project.id === projectId);
+  const keywordSets = keywordSetsByProject[projectId] ?? [];
+  const promptSets = promptSetsByProject[projectId] ?? [];
+
+  const selectedRegionCodes = useMemo(() => {
+    const field = spec.fields.find((item) => item.kind === "regions");
+    return field ? splitCodes(values[field.name]) : [];
+  }, [spec.fields, values]);
+
+  // При смене проекта сбрасываем наборы (они принадлежат проекту) и регион,
+  // если он не выбран вручную.
+  useEffect(() => {
+    setValues((prev) => {
+      const next = { ...prev };
+      for (const field of spec.fields) {
+        if (field.kind === "keywordSet" || field.kind === "promptSet") next[field.name] = "";
+        if (field.kind === "regions" && splitCodes(prev[field.name]).length === 0) {
+          next[field.name] = activeProject?.regions?.[0] ?? regions[0]?.code ?? "213";
+        }
+      }
+      return next;
+    });
+  }, [projectId]);
+
+  function setValue(name: string, value: string) {
+    setValues((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function toggleInList(name: string, value: string) {
+    setValues((prev) => {
+      const current = splitCodes(prev[name]);
+      const next = current.includes(value)
+        ? current.filter((item) => item !== value)
+        : [...current, value];
+      return { ...prev, [name]: next.join(",") };
+    });
+  }
+
+  function onSetSelected(field: FormField, setId: string) {
+    setValues((prev) => {
+      const next = { ...prev, [field.name]: setId };
+      if (field.kind === "keywordSet") {
+        const set = keywordSets.find((item) => item.id === setId);
+        if (set && "keywordCount" in next) next.keywordCount = String(set.keywordCount);
+      }
+      if (field.kind === "promptSet") {
+        const set = promptSets.find((item) => item.id === setId);
+        if (set && "promptCount" in next) next.promptCount = String(set.promptCount);
+      }
+      return next;
+    });
+  }
 
   async function onFilePicked(field: { name: string; label: string }, file: File) {
     setUploadNote(null);
@@ -43,7 +137,7 @@ export default function RunForm({
         setError(data.error ?? "Не удалось загрузить файл");
         return;
       }
-      setValues((prev) => ({ ...prev, [field.name]: data.path as string }));
+      setValue(field.name, data.path);
       setUploadNote(`${field.label}: файл загружен (${file.name})`);
     } catch {
       setError("Ошибка сети при загрузке файла");
@@ -57,7 +151,7 @@ export default function RunForm({
     setError(null);
     setIssues([]);
 
-    const converted = formValuesToInput(spec, values, projectId || null);
+    const converted = formValuesToInputs(spec, values, projectId || null);
     if (converted.issues.length > 0) {
       setIssues(converted.issues);
       return;
@@ -65,32 +159,41 @@ export default function RunForm({
 
     setLoading(true);
     try {
-      const response = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: spec.kind,
-          id: spec.id,
-          projectId: projectId || null,
-          input: converted.input,
-        }),
-      });
-      const data = (await response.json()) as {
-        error?: string;
-        issues?: string[];
-        missingAcceptances?: string[];
-        runId?: string;
-      };
-      if (!response.ok) {
-        setError(data.error ?? "Не удалось поставить запуск");
-        setIssues(data.issues ?? []);
-        if (data.missingAcceptances?.length) {
-          setError(
-            `${data.error ?? "Требуется принятие рисков"}: ${data.missingAcceptances.join(", ")} — примите их в «Настройках».`,
-          );
+      let created = 0;
+      for (const input of converted.inputs) {
+        const response = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: spec.kind,
+            id: spec.id,
+            projectId: projectId || null,
+            input,
+          }),
+        });
+        const data = (await response.json()) as {
+          error?: string;
+          issues?: string[];
+          missingAcceptances?: string[];
+          runId?: string;
+        };
+        if (!response.ok) {
+          setError(data.error ?? "Не удалось поставить запуск");
+          setIssues(data.issues ?? []);
+          if (data.missingAcceptances?.length) {
+            setError(
+              `${data.error ?? "Требуется принятие рисков"}: ${data.missingAcceptances.join(", ")} — примите их в «Настройках».`,
+            );
+          }
+          if (created > 0) {
+            setError(
+              `Создано запусков: ${created}. Затем ошибка: ${data.error ?? "не удалось поставить запуск"}`,
+            );
+          }
+          setLoading(false);
+          return;
         }
-        setLoading(false);
-        return;
+        created += 1;
       }
       router.push("/runs");
       router.refresh();
@@ -99,6 +202,9 @@ export default function RunForm({
       setLoading(false);
     }
   }
+
+  const regionField = spec.fields.find((field) => field.kind === "regions");
+  const runCount = regionField ? Math.max(1, selectedRegionCodes.length) : 1;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -117,84 +223,193 @@ export default function RunForm({
               </option>
             ))}
           </select>
+          {activeProject && activeProject.regions.length > 0 && (
+            <p className="mt-1 text-xs text-zinc-500">
+              Регион проекта по умолчанию: {activeProject.regions.join(", ")}
+            </p>
+          )}
         </div>
       )}
 
-      {spec.fields.map((field) => (
-        <div key={field.name}>
-          <label className="block text-sm font-medium text-zinc-700">
-            {field.label}
-            {field.required && <span className="ml-1 text-red-600">*</span>}
-          </label>
+      {spec.fields.map((field) => {
+        const requiresProject = Boolean(field.requiresProject);
+        const noProject = requiresProject && !projectId;
 
-          {field.kind === "enum" ? (
-            <select
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
-            >
-              {!field.required && <option value="">— по умолчанию —</option>}
-              {(field.options ?? []).map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          ) : field.kind === "boolean" ? (
-            <select
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
-            >
-              <option value="">— по умолчанию —</option>
-              <option value="true">да</option>
-              <option value="false">нет</option>
-            </select>
-          ) : field.kind === "lines" || field.kind === "json" ? (
-            <textarea
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-              rows={field.kind === "json" ? 6 : 5}
-              spellCheck={false}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
-            />
-          ) : field.kind === "file" ? (
-            <div className="mt-1 space-y-1">
-              <input
-                type="file"
-                accept=".log,.gz"
-                disabled={uploading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void onFilePicked(field, file);
-                }}
-                className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
-              />
-              <input
-                type="text"
+        return (
+          <div key={field.name}>
+            <label className="block text-sm font-medium text-zinc-700">
+              {field.label}
+              {field.required && <span className="ml-1 text-red-600">*</span>}
+            </label>
+
+            {field.kind === "regions" ? (
+              <div className="mt-1 rounded-md border border-zinc-300 p-3">
+                <div className="grid max-h-44 grid-cols-1 gap-x-4 gap-y-1 overflow-y-auto sm:grid-cols-2">
+                  {regions.map((region) => {
+                    const checked = selectedRegionCodes.includes(region.code);
+                    return (
+                      <label
+                        key={region.code}
+                        className="flex cursor-pointer items-center gap-2 text-sm text-zinc-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleInList(field.name, region.code)}
+                          className="h-4 w-4 rounded border-zinc-300 text-emerald-600"
+                        />
+                        <span>{region.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {selectedRegionCodes.length === 0 && (
+                  <p className="mt-2 text-xs text-amber-700">Выберите хотя бы один регион.</p>
+                )}
+                {selectedRegionCodes.length > 1 && (
+                  <p className="mt-2 text-xs text-emerald-700">
+                    Выбрано регионов: {selectedRegionCodes.length} — будет создано{" "}
+                    {runCountWord(selectedRegionCodes.length)} по одному на каждый.
+                  </p>
+                )}
+              </div>
+            ) : field.kind === "regionSelect" ? (
+              <select
                 value={values[field.name] ?? ""}
-                onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                placeholder="или путь к файлу на сервере"
+                onChange={(e) => setValue(field.name, e.target.value)}
+                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+              >
+                <option value="">— не выбрано —</option>
+                {regions.map((region) => (
+                  <option key={region.code} value={region.code}>
+                    {region.name}
+                  </option>
+                ))}
+              </select>
+            ) : field.kind === "keywordSet" || field.kind === "promptSet" ? (
+              <div className="mt-1">
+                <select
+                  value={values[field.name] ?? ""}
+                  disabled={noProject || (field.kind === "keywordSet" ? keywordSets.length === 0 : promptSets.length === 0)}
+                  onChange={(e) => onSetSelected(field, e.target.value)}
+                  className="w-full rounded-md border border-zinc-300 px-3 py-2 disabled:bg-zinc-50 disabled:text-zinc-400"
+                >
+                  <option value="">— выберите набор —</option>
+                  {field.kind === "keywordSet"
+                    ? keywordSets.map((set) => (
+                        <option key={set.id} value={set.id}>
+                          {set.name} · {set.keywordCount} фраз
+                        </option>
+                      ))
+                    : promptSets.map((set) => (
+                        <option key={set.id} value={set.id}>
+                          {set.name} · {set.promptCount} промптов
+                        </option>
+                      ))}
+                </select>
+                {noProject && (
+                  <p className="mt-1 text-xs text-amber-700">Сначала выберите проект.</p>
+                )}
+                {!noProject && field.kind === "keywordSet" && keywordSets.length === 0 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    У проекта нет наборов фраз — запустите «Семантику» или импорт.
+                  </p>
+                )}
+                {!noProject && field.kind === "promptSet" && promptSets.length === 0 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    У проекта нет наборов промптов — создайте их в нейро-мониторинге.
+                  </p>
+                )}
+              </div>
+            ) : field.kind === "enum" ? (
+              <select
+                value={values[field.name] ?? ""}
+                onChange={(e) => setValue(field.name, e.target.value)}
+                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+              >
+                {!field.required && <option value="">— по умолчанию —</option>}
+                {(field.options ?? []).map((option) => (
+                  <option key={option} value={option}>
+                    {field.optionLabels?.[option] ?? option}
+                  </option>
+                ))}
+              </select>
+            ) : field.kind === "multiEnum" ? (
+              <div className="mt-1 rounded-md border border-zinc-300 p-3">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                  {(field.options ?? []).map((option) => {
+                    const checked = splitCodes(values[field.name]).includes(option);
+                    return (
+                      <label
+                        key={option}
+                        className="flex cursor-pointer items-center gap-2 text-sm text-zinc-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleInList(field.name, option)}
+                          className="h-4 w-4 rounded border-zinc-300 text-emerald-600"
+                        />
+                        <span>{field.optionLabels?.[option] ?? option}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : field.kind === "boolean" ? (
+              <select
+                value={values[field.name] ?? ""}
+                onChange={(e) => setValue(field.name, e.target.value)}
+                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+              >
+                <option value="">— по умолчанию —</option>
+                <option value="true">Да</option>
+                <option value="false">Нет</option>
+              </select>
+            ) : field.kind === "lines" || field.kind === "json" ? (
+              <textarea
+                value={values[field.name] ?? ""}
+                onChange={(e) => setValue(field.name, e.target.value)}
+                rows={field.kind === "json" ? 6 : 5}
                 spellCheck={false}
-                className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
               />
-              {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
-              {uploadNote && !uploading && (
-                <p className="text-xs text-emerald-600">{uploadNote}</p>
-              )}
-            </div>
-          ) : (
-            <input
-              type={field.kind === "number" ? "number" : "text"}
-              value={values[field.name] ?? ""}
-              onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
-            />
-          )}
+            ) : field.kind === "file" ? (
+              <div className="mt-1 space-y-1">
+                <input
+                  type="file"
+                  accept=".log,.gz"
+                  disabled={uploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void onFilePicked(field, file);
+                  }}
+                  className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
+                />
+                <input
+                  type="text"
+                  value={values[field.name] ?? ""}
+                  onChange={(e) => setValue(field.name, e.target.value)}
+                  placeholder="или путь к файлу на сервере"
+                  spellCheck={false}
+                  className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                />
+                {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
+                {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}
+              </div>
+            ) : (
+              <input
+                type={field.kind === "number" ? "number" : "text"}
+                value={values[field.name] ?? ""}
+                onChange={(e) => setValue(field.name, e.target.value)}
+                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+              />
+            )}
 
-          {field.hint && <p className="mt-1 text-xs text-zinc-500">{field.hint}</p>}
-        </div>
-      ))}
+            {field.hint && <p className="mt-1 text-xs text-zinc-500">{field.hint}</p>}
+          </div>
+        );
+      })}
 
       {issues.length > 0 && (
         <ul className="list-disc pl-5 text-sm text-red-600">
@@ -210,11 +425,16 @@ export default function RunForm({
         disabled={loading}
         className="w-full rounded-md bg-emerald-600 py-2 text-white hover:bg-emerald-500 disabled:opacity-50"
       >
-        {loading ? "Ставим в очередь…" : "Запустить"}
+        {loading
+          ? "Ставим в очередь…"
+          : runCount > 1
+            ? `Запустить (${runCount} ${regionCountWord(runCount)})`
+            : "Запустить"}
       </button>
       <p className="text-xs text-zinc-500">
-        Запуск встанет в очередь worker&apos;а; кредиты резервируются по смете
-        инструмента.
+        {runCount > 1
+          ? `Будет создано ${runCountWord(runCount)} — по одному на выбранный регион.`
+          : "Запуск встанет в очередь worker'а; кредиты резервируются по смете инструмента."}
       </p>
     </form>
   );
