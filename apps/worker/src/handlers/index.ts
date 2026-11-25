@@ -56,6 +56,7 @@ import { createSerpHandler, type SerpHandlerOptions } from "./serp";
 import { createTechChecksHandler, type TechChecksHandlerOptions } from "./tech-checks";
 import { createTextAnalyzerHandler, type TextAnalyzerHandlerOptions } from "./text-analyzer";
 import { createToolRunHandler, type ToolRunHandlerOptions } from "./tool-run";
+import { createWordstatCollectHandler, type WordstatCollectOptions } from "./wordstat-collect";
 import { HandlerRegistry, type JobHandler } from "./types";
 import type { DomainStore } from "./store";
 
@@ -83,6 +84,7 @@ export interface RegistryDeps {
   psiBulk?: PsiBulkHandlerOptions;
   speller?: SpellerHandlerOptions;
   aiBotLogs?: AiBotLogsHandlerOptions;
+  wordstatCollect?: WordstatCollectOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
   metatags?: MetatagsHandlerOptions;
@@ -109,6 +111,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createTextAnalyzerHandler(deps.store, deps.textAnalyzer),
       createLemmaGroupHandler(deps.store, deps.lemmaGroup),
       createListOpsHandler(deps.store),
+      createWordstatCollectHandler(deps.store, deps.wordstatCollect),
       createSerpHandler(deps.store, deps.serp),
       createCompetitorDiscoveryHandler(deps.store, deps.serp),
       createIndexingHandler(deps.store, {

@@ -60,6 +60,7 @@ import {
   saveKeywordSet,
   saveNeuroMetricsDaily,
   saveQueryMetrics,
+  saveWordstatFrequencies,
   saveSerpCache,
   saveSerpPositions,
   saveSubdomains,
@@ -108,6 +109,7 @@ import {
   type PositionSnapshotRow,
   type ProjectCompetitorRow,
   type QueryMetricRecord,
+  type SaveWordstatFrequenciesInput,
   type RecordedEvidence,
   type ReplaceClustersInput,
   type ReplaceClustersResult,
@@ -323,6 +325,8 @@ export interface DomainStore {
   replaceClusters(input: ReplaceClustersInput): Promise<ReplaceClustersResult>;
   /** F-T2-09: upsert query_metrics по (keywordId, region). */
   saveQueryMetrics(rows: readonly QueryMetricRecord[]): Promise<number>;
+  /** F-T2-04: глобальный кэш Wordstat (browser-lane сбор): insert в wordstat_results. */
+  saveWordstatFrequencies(input: SaveWordstatFrequenciesInput): Promise<number>;
   /** Атомарно дописать элемент в массив manifest.<key> (multi-unit SERP). */
   appendRunManifestItem(runId: string, key: string, item: unknown): Promise<void>;
 }
@@ -401,6 +405,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     listWordstatFrequencies: (input) => listWordstatFrequencies(db, input),
     replaceClusters: (input) => replaceClusters(db, input),
     saveQueryMetrics: (rows) => saveQueryMetrics(db, rows),
+    saveWordstatFrequencies: (input) => saveWordstatFrequencies(db, input),
     appendRunManifestItem: (runId, key, item) => appendRunManifestItem(db, runId, key, item),
   };
 }

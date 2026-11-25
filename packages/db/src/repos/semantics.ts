@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
-import { keywordSets, keywords, queryMetrics } from "../schema/index";
+import { keywordSets, keywords, queryMetrics, wordstatResults } from "../schema/index";
 
 /**
  * Наборы ключевых фраз (§5.4): F-T1-06 сохраняет результат лемма-группировки
@@ -126,4 +126,47 @@ export async function saveQueryMetrics(
     written += inserted.length;
   }
   return written;
+}
+
+/** Одна запись частотности Wordstat (глобальный кэш, §5.8). */
+export interface WordstatFrequencyEntry {
+  phrase: string;
+  region: string;
+  freqType: string;
+  shows: number;
+}
+
+/** Запись в wordstat_results: проект сейчас + originProjectRef (проект на стороне сбора). */
+export interface SaveWordstatFrequenciesInput {
+  projectId: string | null;
+  originProjectRef: string;
+  entries: readonly WordstatFrequencyEntry[];
+}
+
+/**
+ * Добавляет строки в wordstat_results. Повтор фразы в том же регионе —
+ * допустим: данные из браузерного источника могут быть свежее, а агрегат
+ * (clusters) работает по повторным добавлениям.
+ */
+export async function saveWordstatFrequencies(
+  db: Database,
+  input: SaveWordstatFrequenciesInput,
+): Promise<number> {
+  if (input.entries.length === 0) return 0;
+  const rows = input.entries.map((entry) => ({
+    projectId: input.projectId,
+    originProjectRef: input.originProjectRef,
+    phrase: entry.phrase,
+    region: entry.region,
+    freqType: entry.freqType,
+    shows: entry.shows,
+    source: "agent" as const,
+    collectedAt: new Date(),
+  }));
+  const inserted = await db
+    .insert(wordstatResults)
+    .values(rows)
+    .onConflictDoNothing()
+    .returning({ id: wordstatResults.id });
+  return inserted.length;
 }

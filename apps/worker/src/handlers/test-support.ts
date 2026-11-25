@@ -282,6 +282,7 @@ export function createMemoryStore(
   }
 
   const store: DomainStore = {
+    saveWordstatFrequencies: async () => 0,
     async clearCrawlResults(runId) {
       state.clearedRuns.push(runId);
       state.pages.clear();
