@@ -1,8 +1,11 @@
 import {
   JobError,
+  hasCloudSearchKey,
   idempotencyKey,
   resolveLane,
+  resolveMethodAtEnqueue,
   LaneResolutionError,
+  type Env,
   type Lane,
   type LaneContextInput,
 } from "@seo/shared";
@@ -54,6 +57,37 @@ function resolveStepLane(
       `Не удалось определить lane для шага ${kind}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
+}
+
+/** method из payload.input (если задан) для fallback-резолва §28.38. */
+function payloadRequestedMethod(payload: Record<string, unknown>): "cloud" | "browser" | "auto" | undefined {
+  const input = payload.input;
+  if (input && typeof input === "object") {
+    const m = (input as { method?: unknown }).method;
+    if (m === "cloud" || m === "browser" || m === "auto") return m;
+  }
+  return undefined;
+}
+
+/**
+ * Метод сбора для под-шагов pipeline, если run поставлен с method=auto и
+ * manifest.serpMethod не материализован (§28.38: метод фиксируется при
+ * постановке; здесь — страховка для запусков, поставленных до фикса, и для
+ * прямых вызовов оркестратора).
+ */
+function resolveMethodFromEnv(
+  env: Env,
+  requested: "cloud" | "browser" | "auto" | undefined,
+): "cloud" | "browser" | undefined {
+  const hasCloudKey = hasCloudSearchKey(env);
+  const resolved = resolveMethodAtEnqueue({
+    method: requested ?? "auto",
+    engine: "yandex",
+    hasCloudKey,
+    cloudBudgetAvailable: hasCloudKey,
+    browserAvailable: true,
+  });
+  return resolved.method ?? undefined;
 }
 
 export function createPipelineHandler(): JobHandler {
@@ -108,7 +142,10 @@ export function createPipelineHandler(): JobHandler {
         const unit = plan.units[step.unitIndex];
         if (!unit) throw new JobError("validation", `pipeline step ${step.stepId} has no unit`);
 
-        const stepMethod = unit.method ?? method;
+        const stepMethod =
+          unit.method ??
+          method ??
+          resolveMethodFromEnv(ctx.env, payloadRequestedMethod(job.payload));
         const lane = resolveStepLane(unit.kind, unit.laneContext, stepMethod);
         const dependsOn = (unit.dependsOn ?? [])
           .map((index) => jobIdByUnit.get(index))

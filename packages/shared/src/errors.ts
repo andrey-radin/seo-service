@@ -100,13 +100,3 @@ export class JobError extends Error {
   }
 }
 
-/** Redacted-сообщение для UI/отчёта: только канонический текст класса. */
-export function redactedMessage(error: unknown): string {
-  if (error instanceof JobError) {
-    return userMessageFor(error.code);
-  }
-  if (error instanceof Error) {
-    return error.message.slice(0, 500);
-  }
-  return "Неизвестная ошибка";
-}

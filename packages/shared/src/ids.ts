@@ -8,11 +8,7 @@ export function uuidv4(): string {
   return randomUUID();
 }
 
-const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
-export function nilUuid(): string {
-  return NIL_UUID;
-}
 
 /**
  * Стабильная сериализация для хэшей (rules-manifest, idempotency, LLM cache).
