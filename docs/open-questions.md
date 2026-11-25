@@ -12,7 +12,12 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-22 (PH-01: волна 2 навыков закрыта — `seo-metatags`/`seo-topics` как LLM-рубрики, §51; живой прогон выявил и закрыл lane/согласия для новых kind-ов; LLM-баланс провайдера — EXT-09; ранее §43–§50).
+Обновлено: 2026-11-25 (Wordstat: браузерный сбор вместо cloud API; Search API v2
+заработал; TopVisor-парсер, F6+DR, патч v3.8.1, UX-пасс и ренейминг — см.
+`docs/status.md`; ранее §43–§51 и EXT/T3/UI/PH).
+
+Сводка «сделано/не сделано» по всем фазам — `docs/status.md`; здесь остаются только
+пункты, которые ещё требуют решения владельца или внешнего доступа.
 
 ---
 
@@ -33,13 +38,13 @@
 
 | ID | Что нужно | Влияние | Кто/что разблокирует |
 | --- | --- | --- | --- |
-| EXT-01 | Аккаунт Yandex Cloud: `folder_id`, сервисный аккаунт, IAM-токен (Search API v2 + Wordstat) | `serp_collect`/`serp_position_check` в режиме `cloud` дают `source_unavailable`; `wordstat_collect` не собирает частоты; e2e SERP — только на фикстурах | владелец: аккаунт + ключ |
-| EXT-02 | OAuth GSC / Яндекс.Вебмастер (client id/secret + refresh token) | `traffic_daily`/`webmaster_daily` пусты; `index_check` через GSC недоступен (работает только `serp_site`) | владелец: доступ к аккаунтам |
+| EXT-01 | Yandex Cloud | **частично снят**: Search API v2 работает с AI Studio-ключом (`YANDEX_SEARCH_API_KEY`), `serp_collect`/`serp_position_check` в cloud-режиме больше не «source_unavailable»; **cloud Wordstat API не используется по решению владельца** — частоты собирает `wordstat_collect` в browser-lane с куками (файл вне репозитория, `WORDSTAT_COOKIES_PATH`). Открытым остаётся только cloud Wordstat как альтернатива | владелец: при желании выдать `YANDEX_CLOUD_WORDSTAT_API_KEY` + folder_id |
+| EXT-02 | OAuth GSC / Яндекс.Вебмастер / Метрика | **частично**: Вебмастер-токен и host_id заданы в `.env`; GSC OAuth и Метрика по-прежнему отсутствуют → `traffic_daily`, `region_binding`, `traffic_sync`, GSC-ветка `index_check` остаются недоступны | владелец: client id/secret + refresh token для GSC и Метрики |
 | EXT-03 | `GOOGLE_PSI_API_KEY` | `integrations.psi` честно отказывает, perf-данные CrUX/PSI не собираются | владелец: ключ |
 | EXT-04 | Аккаунт Яндекс.Директа + OAuth сервисного аккаунта | F-T3-01 (прогноз бюджета / подбор слов) не начат | владелец: «сильно позже», тогда spike |
 | EXT-05 | Провайдер эмбеддингов + решение по pgvector | F-T3-02 не начат: plusvibe `/embeddings` → **403**; pgvector в нативном PostgreSQL 18 отсутствует, сборка требует MSVC Build Tools (нет `vswhere`/`cl`/`nmake`, нет winget/choco/scoop) | владелец: выбрать Jina/HF/Cloudflare; альтернатива pgvector — `float4[]`/`jsonb` + косинус в SQL |
-| EXT-06 | `playwright-core` в окружении | browser-lane: `neuro_check`, SERP `method=browser`, `renderJs` дают `unavailable`; живые нейро-прогоны невозможны | установка пакета + браузерных бинарей |
-| EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | получен пример: `wolfrus_ru_Yandex_(Moscow)_(2026-11-01)_-_(2025-12-01).csv` (`C:\Users\Radin\Downloads\...`). Маппер универсальный, пресеты колонок не проверены на реальном файле. Импорт TopVisor пока не реализован (F-T1-01); нужна среда импорта + утверждённый маппинг | владелец: подтвердить/скорректировать маппинг, включить F-T1-01 |
+| EXT-06 | `playwright-core` в окружении | **снят для Wordstat**: пакет установлен в `apps/worker`, `wordstat_collect` работает в browser-lane (динамический import, куки из файла вне репозитория). Для `neuro_check`, SERP `method=browser` и `renderJs` живой рантайм отдельно не проверялся | владелец: при необходимости — прогон neuro/SERP в браузере |
+| EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | пример получен (`wolfrus_ru_Yandex_(Moscow)_(2026-11-01)_-_(2025-12-01).csv`); CSV-парсер (`@seo/importers`) и `saveTopvisorPositions` (`@seo/db`) готовы; **обработчика-джобы и UI-потока нет** — карточка `topvisor_import` уходит в `not_implemented` | владелец: утвердить маппинг колонок; затем дописать handler и форму импорта |
 | EXT-08 | Стабильность crt.sh | `mirrors_subdomains` может вернуть `source_unavailable` (502/таймаут) — это не ошибка кода, но e2e нестабилен | внешний сервис; при необходимости — Cert Spotter как второй источник |
 | EXT-09 | Баланс LLM-провайдера plusvibe (`https://plusvibeapi.ru/v1`) | Проверен: `POST /v1/chat/completions` для `deepseek-v4-flash-0731:free` → **HTTP 200** (usage: prompt 89, completion 50, total 139; ответ пуст, модель выдала 50 reasoning tokens, `text_len=0`) | Живые прогоны `content_generate`, `meta_tag_edit`, `topics_generate`, `project_chat`, интерпретация — не запущены |
 
@@ -69,17 +74,18 @@
 | --- | --- | --- |
 | UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта и чат), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | готово |
 | UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | готово (§46, §49, §50): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM, Настройки (честный статус по проектам/env/таблицам); first-run = `/setup`, согласия = `/settings` — закрыто без нового кода |
+| UI-02 | Карточки инструментов без обработчика | **todo**: реестр §15 показывает все 53 карточки, включая 10 нереализованных T1 и `topvisor_import`; запуск такой карточки падает `handler_not_implemented`. Показать/скрыть их или явно пометить «скоро» — решение владельца (см. `docs/status.md` §4) |
 
 ---
 
-## 5. Фазы, которые ещё не начинались
+## 5. Фазы: что закрыто и что осталось
 
-| ID | Фаза | Содержимое |
+| ID | Фаза | Состояние |
 | --- | --- | --- |
-| PH-01 | F4 — навыки и LLM | Триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика LLM per-task + резолвер модели (§46), волна 2: категории `images`/`outlinks` экстра-аудита (§47), раздел «Конкуренты» `audit-konkurentov` (§48), навыки `seo-metatags` (`meta_tag_edit`, F-T3-05) и `seo-topics` (`topics_generate`, F-T3-03) как LLM-рубрики (§51) готовы. Осталось: внешние навыки (EXT-03/06); частотность Wordstat — при пустом кэше честное «данных нет» (EXT-01) |
-| PH-02 | F6 — прод и SaaS | Милстоун 1+2 в main: REST API v1 + ключи (hash/scopes/disabled/rate); guest share (пароль/срок/отзыв/аудит) в `/api/shares` + `/share/<token>`. **RLS — внедрена (0104):** policies на `projects/runs/findings/scores/api_keys/share_links` по `workspace_id = current_setting('app.workspace_id')`; GUC выставляется в `createDb` (`APP_WORKSPACE_ID`) для web/worker. **Нагрузка/SLO:** 10 000 запросов `/api/v1/projects` ×3 (concurrency 3): 10 000/10 000 `200`, примерно 172 с, ~58 rps; ключи тестовые удалены. **Метрика:** токен валиден, `webmasterHosts`/`webmasterIndexing` ok; counter_id не выбран → `metrikaSummary` не проверена. **F5b:** Search API v2 smoke ok; фикстуры SERP/нейро вне скоупа. **EXT-09:** LLM на стенде не проверен. |
-| PH-03 | DR drill | Установлен Restic 0.18.0 в `C:\Temp\opencode\restic.exe`; drill: init repo `C:\Temp\opencode\restic-repo` (пароль `C:\Temp/opencode/restic-password`), backup `C:\Temp/opencode/restic-test`, `restic check` (no errors), `restore latest --target C:\Temp/opencode/restic-restore` → hash match, restore <1s. Демонстрация на тестовых данных (production-data drill отдельно). |
-| PH-04 | Docs final | `docs/users.md` — базовый справочник пользователя + раздел Admin UI; `docs/operations.md` — разделы `seo_metatags`/`seo_topics`; `docs/architecture.md` — рубрики волны 2. Сопровождение: EXT-09 в open-questions |
+| PH-01 | F4 — навыки и LLM | **закрыто**: триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика per-task + резолвер (§46), волна 2 (§47–§48, §51). Wordstat теперь собирается браузером (`wordstat_collect`) — вместо честного «данных нет» при пустом кэше. Остаются внешние: LLM-01, EXT-03/EXT-09 |
+| PH-02 | F6 — прод и SaaS | **закрыто**: REST API v1 + ключи (hash/scopes/disabled/rate), guest share, RLS (0104), 10 000×3 (~58 rps), DR drill. Search API v2 smoke ok с AI Studio-ключом. Оговорки: rate-limit in-memory на процесс; GSC/OAuth и Метрика — EXT-02; качество LLM — EXT-09 |
+| PH-03 | DR drill | **закрыто**: Restic 0.18.0, init/check/restore на тестовых данных, hash match, restore <1с (production-data drill отдельно) |
+| PH-04 | Docs final | **закрыто 2026-11-25**: `docs/status.md` (единый статус), `docs/users.md`/`operations.md`/`architecture.md`/`open-questions.md` актуализированы под Wordstat-браузер, UX-пасс, F6 и патч v3.8.1; хроника — `docs/phase-f0-f2-report.md` |
 
 ---
 

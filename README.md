@@ -6,6 +6,9 @@
 планировщик), `packages/*` (db, core, shared, crawler, integrations, serp, neuro, llm, importers,
 reports, skills, tools), `infra/` (нативные процессы владельца).
 
+**Текущий статус (2026-11-25):** что реализовано по всем фазам F0–F6, а что не начато —
+в `docs/status.md`; заблокированное и отложенное с ID — в `docs/open-questions.md`.
+
 ## Быстрый старт (dev)
 
 ```bash
@@ -91,6 +94,13 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
 `renderJs: true` пока честно даёт `engine_unavailable` — рендер JS не реализован.
 Подробности: `docs/operations.md §10`, `docs/architecture.md §10`.
 
+После F3 поверх этого ядра закрыты F4 (навыки/LLM/TO DO), F5/F5b (GEO/AEO, нейро,
+SERP, 25 карточек T2), F6 (REST v1, guest share, RLS, нагрузка, DR). Добавлены
+браузерный сбор частот Wordstat (`wordstat_collect`, куки вне репозитория), патч
+v3.8.1 (GEO/AEO Advanced, cross-project SERP cache, `parser_canary`, LLM citation
+quality), TopVisor CSV-парсер и инструменты PSI/Speller/ai_bot_logs. Полный список —
+`docs/status.md`.
+
 LLM (§9.5): адаптер A работает с любым [OI]-совместимым API — задайте `LLM_BASE_URL`,
 `LLM_MODEL`, `LLM_API_KEY` (например, plusvibe `https://plusvibeapi.ru/v1`).
 Без `LLM_BASE_URL` используется OpenCode Go (`OPENCODE_GO_BASE_URL`, localhost).
@@ -99,9 +109,13 @@ LLM (§9.5): адаптер A работает с любым [OI]-совмест
 ## Веб-интерфейс
 
 - `/tools` — карточки инструментов и сценариев; карточка открывает форму запуска
-  (`/tools/<id>`, `/scenarios/<id>`), поля строятся из Zod-схемы инструмента.
+  (`/tools/<id>`, `/scenarios/<id>`), поля строятся из Zod-схемы инструмента. Уровни
+  подписаны по-человечески («Базовый / Продвинутый / Контент и ИИ»), у полей есть подсказки «?».
+  Формы: регионы чек-боксами (по одному запуску на регион), наборы фраз/промптов проекта
+  выпадающими списками, human-readable значения enum.
 - `/projects` — проекты рабочей области; `/projects/<id>` — сводка: оценки,
-  TO DO, находки по severity, семантика (наборы/кластеры), нейро-метрики,
+  TO DO (списки затронутых страниц), находки по severity с фильтром и «Показать все»,
+  скачивание отчётов, семантика (наборы/кластеры), нейро-метрики,
   конкуренты, отчёты, история прогонов. Находки и оценки берутся из разных
   последних прогонов (у чата и генерации их нет).
 - `/projects/<id>/chat` — чат по проекту: вопрос ставит запуск `project_chat`,
@@ -116,11 +130,12 @@ LLM (§9.5): адаптер A работает с любым [OI]-совмест
 
 ## Документы
 
+- `docs/status.md` — **статус проекта**: что сделано по всем фазам, явный список нереализованного, актуальные блокеры.
 - `docs/operations.md` — деплой, бэкапы, DR, сессии, капча, инциденты, краулер/отчёты (§10).
 - `docs/users.md` — инструкция для коллег.
 - `docs/api-v1.md` — REST API v1: ключи, scopes, лимиты, эндпоинты и ошибки (F6).
 - `docs/open-questions.md` — отложенное, заблокированное и нерешённое (ID для ссылок из коммитов).
 - `docs/architecture.md` — границы процессов, очередь, evidence, срез F3 (§10).
-- `docs/phase-f0-f2-report.md` — отчёт F0–F2 и раздел F3 (§6).
+- `docs/phase-f0-f2-report.md` — хроника F0–F6 и E2E-результаты.
 - `docs/spikes/` — спайки Appendix C (go/no-go до зависимой реализации).
 - `THIRD_PARTY_NOTICES.md` — донорский код и лицензии.

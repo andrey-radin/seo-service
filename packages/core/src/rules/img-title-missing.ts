@@ -9,7 +9,7 @@ import type { RuleDefinition } from "./types";
  */
 export const imgTitleMissing: RuleDefinition = {
   id: "img_title_missing",
-  implVersion: "1.0.0",
+  implVersion: "1.0.1",
   severity: "info",
   impact: 2,
   effort: 1,

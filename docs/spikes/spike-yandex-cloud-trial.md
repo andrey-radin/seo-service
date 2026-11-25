@@ -1,6 +1,10 @@
 # Spike: Yandex Cloud триал — Wordstat и Search API
 
-Статус: **нет аккаунта — предварительный план; реализация Wordstat/Search отложена до спайка**
+Статус: **частично закрыт (2026-11-25)**. Cloud-триал как единый блокер больше не нужен:
+Search API v2 работает с AI Studio-ключом (`YANDEX_SEARCH_API_KEY`), а частотность Wordstat
+реализована браузерным хендлером `wordstat_collect` с куками (EXT-01, EXT-06). Ниже —
+первоначальная гипотеза и проверки, сохранённые как история решения. Cloud Wordstat API
+(`source=cloud`) остаётся опцией «если появится ключ», но не используется.
 
 Вопрос ТЗ: §11.2 (Yandex Cloud Search API v2 JSON), §11.10 (Wordstat), §18.10,
 «Yandex Cloud триал — Wordstat/Search API» (§23.10/§10 механизм ключей).

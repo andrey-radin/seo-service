@@ -67,8 +67,9 @@ export function scrapeWordstatTables(lines: readonly string[]): Array<{ phrase: 
   for (const line of lines) {
     const m = line.match(/^(\d[\d\s.,]*)\t(.+)$/);
     const phrase = m?.[2]?.trim();
-    if (!m || !phrase) continue;
-    const shows = Number.parseInt(m[1].replace(/[\s.,]/g, ""), 10);
+    const rawShows = m?.[1];
+    if (!phrase || rawShows === undefined) continue;
+    const shows = Number.parseInt(rawShows.replace(/[\s.,]/g, ""), 10);
     if (shows > 0) out.push({ phrase, shows });
   }
   return out;

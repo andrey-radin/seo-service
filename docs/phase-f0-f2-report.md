@@ -2997,6 +2997,74 @@ mojibake (как и предупреждает §6 `docs/open-questions.md` дл
 
 Тестов теперь **97 файлов / 1096 тестов** (было 96 / 1094), все gates — ✓.
 
+---
+
+## 12. После F6: 2026-11-23 → 2026-11-25 (сводка)
+
+Этот файл — хроника E2E-проверок. Полная и постоянно обновляемая картина
+(что сделано по F0–F6, что не реализовано, актуальные блокеры) — `docs/status.md`.
+
+### F6 — прод и SaaS (23 ноября)
+
+- `d41c121` — REST API v1 (`/api/v1/**`) с персональными ключами: `sha256`, scopes `read`,
+  rate-limit, мягкий отзыв, 404 для чужих объектов, `docs/api-v1.md`.
+- `2230557` — guest share: `share_links`/`share_link_views`, пароль, срок, отзыв, `/share/<token>`.
+- `40be386` / `4565d36` — RLS (миграция `0104`) + нагрузка 10 000×3: 10 000/10 000 `200`,
+  ~172 с, ~58 rps; ключи тестовые удалены.
+- `e7b5afd` — DR drill: Restic init/check/restore, hash match, restore <1 с.
+
+### Интеграции и T2 (23–24 ноября)
+
+- `d1ee309` — Search API v2 с AI Studio-ключом: cloud-режим SERP перестал быть
+  «source_unavailable»; EXT-01 частично снят.
+- `e274b63` / `cda9db2` — TopVisor: CSV-парсер и `saveTopvisorPositions`, пример выгрузки
+  получен. Полного потока (handler + форма импорта) нет — EXT-07 остаётся открытым.
+- `3f8ea07`, `c96aa1b`, `e996d7e` (+ `9e33a4c`) — F-T2-22 PSI bulk, F-T2-23 внешние ссылки
+  Вебмастера в мониторинге, F-T2-24 Speller с живым `spellservice.json/checkText`.
+- `e0c430e` — локальная проверка required-полей схем (D, schema v2).
+
+### Патч v3.8.1 (24 ноября)
+
+- `287d2f6` — GEO/AEO Advanced Module (часть 1); миграция `0105_geo_aeo_patch.sql`.
+- `2f8ebd2` — cross-project workspace cache SERP.
+- `299f898` — `parser_canary`: ежедневная проверка парсеров нейро-ответов.
+- `c332c9a` — LLM-уровень `citation quality` с квотой (эвристика бесплатна, LLM — только
+  при `passing_mention`/`unknown`).
+- `a341aa1` — UI: график citation quality, бейджи cold-start/paused, файл-пикер `ai_bot_logs`,
+  деталка запуска. `7b5f9c9` — починка lane для pipeline-шагов и `ai_bot_logs`.
+
+### Финальный UX и Wordstat (25 ноября)
+
+- `985a7bd` — UI polish admin/tools/projects/runs/settings.
+- `fa7761f` — человеческие карточки инструментов/сценариев, фильтр «Находок»,
+  скачивание отчётов (`GET /api/reports/[reportId]/download`), списки затронутых страниц
+  в TO DO, подсказки «?».
+- `94bd739` — форма запуска: регионы чек-боксами (N регионов → N запусков), наборы фраз
+  и промптов проекта, человеческие подписи enum, скрыт мёртвый флаг `seedCrawl`.
+- `3877273` — `wordstat_collect`: браузерный сбор частот по кукам (файл вне репозитория),
+  запись в `wordstat_results(source=agent)`. Живая страница Wordstat проверена в браузере;
+  рантайм самого хендлера воркера отдельно не прогонялся.
+- `6c70115` — переименование «Текарт» → «SEO-center» во всех трекенных файлах, UA
+  `SeoCenterBot/1.0`.
+
+**Итог на 2026-11-25:** 108 файлов / 1167 тестов, `pnpm gates` — ✓ (typecheck, lint, test,
+gitleaks, license, import-graph, rules-gate). Рабочее дерево чистое.
+
+### Хвосты rename, найденные честным прогоном gates (2026-11-25)
+
+Массовая замена «Текарт» → «SEO-center» изменила файлы правил
+(`packages/core/src/audit-rules.ts`, `packages/core/src/rules/img-title-missing.ts`) и
+добавила TS-ошибку в `apps/worker/src/handlers/wordstat-collect.ts` (`m[1]` под
+`noUncheckedIndexedAccess`). Исправлено:
+
+- `wordstat-collect.ts` — безопасное чтение чисел через `m?.[1]` + явную проверку;
+- `CORE_HELPERS_VERSION` `1.0.21 → 1.0.22` (изменился `shared_reachable_hash`);
+- `img_title_missing.implVersion` `1.0.0 → 1.0.1` (изменился `source_hash` правила);
+- перегенерирован `packages/core/rules-manifest.json` (ruleset `122cbe159597`).
+
+После этого `pnpm gates` проходит целиком: 108 файлов / 1167 тестов, все шесть гейтов ✓.
+
+
 
 
 

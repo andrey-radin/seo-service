@@ -1,7 +1,7 @@
 {
-  "core_helpers_version": "1.0.21",
+  "core_helpers_version": "1.0.22",
   "helpers_hash": "6d98b8293a918cbb990ced83176f5913a06769658ef8a1432d6867d9068d6cf2",
-  "shared_reachable_hash": "3953553f882a8ab36e2cf649e22fcc789182f23094e652f1d4ec23ba0a309880",
+  "shared_reachable_hash": "672c0e445912c0cfc95a356cdc5602dccf4f78f9d26e5909a94842c44b46ca67",
   "rules": [
     {
       "id": "a11y_button_name_missing",
@@ -332,7 +332,7 @@
     },
     {
       "id": "img_title_missing",
-      "impl_version": "1.0.0",
+      "impl_version": "1.0.1",
       "params": {},
       "severity": "info",
       "impact": 2,
@@ -340,7 +340,7 @@
       "deps": [
         "helpers/extra-audit"
       ],
-      "source_hash": "3a270689cdb876821c98faef084b6c6d38284794d046d9a911d7a30625d27ad8"
+      "source_hash": "a6904b048a000425003a80c3d8b2f289d4570f561dd95ec5aeeb4fbc80fb5576"
     },
     {
       "id": "noindex_present",
@@ -508,5 +508,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "657b9102221d472bdb4d15b4ae59ed980e9f8236e4944dd325fa4ff3ee039eb2"
+  "ruleset_version": "122cbe1595979c9236a3376afb97600197d7d553791ba870d5949ed90d642d75"
 }

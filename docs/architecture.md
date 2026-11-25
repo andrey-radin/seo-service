@@ -12,6 +12,7 @@ PNPM workspace, Next.js (web), отдельный worker-процесс, Postgre
 apps/web/                  Next.js 16 (App Router), UI ru, auth, SSE, health
 apps/worker/               единственный вычислительный воркер (один процесс — один lane)
 packages/core/             SEO-правила + хелперы + манифест правил (rules-manifest.json)
+packages/content/          LLM-контент: статьи, GEO-материалы, метатеги, темы (F-T3-03/05)
 packages/crawler/          (F2) fetch, robots, sitemap
 packages/db/               схема Drizzle + репозитории (seeds/migrations)
 packages/importers/        импорт TopVisor/файлов
@@ -19,6 +20,7 @@ packages/integrations/     адаптеры Яндекс Cloud / Google PSI / Op
 packages/llm/              LLM-провайдеры и политика бюджета
 packages/neuro/            нейро-мониторинг (F3/F2b)
 packages/reports/          генераторы отчётов «SEO-center»
+packages/retrieval/        read-only чат по данным проекта: BM25-lite + цитаты (F-T3-04)
 packages/serp/             SERP-движки (wordstat-api.js донор)
 packages/shared/           Zod-контракты, env, security, PSL, словари, лемматизатор
 packages/skills/           SKILL.md (git-managed) + триаж навыков (F4: тип/волна/зависимости)
@@ -78,6 +80,10 @@ Browser-профили не имеют доступа к БД; наружу не
   опциональный scrypt-пароль и публичные метаданные (`target_type='report'`
   добавляется через `reports`/`runs`/`projects`). Секретная ссылка —
   `/share/<token>`; успешный доступ засчитывает `viewCount`/`lastViewAt`.
+- **RLS (F6, миграция 0104)**: policies на `projects/runs/findings/scores/api_keys/
+  share_links` по `workspace_id = current_setting('app.workspace_id')`; GUC выставляется
+  в `createDb` (`APP_WORKSPACE_ID`) для web и worker. Стенд — один workspace, поэтому
+  изоляция между workspace-ами вручную не проверялась; мульти-тенант — позже.
 
 ## 5. Уведомления (§24)
 
@@ -205,6 +211,18 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 | `filters_check` | панель признаков §17.4: ББ-текст и переоптимизация по evidence последнего краула, падение трафика (медиана 4 недель по дням недели) и YoY ≥12 мес, падение показа, ИКС=0; SERP-выпадение честно `unavailable` без провайдера; вердикт «признаки X (уверенность N%)», дедуп 7 дней | `manifest.filters` + `filter_checks` + `todo_tasks` |
 | `neuro_check` | нейро spot-check §13: живые сессии `browser_sessions` по 6 движкам, ≤20 промптов на движок, pacing 20–60 с; разбор ответа (sources, brand/domain/competitor mentions по леммам, fanout), evidence `neuro_answer` + `neuro_screenshot`; нет сессии — `session_missing`, отказ движка — `login_required`/`captcha`/`unavailable`/`no_answer` без падения запуска | `manifest.neuroCheck` + `ai_checks` |
 | `monitoring_aggregate` | сводный снапшот сценария мониторинга: позиции с дельтой, трафик по источникам, Вебмастер, индексация, фильтры, нейро, статус SERP/`trafficSync`; только чтение БД и манифеста, 0 кредитов | `manifest.monitoring` |
+| `wordstat_collect` (browser-lane) | браузерный сбор частот: `wordstat.yandex.ru` открывается `playwright-core` с куками из файла вне репозитория (`WORDSTAT_COOKIES_PATH`, по умолчанию `C:\Temp\opencode\wordstat-session-cookies.json`), таблицы «Топы запросов/Запросы со словами» парсятся из DOM; 1–200 фраз на вызов, `freq_type base|phrase|exact` | `wordstat_results(source=agent, freq_type, region, shows, collected_at)` |
+| `psi_bulk` | пакетная проверка PageSpeed Insights по списку URL; без `GOOGLE_PSI_API_KEY` — честный `source_unavailable` | `manifest.psiBulk` + отчёт |
+| `speller` | проверка орфографии текста страницы через Яндекс.Спеллер (живой endpoint `spellservice.json/checkText`) | `manifest.speller` + находки |
+| `ai_bot_logs` | разбор логов обращений AI-ботов из загруженного файла (file picker в UI), lane добавлен отдельным fix | `manifest.aiBotLogs` |
+| `parser_canary` | ежедневная canary-проверка парсеров нейро-ответов: детекция дрейфа разметки движков до массового сбора | `manifest.parserCanary` + уведомление |
+
+> Эволюция частотности: изначально сбор отсутствовал и все рубрики читали только
+> глобальный кэш `wordstat_results` («данных нет» при пустом кэше, EXT-01). Теперь
+> сбор есть — отдельный инструмент `wordstat_collect` в browser-lane. Внутри самого
+> инструмента `competitor_semantics`/`cluster_by_top`/LLM-рубрик по-прежнему нового
+> сбора нет: они читают кэш, который наполняет `wordstat_collect` (или импорт TopVisor).
+> Cloud Wordstat API (`source=cloud`) в коде не используется — по решению владельца.
 
 `mirrors_check` (F-T2-15, §17.5) — четыре варианта строятся из одного apex
 (`buildMirrorVariants`), каждый проверяется настоящим HTTP-запросом, а не
@@ -425,9 +443,9 @@ neuro_monitoring`) строится из агрегатов, без данных
   алфавит). Минимум `minPages=2`: заголовок одной страницы — не тема сайта.
 - Минус-слова фильтруют по леммам (не по подстроке). `filteredOut` — сколько
   n-грамм отброшено порогом/минус-словами, а не «0 по умолчанию».
-- Частоты берутся только из глобального кэша `wordstat_results`; нового сбора
-  нет, отсутствие — `frequency=null` с пометкой. `collectWordstat` в схеме
-  инструмента отклоняется `ToolInputError`: источника нет.
+- Частоты берутся только из глобального кэша `wordstat_results`; сбора **внутри
+  инструмента** нет (он вынесен в `wordstat_collect`), отсутствие — `frequency=null`
+  с пометкой. `collectWordstat` в схеме инструмента отклоняется `ToolInputError`.
 - Связанные запросы — всегда `related.status=unavailable` с причиной:
   провайдера подсказок/related в системе нет, данные не выдумываются.
 - `saveAsSet` пишет `keyword_sets` источником `competitor` (только по явному
@@ -503,8 +521,9 @@ LLM-контент отделён от транспорта: домен — чи
   Пакет зависит только от `@seo/shared`, `@seo/llm` (типы) и `@seo/reports`.
 - `packages/tools` получил tier `T3` и две карточки: `seo_article` и
   `geo_materials`. Обе ставят **один** unit `content_generate` с `mode` в
-  payload; смета — `llm.call` ×1 (5 кредитов). Wordstat не собирается: частоты
-  читаются из глобального кэша, поэтому отдельных кредитов нет.
+  payload; смета — `llm.call` ×1 (5 кредитов). Частоты собираются отдельным
+  инструментом `wordstat_collect`, а здесь читаются из глобального кэша, поэтому
+  отдельных кредитов за сбор нет.
 - `content_generate` — `ALWAYS_SERVICE`: браузер не нужен. Payload валидируется
   той же схемой, что и форма; ошибка — `validation`, browser-lane —
   `engine_unavailable`.
@@ -542,7 +561,7 @@ LLM-контент отделён от транспорта: домен — чи
 - Кэш как у контента: `llm_cache`, `scope=client`, ключ
   `(project_id, input_hash, prompt_version, model)`; promptVersion входит в ключ.
 - Честность §28: частоты только из глобального кэша Wordstat (пусто → «данных
-  нет», EXT-01); пропущенная моделью страница → `null` + пометка; расхождение
+  нет»; кэш наполняет отдельный `wordstat_collect`); пропущенная моделью страница → `null` + пометка; расхождение
   `count` → пометка; частота ключа — только по точному совпадению, иначе `null`.
 - Отчёты: `<run>/meta-tags.csv` / `<run>/topics.csv`
   (`template=meta_tag_edit|topics_generate`, `format=csv`), полный ответ —

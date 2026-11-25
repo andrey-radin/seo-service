@@ -89,6 +89,29 @@ pnpm db:generate       # генерация новой миграции (drizzle
   (`BROWSER_VOLUME_ENCRYPTED=1` подтверждает принятие риска §28.42).
 - Render-профиль: BrowserContext PER PROJECT (incognito), cache очищается при смене project_id.
 - Капча/сессия: timeout 12ч → честный статус, уведомление `captcha_pause`/`captcha_timeout`.
+- Ручная проверка входа в Qwen (артефакт спайка §13.2) — `apps/worker/scripts/smoke-qwen.mjs`:
+  headed Chrome, профиль `C:\Temp\opencode\profiles\qwen`, ожидание входа до 180 с, скриншот.
+  Это не регулярная джоба, а одноразовый помощник для владельца.
+
+### Сбор частот Wordstat (`wordstat_collect`, browser-lane)
+
+- Инструмент F-T1-04 / `kind=wordstat_collect` открывает `https://wordstat.yandex.ru/`
+  через `playwright-core` (динамический import, только в browser-lane; в service-lane —
+  `engine_unavailable`). Вход: 1–200 фраз, `region`, `freq_type base|phrase|exact`,
+  опционально `projectId`.
+- Куки берутся из JSON-файла **`C:\Temp\opencode\wordstat-session-cookies.json`** вне
+  репозитория; путь переопределяется переменной `WORDSTAT_COOKIES_PATH`. Формат:
+  `{ "cookies": { "<name>": "<value>", … } }`. **Никогда не коммитьте файл куков** и
+  не публикуйте его содержимое; при утечке — перевыпустить сессию.
+- Для каждой фразы: `goto` → ввод в поле → Enter → ожидание до 8 с → парс таблиц
+  «Топы запросов / Запросы со словами» из DOM (колонка «Число запросов»). Результат
+  пишется через `store.saveWordstatFrequencies` в `wordstat_results` с
+  `source=agent`, `freq_type`, `region`, `shows`, `collected_at`.
+- Нет файла куков или нет `playwright-core` → `source_unavailable`, частоты не
+  выдумываются. Cloud Wordstat API (`source=cloud`) в коде не используется: по
+  решению владельца сначала API (если появится ключ), сейчас — браузер с куками.
+- Куки и браузерный профиль живут только на ПК владельца; в бэкап и git не входят.
+  Обновление сессии — вручную через экспорт куков из браузера.
 
 ## 8. Инциденты/порядок
 
@@ -722,8 +745,9 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   сайт, его страницы не должны попадать в наши отчёты и находки.
 - Кандидаты — n-граммы 2–3 слова по леммам (разные падежи склеиваются),
   минимум на двух страницах. `--minus` (через запятую) фильтрует по леммам.
-- Частоты — только из кэша `wordstat_results`: нового сбора нет, поэтому
-  `frequency=null` при отсутствии данных. `collectWordstat` отклоняется.
+- Частоты — только из кэша `wordstat_results`: сбор вынесен в отдельный инструмент
+  `wordstat_collect`, поэтому при отсутствии данных `frequency=null`.
+  `collectWordstat` внутри этого инструмента отклоняется.
 - Связанные запросы всегда `related.status=unavailable` с причиной: провайдера
   подсказок/related в системе нет.
 - `--save-as-set` сохраняет кандидатов набором фраз (источник `competitor`);
@@ -1035,10 +1059,10 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - **Входы.** `--topic` обязателен; `--brand` (по умолчанию `Example`),
   `--region`, `--semantic-core`, `--wordstat`. Для статьи: `--article-type`
   (`informational`/`commercial`), `--word-count` (1200–6000), `--tone`.
-- **Wordstat не собирается заново.** При `--wordstat true` частоты читаются из
-  глобального кэша (`wordstat_frequencies`, ключ `phrase+region`). Нет данных —
-  пометка «частотность недоступна», материал строится без неё; кредитов за
-  Wordstat нет.
+- **Wordstat не собирается внутри рубрики.** При `--wordstat true` частоты читаются
+  из глобального кэша (`wordstat_results`, ключ `phrase+region`); сбор делает отдельный
+  инструмент `wordstat_collect`. Нет данных — пометка «частотность недоступна»,
+  материал строится без неё; кредитов за Wordstat нет.
 - **Кредиты:** один логический вызов LLM = `llm.call` ×1 = 5. Кэш-хит кредитов
   не тратит.
 - **Кэш:** `llm_cache`, `scope=client`, ключ
@@ -1079,8 +1103,9 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   `null`); без `--pages` — одна страница из `--url` + `--queries`. Также
   `--brand`, `--region`, `--wordstat`, `--tone`.
 - **Частотность только из кэша.** `--wordstat true` читает глобальный кэш
-  `wordstat_frequencies` (§5.8); сбор ждёт EXT-01. Пустой кэш — пометка
-  «данных нет», запросы не ранжируются по несуществующей частоте.
+  `wordstat_results`; наполняет его отдельный инструмент `wordstat_collect` в
+  browser-lane. Пустой кэш — пометка «данных нет», запросы не ранжируются по
+  несуществующей частоте.
 - **Честность (§28).** Каждая страница из входа покрывается ровно один раз и в
   порядке входа; если модель пропустила URL, `newTitle/newDescription = null`
   + пометка «рубрика не вернула» — метатеги не выдумываются.
