@@ -26,6 +26,7 @@ import {
   createPageEvidenceSinkFromDir,
   type PageEvidenceSink,
 } from "../evidence/page";
+import { createRenderTransport, type RenderTransport } from "../browser/render-transport";
 import { buildSiteTree } from "./site-structure";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -48,6 +49,8 @@ export interface CrawlHandlerOptions {
    * по умолчанию CAS в `EVIDENCE_DIR` и запись в `evidence_objects`.
    */
   evidence?: PageEvidenceSink | null;
+  /** F-T1-14: фабрика браузерного транспорта для browser-lane (инъекция в тестах). */
+  renderTransportFactory?: () => Promise<RenderTransport>;
 }
 
 function payloadString(payload: Record<string, unknown>, key: string): string | undefined {
@@ -231,15 +234,43 @@ export function createCrawlHandler(
     kinds: ["crawl"],
 
     async handle(ctx: JobContext): Promise<HandlerResult> {
-      const { job, log, env } = ctx;
+      const { job } = ctx;
 
-      if (job.lane === "browser") {
+      const rendered = job.lane === "browser";
+      if (rendered && job.payload.renderJs !== true) {
+        // browser-lane без запроса рендера — ошибка постановки/конфигурации.
         throw new JobError(
           "engine_unavailable",
-          "crawl: рендер JS (browser lane) ещё не реализован — запустите без renderJs",
+          "crawl: browser-lane доступен только с renderJs=true (§28.28)",
         );
       }
+      if (!rendered && job.payload.renderJs === true) {
+        throw new JobError(
+          "validation",
+          "crawl: renderJs=true требует browser-lane; проверьте laneContext",
+        );
+      }
+      const renderTransport = rendered
+        ? await (handlerOptions.renderTransportFactory ?? createRenderTransport)()
+        : null;
+      try {
+        return await runCrawl(ctx, store, handlerOptions, renderTransport, rendered);
+      } finally {
+        await renderTransport?.close().catch(() => undefined);
+      }
+    },
+  };
+}
 
+async function runCrawl(
+  ctx: JobContext,
+  store: DomainStore,
+  handlerOptions: CrawlHandlerOptions,
+  renderTransport: RenderTransport | null,
+  rendered: boolean,
+): Promise<HandlerResult> {
+  {
+    const { job, log, env } = ctx;
       const url = payloadString(job.payload, "url");
       if (!url) throw new JobError("validation", "crawl: payload.url обязателен");
       const limit = payloadLimit(job.payload);
@@ -279,7 +310,8 @@ export function createCrawlHandler(
             timeoutMs: env.CRAWL_TIMEOUT_MS,
             maxBytes: env.CRAWL_MAX_BYTES,
             signal: ctx.signal,
-            transport: handlerOptions.transport,
+            transport: renderTransport ?? handlerOptions.transport,
+            robotsTransport: handlerOptions.transport,
             resolveHost: handlerOptions.resolveHost,
             internalAllowlist: handlerOptions.internalAllowlist,
             onError: (_url, error) => {
@@ -317,7 +349,7 @@ export function createCrawlHandler(
                 finalUrl: page.finalUrl,
                 status: page.status,
                 depth: page.depth,
-                rendered: false,
+                rendered,
                 evidenceRef,
                 meta: {
                   contentType: page.contentType,
@@ -419,6 +451,5 @@ export function createCrawlHandler(
       });
 
       return { completeness: 1 };
-    },
-  };
+  }
 }

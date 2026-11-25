@@ -155,8 +155,9 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 - **Артефакты**: CSV + Markdown на диске (`REPORTS_DIR/<run_id>/`), строки в `reports`;
   tool-результаты без своей таблицы §5.2 — в `runs.manifest` (например, `manifest.sitemap`,
   `manifest.aiBotAccess`).
-- **Lane**: `crawl` с `renderJs: true` уходит в browser-lane и пока честно возвращает
-  `engine_unavailable` — рендеринг JS не реализован (§28: без симуляции).
+- **Lane**: `crawl` с `renderJs: true` уходит в browser-lane и рендерит страницу через
+  `@seo/worker/src/browser/render-transport.ts` (Playwright + Chrome); robots.txt читается
+  обычным HTTP-транспортом, чтобы не ломать разбор строк.
 - **Evidence (§7.2)**: `apps/worker/src/evidence` — CAS `sha256 → data/evidence/xx/<sha>.json.gz`
   (bundle: html + redacted headers + redirect chain + final_url + rendered) и запись в
   `evidence_objects` с `refcount`/`expires_at`. `crawl` кладёт sha в

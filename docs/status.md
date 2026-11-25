@@ -18,7 +18,7 @@
 | Тесты | 108 файлов / **1167 тестов** — зелёные |
 | Проверки | `pnpm gates` (typecheck, lint, test, gitleaks, license, import-graph, rules-gate) |
 | Продукт | «SEO-center», UA `SeoCenterBot/1.0` (старого бренда нет ни в одном трекенном файле) |
-| Стек | Next.js 16 (App Router) + Node worker + PostgreSQL 18, Drizzle, pnpm; Redis/Docker/K8s не используются |
+| Стек | Next.js 16 (App Router) + Node worker + PostgreSQL 18, Drizzle, pnpm; Redis не используется |
 | Релиз | Первый релиз = конец **F3**: 21 из 23 карточек T1 полностью, 2 частично; F4/F5/F5b/F6 готовы, дальше — T3-бэклог и внешние доступы |
 
 **Валидные поверхности:** веб (UI на русском), REST API v1 (read-only), guest share, SSE-уведомления,
@@ -48,7 +48,7 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 
 | Статус | Инструменты |
 | --- | --- |
-| ✅ реализовано (21) | `topvisor_import`, `list_import`, `list_ops`, `wordstat_collect`, `suggest_collect`, `lemma_group`, `text_analyzer`, `zone_relevance`, `seo_tags`, `site_structure`, `tech_checks`, `sitemap_audit`, `quick_audit`, `generators`, `ai_bot_access`, `traffic_sync` (реальная Метрика), `kpi_calculator`, `project_export`, `project_delete`, `url_groups`, `project_events` |
+| ✅ реализовано (21) | `topvisor_import`, `list_import`, `list_ops`, `wordstat_collect`, `suggest_collect`, `lemma_group`, `quick_audit` (включая `renderJs`), `text_analyzer`, `zone_relevance`, `seo_tags`, `site_structure`, `tech_checks`, `sitemap_audit`, `generators`, `ai_bot_access`, `traffic_sync` (реальная Метрика), `kpi_calculator`, `project_export`, `project_delete`, `url_groups`, `project_events` |
 | 🟡 частично (2) | `webmaster_queries` и `region_binding` — джоба `integration_sync` принимает target, но публичный endpoint поисковых запросов/региона у Вебмастера для этого токена недоступен; результат честно `unavailable`, а не выдумка |
 
 **Как работают импорты (2026-11-25):** `POST /api/import-files` кладёт CSV/TSV/TXT в
@@ -108,7 +108,6 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 ## 4. Что НЕ реализовано (явный список)
 
 **Код/функции:**
-1. `renderJs: true` в крауле — честно `engine_unavailable` (JS-рендер не реализован).
 2. `webmaster_queries`/`region_binding` — endpoint поисковых запросов/региона для
    текущего токена Вебмастера недоступен; результат честно `unavailable` (EXT-02).
 3. Wordstat через **Yandex Cloud API** — не реализован; выбран браузерный путь
@@ -121,7 +120,6 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 8. Контраст/WCAG, field LCP/CLS/INP — не измеряются (только статические a11y/perf-признаки).
 9. Общий rate-limit для мульти-инстанса web (сейчас in-memory на процесс).
 10. Внешние вебхуки (Uptime Kuma, restic-отчёты) — не подключены.
-11. Docker/K8s, кастомные роли и биллинг — по ТЗ §28.3 сознательно вне скоупа.
 
 **Ранее открытые, теперь закрытые пункты** перенесены в `docs/phase-f0-f2-report.md` с указанием ID
 (EXT/T3/QA/UI/PH). Открытые — остаются в `docs/open-questions.md`.
@@ -160,6 +158,7 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 | 25 ноя | ключи | Яндекс.Метрика: OAuth-токен и счётчик `qegg.ru` (95208675) подключены, живой запрос дневных срезов — 24 дня. Яндекс.Вебмастер: рабочий токен (`user_id 161655272`, host `lapka-online.ru`); ClientID зафиксирован в `YANDEX_OAUTH_CLIENT_ID`. Секреты только в `.env` |
 | 25 ноя | EXT-05 / T3-02 | pgvector 0.8.6 установлен в PostgreSQL 18 (миграции 0106/0107), HNSW-индекс; провайдер эмбеддингов (`local`/`openai`), хендлер `embedding_build`, гибридный retrieval `BM25 + cosine` в чате |
 | 25 ноя | T1-бэклог | Хендлеры `generic_import`/`topvisor_import` + загрузка файлов через `/api/import-files`; `suggest_collect` (Яндекс/Google без ключей); `kpi_calculator` (13 KPI), `url_groups`, `project_events`, `project_export` (zip), `project_delete` (с подтверждением домена); `traffic_sync` пишет реальные дневные срезы Метрики |
+| 25 ноя | renderJs | JS-рендер краулера на Playwright + Chrome в browser-lane (`render-transport.ts`), robots.txt — обычный HTTP; E2E на `example.com`: `status=done`, `rendered=t`, 5 находок; хендлер `crawl` пишет `crawl_pages.rendered`; Docker/K8s из документации вычеркнуты |
 
 ## 7. Как проверить статус своими руками
 

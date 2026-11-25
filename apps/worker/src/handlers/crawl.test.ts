@@ -11,6 +11,7 @@ import {
   resolvePublic,
 } from "./test-support";
 import { createCrawlHandler, crawlScopeFor } from "./crawl";
+import type { RenderTransport } from "../browser/render-transport";
 
 describe("createCrawlHandler", () => {
   it("обходит сайт, пишет страницы/ссылки/находки/скор", async () => {
@@ -131,7 +132,7 @@ describe("createCrawlHandler", () => {
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
   });
 
-  it("не уходит в browser lane без реализации рендера", async () => {
+  it("browser-lane без renderJs честно отказывает", async () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({
       payload: { url: "https://site.test/" },
@@ -139,6 +140,32 @@ describe("createCrawlHandler", () => {
     });
     const handler = createCrawlHandler(store, { transport: mapTransport({}) });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
+  });
+
+  it("renderJs=true: browser-lane обходит страницу через рендер-транспорт", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx } = createTestContext({
+      payload: { url: "https://site.test/", limit: 5, renderJs: true },
+      lane: "browser",
+    });
+    let closed = false;
+    const base = mapTransport({
+      "https://site.test/": fullPage("Рендер JS", "<h1>Вставлено скриптом</h1>"),
+    });
+    const renderTransport = Object.assign(base, {
+      close: async () => {
+        closed = true;
+      },
+    }) as RenderTransport;
+    const handler = createCrawlHandler(store, {
+      resolveHost: resolvePublic,
+      renderTransportFactory: async () => renderTransport,
+    });
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+    expect([...state.pages.values()][0]?.rendered).toBe(true);
+    expect([...state.pages.values()][0]?.meta.title).toBe("Рендер JS");
+    expect(closed).toBe(true);
   });
 
   it("robots.txt, запрещающий старт, даёт no_rights", async () => {

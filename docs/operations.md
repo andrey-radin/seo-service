@@ -4,8 +4,7 @@
 
 ## 1. Установка
 
-1. **Зависимости**: Node >=22, pnpm (используйте `pnpm.cmd` на Windows), PostgreSQL 18
-   (нативно; Docker не используется — §28 ТЗ), gitleaks. Остальное: restic, PM2
+1. **Зависимости**: Node >=22, pnpm (используйте `pnpm.cmd` на Windows), PostgreSQL 18, gitleaks. Остальное: restic, PM2
    (только browser-worker).
 2. **Код**: `git clone <repo> && cd seo-service && pnpm install --frozen-lockfile`.
 3. **Окружение**: скопируйте `.env.example` → `.env`, заполните секреты
@@ -112,6 +111,23 @@ pnpm db:generate       # генерация новой миграции (drizzle
   решению владельца сначала API (если появится ключ), сейчас — браузер с куками.
 - Куки и браузерный профиль живут только на ПК владельца; в бэкап и git не входят.
   Обновление сессии — вручную через экспорт куков из браузера.
+
+### JS-рендер (`renderJs`, F-T1-14)
+
+- Инструменты краула/аудита принимают `renderJs: true`: джоба `crawl` уходит в
+  **browser-lane** (`resolveLane`), где транспорт `createRenderTransport` открывает
+  страницу в Playwright + Chrome, ждёт `domcontentloaded` и `networkidle`, даёт JS
+  исполниться (`settleMs`, по умолчанию 350 мс) и снимает `document.documentElement.outerHTML`.
+- Chrome ищется по `RENDER_CHROME_PATH`, затем по стандартным путям Chrome/Edge;
+  браузер живёт весь обход и закрывается в `finally`, даже при отмене джобы.
+- `robots.txt` читается обычным HTTP-транспортом (иначе HTML-обёртка ломает разбор
+  строк); SSRF/DNS-pinnинг по-прежнему делает `@seo/crawler` до вызова транспорта.
+- Результат — обычные `crawl_pages`/`findings`/`scores`/evidence, но с
+  `crawl_pages.rendered = true`;区别在于 только источник HTML, правила общие.
+- Browser-воркер запускается отдельно: `WORKER_LANE=browser BROWSER_VOLUME_ENCRYPTED=1`
+  (после принятия риска §28.42). Проверка: `pnpm --filter @seo/worker exec tsx scripts/smoke-render.ts`.
+- E2E: `e2e-quick-audit.ts --renderJs true` (нужны оба воркера); живой прогон на
+  `https://example.com/` дал `status=done`, `rendered=t`, 1 страницу и 5 находок.
 
 ### Векторные подписи (F-T3-02, pgvector)
 
@@ -347,7 +363,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   `summary.missingHeaders`.
 - Порог «медленного» TTFB — `thresholds.ttfbWarnMs` из `scoring_config` (по умолчанию 1500 мс);
   фактически применённые лимиты всегда в `manifest.techChecks.options`.
-- `renderJs: true` → browser-lane → `engine_unavailable`, как у остальных инструментов.
+- `renderJs: true` → browser-lane: рендер через Playwright/Chrome, см. раздел «JS-рендер» ниже.
   `mode=extra_categories` (F-T2-16) честно не реализован и не имитируется.
 
 ### Текстовые анализаторы (`text_analyzer`, F-T1-08)
@@ -380,7 +396,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts \
   максимум с документом, ближайший URL). Нет страниц — `corpus.note` с причиной,
   а не нули без объяснений. Для прямого `--text` сравнение не выполняется и это
   написано в `notes`.
-- Не-HTML по `url` — ошибка `validation`, а не пустые метрики. `renderJs` → `engine_unavailable`.
+- Не-HTML по `url` — ошибка `validation`, а не пустые метрики. `renderJs: true` — рендер страницы в browser-lane перед извлечением метрик.
 
 ### Релевантность зон (`zone_relevance`, F-T1-09)
 
@@ -818,8 +834,8 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - `--region`, `--device`, `--engine` — параметры выдачи; Google в service-lane
   честно отказывает `engine_unavailable` (нужен browser-lane).
 - Скор пишется в `scores(kind=optimization, scope=page, url)`; находки — теми же
-  14 правилами §17.22. `renderJs: true` уходит в browser-lane и падает
-  `engine_unavailable`.
+  14 правилами §17.22. `renderJs: true` уходит в browser-lane и рендерит страницу
+  через Playwright/Chrome, не падая.
 
 Результат — `manifest.optimizationScore`: `rows[]` (`url`, `query`, `score`,
 `relevance`, `technical`, `rulePenalty`, `components`, `recommendations`,
@@ -848,7 +864,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - Порог терминов — `coverage ≥ 40%` ТОП, кластеров H2 — `≥ 30%`, объём —
   медиана ТОП ±20%. Недоступная выдача или непрочитанные страницы помечаются;
   если не прочитано ни одной страницы — `source_unavailable`.
-- Google в service-lane — `engine_unavailable`; `renderJs: true` — тоже
+- Google в service-lane — `engine_unavailable`; `renderJs: true` — рендер в browser-lane
   (browser-lane не реализован).
 
 Результат — `manifest.copywritingBrief`: `queries[]` (`query`, `serp`,
@@ -1290,8 +1306,8 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
 
 ### Ограничения, которые нельзя путать с поломками
 
-- `renderJs: true` уходит в browser-lane и честно падает `engine_unavailable`:
-  рендер JS не реализован. Аудиты запускайте без `renderJs`.
+- `renderJs: true` уходит в browser-lane: `page.goto` + ожидание networkidle + снятие DOM,
+  результат пишется в `crawl_pages.rendered = true`. См. раздел «JS-рендер» ниже.
 - `example.com` не годится для проверки ссылок — на нём нет `<a>`.
 - `quick_audit` требует `limit` ≥ 100 (схема инструмента).
 - Медленный сайт + `limit` 5000 на dev-машине: смотрите `CONCURRENCY_CRAWL`.

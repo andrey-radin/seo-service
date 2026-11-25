@@ -40,7 +40,7 @@
 ## 3. Проверка на реальном стенде (PostgreSQL 18, локально)
 
 Первоначальные ожидания «без БД» закрыты: стенд поднят на нативном PostgreSQL 18.7-2
-(Windows, служба `postgresql-x64-18`), Docker не используется (§28).
+(Windows, служба `postgresql-x64-18`).
 
 Проверено фактически:
 
@@ -203,7 +203,7 @@ Run `3098f695-93be-4094-8626-b644789fb8ac`, `https://www.postgresql.org/`, `limi
   плейсхолдеры `{title}` `{description}` `{h1}` `{path}` `{host}`. Без шаблона — `note`
   «нужен template», **LLM-генерация (F4) не имитируется**. Проблемы шаблона (пустой H1,
   длина вне `thresholds`) — в `generation.rows[].issues`.
-- `renderJs` в browser-lane честно даёт `engine_unavailable`, как и `crawl`.
+- `renderJs` в browser-lane на тот момент честно давал `engine_unavailable`, как и `crawl` (сейчас реализован — см. §14).
 
 ### Найденный и исправленный дефект (важный для всего краулера)
 
@@ -252,7 +252,7 @@ security-заголовки. Приходит не как `tool_run`, а как 
 - Пороги фиксированы константой `TECH_CHECK_LIMITS` и переопределяемы из
   `scoring_config.thresholds` (`ttfbWarnMs`, `tlsWarningDays`); фактически применённые
   значения всегда в `report.options`, чтобы отчёт не зависел от «магии в коде».
-- `renderJs` в browser-lane → `engine_unavailable`.
+- `renderJs` в browser-lane на тот момент → `engine_unavailable` (сейчас реализован — см. §14).
 
 ### Найденный и исправленный дефект №2 (тот же класс, что в §9)
 
@@ -303,7 +303,7 @@ fetch (+5: `readTls` ×3, `maxRedirects: 0`, стартовый хвостово
   максимум с отдельным документом и ближайший URL. Нет страниц — `corpus.note`
   с причиной. Для прямого `text` сравнение не выполняется и это сказано в `notes`
   (у текста нет страницы в run).
-- `renderJs` → browser lane → `engine_unavailable`.
+- `renderJs` → browser lane на тот момент → `engine_unavailable` (сейчас реализован — см. §14).
 
 ### E2E на живом сайте
 
@@ -3110,6 +3110,24 @@ gitleaks, license, import-graph, rules-gate). Рабочее дерево чис
 **Итог:** 112 файлов / 1179 тестов, `pnpm gates` ✓ (typecheck, lint, test, gitleaks,
 license, import-graph, rules-gate с версией `1.0.23`). Воркер стартует с 46 kind-ами,
 включая все новые.
+
+---
+
+## 14. renderJs и удаление Docker/K8s из документации (2026-11-25)
+
+- Реализован JS-рендер краулера: `apps/worker/src/browser/render-transport.ts`
+  (Playwright + Chrome, browser-lane, динамический import `playwright-core`), robots.txt читается
+  обычным HTTP-транспортом через новый `CrawlOptions.robotsTransport`.
+- `crawl_pages.rendered = true` для отрендеренных страниц; транспорт закрывается в `finally`.
+- На выбор Scrapy/Scrapling/crawl4ai не пошли: это Python-рантайм и межпроцессный мост
+  к TypeScript-воркеру, а ТЗ требует «любой Playwright — только browser-lane» (§28.28).
+- Смоук транспорта: `smoke-render.ts` → status 200, title «Example Domain».
+- E2E: `e2e-quick-audit.ts --renderJs true --url https://example.com/ --limit 100`
+  → `status=done`, pages 1, findings 5, score 38, `rendered=t` в `crawl_pages`.
+- Browser-воркер: `WORKER_LANE=browser BROWSER_VOLUME_ENCRYPTED=1`; оба воркера работают.
+- Упоминания Docker/K8s вычеркнуты из README и docs/* (в ТЗ §28 они остаются запретом).
+
+**Итог:** тесты и gates зелёные, рендер проверен на живом сайте.
 
 
 

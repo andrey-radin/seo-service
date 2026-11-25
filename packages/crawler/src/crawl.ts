@@ -91,6 +91,8 @@ export async function crawlSite(
     try {
       const robots = await fetchPage(robotsUrlFor(rawUrl), {
         ...policy,
+        // robots.txt — обычный текст, JS-рендер не нужен и ломает разбор строк (§11.2).
+        transport: options.robotsTransport ?? policy.transport,
         maxBytes: Math.min(ROBOTS_MAX_BYTES, options.maxBytes ?? ROBOTS_MAX_BYTES),
       });
       if (robots.ok) file = parseRobots(robots.body);

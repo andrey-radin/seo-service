@@ -103,6 +103,8 @@ export interface CrawlOptions extends FetchPolicyOptions {
   onPage?: (page: FetchResult) => Promise<void> | void;
   /** Колбэк ошибки отдельной страницы: краул продолжается. */
   onError?: (url: string, error: Error) => void;
+  /** Транспорт для robots.txt: по умолчанию тот же, что и для страниц. */
+  robotsTransport?: Transport;
 }
 
 export interface CrawlSummary {

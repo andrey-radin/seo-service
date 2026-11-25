@@ -20,7 +20,7 @@ pnpm worker:dev               # service-lane
 ```
 
 Проверки: `pnpm gates` (typecheck, lint, test, gitleaks, license, import-graph, rules-manifest).
-Требуется PostgreSQL 18 нативно; Docker/K8s/Redis не используются (см. §28 ТЗ).
+Требуется PostgreSQL 18 нативно; Redis не используется (см. §28 ТЗ).
 Клиентские утилиты PostgreSQL на Windows ищутся автоматически (или задайте `PG_BIN`/`PG_MAJOR`).
 
 ## Что уже работает (F3)
@@ -91,7 +91,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
   --user <admin-uuid> --workspace <workspace-uuid> --dry true
 ```
 
-`renderJs: true` пока честно даёт `engine_unavailable` — рендер JS не реализован.
+`renderJs: true` уходит в browser-lane: Playwright + Chrome отрисовывают страницу, результат проходит через общие правила/evidence (см. `docs/operations.md`).
 Подробности: `docs/operations.md §10`, `docs/architecture.md §10`.
 
 После F3 поверх этого ядра закрыты F4 (навыки/LLM/TO DO), F5/F5b (GEO/AEO, нейро,

@@ -44,6 +44,7 @@ async function main(): Promise<void> {
   const userId = arg("user") ?? process.env.E2E_USER_ID;
   const workspaceId = arg("workspace") ?? process.env.E2E_WORKSPACE_ID;
   const timeoutSec = Number(arg("timeout", "180"));
+  const renderJs = arg("renderJs", "false") === "true";
 
   if (!userId || !workspaceId) {
     throw new Error("нужны --user <uuid> и --workspace <uuid> (или E2E_USER_ID/E2E_WORKSPACE_ID)");
@@ -57,7 +58,7 @@ async function main(): Promise<void> {
   try {
     const plan = buildToolUnits(
       "quick_audit",
-      { url, limit, region: "213" },
+      { url, limit, region: "213", renderJs },
       { projectId: null, region: "213", device: "desktop" },
     );
 

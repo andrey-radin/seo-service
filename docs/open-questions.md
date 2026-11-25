@@ -40,7 +40,7 @@
 | EXT-03 | `GOOGLE_PSI_API_KEY` | `integrations.psi` честно отказывает, perf-данные CrUX/PSI не собираются | владелец: ключ |
 | EXT-04 | Аккаунт Яндекс.Директа + OAuth сервисного аккаунта | F-T3-01 (прогноз бюджета / подбор слов) не начат | владелец: «сильно позже», тогда spike |
 | EXT-05 | Провайдер эмбеддингов + pgvector | **закрыт**: скачанный `vector 0.8.6-pg18` установлен в `C:\Program Files\PostgreSQL\18`, `CREATE EXTENSION vector` выполнен; миграция 0106 создаёт `embedding_vectors` + HNSW; локальный провайдер работает без ключа, OpenAI-совместимый — по желанию | — |
-| EXT-06 | `playwright-core` в окружении | **снят для Wordstat**: пакет установлен в `apps/worker`, `wordstat_collect` работает в browser-lane (динамический import, куки из файла вне репозитория). Для `neuro_check`, SERP `method=browser` и `renderJs` живой рантайм отдельно не проверялся | владелец: при необходимости — прогон neuro/SERP в браузере |
+| EXT-06 | `playwright-core` в окружении | **снят для Wordstat**: пакет установлен в `apps/worker`, `wordstat_collect` работает в browser-lane (динамический import, куки из файла вне репозитория). Для `neuro_check` и SERP `method=browser` живой рантайм отдельно не проверялся; `renderJs` проверен E2E (example.com, rendered=true) | владелец: при необходимости — прогон neuro/SERP в браузере |
 | EXT-07 | Пример выгрузки TopVisor (CSV/XLSX) | **закрыт**: пример получен; загрузка через `POST /api/import-files` (только `importFileId` в джобу), хендлер `topvisor_import` с `dryRun`, парсер и `saveTopvisorPositions` работают | — |
 | EXT-08 | Стабильность crt.sh | `mirrors_subdomains` может вернуть `source_unavailable` (502/таймаут) — это не ошибка кода, но e2e нестабилен | внешний сервис; при необходимости — Cert Spotter как второй источник |
 | EXT-09 | Баланс LLM-провайдера plusvibe (`https://plusvibeapi.ru/v1`) | Проверен: `POST /v1/chat/completions` для `deepseek-v4-flash-0731:free` → **HTTP 200** (usage: prompt 89, completion 50, total 139; ответ пуст, модель выдала 50 reasoning tokens, `text_len=0`) | Живые прогоны `content_generate`, `meta_tag_edit`, `topics_generate`, `project_chat`, интерпретация — не запущены |
@@ -88,7 +88,7 @@
 
 ## 6. Ограничения локального стенда (не баги)
 
-- Docker не используется; PostgreSQL 18 — нативный (`postgresql-x64-18`, роль `seo`/`seo`, БД `seo_service`).
+- PostgreSQL 18 — нативный (`postgresql-x64-18`, роль `seo`/`seo`, БД `seo_service`).
 - Канал доступа — только локальная сеть; внешние вебхуки (Uptime Kuma, restic-отчёты) не подключены.
 - `--method auto` без ключей падает `validation` на `pipeline_orchestrator` (`no_method_available`): для SERP явно передаётся `--method cloud`.
 - Кириллица в `.ps1` под PowerShell 5.1 требует UTF-8 **с BOM**, иначе аргументы приходят mojibake и попадают в БД.
