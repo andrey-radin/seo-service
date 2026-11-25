@@ -26,6 +26,7 @@ export interface RunFormSpec {
   /** Схема содержит projectId — показываем выбор проекта. */
   acceptsProject: boolean;
   steps?: number;
+  stepTitlesRu?: Record<string, string>;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

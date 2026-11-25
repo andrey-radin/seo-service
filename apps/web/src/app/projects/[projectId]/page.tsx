@@ -20,6 +20,7 @@ import {
 import { requireUser } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import FindingsPanel from "@/components/findings-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -35,17 +36,29 @@ const SCORE_LABELS: Record<string, string> = {
 };
 
 const SEVERITY_ORDER = ["critical", "warning", "info"] as const;
-const SEVERITY_LABELS: Record<string, string> = {
-  critical: "критичные",
-  warning: "предупреждения",
-  info: "информационные",
-};
-const SEVERITY_STYLES: Record<string, string> = {
-  critical: "bg-red-100 text-red-700",
-  warning: "bg-amber-100 text-amber-800",
-  info: "bg-zinc-100 text-zinc-600",
-};
 
+/** Человекочитаемые названия шаблонов отчётов. */
+const TEMPLATE_LABELS: Record<string, string> = {
+  quick_audit: "Быстрый аудит",
+  quick_audit_pages: "Быстрый аудит · страницы",
+  quick_audit_findings: "Быстрый аудит · находки",
+  full_diagnostics: "Полная диагностика",
+  full_diagnostics_pages: "Полная диагностика · страницы",
+  full_diagnostics_findings: "Полная диагностика · находки",
+  full_diagnostics_workbook: "Полная диагностика · книга",
+  seo_tags: "SEO-теги",
+  seo_tags_csv: "SEO-теги · таблица",
+  monitoring: "Мониторинг",
+  monitoring_positions: "Мониторинг · позиции",
+  neuro_monitoring_metrics: "Нейро-мониторинг · метрики",
+  subdomains: "Поддомены",
+  mirrors: "Зеркала",
+  meta_tags: "Метатеги",
+  copywriting_brief: "ТЗ на копирайтинг",
+  seo_article: "SEO-статья",
+  geo_materials: "GEO-материалы",
+  topics: "Темы для статей",
+};
 const TODO_STATUS_LABELS: Record<string, string> = {
   open: "открыта",
   in_progress: "в работе",
@@ -374,24 +387,51 @@ export default async function ProjectPage({
 
       <Section
         title="TO DO"
-        subtitle={`Открытых задач: ${todo.length}. Сортировка по приоритету.`}
+        subtitle={`Открытых задач: ${todo.length}. Сортировка по приоритету. Клик по задаче — список затронутых страниц.`}
       >
         {todo.length === 0 ? (
           <Empty>Открытых задач нет — либо аудит не проводился, либо всё закрыто.</Empty>
         ) : (
           <ul className="divide-y divide-zinc-100">
-            {todo.slice(0, 15).map((task) => (
-              <li key={task.id} className="flex items-start justify-between gap-4 py-2">
-                <div>
-                  <div className="text-sm text-zinc-800">{task.titleRu}</div>
-                  <div className="mt-1 text-xs text-zinc-400">
-                    {task.ruleId ?? task.scope} · затронуто: {task.affected.length} ·{" "}
-                    {TODO_STATUS_LABELS[task.status] ?? task.status}
+            {todo.slice(0, 20).map((task) => (
+              <li key={task.id} className="py-2">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-sm text-zinc-800">{task.titleRu}</div>
+                    <div className="mt-1 text-xs text-zinc-400">
+                      {task.ruleId ?? task.scope} · затронуто: {task.affected.length} ·{" "}
+                      {TODO_STATUS_LABELS[task.status] ?? task.status}
+                    </div>
                   </div>
+                  <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                    приоритет {task.priority}
+                  </span>
                 </div>
-                <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
-                  приоритет {task.priority}
-                </span>
+                {task.affected.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs font-medium text-emerald-700 hover:underline">
+                      Список страниц ({task.affected.length})
+                    </summary>
+                    <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-100 bg-zinc-50 p-3">
+                      {task.affected.map((url, index) => (
+                        <li key={index} className="break-all text-xs text-zinc-600">
+                          {url.startsWith("http") ? (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-emerald-700 hover:underline"
+                            >
+                              {url}
+                            </a>
+                          ) : (
+                            url
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             ))}
           </ul>
@@ -409,45 +449,14 @@ export default async function ProjectPage({
         {findings.length === 0 ? (
           <Empty>Находок нет: либо не было завершённого запуска, либо проверки ничего не нашли.</Empty>
         ) : (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {SEVERITY_ORDER.map((severity) => {
-                const count = findingsBySeverity.get(severity) ?? 0;
-                return (
-                  <span
-                    key={severity}
-                    className={`rounded px-2 py-0.5 text-xs ${SEVERITY_STYLES[severity]}`}
-                  >
-                    {`${SEVERITY_LABELS[severity]}: ${count}`}
-                  </span>
-                );
-              })}
-            </div>
-            <ul className="mt-3 divide-y divide-zinc-100">
-              {sortedFindings.slice(0, 15).map((finding) => (
-                <li key={finding.id} className="flex items-start justify-between gap-4 py-2">
-                  <div>
-                    <div className="text-sm text-zinc-800">{finding.ruleId}</div>
-                    <div className="mt-1 break-all text-xs text-zinc-400">
-                      {finding.url ?? "весь сайт"}
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded px-2 py-0.5 text-xs ${
-                      SEVERITY_STYLES[finding.severity] ?? "bg-zinc-100 text-zinc-600"
-                    }`}
-                  >
-                    {finding.severity}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {sortedFindings.length > 15 && (
-              <p className="mt-2 text-xs text-zinc-400">
-                Показаны первые 15 из {sortedFindings.length}.
-              </p>
-            )}
-          </>
+          <FindingsPanel
+            findings={sortedFindings.map((finding) => ({
+              id: finding.id,
+              ruleId: finding.ruleId,
+              severity: finding.severity,
+              url: finding.url ?? null,
+            }))}
+          />
         )}
       </Section>
 
@@ -579,7 +588,10 @@ export default async function ProjectPage({
         )}
       </Section>
 
-      <Section title="Отчёты">
+      <Section
+        title="Отчёты"
+        subtitle="Клик по названию файла — скачивание."
+      >
         {reports.length === 0 ? (
           <Empty>Отчётов нет.</Empty>
         ) : (
@@ -588,11 +600,21 @@ export default async function ProjectPage({
               <li key={report.id} className="flex items-start justify-between gap-4 py-2">
                 <div>
                   <div className="text-sm text-zinc-800">
-                    {report.template} · {report.format}
+                    {TEMPLATE_LABELS[report.template] ?? report.template} · {report.format}
                   </div>
-                  <div className="mt-1 break-all text-xs text-zinc-400">
-                    {fileName(report.path)}
-                  </div>
+                  {report.path ? (
+                    <a
+                      href={`/api/reports/${report.id}/download`}
+                      className="mt-1 inline-flex items-center gap-1 break-all text-xs text-emerald-700 hover:underline"
+                      title="Скачать файл отчёта"
+                    >
+                      <span aria-hidden>⬇</span> {fileName(report.path)}
+                    </a>
+                  ) : (
+                    <div className="mt-1 break-all text-xs text-zinc-400">
+                      {fileName(report.path)}
+                    </div>
+                  )}
                 </div>
                 <span className="shrink-0 text-xs text-zinc-500">
                   {isoDay(report.createdAt)}

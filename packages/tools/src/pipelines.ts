@@ -148,10 +148,14 @@ export interface PipelineDescriptor {
   /** Карточка ТЗ, из которой собран сценарий. */
   specId: string;
   titleRu: string;
+  /** Человекочитаемое описание для UI: что делает сценарий и что вы получите. */
+  descriptionRu: string;
   tier: ToolTier;
   schema: z.ZodType;
   /** Все шаги шаблона, включая выключаемые входом. */
   stepIds: readonly string[];
+  /** Человекочитаемые подписи шагов (для детальной страницы сценария). */
+  stepTitlesRu?: Record<string, string>;
   buildSteps: (rawInput: unknown, ctx: ToolBuildContext) => BuiltPipelineStep[];
 }
 
@@ -176,8 +180,10 @@ interface PipelineTemplateDefinition<S extends z.ZodType> {
   id: PipelineId;
   specId: string;
   titleRu: string;
+  descriptionRu: string;
   tier: ToolTier;
   schema: S;
+  stepTitlesRu?: Record<string, string>;
   steps: readonly PipelineStepDefinition<z.output<S>>[];
 }
 
@@ -188,9 +194,11 @@ export function definePipeline<S extends z.ZodType>(
     id: definition.id,
     specId: definition.specId,
     titleRu: definition.titleRu,
+    descriptionRu: definition.descriptionRu,
     tier: definition.tier,
     schema: definition.schema,
     stepIds: definition.steps.map((step) => step.stepId),
+    stepTitlesRu: definition.stepTitlesRu,
     buildSteps(rawInput, ctx) {
       const parsed = definition.schema.safeParse(rawInput);
       if (!parsed.success) {
@@ -251,8 +259,15 @@ const quickAudit = definePipeline({
   id: "quick_audit",
   specId: "F-T1-14",
   titleRu: "Быстрый аудит",
+  descriptionRu:
+    "Быстрый прогон по сайту: обход 100–500 страниц, проверка sitemap и базового набора SEO-правил. На выходе — сводка со скором здоровья и списком проблем. Подходит для первичной оценки перед большой диагностикой.",
   tier: "T1",
   schema: quickAuditInputSchema,
+  stepTitlesRu: {
+    crawl: "Обход сайта (краулер)",
+    sitemap: "Проверка XML-sitemap",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "crawl",
@@ -321,8 +336,21 @@ const fullDiagnostics = definePipeline({
   id: "full_diagnostics",
   specId: "F-T2-14",
   titleRu: "Полная диагностика",
+  descriptionRu:
+    "Глубокий аудит сайта: краулер, все технические проверки, sitemap, интеграции, PageSpeed по топу, скоринг, LLM-разбор результатов, TO DO-список и полный отчёт. Один прогон — полная картина здоровья сайта.",
   tier: "T2",
   schema: fullDiagnosticsInputSchema,
+  stepTitlesRu: {
+    crawl: "Обход сайта (краулер)",
+    sitemap: "Проверка XML-sitemap",
+    checks: "Технические проверки",
+    integrations: "Интеграции (Вебмастер/GSC)",
+    psi_top: "PageSpeed по топ-страницам",
+    scores: "Пересчёт скоров",
+    llm: "LLM-разбор результатов",
+    todo: "Формирование TO DO",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "crawl",
@@ -472,8 +500,19 @@ const monitoring = definePipeline({
   id: "monitoring",
   specId: "F-T2-20",
   titleRu: "Мониторинг",
+  descriptionRu:
+    "Регулярный мониторинг проекта: позиции по фразам, индексация, фильтры Яндекса, трафик и внешние ссылки. На выходе — сводка с динамикой и XLSX-отчёт по периодам. Запускается по расписанию или вручную.",
   tier: "T2",
   schema: monitoringInputSchema,
+  stepTitlesRu: {
+    traffic: "Синхронизация трафика",
+    positions: "Проверка позиций",
+    index: "Проверка индексации",
+    filters: "Проверка фильтров",
+    links: "Внешние ссылки Вебмастера",
+    aggregate: "Сборка сводки",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "traffic",
@@ -593,8 +632,15 @@ const neuroMonitoring = definePipeline({
   id: "neuro_monitoring",
   specId: "F-T2-19",
   titleRu: "Нейро-мониторинг",
+  descriptionRu:
+    "Отслеживание видимости сайта/бренда в ответах нейросетей: проверки по набору промптов на выбранных движках, накопление базы и сводка с метриками (упоминания, цитирования, GEO Rank).",
   tier: "T2",
   schema: neuroMonitoringInputSchema,
+  stepTitlesRu: {
+    checks: "Нейро-проверки",
+    aggregate: "Сборка агрегата",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "checks",
@@ -652,8 +698,14 @@ const competitors = definePipeline({
   id: "competitors",
   specId: "F-T2-04",
   titleRu: "Конкуренты",
+  descriptionRu:
+    "Поиск конкурентов по поисковой выдаче на фразах из семантики: близость, доля видимости (SoV), кандидаты на подтверждение. На выходе — список конкурентов и отчёт. Нужен набор фраз в семантике проекта.",
   tier: "T2",
   schema: competitorsInputSchema,
+  stepTitlesRu: {
+    discovery: "Поиск конкурентов по SERP",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "discovery",
@@ -701,8 +753,17 @@ const semantics = definePipeline({
   id: "semantics",
   specId: "F-T1-05",
   titleRu: "Семантика",
+  descriptionRu:
+    "Сбор семантического ядра: подсказки поисковых систем, частотность Wordstat, лемматизация и группировка фраз. На выходе — набор фраз для дальнейшего анализа. Требует рабочие источники подсказок и Wordstat.",
   tier: "T1",
   schema: semanticsInputSchema,
+  stepTitlesRu: {
+    suggest: "Сбор подсказок",
+    wordstat: "Сбор частот Wordstat",
+    lemma: "Лемматизация и группировка",
+    cluster: "Кластеризация по ТОП",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "suggest",
@@ -800,8 +861,15 @@ const seoTagsByQuery = definePipeline({
   id: "seo_tags_by_query",
   specId: "F-T2-21",
   titleRu: "SEO-теги по запросу",
+  descriptionRu:
+    "По запросу собирает ТОП выдачи, проверяет Title/Description/H1 у полученных URL и находит проблемы (дубли, длины, отсутствие тегов). На выходе — таблица тегов и отчёт. Полезно для сравнения со страницами конкурентов.",
   tier: "T2",
   schema: seoTagsByQueryInputSchema,
+  stepTitlesRu: {
+    serp: "Сбор выдачи (SERP)",
+    tags: "Проверка SEO-тегов",
+    report: "Сборка отчёта",
+  },
   steps: [
     {
       stepId: "serp",

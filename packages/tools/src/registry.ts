@@ -149,8 +149,10 @@ export interface PipelineSummary {
   id: string;
   specId: string;
   titleRu: string;
+  descriptionRu: string;
   tier: ToolTier;
   stepCount: number;
+  stepTitlesRu: Record<string, string> | undefined;
 }
 
 export function listPipelines(): PipelineSummary[] {
@@ -158,8 +160,10 @@ export function listPipelines(): PipelineSummary[] {
     id: pipeline.id,
     specId: pipeline.specId,
     titleRu: pipeline.titleRu,
+    descriptionRu: pipeline.descriptionRu,
     tier: pipeline.tier,
     stepCount: pipeline.stepIds.length,
+    stepTitlesRu: pipeline.stepTitlesRu,
   }));
 }
 

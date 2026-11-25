@@ -207,9 +207,10 @@ export function pipelineFormSpec(templateId: string): RunFormSpec {
     kind: "pipeline",
     id: pipeline.id,
     titleRu: pipeline.titleRu,
-    descriptionRu: `Сценарий из ${pipeline.stepIds.length} шагов`,
+    descriptionRu: pipeline.descriptionRu,
     fields,
     acceptsProject,
     steps: pipeline.stepIds.length,
+    stepTitlesRu: pipeline.stepTitlesRu,
   };
 }

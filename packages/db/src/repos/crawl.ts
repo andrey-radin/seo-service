@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
-import { crawlLinks, crawlPages, evidenceObjects, findings, reports, scores } from "../schema/index";
+import { crawlLinks, crawlPages, evidenceObjects, findings, reports, runs, scores } from "../schema/index";
 
 /**
  * Персистентность краула и результатов аудита (§5.3, §17.22).
@@ -390,4 +390,26 @@ export async function listReports(db: Database, runId: string): Promise<ReportRo
     .from(reports)
     .where(eq(reports.runId, runId))
     .orderBy(asc(reports.createdAt));
+}
+
+/** Отчёт по id с проектом его запуска — для скачивания файла (проверка доступа). */
+export async function getReportWithProject(
+  db: Database,
+  reportId: string,
+): Promise<ReportRow & { runId: string; projectId: string | null } | null> {
+  const rows = await db
+    .select({
+      id: reports.id,
+      template: reports.template,
+      format: reports.format,
+      path: reports.path,
+      evidenceComplete: reports.evidenceComplete,
+      runId: reports.runId,
+      projectId: runs.projectId,
+    })
+    .from(reports)
+    .innerJoin(runs, eq(reports.runId, runs.id))
+    .where(eq(reports.id, reportId))
+    .limit(1);
+  return rows[0] ?? null;
 }

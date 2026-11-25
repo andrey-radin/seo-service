@@ -2,6 +2,7 @@
 import type { Route } from "next";
 import { requireUser } from "@/lib/session";
 import AppShell from "@/components/app-shell";
+import InfoHint from "@/components/info-hint";
 import { listTools, listPipelines } from "@seo/tools";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,10 @@ export default async function ToolsPage() {
   return (
     <AppShell>
       <h1 className="text-xl font-semibold text-zinc-900">Инструменты</h1>
+      <p className="mt-1 text-sm text-zinc-600">
+        Нажмите на карточку, чтобы открыть форму запуска. Значок «?» — что делает
+        инструмент и какой результат вы получите.
+      </p>
       <section className="mt-6">
         <h2 className="text-base font-medium text-zinc-500">Инструменты</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -22,16 +27,18 @@ export default async function ToolsPage() {
             <Link
               key={tool.id}
               href={`/tools/${tool.id}` as Route}
-              className="rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+              className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium text-zinc-800">{tool.titleRu}</span>
-                <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500">
-                  {tool.tier}
+                <span className="flex items-center gap-2">
+                  <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500">
+                    {tool.tier}
+                  </span>
+                  <InfoHint title={tool.titleRu} description={tool.descriptionRu} />
                 </span>
               </div>
               <p className="mt-1 text-sm text-zinc-600">{tool.descriptionRu}</p>
-              <p className="mt-2 text-xs text-zinc-400">{tool.specId} → запустить</p>
             </Link>
           ))}
         </div>
@@ -43,11 +50,18 @@ export default async function ToolsPage() {
             <Link
               key={pipeline.id}
               href={`/scenarios/${pipeline.id}` as Route}
-              className="rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+              className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
             >
-              <span className="font-medium text-zinc-800">{pipeline.titleRu}</span>
-              <span className="ml-2 text-xs text-zinc-400">{pipeline.stepCount} шагов</span>
-              <p className="mt-2 text-xs text-zinc-400">{pipeline.specId} → запустить</p>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-zinc-800">{pipeline.titleRu}</span>
+                <span className="flex items-center gap-2">
+                  <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500">
+                    {pipeline.stepCount} шагов
+                  </span>
+                  <InfoHint title={pipeline.titleRu} description={pipeline.descriptionRu} />
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-zinc-600">{pipeline.descriptionRu}</p>
             </Link>
           ))}
         </div>

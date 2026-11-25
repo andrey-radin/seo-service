@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Route } from "next";
 import { listAccessibleProjects } from "@seo/db";
 import { PipelineNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
@@ -33,13 +34,35 @@ export default async function ScenarioRunPage({
     role: user.role,
   });
 
+  const steps = Object.entries(spec.stepTitlesRu ?? {});
+
   return (
     <AppShell>
-      <Link href="/tools" className="text-sm text-zinc-500 hover:text-zinc-700">
-        ← Инструменты
+      <Link href={"/scenarios" as Route} className="text-sm text-zinc-500 hover:text-zinc-700">
+        ← Сценарии
       </Link>
       <h1 className="mt-2 text-xl font-semibold text-zinc-900">{spec.titleRu}</h1>
-      <p className="mt-1 text-sm text-zinc-600">{spec.descriptionRu}</p>
+      <p className="mt-1 max-w-2xl text-sm text-zinc-600">{spec.descriptionRu}</p>
+
+      {steps.length > 0 && (
+        <div className="mt-4 max-w-2xl rounded-lg border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-medium text-zinc-500">Как проходит сценарий</h2>
+          <ol className="mt-2 space-y-1">
+            {steps.map(([stepId, title], index) => (
+              <li key={stepId} className="flex items-start gap-2 text-sm text-zinc-700">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700">
+                  {index + 1}
+                </span>
+                <span>{title}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-xs text-zinc-400">
+            Шаги выполняются автоматически; результат появится в разделе «Запуски».
+          </p>
+        </div>
+      )}
+
       <div className="mt-6 max-w-2xl rounded-lg border border-zinc-200 bg-white p-4">
         <RunForm
           spec={spec}
