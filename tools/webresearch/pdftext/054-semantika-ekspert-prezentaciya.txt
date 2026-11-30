@@ -1,88 +1,0 @@
- -- SEO-  . : «[ ]».
-
-   : 12  ,   8­12 
- .  --      Wordstat,    
-.
-
-   : , , , , , .
- , ,  ,   ( ) 
--.       .
-
-   markers.csv: branch, marker, intent, synonyms, seasonality,
-negative_words.   =  ;  UTF-8.
- wordstat-markers.csv     «[  ]».
-
-  query, region.  -   --   
- .
-
-1.    ;    .
-2.      .
-3.  intent: info / commercial / brand / irrelevant / ambiguous.
-4.   brand,     .    
- .
-5.   ;  query  region.
-6.        reason.
-
- cleaned.csv, removed.csv, review.csv  qa_report.txt.   ; 
-UTF-8.
- Wordstat API  Yandex Search API v2. API-    ; folderId --
- .   .
-
-: cleaned.csv: query, region, intent.    -- .
-
-1.  GetRegionsTree  ID        .
-2.   query  GetTop: phrase=query, numPhrases=1, regions=[ID ],
-devices=[DEVICE_ALL], folderId.
-3. base_frequency   totalCount . results  associations  .
-4.  GetTop,   phrase     . totalCount 
-   phrase_frequency.
-5.  429/503     . status=ok ,   
- totalCount;  frequency=null, status=api_error  .
-6.    API,   JSON   ;   
-.
-
-      .      300  
-.
-
- wordstat_queries.csv: query, intent, region, region_id, base_frequency,
-phrase_frequency, status, error_reason, collected_at;  wordstat_raw/  api_errors.csv.
- wordstat_queries.csv   XMLRiver API.     .
-
- : query, intent, region, base_frequency, phrase_frequency, status.  XMLRiver
-   status=ok   query.    
-review_clusters.csv  stage=wordstat    status/error_reason.
-
-   query  -10 ,  .  serp.csv: query,
-position, url, domain, region, collected_at.  XMLRiver   --  
-review_clusters.csv  stage=serp.
-
-    URL.   -- 3  URL.   = 
-.   info  commercial. primary_query    
-phrase_frequency.
-
-:
-· clusters.csv: cluster_id, query, primary_query, intent, page_type, region, base_frequency,
-phrase_frequency;
-· serp.csv;
-· review_clusters.csv: cluster_id, query, stage, reason.
-  QA  clusters.csv, serp.csv, review_clusters.csv, removed.csv,
-review.csv, wordstat_queries.csv  api_errors.csv.     
-;      .
-
-:
-1.    query  clusters.csv    status != ok  wordstat_queries.csv.
-2.   query  intent, base_frequency  phrase_frequency.
-3.     ,       .
-4.  ;       review_queue.
-5. primary_query     phrase_frequency.
-
- H1  5­8  .    .
-
-:
-· content_map.xlsx -- cluster_id, primary_query, intent, page_type, phrase_frequency, H1,
-article_blocks;
-· cluster_queries.xlsx -- cluster_id, query, base_frequency, phrase_frequency;
-· review_queue.xlsx;
-· removed_final.csv -- stage, reason;
-· qa_report.txt.
-

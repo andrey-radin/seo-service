@@ -1,9 +1,9 @@
 # Статус проекта — SEO-center (срез на 2026-11-30)
 
 Единая точка, чтобы понять **что сделано, что частично, а что не реализовано**.
-Историческая хроника по фазам — `docs/phase-f0-f2-report.md`, открытые/blocked-пункты
-с ID — `docs/open-questions.md`, референс требований —
-`Qwen_markdown_20261118_0gp5lwzwy.md` (ТЗ v3.7.1 + патч v3.8.1).
+Открытые/blocked-пункты с ID — `docs/open-questions.md`. Исходное ТЗ v3.7.1 удалено
+из репозитория как устаревшее; отклонения от задуманного зафиксированы в §4 и в
+`docs/open-questions.md` (ID `GAP-*`).
 
 > Правило-doc: статус меняется только вместе с кодом/коммитом; формулировки
 > «почти готово» без критерия приёмки не допускаются. `н/д` — это «нет данных»,
@@ -13,17 +13,18 @@
 
 | Показатель | Значение |
 | --- | --- |
-| Репозиторий | HEAD `58ceceb`; content integration и подключение Вебмастера закоммичены и запушены в `origin/main` |
-| Ключевой коммит | `58ceceb` — content integration + Вебмастер OAuth + исправление истории индексации |
-| Тесты | Без тестовой БД: **194 файла / 1995 passed / 23 skipped**. С `TEST_DATABASE_URL`: **199 файлов / 2017 passed / 1 skipped**, включая operational schedule PostgreSQL integration |
-| Проверки | `pnpm gates` с тестовой БД прошёл: typecheck, lint, 2017 tests, gitleaks, license, import-graph, rules-gate; production build и authenticated UI-smoke прошли |
+| Репозиторий | HEAD содержит content integration, подключение Вебмастера и аудит соответствия ТЗ; всё запушено в `origin/main` |
+| Ключевой коммит | аудит 2026-11-30: удалены устаревшие документы и донорские дампы, статус приведён к коду |
+| Тесты | Последний `pnpm gates`: **194 файла / 1996 passed / 23 skipped**. Ранее с `TEST_DATABASE_URL`: 199 файлов / 2017 passed / 1 skipped |
+| Проверки | `pnpm gates` зелёный: typecheck, lint, tests, gitleaks, license, import-graph, rules-gate; production build и authenticated UI-smoke проходили ранее |
 | Продукт | «SEO-center», UA `SeoCenterBot/1.0`; добавлены content lifecycle/review/PR publication/scheduler/growth |
 | Стек | Next.js 16 (App Router) + Node worker + PostgreSQL 18, Drizzle, pnpm; Redis не используется |
-| Релиз | F0–F6 baseline готов; content integration, центр действий, KPI, инкрементальный мониторинг, recurring monitoring/neuro и SEO-прогноз реализованы; миграции `0108`–`0124` применены к локальной `seo_service` и с нуля к `seo_service_test`; живые GitHub/deploy не проверялись |
+| Релиз | F0–F6 baseline готов; content integration, центр действий, KPI, инкрементальный мониторинг, recurring monitoring/neuro и SEO-прогноз реализованы; миграции `0108`–`0124` применены к локальной `seo_service` и с нуля к `seo_service_test`. Аудит 2026-11-30 нашёл 3 блокера (§4), живые GitHub/deploy не проверялись |
 
 **Валидные поверхности:** веб (UI на русском), REST API v1 (read-only), SSE-уведомления,
 Admin UI, фоновый воркер (service-lane + browser-lane), 14 доменных пакетов, **61 инструмент**
-(23 T1 / 32 T2 / 6 T3; в UI 23 основные + 17 advanced), **9 сценариев**, 24 навыка. Публичные guest-share ссылки и
+(23 T1 / 32 T2 / 6 T3 в реестре, но только 48 карточек исходного ТЗ + 13 пост-спецификационных;
+в UI 23 основные + 17 advanced), **9 сценариев**, 24 навыка. Публичные guest-share ссылки и
 согласия/риски §25 из продукта удалены.
 
 ## 2. Карта фаз ТЗ
@@ -34,23 +35,27 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 | F1 Шасси | ✅ готово | очередь `SKIP LOCKED`, reclaim/DLQ, кредиты (резерв/возврат/ledger), redaction, health, audit-log; согласия удалены |
 | F2a crawler-core | ✅ готово | реальный обход, SSRF на каждом hop, robots, charset/IDN/PSL, evidence CAS |
 | F2b audit-domain | ✅ готово | реестр 14 правил §17.22 + 21 правило `extra_audit`, скоры с версиями, TO DO, идемпотентность |
-| F3 Первый релиз | 🟢 почти готово | 21 из 23 карточек T1 полностью; `webmaster_queries`/`region_binding` частично (NET API); остальные обработчики и UI-загрузка файлов сделаны (см. §3) |
+| F3 Первый релиз | 🟡 не закрыто | По аудиту 2026-11-30: 12 карточек T1 полностью, 8 частично, `webmaster_queries`/`region_binding` — карточки-пустышки без обработчиков (`GAP-01`); формально «почти готово» в прошлых отчётах было завышением (см. §3) |
 | F4 Навыки + LLM + TO DO | ✅ готово | триаж 24 навыков, prompt-injection/evidence/eval/drift, каталог и выбор модели per-task, волна 2 (images/outlinks/конкуренты/metatags/topics). Подтверждения и сбор LLM-политик удалены по решению владельца |
 | F5 GEO/AEO + нейро v1 | ✅ готово | GEO/AEO Advanced Module (патч v3.8.1 ч.1), нейро Яндекс/AI Overview, честные скоры, wave-2 навыки |
-| F5b SERP + T2 + нейро extended | ✅ готово | SERP cloud/browser, 25 карточек T2, 6 движков нейро, cross-project SERP-кэш, `parser_canary`, LLM-уровень citation quality по квоте |
+| F5b SERP + T2 + нейро extended | 🟡 не закрыто | SERP работает только в cloud; `method=browser` — честный отказ `engine_unavailable` и выключен в проде (`GAP-02`), Google-выдача недоступна. Остальное: 32 инструмента T2, 6 движков нейро, cross-project SERP-кэш, `parser_canary`, LLM citation quality |
 | F6 Прод + SaaS | ✅ готово | REST v1 + ключи (hash/scopes/rate), **RLS (0104)**, нагрузка 10 000×3 (~58 rps), DR drill (restic, restore <1с), docs final. Guest share удалён из продукта. Оговорка: rate-limit in-memory на процесс; внешние вебхуки не подключены |
 
 ## 3. Реализованные блоки (по коду)
 
-**Инструменты (`packages/tools/src/t1.ts|t2.ts|t3.ts|t-content.ts|t-growth.ts`, реестр §15).** Всего 61 карточка.
-Статус ниже — по наличию рабочего обработчика, а не по наличию карточки в реестре.
+**Инструменты (`packages/tools/src/t1.ts|t2.ts|t3.ts|t-content.ts|t-growth.ts`).** Всего 61 запись в реестре:
+48 карточек исходного ТЗ и 13 инструментов, добавленных после спецификации. Статус ниже — по наличию
+рабочего обработчика, а не по наличию карточки в реестре (аудит 2026-11-30).
 
-### T1 — базовый (`tier=T1`, 23 карточки)
+### T1 — базовый (`tier=T1`, 23 инструмента)
 
 | Статус | Инструменты |
 | --- | --- |
-| ✅ реализовано (21) | `topvisor_import`, `list_import`, `list_ops`, `wordstat_collect`, `suggest_collect`, `lemma_group`, `quick_audit` (включая `renderJs`), `text_analyzer`, `zone_relevance`, `seo_tags`, `site_structure`, `tech_checks`, `sitemap_audit`, `generators`, `ai_bot_access`, `traffic_sync` (реальная Метрика), `kpi_calculator`, `project_export`, `project_delete`, `url_groups`, `project_events` |
-| 🟡 частично (2) | `webmaster_queries` и `region_binding` — корректные endpoint'ы Вебмастера `/search-queries/popular` и `/search-queries/all/history` отвечают 200 (проверено 2026-11-30), но джоба `integration_sync` их ещё не использует; `/regions/` отдаёт 404. Карточки остаются частичными по коду, а не из-за scopes |
+| ✅ реализовано (13) | `list_ops`, `suggest_collect`, `quick_audit` (включая `renderJs`), `text_analyzer`*, `zone_relevance`*, `seo_tags`*, `site_structure`, `tech_checks`*, `generators`, `ai_bot_access`, `kpi_calculator`, `url_groups`, `project_events` |
+| 🟡 частично (8) | `topvisor_import` (только позиции, без XLSX/mapping/частот/конкурентов), `list_import` (только первый столбец, без CP1251/лемма-дедупа), `wordstat_collect` (только browser, лимит 200), `lemma_group` (лемматизатор `baseline-0.1.0`, нет отчёта спайка), `sitemap_audit` (standalone требует краул в том же run), `traffic_sync` (только Метрика), `project_export`/`project_delete` (нет dry-run, `fullClientDataPurge`, полного zip) |
+| ❌ не реализовано (2) | `webmaster_queries` и `region_binding` — реестр и UI есть, но `integration_sync` не знает их `target`, джоба падает `validation` (`GAP-01`). Корректные query-эндпоинты Вебмастера отвечают 200, `/regions/` → 404 |
+
+\* У четырёх инструментов `renderJs=true` доступен в UI, но хендлер его отклоняет: `text_analyzer`, `zone_relevance`, `seo_tags`, `tech_checks`.
 
 **Как работают импорты (2026-11-25):** `POST /api/import-files` кладёт CSV/TSV/TXT в
 `UPLOAD_DIR/imports` и пишет строку `import_files`; в форму запуска передаётся только
@@ -67,7 +72,7 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 `/search-urls/in-search/history`, а не из `/indexing/history` (там HTTP-статусы робота).
 Секреты в репозиторий не попадают.
 
-### T2 — продвинутый (`tier=T2`, 32 карточки) — ✅ все имеют обработчики
+### T2 — продвинутый (`tier=T2`, 32 инструмента) — обработчики есть у всех
 
 `serp_position_check`, `serp_top`, `serp_metrics`, `competitors_discovery`, `index_check`,
 `index_submit`, `bulk_site_analysis`, `cannibalization`, `cluster_by_top`, `query_analysis`,
@@ -77,17 +82,22 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 `speller_check`, `ai_bot_logs`, `content_plan`, `content_produce`, `content_refresh`,
 `content_release`, `near_duplicate_audit`, `image_cover`, `growth_advice`.
 
-> Оговорки по средам: SERP `method=cloud` требует ключа (есть в `.env`), `browser` — Playwright;
+> Оговорки по средам: SERP работает только в `cloud` (ключ есть в `.env`); `method=browser`
+> и Google-выдача **не реализованы** (`GAP-02`), провайдер возвращает `engine_unavailable`.
 > `index_check` GSC требует OAuth (нет), `webmaster` честно даёт `unknown`; `psi_bulk` требует
 > `GOOGLE_PSI_API_KEY`; ИКС и «фильтры Яндекса» по части источников честно `null`/`unavailable`.
-> Это честные деградации источников, а не отсутствие кода.
+> Сценарий `monitoring` берёт позиции из собственного SERP, а не из импорта TopVisor, и не
+> содержит нейро/competitor snapshot — расхождение с карточкой F-T2-20. Остальное — честные
+> деградации источников, а не отсутствие кода.
 
-### T3 — контент и ИИ (`tier=T3`, 6 карточек) — ✅ код готов
+### T3 — контент и ИИ (`tier=T3`, 6 инструментов)
 
 `seo_article`, `geo_materials`, `seo_metatags`, `seo_topics`, `project_chat`,
 `embedding_build` (F-T3-02, pgvector). Один LLM-вызов на запуск, кэш `llm_cache`,
 деградация в `unavailable` без провайдера.
-**Живое качество генерации не проверено**: EXT-09 (баланс/доступ провайдера).
+**Не реализовано:** F-T3-01 «Яндекс.Директ» (EXT-04/GAP-03) и F-T3-05 «Прочее» — под видом
+`seo_metatags` реализованы метатеги, а не PDF/Web Push/ПФ/LanguageTool.
+**Живое качество генерации не проверено**: EXT-09.
 
 ### Векторный поиск (F-T3-02) — ✅
 
@@ -173,6 +183,13 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
 
 ## 4. Что НЕ реализовано (явный список)
 
+**Блокеры по аудиту 2026-11-30 (IDs — в `docs/open-questions.md`):**
+1. `GAP-01` — `webmaster_queries` и `region_binding`: карточки и UI есть, обработчиков нет,
+   джобы падают `validation`. Без этого F3 не считается закрытым.
+2. `GAP-02` — SERP `method=browser` и Google: провайдер — честный `engine_unavailable`,
+   в проде выключен. Без этого не закрыты §2.14 и F5b.
+3. `GAP-03` — Яндекс.Директ F-T3-01: нет кода, ждёт аккаунт и spike (решение владельца).
+
 **Код/функции:**
 1. Production-проверка content integration: локальные и fresh-install миграции, RLS-verifier,
    PostgreSQL integration-suite, реальный queue-run и UI-smoke пройдены; живой GitHub PR/deploy,
@@ -180,47 +197,52 @@ Admin UI, фоновый воркер (service-lane + browser-lane), 14 доме
    только после подтверждения окружения и backup.
 2. Отдельный глобальный `/monitoring` UI, Telegram/email/Web Push и платные image providers
    не входят в content-срез; проектный `/projects/[projectId]/monitoring` уже добавлен.
-3. `webmaster_queries`/`region_binding` — endpoint поисковых запросов/региона для
-   текущего токена Вебмастера недоступен; результат честно `unavailable` (EXT-02).
-4. Wordstat через **Yandex Cloud API** — не реализован; выбран браузерный путь
+3. Сценарий `monitoring` не следует карточке F-T2-20: позиции берутся из собственного
+   SERP вместо импорта TopVisor, нет нейро-шага и competitor snapshot.
+4. Импорты F-T1-01/02 принимают только CSV/TSV/TXT; нет XLSX, CP1251-детекта,
+   `mapping`, `import_errors`, лемма-дедупа; TopVisor импортирует только позиции.
+5. Admin UI §25: интеграции только читаются и меняется статус сессии; нет записи
+   credentials, test-connection/rotation и создания браузерных сессий из UI. Центр
+   уведомлений без badge, фильтра «Требует действия», группировки и deep-link.
+6. Wordstat через **Yandex Cloud API** — не реализован; выбран браузерный путь
    (`wordstat_collect`). Ключ `YANDEX_CLOUD_WORDSTAT_API_KEY` при желании владельца.
-5. Яндекс.Директ (прогноз бюджета/подбор слов) — EXT-04, T3-01, нет аккаунта.
-6. T3-05 «Прочее»: PDF-отчёты (print CSS), Web Push/email, ПФ-аудит Метрики,
+7. Яндекс.Директ (прогноз бюджета/подбор слов) — EXT-04, GAP-03, нет аккаунта.
+8. T3-05 «Прочее»: PDF-отчёты (print CSS), Web Push/email, ПФ-аудит Метрики,
    рекламные блоки Директа в SERP, LanguageTool, эмодзи/QR/синтаксис — не начато.
-7. Сезонность Wordstat (динамика по месяцам) — накопленной истории нет, честно не считается.
-8. ИКС — публичного API нет, поле `null` с пометкой.
-9. Собственные полевые LCP/CLS/INP и полный WCAG-контраст не измеряются; PSI field metrics
+9. Сезонность Wordstat (динамика по месяцам) — накопленной истории нет, честно не считается.
+10. ИКС — публичного API нет, поле `null` с пометкой.
+11. Собственные полевые LCP/CLS/INP и полный WCAG-контраст не измеряются; PSI field metrics
    surfaced только когда их возвращает внешний источник, статические a11y/perf-признаки остаются.
-10. Общий rate-limit для мульти-инстанса web (сейчас in-memory на процесс).
-11. Внутренний `/api/internal/alerts` и restic webhook-ready scripts готовы, но живой Uptime Kuma/restic repository и доставка алертов не настроены.
-12. Для маркетолога без CMS/кода ещё нет визуального редактора статьи, импорта
+12. Общий rate-limit для мульти-инстанса web (сейчас in-memory на процесс).
+13. Внутренний `/api/internal/alerts` и restic webhook-ready scripts готовы, но живой Uptime Kuma/restic repository и доставка алертов не настроены.
+14. Для маркетолога без CMS/кода ещё нет визуального редактора статьи, импорта
     ручного черновика и готового handoff-пакета (HTML/Markdown/DOCX, title/H1/meta,
     ALT, внутренние ссылки, инструкция для разработчика). Текущая content-цепочка
     ориентирована на LLM/version/gates и GitHub PR, а не на ручной no-code процесс.
-13. Нет project-level мастеров OAuth/проверки подключения для Метрики, Вебмастера,
+15. Нет project-level мастеров OAuth/проверки подключения для Метрики, Вебмастера,
     GSC и CMS: значительная часть интеграций пока настраивается глобальными env.
-14. JSON-LD можно проверять как технический признак, но нет пошагового мастера
+16. JSON-LD можно проверять как технический признак, но нет пошагового мастера
     схем по типу страницы, инвентаря, объяснений ошибок и preview Rich Results.
-15. GSC-данные не синхронизируются; Вебмастер для текущего host возвращает
+17. GSC-данные не синхронизируются; Вебмастер для текущего host возвращает
     индексацию `unknown`, а его ссылки не включены в общий aggregate/report.
-16. Нейро-мониторинг умеет выбирать существующий набор промптов, но не создавать
+18. Нейро-мониторинг умеет выбирать существующий набор промптов, но не создавать
     наборы в UI. Expansion/frequencies семантики не передаются автоматически в `lemma_group`.
-17. Нет специализированных recurring-алертов для индексации, позиций/трафика,
+19. Нет специализированных recurring-алертов для индексации, позиций/трафика,
     uptime, redirect chains, backlinks и conversion goals; текущий monitoring —
     прежде всего дифф SEO-аудита. Описание `full_diagnostics` не должно читаться
     как полное покрытие Вебмастера/GSC.
-18. REST API v1 оставлен для внутренних автоматизаций/BI. Панель ключей доступна
+20. REST API v1 оставлен для внутренних автоматизаций/BI. Панель ключей доступна
     только администратору; для ручного SEO-маркетолога API-ключ не требуется.
 
-**Ранее открытые, теперь закрытые пункты** перенесены в `docs/phase-f0-f2-report.md` с указанием ID
-(EXT/T3/QA/UI/PH). Открытые — остаются в `docs/open-questions.md`.
+**Ранее открытые, теперь закрытые пункты** оставались в хронике, которая удалена как
+устаревшая; текущие открытые — в `docs/open-questions.md` (EXT/T3/QA/UI/PH/GAP).
 
 ## 5. Внешние доступы и блокеры (актуально)
 
 | ID | Что | Статус на 2026-11-30 |
 | --- | --- | --- |
 | EXT-01 | Yandex Cloud | **частично разблокирован**: Search API v2 работает с AI Studio-ключом (`YANDEX_SEARCH_API_KEY`); cloud Wordstat API не используется — частотность собирает `wordstat_collect` через браузер с куками |
-| EXT-02 | GSC / Вебмастер / Метрика OAuth | **Метрика и Вебмастер подключены**: счётчик `qegg.ru` (95208675), дневные срезы Метрики пишутся в `traffic_daily`; Вебмастер — `user_id=167128403`, host `https:qegg.ru:443`, 160 хостов, живые индексация/ссылки. GSC OAuth отсутствует; запросы через `/search-queries/*` доступны, но обработчик `webmaster_queries` пока их не читает; `/regions/` → 404 |
+| EXT-02 | GSC / Вебмастер / Метрика OAuth | **Метрика и Вебмастер подключены**: счётчик `qegg.ru` (95208675), дневные срезы Метрики пишутся в `traffic_daily`; Вебмастер — `user_id=167128403`, host `https:qegg.ru:443`, 160 хостов, живые индексация/ссылки. GSC OAuth отсутствует; запросы через `/search-queries/*` доступны, но джоба `integration_sync` не знает `target=queries` и падает `validation` (`GAP-01`); `/regions/` → 404 |
 | EXT-03 | `GOOGLE_PSI_API_KEY` | открыт; `psi_bulk` честно отказывает без ключа |
 | EXT-04 | Яндекс.Директ | открыт, «позже» по ТЗ |
 | EXT-05 | Провайдер эмбеддингов + pgvector | **закрыт**: `vector 0.8.6` установлен в PostgreSQL 18 (миграция 0106, HNSW `vector_cosine_ops`); локальный провайдер работает без внешнего ключа, OpenAI-совместимый — опция |

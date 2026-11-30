@@ -1,6 +1,6 @@
 # seo-service
 
-Платформа SEO / GEO / AEO для команды «SEO-center». Спецификация: `Qwen_markdown_20261118_0gp5lwzwy.md` (v3.7.1).
+Платформа SEO / GEO / AEO для команды «SEO-center». Источники истины: `docs/status.md` (что сделано) и `docs/architecture.md` (границы и контракты).
 
 Монорепозиторий: `apps/web` (Next.js, UI ru, REST `/api/v1`, SSE), `apps/worker` (очередь, джобы,
 планировщик), `packages/*` (db, core, shared, crawler, integrations, serp, neuro, llm, importers,
@@ -91,11 +91,11 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-evidence-gc.ts \
   --user <admin-uuid> --workspace <workspace-uuid> --dry true
 ```
 
-`renderJs: true` уходит в browser-lane: Playwright + Chrome отрисовывают страницу, результат проходит через общие правила/evidence (см. `docs/operations.md`).
+`renderJs: true` уходит в browser-lane и работает в `crawl`/`site_structure`: Playwright + Chrome отрисовывают страницу, результат проходит через общие правила/evidence. В `text_analyzer`, `tech_checks`, `seo_tags`, `zone_relevance` опция пока отклоняется хендлерами (см. `docs/status.md`).
 Подробности: `docs/operations.md §10`, `docs/architecture.md §10`.
 
 После F3 поверх этого ядра закрыты F4 (навыки/LLM/TO DO), F5/F5b (GEO/AEO, нейро,
-SERP, 25 карточек T2), F6 (REST v1, RLS, нагрузка, DR). Гостевые публичные ссылки
+SERP (только cloud; browser-провайдер не реализован), 32 инструмента T2), F6 (REST v1, RLS, нагрузка, DR). Гостевые публичные ссылки
 на отчёты удалены из продукта; исторические таблицы сохранены без деструктивной
 миграции. Добавлены браузерный сбор частот Wordstat (`wordstat_collect`, куки вне
 репозитория), патч v3.8.1 (GEO/AEO Advanced, cross-project SERP cache,
@@ -153,6 +153,4 @@ LLM (§9.5): адаптер A работает с любым [OI]-совмест
 - `docs/api-v1.md` — REST API v1: ключи, scopes, лимиты, эндпоинты и ошибки (F6).
 - `docs/open-questions.md` — отложенное, заблокированное и нерешённое (ID для ссылок из коммитов).
 - `docs/architecture.md` — границы процессов, очередь, evidence, срез F3 (§10).
-- `docs/phase-f0-f2-report.md` — хроника F0–F6 и E2E-результаты.
-- `docs/spikes/` — спайки Appendix C (go/no-go до зависимой реализации).
 - `THIRD_PARTY_NOTICES.md` — донорский код и лицензии.
