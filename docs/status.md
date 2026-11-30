@@ -13,8 +13,8 @@
 
 | Показатель | Значение |
 | --- | --- |
-| Репозиторий | HEAD `dc06398`; content integration находится в незакоммиченном рабочем дереве |
-| Ключевой коммит | `dc06398` — `renderJs` через Playwright в browser-lane |
+| Репозиторий | HEAD `58ceceb`; content integration и подключение Вебмастера закоммичены и запушены в `origin/main` |
+| Ключевой коммит | `58ceceb` — content integration + Вебмастер OAuth + исправление истории индексации |
 | Тесты | Без тестовой БД: **194 файла / 1995 passed / 23 skipped**. С `TEST_DATABASE_URL`: **199 файлов / 2017 passed / 1 skipped**, включая operational schedule PostgreSQL integration |
 | Проверки | `pnpm gates` с тестовой БД прошёл: typecheck, lint, 2017 tests, gitleaks, license, import-graph, rules-gate; production build и authenticated UI-smoke прошли |
 | Продукт | «SEO-center», UA `SeoCenterBot/1.0`; добавлены content lifecycle/review/PR publication/scheduler/growth |
