@@ -4,7 +4,6 @@ import { hashPassword } from "better-auth/crypto";
 import type { Database } from "./client";
 import {
   authAccounts,
-  llmPolicy,
   notificationRules,
   providerBudgets,
   users,
@@ -61,6 +60,9 @@ export async function bootstrapAdmin(db: Database, input: BootstrapInput): Promi
       .values({ name: input.workspaceName ?? "SEO-center" })
       .returning({ id: workspaces.id });
     const workspaceId = workspaceRows[0]!.id;
+    // Identity bootstrap is system-scoped, but workspace seed rows are tenant
+    // data. Set the transaction-local GUC before FORCE-RLS tables are touched.
+    await tx.execute(sql`SELECT set_config('app.workspace_id', ${workspaceId}, true)`);
 
     const userRows = await tx
       .insert(users)
@@ -102,7 +104,7 @@ export function defaultProviderBudgets(llmMonthlyBudgetUsd: number): ProviderBud
       period: "monthly",
       limitAmount: llmMonthlyBudgetUsd,
       currency: "USD",
-      hardStop: false,
+      hardStop: true,
     },
   ];
 }
@@ -125,11 +127,6 @@ export async function seedWorkspaceDefaults(
         enabled: true,
       })),
     )
-    .onConflictDoNothing();
-
-  await db
-    .insert(llmPolicy)
-    .values({ workspaceId, mode: "strict", perModelOverrides: {}, version: 1 })
     .onConflictDoNothing();
 
   for (const budget of budgets) {

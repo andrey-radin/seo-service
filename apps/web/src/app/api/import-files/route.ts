@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
-import { createImportFile } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { assertProjectAccess, createImportFile, NotFoundError } from "@seo/db";
+import { getDb, withWorkspace } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,22 @@ export async function POST(request: Request) {
     return bad("kind: topvisor|keywords|urls|generic");
   }
   const extension = path.extname(file.name).toLowerCase();
-  if (!(ALLOWED as readonly string[]).includes(extension)) {
-    return bad("Поддерживаются .csv, .tsv, .txt");
+  const logFile = kind === "generic" && (extension === ".log" || extension === ".gz");
+  if (!(ALLOWED as readonly string[]).includes(extension) && !logFile) {
+    return bad("Поддерживаются .csv, .tsv, .txt; для generic также .log, .gz");
   }
   if (file.size === 0 || file.size > MAX_BYTES) return bad("Файл пуст или больше 50 МБ");
+
+  try {
+    await withWorkspace(user.workspaceId, () => assertProjectAccess(getDb(), {
+      userId: user.id,
+      workspaceId: user.workspaceId,
+      role: user.role,
+    }, projectId));
+  } catch (error) {
+    if (error instanceof NotFoundError) return bad("Проект не найден", 404);
+    throw error;
+  }
 
   const dir = path.join(path.resolve(serverEnv().UPLOAD_DIR), "imports");
   await mkdir(dir, { recursive: true });
@@ -48,15 +61,17 @@ export async function POST(request: Request) {
     .basename(file.name)
     .replace(/[^A-Za-z0-9._-]/g, "_")
     .slice(-120);
-  const target = path.join(dir, `${Date.now()}-${safeName}`);
-  await writeFile(target, Buffer.from(await file.arrayBuffer()));
+  const target = path.join(dir, `${randomUUID()}-${safeName}`);
+  await writeFile(target, Buffer.from(await file.arrayBuffer()), { flag: "wx" });
 
-  const importFileId = await createImportFile(getDb(), {
-    projectId,
-    kind,
-    originalName: file.name,
-    path: target,
-    createdBy: user.id,
-  });
+  const importFileId = await withWorkspace(user.workspaceId, () =>
+    createImportFile(getDb(), {
+      projectId,
+      kind,
+      originalName: file.name,
+      path: target,
+      createdBy: user.id,
+    }),
+  );
   return NextResponse.json({ importFileId, originalName: file.name, size: file.size });
 }

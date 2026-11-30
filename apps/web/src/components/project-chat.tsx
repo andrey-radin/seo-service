@@ -172,17 +172,11 @@ export default function ProjectChat({
       const data = (await response.json().catch(() => null)) as {
         error?: string;
         issues?: string[];
-        missingAcceptances?: string[];
         runId?: string;
       } | null;
 
       if (!response.ok || !data?.runId) {
-        const missing = data?.missingAcceptances ?? [];
-        setError(
-          missing.length > 0
-            ? `${data?.error ?? "Требуется принятие рисков"}: ${missing.join(", ")} — примите их в «Настройках».`
-            : (data?.error ?? "Не удалось поставить запуск"),
-        );
+        setError(data?.error ?? "Не удалось поставить запуск");
         setPendingRunId(null);
         setPendingStatus(null);
         return;

@@ -1,0 +1,11 @@
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/install_report_task.py
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/month_report.py
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/month_report_render.py
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/month_report_sources.py
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/report/КАК-ПРАВИТЬ.md
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/report/Свой-стиль.example.css
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/report/Тексты.example.yml
+zavod-otchet-zagotovki-1.31.0/engine/local/month_report/report/Шаблон.example.html
+zavod-otchet-zagotovki-1.31.0/report-config.example.yml
+zavod-otchet-zagotovki-1.31.0/Пример-отчёта.pdf
+zavod-otchet-zagotovki-1.31.0/ЧТО-ДЕЛАТЬ.md

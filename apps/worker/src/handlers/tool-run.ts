@@ -15,7 +15,7 @@ import {
 import { buildHtmlEditorReport } from "./html-editor";
 import { computeKpis } from "./kpi";
 import { refreshSeoScore } from "./score-refresh";
-import { buildRunTodo, requireProjectId, todoHostFromUrl } from "./todo-build";
+import { buildRunTodo, optionalProjectId, todoHostFromUrl } from "./todo-build";
 import { auditSeoTags, type SeoTagsReport } from "./seo-tags";
 import { toFindingRecords } from "./crawl";
 import type { DomainStore } from "./store";
@@ -38,6 +38,8 @@ export interface SitemapAuditResult {
   inBoth: number;
   onlyInSitemap: number;
   onlyInCrawl: number;
+  onlyInSitemapUrls: string[];
+  onlyInCrawlUrls: string[];
 }
 
 export interface ToolRunHandlerOptions {
@@ -99,37 +101,53 @@ export function sitemapLocs(xml: string): string[] {
   return result;
 }
 
-export function diffSitemapWithCrawl(
+export function diffSitemapDetails(
   sitemapUrls: Iterable<string>,
   crawledUrls: Iterable<string>,
-): { inBoth: number; onlyInSitemap: number; onlyInCrawl: number } {
-  const sitemapKeys = new Set<string>();
+): { inBoth: number; onlyInSitemap: number; onlyInCrawl: number; onlyInSitemapUrls: string[]; onlyInCrawlUrls: string[] } {
+  const sitemapByKey = new Map<string, string>();
   for (const url of sitemapUrls) {
     try {
-      sitemapKeys.add(urlDedupKey(url));
+      const key = urlDedupKey(url);
+      if (!sitemapByKey.has(key)) sitemapByKey.set(key, url);
     } catch {
       continue;
     }
   }
-  const crawledKeys = new Set<string>();
+  const crawledByKey = new Map<string, string>();
   for (const url of crawledUrls) {
     try {
-      crawledKeys.add(urlDedupKey(url));
+      const key = urlDedupKey(url);
+      if (!crawledByKey.has(key)) crawledByKey.set(key, url);
     } catch {
       continue;
     }
   }
 
   let inBoth = 0;
-  let onlyInSitemap = 0;
-  for (const key of sitemapKeys) {
-    if (crawledKeys.has(key)) inBoth += 1;
-    else onlyInSitemap += 1;
+  const onlyInSitemapUrls: string[] = [];
+  for (const [key, url] of sitemapByKey) {
+    if (crawledByKey.has(key)) inBoth += 1;
+    else if (onlyInSitemapUrls.length < 50) onlyInSitemapUrls.push(url);
   }
-  let onlyInCrawl = 0;
-  for (const key of crawledKeys) {
-    if (!sitemapKeys.has(key)) onlyInCrawl += 1;
+  const onlyInCrawlUrls: string[] = [];
+  for (const [key, url] of crawledByKey) {
+    if (!sitemapByKey.has(key) && onlyInCrawlUrls.length < 50) onlyInCrawlUrls.push(url);
   }
+  return {
+    inBoth,
+    onlyInSitemap: sitemapByKey.size - inBoth,
+    onlyInCrawl: crawledByKey.size - inBoth,
+    onlyInSitemapUrls,
+    onlyInCrawlUrls,
+  };
+}
+
+export function diffSitemapWithCrawl(
+  sitemapUrls: Iterable<string>,
+  crawledUrls: Iterable<string>,
+): { inBoth: number; onlyInSitemap: number; onlyInCrawl: number } {
+  const { inBoth, onlyInSitemap, onlyInCrawl } = diffSitemapDetails(sitemapUrls, crawledUrls);
   return { inBoth, onlyInSitemap, onlyInCrawl };
 }
 
@@ -196,7 +214,7 @@ async function auditSitemap(
 
   const crawled = await store.listCrawlPages(ctx.job.runId);
   const crawledUrls = crawled.map((page) => page.finalUrl ?? page.url);
-  const diff = diffSitemapWithCrawl(pageUrls, crawledUrls);
+  const diff = diffSitemapDetails(pageUrls, crawledUrls);
 
   return {
     found: pageUrls.size > 0,
@@ -223,9 +241,14 @@ async function runAiBotAccess(
   loader: typeof fetchPage,
   timeoutMs: number,
 ): Promise<AiBotAccessReport> {
-  const url = payloadString(ctx.job.payload, "url");
+  let url = payloadString(ctx.job.payload, "url");
   if (!url) {
-    throw new JobError("validation", "tool_run: ai_bot_access требует payload.url");
+    const projectId = payloadString(ctx.job.payload, "projectId");
+    const domain = projectId ? await store.getProjectDomain(projectId) : null;
+    if (domain) url = domain.includes("://") ? domain : `https://${domain}`;
+  }
+  if (!url) {
+    throw new JobError("validation", "tool_run: ai_bot_access требует payload.url или projectId с доменом");
   }
 
   const dictionary = await store.getDictionary("ai_bots");
@@ -305,6 +328,8 @@ export function createToolRunHandler(
             checked: 0,
             failed: 0,
             rows: [],
+            ownRows: [],
+            recommendations: [],
             findingsCount: 0,
             duplicates: { titles: [], descriptions: [] },
             generation: { enabled: false, template: null, note: null, rows: [] },
@@ -318,10 +343,14 @@ export function createToolRunHandler(
         }
 
         const template = payloadString(ctx.job.payload, "template");
+        const ownUrls = Array.isArray(ctx.job.payload.ownUrls)
+          ? ctx.job.payload.ownUrls.filter((value): value is string => typeof value === "string" && value.length > 0)
+          : [];
         const scoring = await store.getActiveScoringConfig();
         const result = await auditSeoTags(
           {
             urls,
+            ownUrls,
             template,
             generate: payloadFlag(ctx.job.payload, "generate", false),
             thresholds: scoring?.thresholds ?? {},
@@ -343,6 +372,8 @@ export function createToolRunHandler(
           findings: result.report.findingsCount,
           duplicateTitles: result.report.duplicates.titles.length,
           duplicateDescriptions: result.report.duplicates.descriptions.length,
+          ownPages: result.report.ownRows.length,
+          recommendations: result.report.recommendations.length,
           generated: result.report.generation.rows.length,
         });
 
@@ -408,9 +439,9 @@ export function createToolRunHandler(
       }
 
       if (toolId === "todo_build") {
-        const projectId = requireProjectId(ctx.job.payload);
+        const projectId = optionalProjectId(ctx.job.payload);
         const pages = await store.listCrawlPages(ctx.job.runId, 1);
-        const host = todoHostFromUrl(pages[0]?.url ?? projectId);
+        const host = todoHostFromUrl(pages[0]?.url ?? projectId ?? "unknown");
         const report = await buildRunTodo(store, {
           runId: ctx.job.runId,
           projectId,

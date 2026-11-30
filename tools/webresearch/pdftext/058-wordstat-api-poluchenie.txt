@@ -1,0 +1,455 @@
+  · 
+
+Wordstat API:   15 
+
+     , Claude Code  SEO- --
+    wordstat.yandex.ru     .
+  Yandex Cloud Search API:    
+  .       
+,     .
+
+ --  
+     .    --    : 
+   ,    , ,    .
+
+1     
+   -- Yandex Cloud,
+       
+   .   ,     API .  
+        --   4 000   60  ( ).
+
+2   API-
+   -- aistudio.yandex.ru  « API-».  :   
+   .
+
+3    Search API
+   --  search-api.webSearch.user   .  
+   Folder ID
+       ( /folders/ ) --     .
+
+  --  ,    .env  :
+
+     
+
+YANDEX_CLOUD_API_KEY=AQVN...
+YC_FOLDER_ID=b1g...
+ 
+
+  --  20   .  API --      ,  
+,   CSV,      -.   «
+  »  «    2500   » --    -
+     .
+  -- . Claude Code        : « 
+ X», «   », «   ».      
+--         SEO-.
+
+       .  api.wordstat.yandex.net (OAuth +
+    ., 1000   ) :     Wordstat API
+   Yandex Search API.   --  .    .
+
+ 
+
+    -- ,     . ,  :  
+   .
+    --   .    ,    
+  :    API  403 .      ~11  --
+   .
+  15 .    ,   .
+  :   --   (  Folder ID),     
+. .env
+
+   -- 
+
+    ,   :   ,     
+.
+
+ 1.  Yandex AI Studio
+
+  aistudio.yandex.ru   «».   Yandex Cloud  - --  
+     Search API.    ,   
+ :    =   .
+    --       (folder)  . ,
+  .
+
+ 2.    
+Search API      .      
+ ,  /   .     
+  --   4 000   60  (    ,  «
+»).    :        
+   ,    .   .
+   .     :   403 -- 
+ .
+
+ 3.  API-
+
+ AI Studio  « API-».    -  --  Wordstat ·
+SEO- :     ,    .   
+  --    Search API ( yc.search-api.execute ).
+     --  «»   ,    
+.     ,    .
+
+ 4.   
+
+     .  ,   --    
+ .     .env     .   
+AQVN...   ,      .
+
+ 5.  Folder ID
+
+ console.yandex.cloud     . Folder ID --    
+/folders/ ,   b1 .
+
+      
+
+   https://console.yandex.cloud/folders/b1gk7a9m3x2q0p8s5vwd
+                                                                         Folder ID 
+
+   :  ID  (folder),   ID  (cloud)   ID  .
+  Wordstat  folderId     --      403
+  Permission denied ,      «»,     .
+
+ 6.    
+
+         --      
+ 403   Folder ID,   .      (IAM)  ,
+    ,    ,  search-api.webSearch.user .
+ --  « »    «  »      
+   search-api.webSearch.user  .     .
+ 
+
+  -   -- ,   .      
+:
+
+ curl ·   30 
+
+curl -s -X POST https://searchapi.api.cloud.yandex.net/v2/wordstat/topRequests
+\
+
+   -H "Authorization: Api-Key _" \
+   -H "Content-Type: application/json" \
+   -d '{"phrase":" ","numPhrases":5,"regions":
+["225"],"folderId":"_FOLDER_ID"}'
+
+    (  ,    ):
+
+  API results --  , associations --   
+
+{
+
+   "results": [
+
+   {"phrase": " ",          "count": "1163278"},
+
+   {"phrase": "  ",         "count": "63663"},
+
+   {"phrase": "   ", "count": "58147"},
+
+   {"phrase": "  ", "count": "52940"},
+
+   {"phrase": "  ",         "count": "46835"}
+
+   ],
+
+   "associations": [
+
+   {"phrase": " ", "count": "4367"}
+
+   ],
+
+   "totalCount": "1163344"
+
+}
+
+: 225 --  , 213 -- , 2 -- -.    
+ . /getRegionsTree
+
+  
+
+ :     .env ( .gitignore ),  --  , , .md - 
+.
+.env 
+
+   YANDEX_CLOUD_API_KEY=AQVN...
+   YC_FOLDER_ID=b1g...
+
+   --    ,        ,  
+ :
+
+     
+
+mkdir -p ~/Projects/.secrets
+printf 'YANDEX_CLOUD_API_KEY=AQVN...\nYC_FOLDER_ID=b1g...\n' >
+~/Projects/.secrets/yandex-cloud.env
+chmod 600 ~/Projects/.secrets/yandex-cloud.env
+
+   SEO-
+
+      .env   site.config.yml  ,    :
+
+    
+
+python3 engine/seo-agent/orchestrator.py doctor  #  ? 
+
+?
+
+python3 engine/seo-agent/scripts/collect_semantics.py #     +
+
+wordstat_seed.csv
+
+python3 engine/seo-agent/scripts/refine_semantics.py #   
+
+
+
+- (   , 25­30 «» )   engine/seo-
+.      agent/data/wordstat_seeds.txt
+                   WORDSTAT_LIVE=1 .env
+     .
+
+  
+
+,  « ,  »:
+   Wordstat .   Search API  06.08.2026: GetTop  GetDynamics --
+  20   1000  ( ), GetRegionsDistribution -- 50 , GetRegionsTree 
+  .   --  ; ,     
+  ,  .
+     .   -- 100 ,    ~2     ~72   ,
+     .     30­50  --   .  
+  Search API  ,  - (488   1000   ) --   
+  .
+  --   4 000   60 ,     ,   «
+ ».      :    ,
+     ,     .  
+   --     ,     .
+      .        :
+      ,   .
+  -   .     --   
+.  ,    .
+
+  API
+
+ ,   ,   -- https://searchapi.api.cloud.yandex.net/v2/wordstat/
+    . Authorization: Api-Key ...
+                 folderId
+
+  topRequests  phrase  numPhrases   ,  ,  
+  : regions ( )  devices -- , DEVICE_ALL , DEVICE_DESKTOP
+DEVICE_PHONE , DEVICE_TABLET .        .   --
+ :     ,    .
+
+                                       
+
+ /topRequests      ( results ) +     .  
+                  ( associations )    .
+ /dynamics         30 
+                    /  /             :  
+                                     ,   
+                                     .
+/regions           : count , ,         - 
+/getRegionsTree                        .
+                                        
+                                       .
+
+    --  topRequests     
+: aistudio.yandex.ru  Search API  Wordstat · getTop.   ( dynamics ,
+regions , getRegionsTree ),     --     
+Search API.      ;    , - 
+  , -- .
+
+ 
+ /dynamics ·   --    RFC 3339
+
+   curl -s -X POST https://searchapi.api.cloud.yandex.net/v2/wordstat/dynamics \
+       -H "Authorization: Api-Key _" -H "Content-Type: application/json" \
+       -d '{"phrase":" ","regions":["225"],"period":"PERIOD_MONTHLY",
+                "fromDate":"2026-01-01T00:00:00Z","toDate":"2026-06-
+
+   30T00:00:00Z","folderId":"_FOLDER_ID"}'
+
+    :  --  RFC 3339 ( 2026-06-30T00:00:00Z ),  2026-06-30
+     .  toDate  PERIOD_MONTHLY    
+   ( PERIOD_WEEKLY --   ).
+
+ 
+
+ /regions ·   
+
+   curl -s -X POST https://searchapi.api.cloud.yandex.net/v2/wordstat/regions \
+       -H "Authorization: Api-Key _" -H "Content-Type: application/json" \
+       -d '{"phrase":" ","regions":
+
+   ["225"],"folderId":"_FOLDER_ID"}'
+
+      affinityIndex : 100 -- «    »,   --
+,    .      -.
+
+  
+
+   100    ( ).  -- search-api.wordstatRequestsPerHour 429 . : 
+   =   100 -,     --    ,   
+  .
+   count  ,    (protobuf int64).    int() , 
+      .
+   ,    .  phrase  "" , ! ,
+   +  [] --    ,     :
+  « » -- 943 229, " " -- 50 123 ( 225, 06.08.2026).  
+      results :      . 
+   :    ,     
+    --    ,    .
+     ,      . numPhrases --  1  2000.
+   associations    .    --  ;   
+  ,     («» 3.3   « » 1.16
+  ).     .
+     ~5    --   0.2­0.3   .
+macOS:  SSLCertVerificationError  Python   certifi --   
+.
+
+ :    
+
+     --  ,  . «5 400»   ,   :
+  ,   ,   ,     .   
+   ,   «     -»  
+.
+     .      :
+
+                              
+
+      ,                        ""  : 
+    API,                        
+    regions -- ,              -   ,   
+    «»                        -
+    : / devices DEVICE_ALL       
+    / / DESKTOP PHONE TABLET  ;   -- 
+                              
+
+                              Wordstat   30  --
+                               
+    JSON  ,                     , 
+    «»                          
+    HTTP- +                   429  403   ,
+                                
+      ,                             --
+     ,                          
+                              
+
+  :      ,      
+.    --    « »,      
+  .     :   , 
+ ,    -- .
+  
+
+                           
+
+ 401                       ,  / ,
+                          .    .
+ 403 Permission denied    : (1)     folderId ;
+                        (2)    /   ; (3) 
+ 429                        search-api.webSearch.user .
+                           (100 ).   
+ does not match with    --  ,   .
+service account folder   ID      ID .
+ID                      :      
+ Invalid time format    . folderId
+                          /dynamics :    RFC 3339  toDate -- 
+ associations             .
+                         .   --     .
+
+:   CSV
+
+    Python --    .  -  SEEDS ,
+ wordstat_seed.csv     .
+collect.py : python3 collect.py
+
+#!/usr/bin/env python3
+"""Wordstat API:     -  CSV.  
+."""
+import csv, json, os, time, urllib.request
+
+KEY = os.environ["YANDEX_CLOUD_API_KEY"]
+
+FOLDER = os.environ["YC_FOLDER_ID"]
+
+URL = "https://searchapi.api.cloud.yandex.net/v2/wordstat/topRequests"
+
+REGION = "225"      # 225 --  , 213 -- , 2 -- -
+
+SEEDS = [" ", "   "]                       #   100
+  !
+
+def top(phrase, num=100):
+       body = json.dumps({"phrase": phrase, "numPhrases": num,
+                                         "regions": [REGION], "folderId": FOLDER}).encode("utf-
+
+8")
+       req = urllib.request.Request(URL, data=body, headers={
+              "Authorization": "Api-Key " + KEY, "Content-Type": "application/json"})
+       with urllib.request.urlopen(req, timeout=30) as r:
+              return json.load(r)
+
+rows = {}
+
+for seed in SEEDS:
+
+data = top(seed)
+
+for item in data.get("results", []) + data.get("associations", []):
+
+rows[item["phrase"]] = int(item["count"])  # count  
+
+print(seed, "  :", len(rows))
+
+time.sleep(0.3)                            #    ~5 rps
+
+with open("wordstat_seed.csv", "w", newline="", encoding="utf-8") as f:
+       w = csv.writer(f); w.writerow(["phrase", "count"])
+       for phrase, count in sorted(rows.items(), key=lambda kv: -kv[1]):
+              w.writerow([phrase, count])
+
+print("  wordstat_seed.csv")
+
+      
+
+   set -a; . ~/Projects/.secrets/yandex-cloud.env; set +a
+   python3 collect.py
+
+      ~220 .   --  ,    ,  
+  .
+  Claude Code
+
+     --   .    ,  
+    ,   .
+
+    Claude Code / Codex
+
+     Wordstat API  Yandex Cloud (Search API v2).
+      : AI Studio      API-  Folder ID 
+   URL  /folders/
+     search-api.webSearch.user.      ,  
+   .
+
+       Folder ID:
+   1.    .env  YANDEX_CLOUD_API_KEY  YC_FOLDER_ID (chmod 600, .env --
+    .gitignore).
+
+          ,   .md-   .
+   2.     POST
+   https://searchapi.api.cloud.yandex.net/v2/wordstat/topRequests
+
+           {"phrase":"< >","numPhrases":5,"regions":
+   ["225"],"folderId":...}   .
+   3.  403 --   : folderId,   ,   .
+   ,  .
+   :  100   , count  , 
+   GetTop/GetDynamics 
+
+   (20   1000 ).  phrase   : "" --
+
+    ,
+   ! --  , + --  , [] --  .
+        (regions)   (devices)   
+     :
+       --  .
+
+©   · vasinki.ru ·    ; ,  
+       Search API 06.08.2026 · Telegram-
+
+

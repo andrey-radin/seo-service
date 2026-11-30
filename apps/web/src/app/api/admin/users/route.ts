@@ -10,7 +10,7 @@ import {
   users,
   writeAuditLog,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
@@ -62,39 +62,42 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const db = getDb();
-  const rows = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      role: users.role,
-      blockedAt: users.blockedAt,
-      createdAt: users.createdAt,
-      workspaceId: users.workspaceId,
-    })
-    .from(users)
-    .where(eq(users.workspaceId, user.workspaceId))
-    .orderBy(users.createdAt);
+  const list = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const rows = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        blockedAt: users.blockedAt,
+        createdAt: users.createdAt,
+        workspaceId: users.workspaceId,
+      })
+      .from(users)
+      .where(eq(users.workspaceId, user.workspaceId))
+      .orderBy(users.createdAt);
 
-  // Число активных сессий на пользователя (для отзыва) — отдельным запросом.
-  const sessions = await db
-    .select({ userId: authSessions.userId, count: sql<number>`count(*)::int` })
-    .from(authSessions)
-    .groupBy(authSessions.userId);
+    const sessions = await db
+      .select({ userId: authSessions.userId, count: sql<number>`count(*)::int` })
+      .from(authSessions)
+      .innerJoin(users, eq(users.id, authSessions.userId))
+      .where(eq(users.workspaceId, user.workspaceId))
+      .groupBy(authSessions.userId);
 
-  const sessionCounts = Object.fromEntries(sessions.map((s) => [s.userId, s.count]));
+    const sessionCounts = Object.fromEntries(sessions.map((s) => [s.userId, s.count]));
 
-  const list = rows.map((row) => ({
-    id: row.id,
-    email: row.email,
-    name: row.name,
-    role: row.role,
-    blockedAt: row.blockedAt ? row.blockedAt.toISOString() : null,
-    createdAt: row.createdAt.toISOString(),
-    workspaceId: row.workspaceId,
-    sessionCount: sessionCounts[row.id] ?? 0,
-  }));
+    return rows.map((row) => ({
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role,
+      blockedAt: row.blockedAt ? row.blockedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      workspaceId: row.workspaceId,
+      sessionCount: sessionCounts[row.id] ?? 0,
+    }));
+  });
 
   return NextResponse.json({ users: list });
 }
@@ -130,6 +133,7 @@ export async function POST(request: Request) {
     );
   }
 
+  return await withWorkspace(user.workspaceId, async () => {
   const db = getDb();
   const ip = clientIpFromHeader(request);
 
@@ -318,4 +322,5 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: "internal", detail: message }, { status: 500 });
   }
+  });
 }

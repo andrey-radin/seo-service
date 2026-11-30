@@ -8,6 +8,18 @@ import { createClusterByTopHandler } from "./cluster-by-top";
 import { createCompetitorSemanticsHandler } from "./competitor-semantics";
 import { createCopywritingHandler, type CopywritingHandlerOptions } from "./copywriting";
 import { createContentHandler, type ContentHandlerOptions } from "./content";
+import {
+  createContentLifecycleHandlers,
+  type ContentLifecycleHandlerOptions,
+} from "./content-lifecycle";
+import { createContentReleaseHandlers, type ContentReleaseHandlerOptions } from "./content-release";
+import { createGrowthToolsHandlers, type GrowthToolsHandlerOptions } from "./growth-tools";
+import { createSchedulerHandler, type SchedulerHandlerDeps } from "./scheduler";
+import {
+  createNotificationOutboxHandler,
+  type NotificationOutboxHandlerDeps,
+} from "./notification-outbox";
+import { createStrategyAdvisorHandler, type StrategyAdvisorHandlerDeps } from "./strategy-advisor";
 import { createMetatagsHandler, type MetatagsHandlerOptions } from "./metatags";
 import { createTopicsHandler, type TopicsHandlerOptions } from "./topics";
 import { createExtraAuditHandler, type ExtraAuditOptions } from "./extra-audit";
@@ -92,6 +104,12 @@ export interface RegistryDeps {
   embeddingBuild?: EmbeddingBuildOptions;
   llm?: LlmInterpretOptions;
   content?: ContentHandlerOptions;
+  contentLifecycle?: ContentLifecycleHandlerOptions;
+  contentRelease?: ContentReleaseHandlerOptions;
+  growthTools?: GrowthToolsHandlerOptions;
+  scheduler?: SchedulerHandlerDeps;
+  outbox?: NotificationOutboxHandlerDeps;
+  strategyAdvise?: StrategyAdvisorHandlerDeps;
   metatags?: MetatagsHandlerOptions;
   topics?: TopicsHandlerOptions;
   chat?: ChatHandlerOptions;
@@ -171,6 +189,14 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createMonitoringAggregateHandler(deps.store, deps.monitoring),
       createReportHandler(deps.store),
     );
+    if (deps.contentLifecycle) {
+      builtins.push(...createContentLifecycleHandlers(deps.store, deps.contentLifecycle));
+    }
+    if (deps.contentRelease) builtins.push(...createContentReleaseHandlers(deps.contentRelease));
+    if (deps.growthTools) builtins.push(...createGrowthToolsHandlers(deps.store, deps.growthTools));
+    if (deps.scheduler) builtins.push(createSchedulerHandler(deps.scheduler));
+    if (deps.outbox) builtins.push(createNotificationOutboxHandler(deps.outbox));
+    if (deps.strategyAdvise) builtins.push(createStrategyAdvisorHandler(deps.strategyAdvise));
   }
   return new HandlerRegistry([...extra, ...builtins], createNotImplementedHandler());
 }
@@ -253,6 +279,20 @@ export type { SeoTagRow, SeoTagsReport } from "./seo-tags";
 export { createNotImplementedHandler } from "./default";
 export { createDbDomainStore } from "./store";
 export type { DomainStore } from "./store";
+export { createDbContentStore } from "./content-store";
+export type { ContentStore } from "./content-store";
+export { createContentLifecycleHandlers } from "./content-lifecycle";
+export type { ContentLifecycleHandlerOptions } from "./content-lifecycle";
+export { createContentReleaseHandlers } from "./content-release";
+export type { ContentReleaseHandlerOptions } from "./content-release";
+export { createGrowthToolsHandlers } from "./growth-tools";
+export type { GrowthToolsHandlerOptions, GrowthToolsRepository } from "./growth-tools";
+export { createSchedulerHandler, processScheduleTick } from "./scheduler";
+export type { SchedulerHandlerDeps, ScheduledOccurrence } from "./scheduler";
+export { createNotificationOutboxHandler, processNotificationOutboxTick } from "./notification-outbox";
+export type { NotificationOutboxHandlerDeps, NotificationOutboxEvent } from "./notification-outbox";
+export { createStrategyAdvisorHandler } from "./strategy-advisor";
+export type { StrategyAdvisorHandlerDeps, StrategyAdvisorPort } from "./strategy-advisor";
 export { createSerpHandler, SERP_LIMITS } from "./serp";
 export type { SerpUnitReport, SerpHandlerOptions, SerpStatus } from "./serp";
 export {

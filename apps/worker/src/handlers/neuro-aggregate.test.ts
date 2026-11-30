@@ -269,4 +269,32 @@ describe("neuro_aggregate handler (F-T2-19)", () => {
     ).rejects.toMatchObject({ code: "validation" });
     expect(store.state.neuroMetrics).toHaveLength(0);
   });
+
+  it("include a separate bot-access and llms.txt status from the run manifest", async () => {
+    const store = createMemoryStore();
+    seedSet(store.state);
+    const { ctx, job } = createTestContext({
+      kind: "neuro_aggregate",
+      payload: { projectId: PROJECT, promptSetId: SET_ID },
+      manifest: {
+        aiBotAccess: {
+          robotsFound: true,
+          allowedCount: 20,
+          blockedCount: 1,
+          llmsTxt: { found: true, valid: true },
+          llmsTxtCoverage: { crawlUrls: 3, listed: 2, missing: 1 },
+        },
+      },
+    });
+
+    await createNeuroAggregateHandler(store.store, { now: () => NOW }).handle(ctx);
+
+    expect(reportOf(store.state, job.runId).botAccess).toMatchObject({
+      robotsFound: true,
+      allowedCount: 20,
+      blockedCount: 1,
+      llmsTxt: { found: true, valid: true },
+      llmsTxtCoverage: { crawlUrls: 3, listed: 2, missing: 1 },
+    });
+  });
 });

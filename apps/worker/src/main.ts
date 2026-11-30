@@ -1,19 +1,38 @@
 import { readFileSync } from "node:fs";
 import {
+  ackNotificationOutbox,
+  assertLocalContentAssetOwnership,
+  bindScheduleRunEnqueuer,
+  claimDueScheduleOccurrences,
+  claimNotificationOutbox,
   createDb,
+  createDbProviderBudgetStore,
+  currentWorkspaceId,
+  deliverPublicationNotification,
+  enqueueRun,
+  failScheduleOccurrence,
+  generateStrategyRecommendations,
   getLlmCache,
-  getLlmPolicy,
-  getRunWorkspaceId,
+  listDuplicateAuditVersions,
   listLlmSettings,
   llmFactsMap,
-  policyConfigOf,
+  markScheduleOccurrenceEnqueued,
   putLlmCache,
+  readGrowthEvidence,
+  recordLocalContentAsset,
+  retryNotificationOutbox,
+  retryScheduleOccurrence,
+  saveStrategyRecommendations,
+  scheduleEnqueueDeps,
 } from "@seo/db";
-import { chooseTaskModel, createLlmProvider } from "@seo/llm";
+import { chooseTaskModel, createLlmProvider, DurableLlmBudget } from "@seo/llm";
 import { parseSerpFixtures } from "@seo/serp";
 import { loadConfig } from "./config";
-import { buildRegistry, createDbDomainStore } from "./handlers/index";
+import { buildRegistry, createDbContentStore, createDbDomainStore } from "./handlers/index";
+import type { GrowthToolsRepository } from "./handlers/index";
 import { createLogger } from "./logger";
+import { currentLlmContext } from "./llm-context";
+import { startServiceMaintenance } from "./maintenance";
 import { createDbQueue } from "./ports";
 import { Worker } from "./worker";
 
@@ -67,7 +86,8 @@ function loadIndexingOptions(env: NodeJS.ProcessEnv) {
   return { gsc, webmaster, indexNow };
 }
 
-export async function main(options: RunWorkerOptions = {}): Promise<void> {  const config = loadConfig(options.env ?? process.env);
+export async function main(options: RunWorkerOptions = {}): Promise<void> {
+  const config = loadConfig(options.env ?? process.env);
   const logger = createLogger({
     name: `worker:${config.lane}`,
     fields: { workerId: config.workerId },
@@ -75,47 +95,48 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
 
   if (config.lane === "browser" && !config.env.BROWSER_VOLUME_ENCRYPTED) {
     throw new Error(
-      "browser-worker запрещён на нешифрованном томе: задайте BROWSER_VOLUME_ENCRYPTED=1 " +
-        "после принятия риска profile_encryption_risk (§28.42)",
+      "browser-worker запрещён на нешифрованном томе: включите BitLocker/LUKS " +
+        "и задайте BROWSER_VOLUME_ENCRYPTED=1",
     );
   }
 
-  const handle = createDb(config.env.DATABASE_URL, {
-    workspaceId: config.env.APP_WORKSPACE_ID ?? undefined,
-  });
-  const queue = createDbQueue(handle.db);
+  const handle = createDb(config.env.DATABASE_URL);
+  const queue = createDbQueue(handle);
   // LLM-провайдер подключается только при наличии ключа/базового URL: иначе
   // шаг llm честно пишет unavailable, а не изображает вызов.
+  const providerBudgetStore = createDbProviderBudgetStore(handle.db);
   const llm =
     config.env.LLM_API_KEY || config.env.LLM_BASE_URL
-      ? { providerFactory: (env: typeof config.env) => createLlmProvider(env) }
+      ? {
+          providerFactory: (env: typeof config.env) => createLlmProvider(env, {
+            budget: new DurableLlmBudget({
+              store: providerBudgetStore,
+              context: () => {
+                const context = currentLlmContext();
+                if (!context) throw new Error("LLM budget requires a job execution context");
+                return context;
+              },
+              inputUsdPer1M: env.LLM_PRICE_INPUT_PER_1M,
+              outputUsdPer1M: env.LLM_PRICE_OUTPUT_PER_1M,
+            }),
+          }),
+        }
       : undefined;
 
-  /**
-   * §9.3/§9.4: модель для задачи. Читаем настройку workspace, факты каталога и
-   * политику при каждом вызове — правка в админке применяется без перезапуска
-   * воркера. Модель, которую политика не пропускает, не используется даже если
-   * она записана в настройке: иначе запрет был бы декоративным.
-   */
-  const resolveModel = async (taskKind: string, runId: string): Promise<string | null> => {
+  /** Выбор модели по настройке workspace и её доступности в каталоге. */
+  const resolveModel = async (taskKind: string, _runId: string): Promise<string | null> => {
     const defaultModel = config.env.LLM_MODEL ?? config.env.OPENCODE_GO_MODEL ?? "";
-    const workspaceId = await getRunWorkspaceId(handle.db, runId);
+    const workspaceId = currentWorkspaceId();
     if (!workspaceId) {
-      // Workspace не найден (run удалён/чужой) — не подставляем чужую
-      // настройку: работаем на модели из окружения.
-      return defaultModel || null;
+      throw new Error("LLM model resolution requires a job workspace scope");
     }
-    const [facts, settings, policyRow] = await Promise.all([
+    const [facts, settings] = await Promise.all([
       llmFactsMap(handle.db),
       listLlmSettings(handle.db, workspaceId),
-      getLlmPolicy(handle.db, workspaceId),
     ]);
-    // Каталог ещё ни разу не синхронизирован: фактов нет, значит политику
-    // применить не к чему. Работаем на модели из окружения и честно
-    // предупреждаем — иначе первый же запуск после установки молча терял бы
-    // LLM-шаги из-за пустой таблицы.
+    // Пока каталог не синхронизирован, используем заданную модель провайдера.
     if (facts.size === 0) {
-      logger.warn("llm catalog is empty, using env model without policy check", {
+      logger.warn("llm catalog is empty, using env model", {
         taskKind,
         model: defaultModel,
       });
@@ -127,10 +148,9 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
       fallback: setting?.fallback ?? [],
       defaultModel,
       facts,
-      policy: policyConfigOf(policyRow),
     });
     if (choice.model === null) {
-      logger.warn("llm model blocked by policy", { taskKind, skipped: choice.skipped });
+      logger.warn("no available llm model", { taskKind, skipped: choice.skipped });
     }
     return choice.model;
   };
@@ -166,11 +186,60 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
     }) =>
       putLlmCache(handle.db, { taskKind, scope: "client", ...input }).then(() => undefined),
   });
+  const domainStore = createDbDomainStore(handle.db);
+  const contentStore = createDbContentStore(handle.db);
+  const growthRepository: GrowthToolsRepository = {
+    listDuplicateVersions: (context, input) => listDuplicateAuditVersions(context.db, context.actor, input),
+    assertCoverOwnership: (context, input) => assertLocalContentAssetOwnership(context.db, context.actor, input),
+    saveCover: (context, input) => recordLocalContentAsset(context.db, context.actor, input),
+    readEvidence: (context, input) => readGrowthEvidence(context.db, context.actor, input),
+    saveRecommendations: (context, input) => saveStrategyRecommendations(context.db, context.actor, input),
+  };
+  const scheduleEnqueuer = bindScheduleRunEnqueuer(
+    handle.db,
+    enqueueRun,
+    (db, actor) => scheduleEnqueueDeps(db, actor, config.env),
+  );
+  const schedulerDeps = {
+    claim: (input: { workspaceId: string; now?: Date; limit?: number }) =>
+      claimDueScheduleOccurrences(handle.db, input),
+    enqueue: scheduleEnqueuer.enqueue,
+    markEnqueued: (input: { workspaceId: string; occurrenceId: string; runId: string }) =>
+      markScheduleOccurrenceEnqueued(handle.db, input),
+    retry: (input: { workspaceId: string; occurrenceId: string; error: unknown; retryAt?: Date }) =>
+      retryScheduleOccurrence(handle.db, input),
+    fail: (input: { workspaceId: string; occurrenceId: string; error: unknown }) =>
+      failScheduleOccurrence(handle.db, input),
+  };
+  const outboxDeps = {
+    outbox: {
+      claim: (input: { workspaceId: string; eventId?: string; now?: Date; limit?: number; maxAttempts?: number }) =>
+        claimNotificationOutbox(handle.db, input),
+      ack: (input: { workspaceId: string; eventId: string; attempt: number }) =>
+        ackNotificationOutbox(handle.db, input),
+      retry: (input: {
+        workspaceId: string;
+        eventId: string;
+        attempt: number;
+        error: unknown;
+        permanent?: boolean;
+        maxAttempts?: number;
+      }) => retryNotificationOutbox(handle.db, input),
+    },
+    deliver: async (event: Parameters<typeof deliverPublicationNotification>[1], context: { signal: AbortSignal }) => {
+      await deliverPublicationNotification(handle.db, event, context);
+    },
+  };
   const worker = new Worker({
     queue,
     config,
     registry: buildRegistry([], {
-      store: createDbDomainStore(handle.db),
+      store: domainStore,
+      wordstatCollect: {
+        ...(process.env.WORDSTAT_COOKIES_PATH ? { cookiesPath: process.env.WORDSTAT_COOKIES_PATH } : {}),
+        ...(process.env.WORDSTAT_STORAGE_STATE_PATH ? { storageStatePath: process.env.WORDSTAT_STORAGE_STATE_PATH } : {}),
+        ...(process.env.WORDSTAT_CHROME_PATH ? { executablePath: process.env.WORDSTAT_CHROME_PATH } : {}),
+      },
       serp: loadSerpOptions(options.env ?? process.env),
       indexing: loadIndexingOptions(options.env ?? process.env),
       ...(llm ? { llm: { ...llm, resolveModel } } : {}),
@@ -181,6 +250,23 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
         cache: contentCache,
         resolveModel,
+      },
+      contentLifecycle: {
+        contentStore,
+        ...(llm ? { providerFactory: llm.providerFactory } : {}),
+        cache: contentCache,
+        resolveModel,
+      },
+      contentRelease: { contentStore },
+      growthTools: { contentStore, repository: growthRepository },
+      scheduler: schedulerDeps,
+      outbox: outboxDeps,
+      strategyAdvise: {
+        contentStore,
+        advisor: {
+          advise: ({ actor, workspaceId, projectId, now }) =>
+            generateStrategyRecommendations(handle.db, actor, { workspaceId, projectId, now }),
+        },
       },
       metatags: {
         ...(llm ? { providerFactory: llm.providerFactory } : {}),
@@ -200,11 +286,20 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
     logger,
   });
 
+  const stopMaintenance = config.lane === "service"
+    ? startServiceMaintenance({ handle, scheduler: schedulerDeps, outbox: outboxDeps, log: logger })
+    : undefined;
+
   let shuttingDown = false;
   const shutdown = (signal: string): void => {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info("signal received", { signal });
+    void stopMaintenance?.().catch((error: unknown) => {
+      logger.error("maintenance shutdown failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
     void worker.stop(signal).catch((error: unknown) => {
       logger.error("shutdown failed", {
         error: error instanceof Error ? error.message : String(error),
@@ -218,6 +313,7 @@ export async function main(options: RunWorkerOptions = {}): Promise<void> {  con
   try {
     await worker.start();
   } finally {
+    await stopMaintenance?.();
     await handle.close();
   }
 }

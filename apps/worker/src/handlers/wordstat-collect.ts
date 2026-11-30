@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { JobError, uuidSchema } from "@seo/shared";
 import { regionSchema } from "@seo/tools";
@@ -15,21 +16,60 @@ export const WORDSTAT_COOKIES_PATH =
   process.env.WORDSTAT_COOKIES_PATH ?? "C:\\Temp\\opencode\\wordstat-session-cookies.json";
 
 interface CookieSnapshot {
-  cookies: Record<string, string>;
+  cookies: Record<string, string> | Array<{
+    name: string;
+    value: string;
+    domain?: string;
+    path?: string;
+    expires?: number;
+    httpOnly?: boolean;
+    secure?: boolean;
+    sameSite?: "Strict" | "Lax" | "None";
+  }>;
 }
 
-function parseCookies(raw: string): Record<string, string> {
+function parseCookies(raw: string): Array<{
+  name: string;
+  value: string;
+  url?: string;
+  domain?: string;
+  path?: string;
+  expires?: number;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: "Strict" | "Lax" | "None";
+}> {
   const parsed = JSON.parse(raw) as CookieSnapshot;
-  if (parsed && typeof parsed.cookies === "object") return parsed.cookies;
+  if (Array.isArray(parsed?.cookies)) {
+    return parsed.cookies.filter((cookie) => cookie && typeof cookie.name === "string" && typeof cookie.value === "string");
+  }
+  if (parsed?.cookies && typeof parsed.cookies === "object") {
+    return Object.entries(parsed.cookies).map(([name, value]) => ({ name, value, url: WORDSTAT_URL }));
+  }
   throw new Error("некорректный файл кукисов Wordstat (нет объекта cookies)");
 }
 
 export interface ChromiumLike {
-  launch(options?: unknown): Promise<BrowserContextLike>;
+  launch(options?: unknown): Promise<BrowserLike>;
+}
+
+export interface BrowserLike {
+  newContext(options?: { storageState?: string }): Promise<BrowserContextLike>;
+  close(): Promise<void>;
 }
 
 export interface BrowserContextLike {
-  addCookies(cookies: Array<{ name: string; value: string; url?: string }>): Promise<void>;
+  addCookies(cookies: Array<{
+    name: string;
+    value: string;
+    url?: string;
+    domain?: string;
+    path?: string;
+    expires?: number;
+    httpOnly?: boolean;
+    secure?: boolean;
+    sameSite?: "Strict" | "Lax" | "None";
+  }>): Promise<void>;
   newPage(): Promise<PageLike>;
   close(): Promise<void>;
 }
@@ -103,12 +143,25 @@ function wordstatPageScript(): string {
   })()`;
 }
 
+export function parseWordstatSummary(text: unknown, phrase: string): { phrase: string; shows: number } | null {
+  if (typeof text !== "string") return null;
+  const match = text.match(/за\s+\d{2}\.\d{2}\.\d{4}\s*[–-]\s*\d{2}\.\d{2}\.\d{4}:\s*([\d\s\u00a0.,]+)/u);
+  if (!match?.[1]) return null;
+  const shows = Number.parseInt(match[1].replace(/[^\d]/gu, ""), 10);
+  if (!Number.isFinite(shows)) return null;
+  return { phrase: phrase.trim(), shows };
+}
+
 export interface WordstatCollectOptions {
   /** Путь к JSON-файлу кукисов вордстата (переопределение окружения для тестов). */
   cookiesPath?: string;
   /** Ожидание «Общего числа запросов» на фразу (мс). */
   rowTimeoutMs?: number;
   headless?: boolean;
+  /** Системный Chrome/Edge, если Playwright bundle не установлен. */
+  executablePath?: string;
+  /** Полный Playwright storageState (cookies + localStorage) для Яндекс ID. */
+  storageStatePath?: string;
   /** Тестовая инъекция chromium (иначе — динамический import). */
   chromium?: ChromiumLike | null;
 }
@@ -141,7 +194,7 @@ export function createWordstatCollectHandler(
       const phrases = parsed.data.phrases;
 
       const { readFileSync } = await import("node:fs");
-      let cookies: Record<string, string>;
+      let cookies: ReturnType<typeof parseCookies>;
       try {
         cookies = parseCookies(readFileSync(cookiesPath, "utf8"));
       } catch (error) {
@@ -159,12 +212,18 @@ export function createWordstatCollectHandler(
         );
       }
 
-      const context = await chromium.launch({ headless: options.headless ?? true });
-      const page = await context.newPage();
+      const browser = await chromium.launch({
+        headless: options.headless ?? true,
+        ...(options.executablePath ? { executablePath: options.executablePath } : {}),
+      });
+      let context: BrowserContextLike | undefined;
+      let page: PageLike | undefined;
       try {
-        await context.addCookies(
-          Object.entries(cookies).map(([name, value]) => ({ name, value, url: WORDSTAT_URL })),
-        );
+        context = await browser.newContext(options.storageStatePath
+          ? { storageState: options.storageStatePath }
+          : undefined);
+        page = await context.newPage();
+        await context.addCookies(cookies);
 
         const collected: Array<{ phrase: string; shows: number }> = [];
         for (const phrase of phrases) {
@@ -183,6 +242,13 @@ export function createWordstatCollectHandler(
             await page.waitForTimeout(500);
           }
           for (const row of rows) collected.push(row);
+          const exact = parseWordstatSummary(
+            await page.evaluate<string>("document.body.innerText"),
+            phrase,
+          );
+          if (exact && !collected.some((row) => row.phrase === exact.phrase && row.shows === exact.shows)) {
+            collected.push(exact);
+          }
         }
 
         const entries = collected.map((row) => ({
@@ -191,18 +257,23 @@ export function createWordstatCollectHandler(
           freqType: parsed.data.freqType,
           shows: row.shows,
         }));
-        if (entries.length > 0) {
-          const written = await store.saveWordstatFrequencies({
-            projectId: parsed.data.projectId ?? null,
-            originProjectRef: "wordstat",
-            entries,
-          });
-          ctx.log.info(`wordstat_collect: собрано частотностей: ${written} для ${phrases.length} фраз`);
+        if (entries.length === 0) {
+          throw new JobError(
+            "source_unavailable",
+            "wordstat_collect: Wordstat не вернул ни одной строки; проверьте авторизацию/куки и структуру страницы",
+          );
         }
+        const written = await store.saveWordstatFrequencies({
+          projectId: parsed.data.projectId ?? null,
+          originProjectRef: parsed.data.projectId ?? randomUUID(),
+          entries,
+        });
+        ctx.log.info(`wordstat_collect: собрано частотностей: ${written} для ${phrases.length} фраз`);
         return { completeness: 1 };
       } finally {
-        await page.close().catch(() => undefined);
-        await context.close().catch(() => undefined);
+        await page?.close().catch(() => undefined);
+        await context?.close().catch(() => undefined);
+        await browser.close().catch(() => undefined);
       }
     },
   };

@@ -15,9 +15,6 @@ const PUBLIC_PATHS = new Set([
   // REST v1 аутентифицируется Bearer-ключом внутри route-handler'ов, а не
   // cookie-сессией; прокси не должен уводить такие запросы на /login.
   "/api/v1",
-  // Guest-share: публичная страница и проверка по токену (пароль — POST).
-  "/share",
-  "/api/shares/token",
   "/api/healthz",
   "/api/readyz",
   "/_next",

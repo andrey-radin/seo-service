@@ -9,7 +9,6 @@ export type SpendPolicy = "refund" | "partial" | "spend" | "browser_time" | "con
 
 export const SPEND_POLICY: Readonly<Record<ErrorClassCode, SpendPolicy>> = {
   validation: "refund",
-  acceptance_required: "refund",
   credits_exhausted: "refund",
   provider_budget_exhausted: "refund",
   llm_budget_exceeded: "refund",
@@ -34,7 +33,6 @@ export const SPEND_POLICY: Readonly<Record<ErrorClassCode, SpendPolicy>> = {
 /** Дефолт completeness, если джоба не задала явно (ТЗ §14). */
 export const DEFAULT_COMPLETENESS: Readonly<Record<ErrorClassCode, number>> = {
   validation: 0,
-  acceptance_required: 0,
   credits_exhausted: 0,
   provider_budget_exhausted: 0,
   llm_budget_exceeded: 0,

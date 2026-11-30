@@ -1,0 +1,338 @@
+    «» · SEO 2026 -
+
+Git  GitHub  :
+ ,   
+
+   « ».  
+--    .
+ .  ,        «»  . 
+ 20 ,    ,  ,  Claude  «  
+»,      .
+
+   
+
+    .   Claude: «    
+».    12 .    --  . . 
+.
+
+  .
+
+ Git.   ,    .   «  » --   
+,   .  .     ,   .
+ Git.   --      ,     .  .
+  ,  .
+
+   . Git --   «»    ,    
+.
+
+  «  ».    ,     . 
+     -- ,     ,  ,
+      .
+
+   ,  :
+
+              GIT/GITHUB
+«       ?»        
+«     »          
+«  ,  »      :   -- , 
+            
+«    ?»      push      
+« »             GitHub
+«   /»        ,     
+«           GitHub Actions --      
+»
+
+  --  . SEO-        
+:    ,     ,  
+ .  Git   .
+
+Git  GitHub --    
+
+  .   ,     .
+Git --    .         
+.   ,     .   « »,  
+      .
+GitHub -- ,      . , :     
+;    ;   ;    
+  .
+: Git --        . GitHub -- 
+,          .
+  Git  GitHub.     ,  ,  .  
+   .
+  GitHub (GitLab, Bitbucket, Gitea) --   .  GitHub: 
+   ,        .
+
+ ,   
+
+1.  ()
+
+ ,    Git.      .git --  
+ .  .git --   ,  .
+  =  .      .
+
+2. 
+
+ .   :     --  ,  , 
+  .
+ ,    :  --     
+ ,   «  ».    Git  ,
+  .
+  : -  (  ), -   , -  --   
+.
+  -.  «»   «»,  «    »
+ «  ».          
+ --  «3»    .
+ :     .   -- . 
+ -- .    :   ,   .
+
+3. 
+
+  .    main -- ,    
+  .
+    ,      --   new-
+design ,  .  --   main .   -- 
+,      .
+       .    :   -- 
+.    ,   - .
+4. 
+
+ «»  Git    ,     .   -- -
+.
+
+   .  Git    ,  :  (
+)   (:     )   (    +
+, , ).   «»   Git   .
+
+ «  »
+
+  ( )
+
+  package.json
+
+  src/
+
+   .tsx
+
+   /
+
+              .tsx
+
+  content/
+
+    -1.md
+
+    ,  : Git       .
+   --    ,  
+ .          ,   
+ --  «»,  .
+
+  .   --     :   ,
+      .
+
+ main       ABCFG      
+new-design           , , 
+            \   /
+
+            DE
+
+   ,    .   :  ,
+ .
+
+5.  (remote), push  pull
+
+Remote --     GitHub.     origin .
+    push («») --     GitHub.
+    pull («») --   ,    .
+
+  push GitHub  ,   
+                           pull
+
+ : push  ,   .    --  GitHub 
+ ,      .      :   
+,     ,     .   -- 
+ .
+
+6. .gitignore
+
+   ,  Git  .     -- .
+    .gitignore :
+
+ .env                 , ,  --   
+node_modules/        ,  ,    
+.next/ dist/   out/   ,  
+data/*.db             ( ) --     
+.DS_Store
+
+ :    ,   ;   ,   
+  .
+
+    .         -- ,  
+,         .   
+.  :      ,   «  ».
+
+    
+
+ ,   :
+
+1.  ( Claude)    
+
+2.               
+
+3. push           GitHub
+
+4.       
+
+5.  
+
+ 4    (  ,   )   (
+     ).  :  --  -
+  .
+
+  : GitHub   «   »,   ,  
+   .   --   .  ,     «
+,    ».
+
+  :  push   ,     push.
+ :  ,     ,  .
+
+Pull Request -- ,   
+
+Pull Request (PR, «-») --     .    
+ ,  PR   :
+
+ 1.    --  ,   . , 
+      ,  :      «     ».
+
+ 2.  --   PR   ,     
+    .  -- , ,  . ,     
+
+    .
+ 3.  --      ,    
+
+    .
+ 4.  --   «  ».
+   ,     :  main   , 
+ PR   .    « - »  « » 
+ .  GitHub    .
+  PR, GitHub  .  Squash --     
+ .   :     .
+
+ --   
+
+ ,           . Git 
+,  ,     :
+
+     <<<<<<< HEAD
+       main
+    =======
+       
+    >>>>>>> new-design
+
+ :  ,   ,    <<<< , ==== , >>>> ,
+,  . .
+ --   «  »,     .  
+ Claude: «    ,    main  ».  
+.
+:   main        .   
+ ,   .
+
+  Claude:  
+
+     . Claude Code     --   ,
+ .  :
+
+    «        .»
+    «,     .»
+    «     ,   .»
+    «   ,     .»
+    «         .»
+    «,  .env    .»
+    «  ,   ,   .»
+    :
+ 1.      . «   ,
+      » --    .  ,   .
+ 2.    .    git push --force , git reset --hard 
+       «  » -- ,  .  9   10
+  .
+
+ 
+
+    Claude,      :
+
+git status         #        --   
+
+git add -A         #     
+
+git commit -m "    "
+
+git push           #   GitHub
+
+git pull           #    GitHub
+
+ :
+
+ git log --oneline --graph --all   #   «» 
+git diff                          #  ,    
+git switch -c -                   #      
+git switch main                   #   
+git restore                       #      
+git revert <>                     #     
+
+ ( ,      ):
+
+ git reset --hard   #    
+git push --force   #    GitHub
+
+ ,    
+
+ 1.  .env  .  .gitignore    .    --
+     ,   .
+
+ 2. « ,    ».   --       push.
+     git status  .
+
+ 3.      300 .  :  ,  . 
+    .
+
+ 4.  «», «», «».    .
+ 5.     main .   --  . main   
+
+    « ».
+ 6. node_modules  .        . 
+
+     .gitignore .
+ 7.    .    Private,   
+
+     .  --        .
+-: git  
+
+    [ ]      GitHub, Private
+    [ ]  .gitignore  .env , node_modules/ ,  , .DS_Store
+    [ ] git status     « »
+    [ ]        ,    
+    [ ]   ,   
+    [ ]      (    )
+    [ ] ,         
+
+    (15 )
+
+ 1.   GitHub     .
+ 2.  Claude: «    ,  .gitignore ,  .env 
+
+     node_modules   ,     ».
+ 3.   GitHub  ,   ,  .env -- .
+ 4.  - ,     push. ,   
+
+      .
+ 5.  -       .    
+
+     Git --  .
+
+ ,    
+
+     --    .  ,  -.
+    Push  ,   .   --  .
+     --    . ,  .
+     .gitignore -- ,       .
+     --  ,   .      .
+

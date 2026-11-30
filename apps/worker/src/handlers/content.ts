@@ -204,10 +204,10 @@ export function createContentHandler(
       if (options.resolveModel && taskModel === null) {
         const report: ContentReport = {
           ...base,
-          reason: "ни одна модель LLM не проходит политику workspace",
+          reason: "нет доступной включённой модели LLM",
         };
         await store.updateRunManifest(job.runId, { content: report });
-        log.warn("content generation blocked by llm policy");
+        log.warn("content generation has no available llm model");
         return { completeness: 0 };
       }
       const model = taskModel ?? modelFromEnv(ctx.env);

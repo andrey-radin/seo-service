@@ -12,9 +12,12 @@
 - не «закрывать» пункт формулировкой «данных нет»: недоступный источник — это
   `blocked` с указанием, чего именно не хватает.
 
-Обновлено: 2026-11-25 (вечер): Метрика и Вебмастер подключены, pgvector 0.8.6
-установлен, T1-бэклог и T3-02 реализованы, приватность принята владельцем;
-ранее — Wordstat-браузер, Search API v2, F6/DR, патч v3.8.1, UX-пасс и ренейминг).
+Обновлено: 2026-11-29: LLM policy/confirmation flow, все согласия/риски §25 и
+публичные share-ссылки удалены по решению владельца. Главная стала рабочей
+сводкой, каталог инструментов разделён на основной и служебный, добавлен пресет
+LLM «умная + простая»; ранее — Метрика и Вебмастер подключены, pgvector 0.8.6
+установлен, T1-бэклог и T3-02 реализованы, Wordstat-браузер, Search API v2,
+F6/DR, патч v3.8.1, UX-пасс и ренейминг.
 
 Сводка «сделано/не сделано» по всем фазам — `docs/status.md`; здесь остаются только
 пункты, которые ещё требуют решения владельца или внешнего доступа.
@@ -23,20 +26,17 @@
 
 ## 0. Действия владельца
 
-- **Принять согласия в `/settings`**: `llm_data_policy` и `go_tos` — без них
-  LLM-инструменты (`seo_article`, `geo_materials`, `project_chat`,
-  `llm_interpret`) отказываются запускаться по §25. Также по мере надобности:
-  `serp_tos`+`home_ip` (SERP браузером), `wordstat_tos` (Wordstat агентом),
-  `neuro_engine_tos` (+ `neuro_shared_account` для workspace-сессии).
-- **Приватность LLM (LLM-01) закрыта владельцем**: «всё принято, всё устраивает»;
-  на стенде остаётся `relaxed` + точечный `allowTrainsOnData` — это осознанный выбор.
+- Подтверждения, согласия/риски §25 и сбор политик передачи данных LLM удалены по
+  решению владельца. Запросы LLM по-прежнему отправляются выбранному провайдеру.
+- Для внешних источников нужны действующие ключи/сессии; Wordstat использует
+  browser-lane и cookies-файл вне репозитория.
 
 ## 1. Блокеры внешних доступов
 
 | ID | Что нужно | Влияние | Кто/что разблокирует |
 | --- | --- | --- | --- |
 | EXT-01 | Yandex Cloud | **частично снят**: Search API v2 работает с AI Studio-ключом (`YANDEX_SEARCH_API_KEY`), `serp_collect`/`serp_position_check` в cloud-режиме больше не «source_unavailable»; **cloud Wordstat API не используется по решению владельца** — частоты собирает `wordstat_collect` в browser-lane с куками (файл вне репозитория, `WORDSTAT_COOKIES_PATH`). Открытым остаётся только cloud Wordstat как альтернатива | владелец: при желании выдать `YANDEX_CLOUD_WORDSTAT_API_KEY` + folder_id |
-| EXT-02 | OAuth GSC / Яндекс.Вебмастер / Метрика | **Метрика и Вебмастер подключены**: токен Метрики работает (счётчик `qegg.ru` 95208675, живой запрос вернул 24 дня), токен Вебмастера работает (`user_id` 161655272, host `lapka-online.ru`). GSC OAuth отсутствует; поисковые запросы/регион через Вебмастер для этого токена недоступны | владелец: GSC OAuth + scopes Вебмастера для `search-queries`/`region` |
+| EXT-02 | OAuth GSC / Яндекс.Вебмастер / Метрика | **Метрика и Вебмастер подключены (2026-11-30)**: счётчик Метрики `qegg.ru` 95208675; Вебмастер `user_id=167128403`, хост `https:qegg.ru:443`, индексация/ссылки читаются вживую. GSC OAuth отсутствует. `/search-queries/popular` и `/search-queries/all/history` отвечают 200, но обработчик `webmaster_queries` их не использует; `/regions/` → 404 | владелец: GSC OAuth; разработка: подключить query-эндпоинты к `integration_sync` |
 | EXT-03 | `GOOGLE_PSI_API_KEY` | `integrations.psi` честно отказывает, perf-данные CrUX/PSI не собираются | владелец: ключ |
 | EXT-04 | Аккаунт Яндекс.Директа + OAuth сервисного аккаунта | F-T3-01 (прогноз бюджета / подбор слов) не начат | владелец: «сильно позже», тогда spike |
 | EXT-05 | Провайдер эмбеддингов + pgvector | **закрыт**: скачанный `vector 0.8.6-pg18` установлен в `C:\Program Files\PostgreSQL\18`, `CREATE EXTENSION vector` выполнен; миграция 0106 создаёт `embedding_vectors` + HNSW; локальный провайдер работает без ключа, OpenAI-совместимый — по желанию | — |
@@ -61,7 +61,7 @@
 
 | ID | Пункт | Состояние | Что нужно |
 | --- | --- | --- | --- |
-| LLM-01 | Факты приватности провайдера LLM | **закрыт по решению владельца**: «по приватности всё принято, всё устраивает»; `relaxed` + opt-in для модели допустимы | — |
+| LLM-01 | Факты приватности провайдера LLM | **закрыто удалением функции**: сбор фактов, режимы политики и подтверждения модели удалены; запросы отправляются выбранному провайдеру | — |
 
 ---
 
@@ -69,8 +69,8 @@
 
 | ID | Пункт | Состояние |
 | --- | --- | --- |
-| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools` (+ карточки запуска), `/projects` (+ карточка проекта и чат), `/runs` (список), `/settings` (+ согласия §25), `/notifications` | готово |
-| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/политика/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | готово (§46, §49, §50): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM, Настройки (честный статус по проектам/env/таблицам); first-run = `/setup`, согласия = `/settings` — закрыто без нового кода |
+| UI-01 | Веб-приложение — каркас: `/`, `/login`, `/setup`, `/tools`, `/projects`, `/runs`, `/settings`, `/notifications` | готово; главная — attention dashboard, инструменты разделены на основной/служебный каталог, share/согласия удалены |
+| UI-05 | Admin UI (§25) целиком: Integrations/Keys, browser_sessions, LLM-каталог/usage, users, credits, SERP/нейро-настройки, TopVisor mappings, crawler defaults, scoring/rules, reports/branding, notifications prefs, system/health (очередь/DLQ/heartbeat/диск/бэкапы/бюджет/audit-log) | готово (§46, §49, §50): каркас с табами, Обзор/health, Пользователи, Кредиты, Интеграции (маскированные), Очередь/DLQ, Журнал, LLM-каталог без policy/confirmation и с пресетом «умная + простая», Настройки (честный статус по проектам/env/таблицам); first-run = `/setup`; согласия и guest share удалены |
 | UI-02 | Карточки инструментов без обработчика | **закрыто**: 21 из 23 T1-карточек имеют обработчики; 2 оставшиеся честно сообщают `unavailable` по внешнему API. Загрузка файлов импорта — `POST /api/import-files`, пути в джобу не передаются |
 
 ---
@@ -79,8 +79,8 @@
 
 | ID | Фаза | Состояние |
 | --- | --- | --- |
-| PH-01 | F4 — навыки и LLM | **закрыто**: триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог/политика per-task + резолвер (§46), волна 2 (§47–§48, §51). Wordstat теперь собирается браузером (`wordstat_collect`) — вместо честного «данных нет» при пустом кэше. Остаются внешние: LLM-01, EXT-03/EXT-09 |
-| PH-02 | F6 — прод и SaaS | **закрыто**: REST API v1 + ключи (hash/scopes/disabled/rate), guest share, RLS (0104), 10 000×3 (~58 rps), DR drill. Search API v2 smoke ok с AI Studio-ключом. Оговорки: rate-limit in-memory на процесс; GSC/OAuth и Метрика — EXT-02; качество LLM — EXT-09 |
+| PH-01 | F4 — навыки и LLM | **закрыто**: триаж 24 навыков (§43), prompt-injection + evidence (§44), eval + drift (§45), каталог и выбор модели per-task (§46), волна 2 (§47–§48, §51). LLM policy/confirmation flow удалён; Wordstat теперь собирается браузером (`wordstat_collect`) — вместо честного «данных нет» при пустом кэше. Остаются внешние: EXT-03/EXT-09 |
+| PH-02 | F6 — прод и SaaS | **закрыт**: REST API v1 + ключи (hash/scopes/disabled/rate), RLS (0104), 10 000×3 (~58 rps), DR drill. Guest share удалён из продукта без destructive migration. Search API v2 smoke ok с AI Studio-ключом. Оговорки: rate-limit in-memory на процесс; GSC/OAuth — EXT-02; качество LLM — EXT-09 |
 | PH-03 | DR drill | **закрыто**: Restic 0.18.0, init/check/restore на тестовых данных, hash match, restore <1с (production-data drill отдельно) |
 | PH-04 | Docs final | **закрыто 2026-11-25**: `docs/status.md` (единый статус), `docs/users.md`/`operations.md`/`architecture.md`/`open-questions.md` актуализированы под Wordstat-браузер, UX-пасс, F6 и патч v3.8.1; хроника — `docs/phase-f0-f2-report.md` |
 

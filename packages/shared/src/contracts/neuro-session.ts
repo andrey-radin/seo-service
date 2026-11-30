@@ -57,8 +57,3 @@ export function resolveNeuroSession(input: ResolveNeuroSessionInput): NeuroSessi
 
   return { status: "missing", errorClass: "session_missing" };
 }
-
-/** Нейро-промпты в workspace-сессии требуют acceptance (§28.36). */
-export function requiresNeuroSharedAccountAcceptance(scope: "project" | "workspace"): boolean {
-  return scope === "workspace";
-}

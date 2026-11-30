@@ -1,0 +1,267 @@
+    «» · SEO 2026  · 
+
+ 
+ API -- 2026
+
+   ,   :  
+/   Google,   
+  Claude Code / Codex.
+
+   SEO-: install/wizard.py   «». -:
+knowledge/playbooks/semantika-stack-i-prompty.md
+
+ « » ·                                                    2026
+       --       -  
+ 
+
+ 1.  :  × 
+ 2. :   () + 
+ 3.  A --   API ()
+ 4.  B -- -   ()
+ 5.  C --  /  ()
+ 6.   
+
+1  :  × 
+
+ .  --  ,  --   ,  --  
+(        ).
+
+ 1 --  / 
+
+                                              
+                      ?
+
+Claude Code ()                                 ;    MCP  
+
+Codex CLI ( ChatGPT)                              OpenAI;    
+
+API- (DeepSeek v4 / Claude /                  headless-,   ; DeepSeek 
+OpenAI)                                          
+
+ 2 --  ()
+
+                                                                   
+                                              Arsenkin se=1            VPN
+  /     Wordstat --   Yandex Cloud
+        Search API v2 (                       Arsenkin se=2         DataForSEO/Serpstat
+         api.wordstat.yandex.net )             Jaccard+SERP
+                                                                    
+        Keywords Everywhere / Google Ads API
+
+ /
+Google
+
+ 3 --  =  
+
+                                                                   
+A ·   API                                         $0.6­1.3 / 5000
+           Wordstat/KWE                                             , 
+B · -       Arsenkin                                               
+
+C ·  /     sitemap  +  -                        3­15 ..              , 
+                                                                   
+
+                                                                   /
+           CSV                                                     
+  --   
+
+   Claude Code +  +  A  Wordstat  Yandex Cloud (20   1000 ,
+
+     100/) + Arsenkin se=1 .  .
+
+    LLM +  +  B   competitors_lite.py ,  .  
+
+    .
+
+   Claude Code + Google +  A  Keywords Everywhere ($10/) + Arsenkin se=2 .
+
+    DataForSEO --   VPS  .
+
+       C         wordstat_seed.csv .
+
+2 :  
+
+ (.ENV)                                                                                    
+ YANDEX_CLOUD_API_KEY +    Wordstat
+ YC_FOLDER_ID             ()                   API-                                        
+
+ ARSENKIN_API_TOKEN                        aistudio.yandex.ru  
+ KEYWORDS_EVERYWHERE_KEY  (SERP)
+ SERPAPI_KEY              /related         search-api.webSearch.user + Folder ID 
+Google Ads (OAuth)         Google
+                          Google Trends /  URL. : vasinki.ru/guides/wordstat-api ·
+DataForSEO (login:pass)   SERP-
+                          . Keyword         aistudio.yandex.ru/docs/ru/search-api
+                          Planner,
+                                            arsenkin.ru   / 
+                            ,                 API
+                          
+                                           keywordseverywhere.com  API ( $10/)             
+
+                                           serpapi.com  API key                            
+
+                                           ads.google.com + developers.google.com/google-  
+
+                                           ads/api
+
+                                            dataforseo.com --  ,  - IP                     
+
+ « » --   Claude Code / Codex
+
+       . ,    (/ 
+    /Google),
+         knowledge/playbooks/semantika-stack-i-prompty.md  -
+    ,
+        .    .env (chmod 600),   
+    
+      -.  -- : python3 engine/seo-agent/orchestrator.py doctor
+3  A --   API
+
+ :   Wordstat     Arsenkin.
+
+       SEO- (seo-factory).       api-auto.
+    1.  site.config.yml: site.niche, site.region, semantics.cluster.
+    2. : engine/seo-agent/data/wordstat_seeds.txt.  --  20­40 head- 
+
+         site.niche (:   /  /  /  /  + )   .
+    3.  ( YANDEX_CLOUD_API_KEY+YC_FOLDER_ID;  100/):
+
+         python3 engine/seo-agent/scripts/collect_semantics.py --repo . --region <site.region>
+    4.  ( ARSENKIN_API_TOKEN; se=1  / se=2 Google):
+
+         python3 engine/seo-agent/modules/arsenkin_api.py --in engine/seo-
+    agent/data/wordstat_seed.csv \
+
+             --se 1 --region <site.region> --group soft --out engine/seo-
+    agent/data/semantic/clusters.json
+    5.  --    ,   .    H1, , ,
+
+          , -3    « /  / ».
+    6.     ,      :
+
+         --      (  --  );
+         --       (  --    );
+         --         (   );
+         --       (  --  ).
+    7. -    .  --     .
+           docs/-.md.
+       --   API,   ,    .
+      API --  « »,    .   .
+      -- held.
+
+    « = » --    
+
+   Wordstat  .      
+   .  ,    ,      . 
+    .
+
+        :     «  
+   »  «     ».   
+   --  , ,     .    
+   :  ,    .
+
+       -  --    , 
+     URL  .     
+   ,        ,  
+        .
+
+     --  / Arsenkin
+
+          wordstat_seed.csv   :  BGE-M3/multilingual-e5
+         (sentence-transformers  Ollama)  HDBSCAN   .  (H1) + 
+         .
+
+           --   Arsenkin  0.045 /.
+4  B -- -  
+
+,  ,  . Sitemap  +       «
+ ».
+
+         (competitors-lite),   .
+    1.   site.config.yml  semantics.competitors ( --  3­5 -).
+    2. python3 engine/seo-agent/scripts/competitors_lite.py --titles
+
+         (  sitemap.xml,  URL   ,   data/semantic/competitors-
+    core-*.csv)
+    3.    ,  /,  15­30  «  ».
+    4.  -  Wordstat (  )   «».
+     :  ,   .     A  
+    .
+
+ competitors_lite.py      ; --domains a.ru,b.ru -- ; --titles --
+  <title> (, ).
+
+5  C --  /  ()
+
+       --   (  Key Collector /
+,  ).
+
+   (  )                               ()
+
+        SEO-.                             <>.  
+    : <>. : <>. :                      engine/seo-
+     (+Google).                        agent/data/wordstat_seed.csv
+    1.                                 (query,frequency).
+    (Wordstat++),                      cluster/intent/page_title --  ,
+                                        
+          :                            data/semantic/clusters.json. 
+     "".                               UTF-8,  
+                                         .    
+          ,                            ,
+    .                                     A  5.
+    2.  // ;
+     .
+    3.   -10
+    (hard/soft).  = 
+
+          ,  : 
+     .
+    4. : query, freq_broad,
+    freq_quoted, cluster, intent,
+
+         page_title, status (/
+    ).
+
+         CSV/XLSX, UTF-8.  ~<N> .
+       -- .
+6   
+
+seed   (Wordstat / KWE)     (Arsenkin/embeddings)
+          LLM-  ( )     -
+
+  ( ): launchd/cron  claude -p (env  ANTHROPIC_API_KEY ) 
+  A        docs/   .
+
+                                    
+
+        Wordstat 100                      « »
+    / --                                   
+      .  :                             DataForSEO/Serpstat () --
+    GetTop/GetDynamics  20   1000      KWE/autocomplete  VPS  
+     ( Search API, 06.08.2026)         LLM      
+                                       () --   
+     :   
+    , , 
+    ( devices ), ,  .  
+      
+
+      phrase 
+    ( "" , ! , + , [] ) --  
+       results . 
+     ,   --
+     
+
+     --  ,
+    Arsenkin --   
+
+       API,  (Wordstat
+    100/, Arsenkin 30 rps)  
+
+  : console.cloud.yandex.ru · aistudio.yandex.ru/docs/ru/search-api · vasinki.ru/guides/wordstat-api
+( Wordstat  ) · arsenkin.ru · keywordseverywhere.com · serpapi.com · developers.google.com/google-
+
+ ads/api · dataforseo.com (  ).
+
+  : python3 install/wizard.py   «».  -:
+ knowledge/playbooks/semantika-stack-i-prompty.md .
+

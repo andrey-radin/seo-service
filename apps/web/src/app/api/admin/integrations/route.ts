@@ -7,7 +7,7 @@ import {
   markSessionStatus,
   writeAuditLog,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
@@ -44,10 +44,9 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const db = getDb();
-
-  const [creds, sessions] = await Promise.all([
-    db
+  const [creds, sessions] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const creds = await db
       .select({
         id: credentials.id,
         scope: credentials.scope,
@@ -60,9 +59,10 @@ export async function GET() {
       })
       .from(credentials)
       .where(eq(credentials.workspaceId, user.workspaceId))
-      .orderBy(credentials.provider, credentials.createdAt),
-    listSessions(db),
-  ]);
+      .orderBy(credentials.provider, credentials.createdAt);
+    const sessions = await listSessions(db);
+    return [creds, sessions] as const;
+  });
 
   // ТОЛЬКО маскированное отображение: никаких ciphertext/ключей.
   const credsView = creds.map((row) => ({
@@ -109,18 +109,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const db = getDb();
   const ip = clientIpFromHeader(request);
 
   try {
     const { sessionId, status, lastError } = parsed.data;
-    await markSessionStatus(db, sessionId, status, lastError);
-    await writeAuditLog(db, {
-      userId: user.id,
-      action: "admin.session.status",
-      target: `browser_session:${sessionId}`,
-      ip,
-      meta: { status },
+    await withWorkspace(user.workspaceId, async () => {
+      const db = getDb();
+      await markSessionStatus(db, sessionId, status, lastError);
+      await writeAuditLog(db, {
+        userId: user.id,
+        action: "admin.session.status",
+        target: `browser_session:${sessionId}`,
+        ip,
+        meta: { status },
+      });
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

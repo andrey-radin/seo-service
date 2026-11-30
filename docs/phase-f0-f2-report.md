@@ -2,6 +2,11 @@
 
 Дата: 2026-11-19. Ветка `main`, origin: `github.com/andreyradin2017-beep/seo-service` (private).
 
+> Исторический отчёт. Разделы про `llm_data_policy`, `go_tos`, privacy-факты и
+> режимы LLM-политики описывают удалённое 2026-11-28 поведение и не являются
+> текущим контрактом. Актуальное состояние — `docs/status.md` и
+> `docs/open-questions.md`.
+
 ## 1. Что сделано
 
 ### F0 — каркас монорепо (коммит `1bd447a`)
@@ -3128,6 +3133,37 @@ license, import-graph, rules-gate с версией `1.0.23`). Воркер ст
 - Упоминания Docker/K8s вычеркнуты из README и docs/* (в ТЗ §28 они остаются запретом).
 
 **Итог:** тесты и gates зелёные, рендер проверен на живом сайте.
+
+---
+
+## 15. Подключение Вебмастера и разбор history (2026-11-30)
+
+- Владелец выдал OAuth `ClientID`/`Client secret` и токен; они записаны в локальный
+  `.env` (`YANDEX_OAUTH_CLIENT_ID`, `YANDEX_OAUTH_CLIENT_SECRET`,
+  `YANDEX_WEBMASTER_TOKEN`, `YANDEX_WEBMASTER_USER_ID`, `YANDEX_WEBMASTER_HOST_ID`).
+  Секреты не коммитятся. Выбран хост `https:qegg.ru:443` — он подтверждён
+  (`verified=true`, `host_data_status=OK`) и совпадает с доменом счётчика Метрики.
+- Живой вызов API v4: `GET /v4/user/` → `user_id=167128403`; `GET /user/<id>/hosts/`
+  → 160 хостов; старый `https:lapka-online.ru:443` в этом аккаунте отсутствует.
+  Запись в §13 про «нет scopes у токена ENPa» относится к прежнему токену и
+  новому не применяется.
+- Проверка через код `@seo/integrations`: `webmasterHosts` → 160 хостов и выбранный
+  хост присутствует; `webmasterLinks` → 161 внешняя ссылка; `webmasterIndexing`
+  → 280 страниц в индексе на 2026-11-22 (284 на 2026-11-13), тренд снижение.
+- Найден и исправлен баг разбора: `webmasterIndexing` ходил на `/indexing/history`
+  и искал несуществующие `searchable_pages_count`/`excluded_pages_count`, поэтому
+  всегда отдавал «нет данных». Документация API v4: `/indexing/history` возвращает
+  `indicators` с HTTP-статусами робота, а количество страниц в поиске —
+  `/search-urls/in-search/history` (`history[].value`). Переключились на верный
+  endpoint; `excludedPages` стал `null` (исключённых в этом ответе нет) вместо zero.
+  Сначала написан тест на мок-fetch (красный), затем исправление (зелёный).
+- Дополнительно проверены query-эндпоинты: `/search-queries/popular?order_by=TOTAL_SHOWS`
+  → 200 (`count=0` для этого хоста), `/search-queries/all/history?query_indicator=...`
+  → 200 с реальными показами; `/regions/` → 404. Обработчик `webmaster_queries`
+  их пока не использует — карточка остаётся частичной по коду, а не из-за scopes.
+
+**Итог:** токен и хост подключены, индексация/ссылки/read-only-эндпоинты работают
+вживую; `pnpm gates` зелёный.
 
 
 

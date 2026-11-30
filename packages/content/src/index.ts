@@ -11,3 +11,5 @@ export * from "./topics/input";
 export * from "./topics/schema";
 export * from "./topics/prompts";
 export * from "./topics/report";
+export * from "./lifecycle/index";
+export * from "./semantic-plan";

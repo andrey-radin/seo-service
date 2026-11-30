@@ -15,6 +15,14 @@ const CTX: ToolBuildContext = { projectId: null };
 const PROJECT = randomUUID();
 const PROMPT_SET = randomUUID();
 
+function expectDeepFrozen(value: unknown, path = "plan"): void {
+  if (value === null || typeof value !== "object") return;
+  expect(Object.isFrozen(value), `${path} must be frozen`).toBe(true);
+  for (const [key, child] of Object.entries(value)) {
+    expectDeepFrozen(child, `${path}.${key}`);
+  }
+}
+
 const FIXTURES: Record<string, unknown> = {
   quick_audit: {
     projectId: PROJECT,
@@ -62,6 +70,22 @@ const FIXTURES: Record<string, unknown> = {
     engine: "yandex",
     method: "cloud",
   },
+  content_produce: {
+    projectId: PROJECT,
+    brand: "Пример",
+    topic: "Как выбрать котёл",
+    slug: "kak-vybrat-kotel",
+    region: "213",
+    semanticCore: ["выбор котла", "котёл для дома"],
+    sources: [{ id: "source-1", url: "https://example.ru/guide", title: "Руководство", excerpt: "Проверенный источник" }],
+    method: "cloud",
+  },
+  content_release: {
+    contentId: randomUUID(),
+    versionId: randomUUID(),
+    targetId: randomUUID(),
+    operation: "publish",
+  },
 };
 
 describe("pipeline templates (§16.1)", () => {
@@ -75,6 +99,8 @@ describe("pipeline templates (§16.1)", () => {
       "competitors",
       "semantics",
       "seo_tags_by_query",
+      "content_produce",
+      "content_release",
     ]);
     expect(pipelineToolId("quick_audit")).toBe("pipeline:quick_audit");
     expect(() => getPipelineDescriptor("nope")).toThrow(PipelineNotFoundError);
@@ -115,13 +141,14 @@ describe("pipeline templates (§16.1)", () => {
 
   it("keeps quick audit cheap: crawl pages plus free evidence steps", () => {
     const plan = buildPipelineUnits("quick_audit", FIXTURES["quick_audit"], CTX);
-    expect(plan.steps.map((step) => step.stepId)).toEqual(["crawl", "sitemap", "report"]);
+    expect(plan.steps.map((step) => step.stepId)).toEqual(["crawl", "sitemap", "todo", "report"]);
     expect(plan.creditsTotal).toBe(30);
     expect(plan.units[1]!.dependsOn).toEqual([0]);
     expect(plan.units[2]!.dependsOn).toEqual([0, 1]);
+    expect(plan.units[3]!.dependsOn).toEqual([0, 1, 2]);
   });
 
-  it("builds full diagnostics as crawl → checks → integrations → psi_top → scores → LLM → TO DO → report", () => {
+  it("builds full diagnostics with every findings producer before scores and narrative", () => {
     const plan = buildPipelineUnits("full_diagnostics", FIXTURES["full_diagnostics"], CTX);
     expect(plan.steps.map((step) => step.stepId)).toEqual([
       "crawl",
@@ -129,6 +156,8 @@ describe("pipeline templates (§16.1)", () => {
       "checks",
       "integrations",
       "psi_top",
+      "extra_audit",
+      "filters",
       "scores",
       "llm",
       "todo",
@@ -141,9 +170,9 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.units[2]!.kind).toBe("checks");
     expect(plan.units[2]!.payload).toMatchObject({ mode: "tech_checks", fromCrawl: true });
 
-    // Нарратив и TO DO идут после данных, отчёт — последним.
-    expect(plan.units[6]!.dependsOn).toEqual([2, 3, 5]);
-    expect(plan.units[7]!.dependsOn).toEqual([5]);
+    // Нарратив и TO DO ждут все источники findings, отчёт — последним.
+    expect(plan.units[8]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(plan.units[9]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     const report = plan.steps.find((step) => step.stepId === "report")!;
     expect(report.dependsOn).toEqual([
       "crawl",
@@ -151,26 +180,33 @@ describe("pipeline templates (§16.1)", () => {
       "checks",
       "integrations",
       "psi_top",
+      "extra_audit",
+      "filters",
       "scores",
       "llm",
       "todo",
     ]);
-    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(plan.units[report.unitIndex]!.dependsOn).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
-  it("rejects unknown full diagnostics inputs (filters moved out of the template)", () => {
+  it("keeps optional full-diagnostics producers in the frozen plan", () => {
     const plan = buildPipelineUnits(
       "full_diagnostics",
       { ...(FIXTURES["full_diagnostics"] as object), includeFilters: false },
       CTX,
     );
-    // Неизвестный ключ отбрасывается схемой, шаблон остаётся полным.
-    expect(plan.steps.map((step) => step.stepId)).not.toContain("filters");
+    // Неизвестный вход не отключает обязательный producer: unavailable/partial
+    // должен быть явно записан обработчиком, а не скрыт отсутствием шага.
+    expect(plan.steps.map((step) => step.stepId)).toContain("filters");
+    expect(plan.steps.map((step) => step.stepId)).toContain("extra_audit");
+    expect(plan.units.find((unit) => unit.kind === "filters_check")?.payload.optional).toBe(true);
+    expect(plan.units.find((unit) => unit.kind === "psi_bulk")?.payload.optional).toBe(true);
+    expect(plan.units.find((unit) => unit.kind === "extra_audit")?.payload.optional).toBe(true);
   });
 
   it("adds the SERP clustering step only when requested", () => {
     const without = buildPipelineUnits("semantics", FIXTURES["semantics"], CTX);
-    expect(without.steps.map((step) => step.stepId)).toEqual(["suggest", "wordstat", "lemma", "report"]);
+    expect(without.steps.map((step) => step.stepId)).toEqual(["suggest", "wordstat", "lemma"]);
 
     const withTop = buildPipelineUnits(
       "semantics",
@@ -178,13 +214,23 @@ describe("pipeline templates (§16.1)", () => {
       CTX,
     );
     expect(withTop.steps.map((step) => step.stepId)).toContain("cluster");
-    expect(withTop.creditsTotal).toBe(without.creditsTotal);
+    expect(withTop.creditsTotal).toBeGreaterThan(without.creditsTotal);
+    const cluster = withTop.steps.find((step) => step.stepId === "cluster")!;
+    expect(withTop.units[cluster.unitIndex]!.payload).toMatchObject({
+      keywordSetIdRef: "lemmaGroup.save.setId",
+      projectId: PROJECT,
+    });
+    const lemma = withTop.steps.find((step) => step.stepId === "lemma")!;
+    expect(withTop.units[lemma.unitIndex]!.payload).toMatchObject({
+      projectId: PROJECT,
+      saveAsSet: true,
+    });
   });
 
   it("does not fan out inside a template: one unit per step", () => {
     const plan = buildPipelineUnits("competitors", FIXTURES["competitors"], CTX);
     expect(plan.units).toHaveLength(plan.steps.length);
-    expect(plan.steps.map((step) => step.stepId)).toEqual(["discovery", "report"]);
+    expect(plan.steps.map((step) => step.stepId)).toEqual(["discovery"]);
   });
 
   it("resolves SERP lane from explicit method or the enqueue context", () => {
@@ -211,6 +257,18 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.creditsTotal).toBe(12);
   });
 
+  it("adds bot access before the neuro aggregate and report", () => {
+    const plan = buildPipelineUnits("neuro_monitoring", FIXTURES["neuro_monitoring"], CTX);
+    expect(plan.steps.map((step) => step.stepId)).toEqual(["checks", "bot_access", "aggregate", "report"]);
+    const botAccess = plan.steps.find((step) => step.stepId === "bot_access")!;
+    expect(plan.units[botAccess.unitIndex]).toMatchObject({
+      kind: "tool_run",
+      payload: { toolId: "ai_bot_access", projectId: PROJECT },
+    });
+    const aggregate = plan.steps.find((step) => step.stepId === "aggregate")!;
+    expect(plan.units[aggregate.unitIndex]!.dependsOn).toEqual([0, 1]);
+  });
+
   it("prices SEO tags by SERP depth", () => {
     const plan = buildPipelineUnits("seo_tags_by_query", FIXTURES["seo_tags_by_query"], CTX);
     expect(plan.creditsTotal).toBe(1);
@@ -218,5 +276,45 @@ describe("pipeline templates (§16.1)", () => {
     expect(plan.units[1]!.kind).toBe("tool_run");
     expect(plan.units[1]!.payload.urlsFromStep).toBe("serp");
     expect(plan.units[1]!.dependsOn).toEqual([0]);
+  });
+
+  it("freezes the complete content production lineage before paid generation", () => {
+    const context: ToolBuildContext = { projectId: PROJECT, method: "cloud", region: "213" };
+    const plan = buildPipelineUnits("content_produce", FIXTURES["content_produce"], context);
+    expect(plan.steps.map((step) => step.stepId)).toEqual([
+      "plan", "copywriting", "brief", "draft", "edit", "fact_check", "gate",
+    ]);
+    expect(plan.context).toEqual(context);
+    expectDeepFrozen(plan);
+    expectDeepFrozen(plan.input, "plan.input");
+    expectDeepFrozen(plan.context, "plan.context");
+    expectDeepFrozen(plan.steps, "plan.steps");
+    expectDeepFrozen(plan.units, "plan.units");
+    for (const unit of plan.units) expectDeepFrozen(unit.payload, `plan.units[${unit.unitIndex}].payload`);
+    expect(plan.units[2]!.dependsOn).toEqual([0, 1]);
+    expect(plan.units[3]!.dependsOn).toEqual([2]);
+    expect(plan.units[4]!.costEstimate).toBe(5);
+    expect(plan.units[5]!.costEstimate).toBe(0.1);
+    expect(plan.units[0]!.payload).toMatchObject({ projectId: PROJECT, slug: "kak-vybrat-kotel" });
+    expect(plan.units.at(-1)!.kind).toBe("content_gate");
+    expect(() => buildPipelineUnits("content_produce", {
+      ...(FIXTURES["content_produce"] as object), method: "browser",
+    }, context)).toThrow(PipelineInputError);
+  });
+
+  it("requires complete refresh lineage", () => {
+    expect(() => buildPipelineUnits("content_produce", {
+      ...(FIXTURES["content_produce"] as object), contentId: randomUUID(), refreshFromVersionId: randomUUID(),
+    }, CTX)).toThrow(PipelineInputError);
+  });
+
+  it("uses distinct frozen release kinds for publish and rollback", () => {
+    const publish = buildPipelineUnits("content_release", FIXTURES["content_release"], CTX);
+    const rollback = buildPipelineUnits("content_release", {
+      ...(FIXTURES["content_release"] as object), operation: "rollback",
+    }, CTX);
+    expect(publish.units[0]!.kind).toBe("content_publish");
+    expect(rollback.units[0]!.kind).toBe("content_rollback");
+    expect(rollback.units[0]!.payload).toMatchObject({ operation: "rollback" });
   });
 });

@@ -9,10 +9,10 @@
  * manifest.evidenceGc. Истёкшие строки и файлы готовятся отдельно (psql/filesystem):
  * скрипт ничего не выдумывает и не подменяет retention.
  */
-import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv } from "@seo/shared";
 import { createDb, enqueueRun, getRunJobContext } from "@seo/db";
 
-loadDotEnv(defaultDotEnvPaths());
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
 

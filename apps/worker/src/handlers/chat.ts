@@ -334,10 +334,10 @@ export function createChatHandler(
         if (options.resolveModel && taskModel === null) {
           const report: ChatReport = {
             ...base,
-            reason: "ни одна модель LLM не проходит политику workspace",
+            reason: "нет доступной включённой модели LLM",
           };
           await store.updateRunManifest(job.runId, { chat: report });
-          log.warn("project chat blocked by llm policy");
+          log.warn("project chat has no available llm model");
           return { completeness: 0 };
         }
 

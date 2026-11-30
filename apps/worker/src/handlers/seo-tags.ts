@@ -58,12 +58,23 @@ export interface SeoTagsGeneration {
   rows: GeneratedTag[];
 }
 
+export interface OwnPageTagRecommendation {
+  url: string;
+  field: "title" | "description" | "h1";
+  severity: "warning" | "critical";
+  current: string | null;
+  suggested: string;
+  rationale: string;
+}
+
 export interface SeoTagsReport {
   checkedAt: string;
   urlCount: number;
   checked: number;
   failed: number;
   rows: SeoTagRow[];
+  ownRows: SeoTagRow[];
+  recommendations: OwnPageTagRecommendation[];
   findingsCount: number;
   duplicates: { titles: DuplicateGroup[]; descriptions: DuplicateGroup[] };
   generation: SeoTagsGeneration;
@@ -73,6 +84,7 @@ export interface SeoTagsReport {
 
 export interface SeoTagsInput {
   urls: readonly string[];
+  ownUrls?: readonly string[];
   template: string | null;
   generate: boolean;
   thresholds: Readonly<Record<string, number>>;
@@ -268,20 +280,102 @@ function findingRuleIds(findings: readonly RuleFinding[], url: string): string[]
   return findings.filter((finding) => finding.url === url).map((finding) => finding.ruleId);
 }
 
+function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1]! + sorted[middle]!) / 2
+    : sorted[middle]!;
+}
+
+export function buildOwnPageTagRecommendations(
+  ownRows: readonly SeoTagRow[],
+  competitorRows: readonly SeoTagRow[],
+  thresholds: Readonly<Record<string, number>>,
+): OwnPageTagRecommendation[] {
+  const titleMin = thresholds.titleMinPx ?? 200;
+  const titleMax = thresholds.titleMaxPx ?? 580;
+  const descriptionMin = thresholds.descriptionMinPx ?? 400;
+  const descriptionMax = thresholds.descriptionMaxPx ?? 990;
+  const competitorTitle = median(competitorRows.flatMap((row) => row.titlePx === null ? [] : [row.titlePx]));
+  const competitorDescription = median(competitorRows.flatMap((row) => row.descriptionPx === null ? [] : [row.descriptionPx]));
+  const recommendations: OwnPageTagRecommendation[] = [];
+
+  for (const row of ownRows) {
+    if (row.error || row.status === null) continue;
+    if (!row.title) {
+      recommendations.push({
+        url: row.url,
+        field: "title",
+        severity: "critical",
+        current: null,
+        suggested: "Добавить уникальный Title с основным запросом и названием проекта.",
+        rationale: "У страницы отсутствует Title; поисковая выдача не может показать корректный заголовок.",
+      });
+    } else if ((row.titlePx ?? 0) < titleMin || (row.titlePx ?? 0) > titleMax) {
+      recommendations.push({
+        url: row.url,
+        field: "title",
+        severity: "warning",
+        current: row.title,
+        suggested: `Сократить или расширить Title до ${titleMin}–${titleMax}px, сохранив главный запрос.`,
+        rationale: `Текущая ширина ${row.titlePx ?? 0}px${competitorTitle === null ? "" : `; медиана конкурентов ${Math.round(competitorTitle)}px`}.`,
+      });
+    }
+
+    if (!row.description) {
+      recommendations.push({
+        url: row.url,
+        field: "description",
+        severity: "warning",
+        current: null,
+        suggested: "Написать уникальный Description с пользой страницы и следующим действием.",
+        rationale: "У страницы отсутствует Description; сниппет будет собран автоматически.",
+      });
+    } else if ((row.descriptionPx ?? 0) < descriptionMin || (row.descriptionPx ?? 0) > descriptionMax) {
+      recommendations.push({
+        url: row.url,
+        field: "description",
+        severity: "warning",
+        current: row.description,
+        suggested: `Выровнять Description по ширине ${descriptionMin}–${descriptionMax}px без общих фраз.`,
+        rationale: `Текущая ширина ${row.descriptionPx ?? 0}px${competitorDescription === null ? "" : `; медиана конкурентов ${Math.round(competitorDescription)}px`}.`,
+      });
+    }
+
+    if (row.h1Count !== 1) {
+      recommendations.push({
+        url: row.url,
+        field: "h1",
+        severity: row.h1Count === 0 ? "critical" : "warning",
+        current: row.h1.join(" | ") || null,
+        suggested: row.h1Count === 0
+          ? "Добавить один содержательный H1, совпадающий с темой страницы."
+          : "Оставить один основной H1, остальные заголовки преобразовать в H2/H3.",
+        rationale: `Сейчас H1: ${row.h1Count}; для ясной структуры нужен ровно один.`,
+      });
+    }
+  }
+
+  return recommendations.sort((left, right) =>
+    left.url.localeCompare(right.url)
+    || left.field.localeCompare(right.field),
+  );
+}
+
 export interface SeoTagsAuditResult {
   report: SeoTagsReport;
   findings: RuleFinding[];
 }
 
-export async function auditSeoTags(
-  input: SeoTagsInput,
+async function loadSeoTagPages(
+  urls: readonly string[],
   deps: SeoTagsDeps,
-): Promise<SeoTagsAuditResult> {
-  const urls = uniqueUrls(input.urls, deps.maxUrls ?? DEFAULT_MAX_URLS);
+): Promise<Array<{ row: SeoTagRow; facts: PageFacts | null }>> {
   const timeoutMs = deps.timeoutMs || DEFAULT_TIMEOUT_MS;
   const maxBytes = deps.maxBytes ?? MAX_BYTES;
-
-  const pages = await mapWithConcurrency(urls, MAX_CONCURRENCY, async (url) => {
+  return mapWithConcurrency(urls, MAX_CONCURRENCY, async (url) => {
     try {
       const page = await deps.loader(url, { timeoutMs, maxBytes });
       if (!isHtml({ contentType: page.contentType })) {
@@ -302,6 +396,16 @@ export async function auditSeoTags(
       return { row: emptyRow(url, message), facts: null };
     }
   });
+}
+
+export async function auditSeoTags(
+  input: SeoTagsInput,
+  deps: SeoTagsDeps,
+): Promise<SeoTagsAuditResult> {
+  const urls = uniqueUrls(input.urls, deps.maxUrls ?? DEFAULT_MAX_URLS);
+  const ownUrls = uniqueUrls(input.ownUrls ?? [], deps.maxUrls ?? DEFAULT_MAX_URLS);
+  const pages = await loadSeoTagPages(urls, deps);
+  const ownPages = await loadSeoTagPages(ownUrls, deps);
 
   const ruleContext: RuleContext = {
     crawlablePages: Math.max(1, pages.filter((page) => page.facts !== null).length),
@@ -320,6 +424,14 @@ export async function auditSeoTags(
     ...page.row,
     issues: findingRuleIds(findings, page.row.url),
   }));
+  const ownFindings = ownPages.flatMap((page) =>
+    page.facts ? RULES.flatMap((rule) => rule.evaluate(page.facts!, ruleContext)) : [],
+  );
+  const ownRows = ownPages.map((page) => ({
+    ...page.row,
+    issues: findingRuleIds(ownFindings, page.row.url),
+  }));
+  const recommendations = buildOwnPageTagRecommendations(ownRows, rows, input.thresholds);
 
   const failed = rows.filter((row) => row.error !== null).length;
   const generation = input.generate
@@ -333,6 +445,8 @@ export async function auditSeoTags(
       checked: rows.length - failed,
       failed,
       rows,
+      ownRows,
+      recommendations,
       findingsCount: findings.length,
       duplicates: duplicateTags(rows),
       generation,

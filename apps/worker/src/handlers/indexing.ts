@@ -546,7 +546,7 @@ async function runIndexSubmit(
       throw new JobError(
         "provider_budget_exhausted",
         `index_submit: ${own.length} URL больше суточной квоты переобхода Вебмастера (${quota}); ` +
-          "сократите список — частичная отправка без согласия не делается",
+          "сократите список — частичная отправка не делается",
       );
     }
 

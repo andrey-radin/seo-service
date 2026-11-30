@@ -20,6 +20,7 @@ function seed(state: MemoryStoreState): void {
       channel: "organic",
       sessions: 120,
       users: 100,
+      goals: {},
     },
     {
       projectId: PROJECT,
@@ -28,6 +29,7 @@ function seed(state: MemoryStoreState): void {
       channel: "organic",
       sessions: 130,
       users: 110,
+      goals: {},
     },
     {
       projectId: PROJECT,
@@ -36,6 +38,7 @@ function seed(state: MemoryStoreState): void {
       channel: "organic",
       sessions: 40,
       users: 35,
+      goals: {},
     },
   );
   state.webmasterDaily.push({

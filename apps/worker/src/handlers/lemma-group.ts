@@ -210,17 +210,16 @@ export function createLemmaGroupHandler(
       } else if (projectId === null) {
         save.reason = "нет projectId: набор не сохраняется (некуда писать)";
       } else {
-        const maskByPhrase = new Map(prepared.unique.map((entry) => [entry.phrase, entry.mask]));
         const saved = await store.saveKeywordSet({
           projectId,
           name: `lemma_group ${base.checkedAt.slice(0, 10)}`,
           source: "manual",
-          keywords: base.clusters.flatMap((cluster) =>
-            cluster.phrases.map((phrase) => ({
-              phrase,
-              lemmaKey: maskByPhrase.get(phrase) ?? cluster.mask,
+          keywords: prepared.unique
+            .filter((entry) => entry.mask.length > 0)
+            .map((entry) => ({
+              phrase: entry.phrase,
+              lemmaKey: entry.mask,
             })),
-          ),
         });
         save = { requested: true, saved: true, setId: saved.setId, inserted: saved.inserted, reason: null };
       }

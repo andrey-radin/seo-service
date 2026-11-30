@@ -14,10 +14,10 @@ export default async function ScenariosPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Сценарии</h1>
+      <h1 className="text-xl font-semibold text-zinc-900">SEO-работы</h1>
       <p className="mt-1 text-sm text-zinc-600">
-        Многошаговые прогоны: краулер + проверки + отчёт собираются оркестратором
-        автоматически. Значок «?» — что делает сценарий и какой результат вы получите.
+        Готовые сценарии: краулер, проверки, анализ и отчёт выполняются автоматически.
+        Значок «?» объясняет результат каждого сценария.
       </p>
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {pipelines.map((pipeline) => (

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { LlmBudget, estimateTokens } from "./budget";
+import {
+  DurableLlmBudget,
+  LlmBudget,
+  type LlmBudgetGuard,
+  type ProviderBudgetStore,
+  estimateTokens,
+} from "./budget";
 import { createOpenAiCompatibleProvider, type FetchLike, type FetchResponseLike } from "./openai-compatible";
 import { createLlmProvider, type LlmEnvLike } from "./config";
 import { LlmError, type LlmMessage } from "./types";
@@ -9,6 +15,7 @@ interface FakeResponseInit {
   status?: number;
   body?: unknown;
   text?: string;
+  json?: unknown;
 }
 
 function response(init: FakeResponseInit = {}): FetchResponseLike {
@@ -19,7 +26,7 @@ function response(init: FakeResponseInit = {}): FetchResponseLike {
     status,
     headers: { get: () => null },
     text: async () => raw,
-    json: async () => JSON.parse(raw),
+    json: async () => ("json" in init ? init.json : JSON.parse(raw)),
   };
 }
 
@@ -33,6 +40,52 @@ function fetchQueue(items: Array<FakeResponseInit | Error>): { fetchImpl: FetchL
     return response(item);
   };
   return { fetchImpl, calls };
+}
+
+type DurableBudgetTestOptions = Partial<
+  Omit<ConstructorParameters<typeof DurableLlmBudget>[0], "store">
+> & { store?: Partial<ProviderBudgetStore> };
+
+function durableBudget(overrides: DurableBudgetTestOptions = {}) {
+  const reserveCalls: Array<Parameters<ProviderBudgetStore["reserve"]>[0]> = [];
+  const settleCalls: Array<Parameters<ProviderBudgetStore["settle"]>[0]> = [];
+  const refundCalls: Array<Parameters<ProviderBudgetStore["refund"]>[0]> = [];
+  const events: string[] = [];
+  const store: ProviderBudgetStore = {
+    reserve: async (input) => {
+      reserveCalls.push(input);
+      events.push("reserve");
+      if (overrides.store?.reserve) return overrides.store.reserve(input);
+      return {
+        reservationId: `reservation-${reserveCalls.length}`,
+        amountUsd: input.amountUsd,
+        currency: "USD",
+      };
+    },
+    settle: async (input) => {
+      settleCalls.push(input);
+      events.push("settle");
+      if (overrides.store?.settle) return overrides.store.settle(input);
+      return { amountUsd: input.actualAmountUsd, currency: "USD" };
+    },
+    refund: async (input) => {
+      refundCalls.push(input);
+      events.push("refund");
+      await overrides.store?.refund?.(input);
+    },
+  };
+  const budget = new DurableLlmBudget({
+    store,
+    context: overrides.context ?? (() => ({
+      workspaceId: "workspace-1",
+      runId: "run-1",
+      provider: "llm_go",
+      period: "monthly",
+    })),
+    inputUsdPer1M: overrides.inputUsdPer1M ?? 1,
+    outputUsdPer1M: overrides.outputUsdPer1M ?? 2,
+  });
+  return { budget, reserveCalls, settleCalls, refundCalls, events };
 }
 
 const CHAT_OK = (content: string, prompt = 100, completion = 50) => ({
@@ -71,6 +124,91 @@ describe("LlmBudget", () => {
   });
 });
 
+describe("DurableLlmBudget", () => {
+  it("резервирует максимум и списывает фактический usage", async () => {
+    const harness = durableBudget({
+      context: () => ({ workspaceId: "workspace-1", runId: "run-1", taskKind: "context-task" }),
+    });
+    const reservation = await harness.budget.reserve({
+      model: "model-a",
+      promptTokens: 1_000_000,
+      maxOutputTokens: 500_000,
+      taskKind: "explicit-task",
+    });
+
+    expect(reservation).toEqual({ reservationId: "reservation-1", amountUsd: 2, currency: "USD" });
+    expect(harness.reserveCalls).toEqual([{
+      workspaceId: "workspace-1",
+      runId: "run-1",
+      provider: "llm_go",
+      period: "monthly",
+      amountUsd: 2,
+      model: "model-a",
+      taskKind: "explicit-task",
+      promptTokens: 1_000_000,
+      maxOutputTokens: 500_000,
+    }]);
+
+    const usage = { promptTokens: 100, completionTokens: 50, totalTokens: 150 };
+    await expect(harness.budget.settle(reservation, usage)).resolves.toBe(0.0002);
+    expect(harness.settleCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      actualAmountUsd: 0.0002,
+      usage,
+    }]);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+  });
+
+  it("возвращает резерв при неудачной попытке", async () => {
+    const harness = durableBudget({
+      context: () => ({ workspaceId: "workspace-1", taskKind: "context-task" }),
+    });
+    const reservation = await harness.budget.reserve({
+      model: "model-a",
+      promptTokens: 10,
+      maxOutputTokens: 20,
+    });
+    expect(harness.reserveCalls[0]?.taskKind).toBe("context-task");
+
+    await harness.budget.refund(reservation, "provider failed");
+    expect(harness.refundCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      reason: "provider failed",
+    }]);
+    expect(harness.events).toEqual(["reserve", "refund"]);
+  });
+
+  it("переводит отказ хранилища в budget_exceeded", async () => {
+    for (const code of ["provider_budget_exceeded", "provider_budget_exhausted"]) {
+      const harness = durableBudget({
+        store: {
+          reserve: async () => {
+            throw Object.assign(new Error("provider limit reached"), { code });
+          },
+        },
+      });
+      await expect(harness.budget.reserve({
+        model: "model-a",
+        promptTokens: 1,
+        maxOutputTokens: 1,
+      })).rejects.toMatchObject({ code: "budget_exceeded", retryable: false });
+      expect(harness.reserveCalls).toHaveLength(1);
+    }
+  });
+
+  it("не обращается к хранилищу без workspace context", async () => {
+    const harness = durableBudget({ context: () => ({ workspaceId: "" }) });
+    await expect(harness.budget.reserve({
+      model: "model-a",
+      promptTokens: 1,
+      maxOutputTokens: 1,
+    })).rejects.toMatchObject({ code: "budget_exceeded" });
+    expect(harness.reserveCalls).toHaveLength(0);
+  });
+});
+
 describe("openai-compatible provider", () => {
   const provider = (items: Array<FakeResponseInit | Error>, extra: Partial<Parameters<typeof createOpenAiCompatibleProvider>[0]> = {}) => {
     const { fetchImpl, calls } = fetchQueue(items);
@@ -101,6 +239,95 @@ describe("openai-compatible provider", () => {
     expect(body.temperature).toBe(0.1);
     expect(body.max_tokens).toBe(16);
     expect(body.stream).toBe(false);
+  });
+
+  it("complete: использует total_tokens для недостающего completion", async () => {
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 80, total_tokens: 120 },
+      },
+    }]);
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.usage).toEqual({ promptTokens: 80, completionTokens: 40, totalTokens: 120 });
+  });
+
+  it("complete: сохраняет legacy usage без total_tokens", async () => {
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 80, completion_tokens: 40 },
+      },
+    }]);
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.usage).toEqual({ promptTokens: 80, completionTokens: 40, totalTokens: 120 });
+  });
+
+  it("complete: выводит prompt из total_tokens и completion_tokens", async () => {
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage: { completion_tokens: 40, total_tokens: 120 },
+      },
+    }]);
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.usage).toEqual({ promptTokens: 80, completionTokens: 40, totalTokens: 120 });
+  });
+
+  it("complete: увеличивает completion до границы total_tokens", async () => {
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 80, completion_tokens: 30, total_tokens: 120 },
+      },
+    }]);
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.usage).toEqual({ promptTokens: 80, completionTokens: 40, totalTokens: 120 });
+  });
+
+  it.each([
+    { name: "отрицательный prompt", usage: { prompt_tokens: -1, completion_tokens: 2, total_tokens: 1 } },
+    { name: "дробный completion", usage: { prompt_tokens: 1, completion_tokens: 1.5, total_tokens: 2.5 } },
+    { name: "бесконечный total", usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: Infinity } },
+    { name: "NaN completion", usage: { prompt_tokens: 1, completion_tokens: NaN, total_tokens: 1 } },
+    { name: "null prompt", usage: { prompt_tokens: null, completion_tokens: 2, total_tokens: 3 } },
+    { name: "строковый prompt", usage: { prompt_tokens: "1", completion_tokens: 2, total_tokens: 3 } },
+    { name: "total без prompt/completion", usage: { total_tokens: 100 } },
+    { name: "total меньше prompt", usage: { prompt_tokens: 80, total_tokens: 40 } },
+    { name: "total меньше суммы", usage: { prompt_tokens: 80, completion_tokens: 50, total_tokens: 120 } },
+  ])("complete: отклоняет неоднозначный usage ($name)", async ({ usage }) => {
+    const budget = new LlmBudget({ monthlyLimitUsd: 1, spentUsd: 0.5, inputUsdPer1M: 1, outputUsdPer1M: 2 });
+    const { provider: llm, calls } = provider([{
+      json: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage,
+      },
+    }], { budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("usage"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(budget.spentUsd).toBe(0.5);
+  });
+
+  it("legacy budget: смешанные знаки usage не уменьшают spentUsd", async () => {
+    const budget = new LlmBudget({ monthlyLimitUsd: 1, spentUsd: 0.5, inputUsdPer1M: 1, outputUsdPer1M: 2 });
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 80, completion_tokens: -80, total_tokens: 0 },
+      },
+    }], { budget, maxRetries: 0 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({ retryable: false });
+    expect(budget.spentUsd).toBe(0.5);
   });
 
   it("listModels: GET /models", async () => {
@@ -142,6 +369,563 @@ describe("openai-compatible provider", () => {
     });
     await expect(llm.complete(MESSAGES)).rejects.toMatchObject({ code: "budget_exceeded" });
     expect(calls).toHaveLength(0);
+  });
+
+  it("legacy budget списывает usage один раз после успеха", async () => {
+    const budget = new LlmBudget({ monthlyLimitUsd: 1, inputUsdPer1M: 1, outputUsdPer1M: 2 });
+    const { provider: llm } = provider([CHAT_OK("pong")], { budget });
+    const result = await llm.complete(MESSAGES);
+    expect(result.costUsd).toBe(0.0002);
+    expect(budget.spentUsd).toBe(0.0002);
+  });
+
+  it("async budget guard ждёт разрешения перед HTTP", async () => {
+    let release!: () => void;
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const guard = new Promise<void>((resolve) => { release = resolve; });
+    const events: string[] = [];
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: () => {
+        events.push("assert");
+        markStarted();
+        return guard;
+      },
+      recordUsage: async () => {
+        events.push("record");
+        return 0.25;
+      },
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("pong")], { budget });
+    const pending = llm.complete(MESSAGES);
+
+    await started;
+    expect(calls).toHaveLength(0);
+    expect(events).toEqual(["assert"]);
+
+    release();
+    const result = await pending;
+    expect(result.costUsd).toBe(0.25);
+    expect(events).toEqual(["assert", "record"]);
+  });
+
+  it("async budget guard не отправляет HTTP при отклонении", async () => {
+    let reject!: (reason: Error) => void;
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const guard = new Promise<void>((_resolve, rejectPromise) => { reject = rejectPromise; });
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: () => {
+        markStarted();
+        return guard;
+      },
+      recordUsage: async () => 0,
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("never")], { budget });
+
+    const pending = llm.complete(MESSAGES);
+    await started;
+    reject(new LlmError("budget_exceeded", "guard rejected"));
+
+    await expect(pending).rejects.toMatchObject({ code: "budget_exceeded", retryable: false });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("durable budget: reserve перед запросом и settle после успеха", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([CHAT_OK("pong")], {
+      budget: harness.budget,
+      maxRetries: 0,
+    });
+    const result = await llm.complete(MESSAGES);
+
+    expect(calls).toHaveLength(1);
+    expect(result.costUsd).toBe(0.0002);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.reserveCalls).toHaveLength(1);
+    expect(harness.reserveCalls[0]).toMatchObject({
+      workspaceId: "workspace-1",
+      runId: "run-1",
+      model: "deepseek-v4.1-flash",
+      promptTokens: 1,
+      maxOutputTokens: 4096,
+      amountUsd: 0.008193,
+    });
+    expect(harness.settleCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      actualAmountUsd: 0.0002,
+      usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150 },
+    }]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      name: "input",
+      finishReason: "stop",
+      usage: {
+        prompt_tokens: 120,
+        completion_tokens: 0,
+        total_tokens: 120,
+        prompt_tokens_details: { cached_tokens: 120 },
+      },
+      expectedUsage: { promptTokens: 120, completionTokens: 0, totalTokens: 120 },
+      expectedCost: 0.00012,
+      expectedMessage: "LLM returned empty content",
+    },
+    {
+      name: "output при length",
+      finishReason: "length",
+      usage: { prompt_tokens: 80, completion_tokens: 40, total_tokens: 120 },
+      expectedUsage: { promptTokens: 80, completionTokens: 40, totalTokens: 120 },
+      expectedCost: 0.00016,
+      expectedMessage: "LLM returned empty content (finish_reason=length)",
+    },
+    {
+      name: "total при нулевых prompt/completion",
+      finishReason: "stop",
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 100 },
+      expectedUsage: { promptTokens: 0, completionTokens: 100, totalTokens: 100 },
+      expectedCost: 0.0002,
+      expectedMessage: "LLM returned empty content",
+    },
+    {
+      name: "total без completion",
+      finishReason: "length",
+      usage: { prompt_tokens: 80, total_tokens: 120 },
+      expectedUsage: { promptTokens: 80, completionTokens: 40, totalTokens: 120 },
+      expectedCost: 0.00016,
+      expectedMessage: "LLM returned empty content (finish_reason=length)",
+    },
+  ])("durable budget: пустой контент с оплаченным $name usage списывается перед ошибкой", async ({
+    finishReason,
+    usage,
+    expectedUsage,
+    expectedCost,
+    expectedMessage,
+  }) => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([{
+      body: { choices: [{ message: { content: "" }, finish_reason: finishReason }], usage },
+    }], { budget: harness.budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining(expectedMessage),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.settleCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      actualAmountUsd: expectedCost,
+      usage: expectedUsage,
+    }]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      name: "нулевым",
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+    },
+    { name: "отсутствующим", usage: undefined },
+  ])("durable budget: пустой контент с $name usage возвращает резерв", async ({ usage }) => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([{
+      body: { choices: [{ message: { content: "" }, finish_reason: "stop" }], usage },
+    }], { budget: harness.budget, maxRetries: 0 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "refund"]);
+    expect(harness.refundCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      reason: "llm_attempt_failed:provider_unavailable",
+    }]);
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("legacy budget списывает оплаченный usage пустого ответа", async () => {
+    const budget = new LlmBudget({ monthlyLimitUsd: 1, inputUsdPer1M: 1, outputUsdPer1M: 2 });
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+      },
+    }], { budget, maxRetries: 0 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+    });
+    expect(budget.spentUsd).toBe(0.0002);
+  });
+
+  it.each([
+    { name: "null", rejection: null },
+    { name: "undefined", rejection: undefined },
+  ])("legacy budget: отказ recordUsage через $name терминален без retry", async ({ rejection }) => {
+    let recordUsageCalls = 0;
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: async () => {},
+      recordUsage: async () => {
+        recordUsageCalls += 1;
+        throw rejection;
+      },
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("pong")], { budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("usage accounting failed"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(recordUsageCalls).toBe(1);
+  });
+
+  it("durable budget: непустой length сохраняет текст и списывает usage", async () => {
+    const harness = durableBudget();
+    const { provider: llm } = provider([{
+      body: {
+        choices: [{ message: { content: "partial" }, finish_reason: "length" }],
+        usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+      },
+    }], { budget: harness.budget, maxRetries: 0 });
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.text).toBe("partial");
+    expect(result.finishReason).toBe("length");
+    expect(result.costUsd).toBe(0.0002);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it("durable budget: сбой settle оплаченного пустого ответа не refund и не retry", async () => {
+    const harness = durableBudget({
+      store: { settle: async () => { throw new Error("ledger unavailable"); } },
+    });
+    const { provider: llm, calls } = provider([{
+      body: {
+        choices: [{ message: { content: "" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+      },
+    }], { budget: harness.budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("settlement failed"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it("durable budget: сетевая ошибка возвращает резерв без списания", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([new Error("ECONNRESET")], {
+      budget: harness.budget,
+      maxRetries: 0,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "refund"]);
+    expect(harness.refundCalls[0]?.reason).toBe("llm_attempt_failed:provider_unavailable");
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("durable budget: неоднозначный usage не возвращает резерв и не повторяется", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([{
+      body: {
+        choices: [{ message: { content: "" }, finish_reason: "length" }],
+        usage: { prompt_tokens: 80, completion_tokens: 50, total_tokens: 120 },
+      },
+    }], { budget: harness.budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("usage"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve"]);
+    expect(harness.refundCalls).toHaveLength(0);
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("durable budget: HTTP 200 с невалидным JSON возвращает резерв без списания", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([{ status: 200, text: "{not-json" }], {
+      budget: harness.budget,
+      maxRetries: 0,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: true,
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "refund"]);
+    expect(harness.refundCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      reason: "llm_attempt_failed:provider_unavailable",
+    }]);
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("durable budget: отказ reserve не отправляет HTTP-запрос", async () => {
+    const harness = durableBudget({
+      store: {
+        reserve: async () => {
+          throw Object.assign(new Error("provider limit reached"), { code: "provider_budget_exhausted" });
+        },
+      },
+    });
+    const { provider: llm, calls } = provider([CHAT_OK("never")], {
+      budget: harness.budget,
+      maxRetries: 2,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "budget_exceeded",
+      retryable: false,
+    });
+    expect(calls).toHaveLength(0);
+    expect(harness.events).toEqual(["reserve"]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it("durable budget: неизвестный исход reserve терминален и не повторяется", async () => {
+    const harness = durableBudget({
+      store: {
+        reserve: async () => {
+          throw new Error("connection lost after commit");
+        },
+      },
+    });
+    const { provider: llm, calls } = provider([CHAT_OK("never")], {
+      budget: harness.budget,
+      maxRetries: 2,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("reservation failed"),
+    });
+    expect(calls).toHaveLength(0);
+    expect(harness.reserveCalls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve"]);
+    expect(harness.refundCalls).toHaveLength(0);
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("durable budget: неизвестный исход reserve произвольного guard терминален", async () => {
+    let reserveCalls = 0;
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: async () => {},
+      reserve: async () => {
+        reserveCalls += 1;
+        throw new Error("connection lost after commit");
+      },
+      settle: async () => 0,
+      refund: async () => {},
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("never")], { budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("reservation failed"),
+    });
+    expect(calls).toHaveLength(0);
+    expect(reserveCalls).toBe(1);
+  });
+
+  it("durable budget: retryable LlmError от reserve не повторяет оплату", async () => {
+    let reserveCalls = 0;
+    let settleCalls = 0;
+    let refundCalls = 0;
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: async () => {},
+      reserve: async () => {
+        reserveCalls += 1;
+        throw new LlmError("provider_unavailable", "reserve outcome unknown", { retryable: true });
+      },
+      settle: async () => {
+        settleCalls += 1;
+        return 0;
+      },
+      refund: async () => { refundCalls += 1; },
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("never")], { budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("reservation failed"),
+    });
+    expect(reserveCalls).toBe(1);
+    expect(calls).toHaveLength(0);
+    expect(settleCalls).toBe(0);
+    expect(refundCalls).toBe(0);
+  });
+
+  it("durable budget: terminal LlmError budget_exceeded от reserve сохраняется", async () => {
+    let reserveCalls = 0;
+    const failure = new LlmError("budget_exceeded", "provider budget exhausted", { retryable: false });
+    const budget: LlmBudgetGuard = {
+      assertCanSpend: async () => {},
+      reserve: async () => {
+        reserveCalls += 1;
+        throw failure;
+      },
+      settle: async () => 0,
+      refund: async () => {},
+    };
+    const { provider: llm, calls } = provider([CHAT_OK("never")], { budget, maxRetries: 2 });
+
+    await expect(llm.complete(MESSAGES)).rejects.toBe(failure);
+    expect(reserveCalls).toBe(1);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("durable budget: retry получает новый reserve, failed attempt refund", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([
+      { status: 429, text: "slow down" },
+      CHAT_OK("pong"),
+    ], { budget: harness.budget, maxRetries: 1 });
+
+    const result = await llm.complete(MESSAGES);
+    expect(result.text).toBe("pong");
+    expect(calls).toHaveLength(2);
+    expect(harness.events).toEqual(["reserve", "refund", "reserve", "settle"]);
+    expect(harness.refundCalls).toEqual([{
+      workspaceId: "workspace-1",
+      reservationId: "reservation-1",
+      reason: "llm_attempt_failed:rate_limited",
+    }]);
+    expect(harness.settleCalls[0]?.reservationId).toBe("reservation-2");
+  });
+
+  it.each([
+    { name: "null", rejection: null },
+    { name: "undefined", rejection: undefined },
+  ])("durable budget: отказ settle через $name терминален без refund и retry", async ({ rejection }) => {
+    const harness = durableBudget({
+      store: { settle: async () => { throw rejection; } },
+    });
+    const { provider: llm, calls } = provider([CHAT_OK("pong")], {
+      budget: harness.budget,
+      maxRetries: 2,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("settlement failed"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.reserveCalls).toHaveLength(1);
+    expect(harness.settleCalls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it("durable budget: не retry после неоднозначной ошибки settle", async () => {
+    const harness = durableBudget({
+      store: { settle: async () => { throw new Error("ledger unavailable"); } },
+    });
+    const { provider: llm, calls } = provider([CHAT_OK("pong")], {
+      budget: harness.budget,
+      maxRetries: 2,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("settlement failed"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "settle"]);
+    expect(harness.refundCalls).toHaveLength(0);
+  });
+
+  it("durable budget: ошибка refund не запускает повторную оплату", async () => {
+    const harness = durableBudget({
+      store: { refund: async () => { throw new Error("refund unavailable"); } },
+    });
+    const { provider: llm, calls } = provider([{ status: 429, text: "slow down" }], {
+      budget: harness.budget,
+      maxRetries: 2,
+    });
+
+    await expect(llm.complete(MESSAGES)).rejects.toMatchObject({
+      code: "provider_unavailable",
+      retryable: false,
+      message: expect.stringContaining("refund failed"),
+    });
+    expect(calls).toHaveLength(1);
+    expect(harness.events).toEqual(["reserve", "refund"]);
+    expect(harness.settleCalls).toHaveLength(0);
+  });
+
+  it("durable budget: structured taskKind попадает в reserve", async () => {
+    const harness = durableBudget();
+    const { provider: llm } = provider([CHAT_OK('{"ok":true}')], {
+      budget: harness.budget,
+      maxRetries: 0,
+    });
+    await llm.completeStructured({
+      taskKind: "client.check",
+      messages: MESSAGES,
+      schema: z.object({ ok: z.boolean() }),
+    });
+    expect(harness.reserveCalls[0]?.taskKind).toBe("client.check");
+  });
+
+  it("durable budget: отсутствующий prompt usage заменяется оценкой", async () => {
+    const harness = durableBudget();
+    const { provider: llm } = provider([{
+      body: {
+        model: "deepseek-v4.1-flash",
+        choices: [{ message: { content: "pong" }, finish_reason: "stop" }],
+      },
+    }], { budget: harness.budget, maxRetries: 0 });
+    const result = await llm.complete(MESSAGES);
+    expect(result.usage).toEqual({ promptTokens: 1, completionTokens: 1, totalTokens: 2 });
+    expect(harness.settleCalls[0]?.actualAmountUsd).toBe(0.000003);
+  });
+
+  it("durable budget: structured parse errors сохраняют списание каждой оплаченной попытки", async () => {
+    const harness = durableBudget();
+    const { provider: llm, calls } = provider([
+      CHAT_OK("не json", 100, 50),
+      CHAT_OK('{"n":"строка"}', 200, 100),
+    ], { budget: harness.budget, maxRetries: 0 });
+
+    await expect(llm.completeStructured({
+      taskKind: "client.check",
+      messages: MESSAGES,
+      schema: z.object({ n: z.number() }),
+      maxRetries: 1,
+    })).rejects.toMatchObject({ code: "invalid_output" });
+    expect(calls).toHaveLength(2);
+    expect(harness.events).toEqual(["reserve", "settle", "reserve", "settle"]);
+    expect(harness.settleCalls.map((call) => call.actualAmountUsd)).toEqual([0.0002, 0.0004]);
+    expect(harness.refundCalls).toHaveLength(0);
   });
 
   it("structured: валидный JSON с фенсами", async () => {
@@ -232,5 +1016,13 @@ describe("createLlmProvider", () => {
     const llm = createLlmProvider({ ...env, LLM_BASE_URL: undefined }, { fetchImpl });
     await llm.complete(MESSAGES);
     expect(calls[0]!.url).toBe("http://127.0.0.1:4096/chat/completions");
+  });
+
+  it("принимает durable budget через общий provider factory", async () => {
+    const harness = durableBudget();
+    const { fetchImpl } = fetchQueue([CHAT_OK("x")]);
+    const llm = createLlmProvider(env, { fetchImpl, budget: harness.budget });
+    await llm.complete(MESSAGES);
+    expect(harness.events).toEqual(["reserve", "settle"]);
   });
 });

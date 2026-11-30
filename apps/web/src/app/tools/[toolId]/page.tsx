@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Route } from "next";
 import { listAccessibleProjects } from "@seo/db";
 import { ToolNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { toolFormSpec } from "@/lib/tool-form";
 import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
@@ -29,8 +30,15 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 /** Форма запуска инструмента (§15): поля строятся из Zod-схемы + история прогонов. */
-export default async function ToolRunPage({ params }: { params: Promise<{ toolId: string }> }) {
+export default async function ToolRunPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ toolId: string }>;
+  searchParams: Promise<{ project?: string }>;
+}) {
   const { toolId } = await params;
+  const { project: requestedProjectId } = await searchParams;
   const user = await requireUser();
 
   let spec;
@@ -41,18 +49,13 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
     throw error;
   }
 
-  const db = getDb();
-  const projects = await listAccessibleProjects(db, {
-    userId: user.id,
-    workspaceId: user.workspaceId,
-    role: user.role,
-  });
-  const runOptions = await loadRunFormOptions(db, projects);
-
-  // История прогонов именно этого инструмента в доступных проектах.
-  const projectIds = projects.map((p) => p.id);
-  const recentRuns =
-    projectIds.length > 0
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+  const { projects, runOptions, recentRuns } = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const projects = await listAccessibleProjects(db, actor);
+    const runOptions = await loadRunFormOptions(db, projects);
+    const projectIds = projects.map((project) => project.id);
+    const recentRuns = projectIds.length > 0
       ? await db
           .select({
             id: runs.id,
@@ -74,13 +77,19 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
           .orderBy(desc(runs.createdAt))
           .limit(10)
       : [];
+    return { projects, runOptions, recentRuns };
+  });
 
+
+  const contextProjectId = requestedProjectId && projects.some((project) => project.id === requestedProjectId)
+    ? requestedProjectId
+    : undefined;
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
 
   return (
     <AppShell>
-      <Link href="/tools" className="text-sm text-zinc-500 hover:text-zinc-700">
-        ← Инструменты
+      <Link href={contextProjectId ? `/projects/${contextProjectId}` as Route : "/tools"} className="text-sm text-zinc-500 hover:text-zinc-700">
+        {contextProjectId ? "← Проект" : "← Инструменты"}
       </Link>
       <h1 className="mt-2 text-xl font-semibold text-zinc-900">{spec.titleRu}</h1>
       <p className="mt-1 text-sm text-zinc-600">{spec.descriptionRu}</p>
@@ -100,6 +109,8 @@ export default async function ToolRunPage({ params }: { params: Promise<{ toolId
               regions={runOptions.regions}
               keywordSetsByProject={runOptions.keywordSetsByProject}
               promptSetsByProject={runOptions.promptSetsByProject}
+              initialProjectId={contextProjectId}
+              redirectTo={contextProjectId ? `/projects/${contextProjectId}/results` : undefined}
             />
           </div>
         </div>

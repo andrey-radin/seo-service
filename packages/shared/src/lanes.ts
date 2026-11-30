@@ -26,6 +26,23 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "extra_audit",
   "llm_interpret",
   "content_generate",
+  "content_plan",
+  "content_brief",
+  "content_draft",
+  "content_edit",
+  "content_fact_check",
+  "content_gate",
+  "content_publish",
+  "content_verify",
+  "content_rollback",
+  "content_refresh",
+  "near_duplicate_audit",
+  "image_cover",
+  "image_render",
+  "growth_advice",
+  "strategy_advise",
+  "schedule_tick",
+  "notification_deliver",
   "meta_tag_edit",
   "topics_generate",
   "project_chat",
@@ -138,6 +155,9 @@ export type ResolveMethodResult =
   | { method: null; reason: "no_method_available" };
 
 export function resolveMethodAtEnqueue(input: ResolveMethodInput): ResolveMethodResult {
+  if (!input.browserAvailable && (input.method === "browser" || input.engine === "google")) {
+    return { method: null, reason: "no_method_available" };
+  }
   if (input.method === "browser") {
     return { method: "browser", degraded: null };
   }

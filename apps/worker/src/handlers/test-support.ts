@@ -29,6 +29,7 @@ import type {
   NeuroPromptSetRecord,
   NeuroPromptSetRow,
   PositionSnapshotRow,
+  ProjectSnapshotRow,
   QueryMetricRecord,
   ReplaceClustersInput,
   ReplaceClustersResult,
@@ -63,7 +64,8 @@ import type { DomainStore } from "./store";
 /** Тестовая инфраструктура обработчиков: стор в памяти + фейковый транспорт. */
 
 export interface MemoryStoreState {
-  pages: Map<string, CrawlPageRow>;
+  /** runId=null — legacy unscoped fixture из seedPage; insertCrawlPage всегда scoped. */
+  pages: Map<string, CrawlPageRow & { runId: string | null }>;
   links: CrawlLinkRecord[];
   findings: FindingRow[];
   scores: ScoreRow[];
@@ -127,6 +129,7 @@ export interface MemoryStoreState {
   subdomains: Map<string, SubdomainRecord>;
   /** F-T2-17: дневной трафик (Метрика/GSC). */
   trafficDaily: Array<TrafficDailyRow & { projectId: string }>;
+  projectSnapshots: ProjectSnapshotRow[];
   /** F-T2-17: дневные показы Вебмастера. */
   webmasterDaily: Array<WebmasterDailyRow & { projectId: string }>;
   /** F-T2-17: панель признаков (append-only). */
@@ -224,6 +227,7 @@ export function createMemoryStore(
     domainMirrors: new Map(),
     subdomains: new Map(),
     trafficDaily: [],
+    projectSnapshots: [],
     webmasterDaily: [],
     filterChecks: [],
     positionSnapshots: [],
@@ -312,10 +316,11 @@ export function createMemoryStore(
         },
       };
     },
-    async insertCrawlPage(_runId, page: CrawlPageRecord) {
+    async insertCrawlPage(runId, page: CrawlPageRecord) {
       const id = randomUUID();
       state.pages.set(id, {
         id,
+        runId,
         url: page.url,
         finalUrl: page.finalUrl ?? null,
         status: page.status ?? null,
@@ -371,8 +376,8 @@ export function createMemoryStore(
       );
       return records.length;
     },
-    async listCrawlPages(_runId, limit) {
-      const rows = [...state.pages.values()];
+    async listCrawlPages(runId, limit) {
+      const rows = [...state.pages.values()].filter((row) => row.runId === null || row.runId === runId);
       return typeof limit === "number" ? rows.slice(0, limit) : rows;
     },
     async listFindings() {
@@ -689,12 +694,13 @@ export function createMemoryStore(
             row.date <= query.to &&
             (query.source === undefined || row.source === query.source),
         )
-        .map(({ date, source, channel, sessions, users }) => ({
+        .map(({ date, source, channel, sessions, users, goals }) => ({
           date,
           source,
           channel,
           sessions,
           users,
+          goals,
         }));
     },
     async saveTrafficDaily(rows) {
@@ -939,6 +945,27 @@ export function createMemoryStore(
     async getLatestCrawlGraph() {
       return state.crawlGraph;
     },
+    async saveAuditSnapshot(input) {
+      const row: ProjectSnapshotRow = {
+        id: randomUUID(),
+        projectId: input.projectId,
+        date: new Date().toISOString().slice(0, 10),
+        label: "Audit snapshot",
+        kind: "scheduled",
+        data: input.data,
+        runId: input.runId,
+        createdBy: "memory-user",
+        createdAt: new Date(),
+      };
+      state.projectSnapshots.push(row);
+      return row;
+    },
+    async listAuditSnapshots(projectId, limit = 10) {
+      return state.projectSnapshots
+        .filter((row) => row.projectId === projectId && row.label === "Audit snapshot")
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .slice(0, limit);
+    },
     async upsertTodoTasks(input) {
       let written = 0;
       for (const task of input.tasks) {
@@ -973,6 +1000,7 @@ export function createMemoryStore(
           priority: task.priority,
           affected: [...task.affected],
           status: task.status,
+          dueDate: null,
         });
       }
       return rows.sort((left, right) => right.priority - left.priority);
@@ -1141,6 +1169,7 @@ export function seedPage(
   const id = page.id ?? randomUUID();
   state.pages.set(id, {
     id,
+    runId: null,
     url: page.url,
     finalUrl: page.finalUrl ?? page.url,
     status: page.status ?? 200,
@@ -1183,6 +1212,9 @@ export function createTestContext(options: TestJobOptions = {}): {
   };
   const controller = new AbortController();
   const queue = {
+    getWorkspaceId: async () => "workspace-test",
+    withWorkspace: async <T>(_workspaceId: string, operation: () => Promise<T>): Promise<T> => operation(),
+    isCancelRequested: async () => false,
     getRun: async (runId: string) =>
       runId === job.runId
         ? {

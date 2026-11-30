@@ -524,7 +524,7 @@ export const fullDiagnostics = defineTool({
     return [
       {
         kind: "pipeline_orchestrator",
-        payload: { templateId: plan.templateId, input: plan.input },
+        payload: { templateId: plan.templateId, input: plan.input, plan },
         laneContext: {},
         costEstimate: plan.creditsTotal,
         costUsdEstimate: plan.costUsdTotal,
@@ -667,7 +667,7 @@ export const neuroMonitoring = defineTool({
     return [
       {
         kind: "pipeline_orchestrator",
-        payload: { templateId: plan.templateId, input: plan.input },
+        payload: { templateId: plan.templateId, input: plan.input, plan },
         laneContext: {},
         costEstimate: plan.creditsTotal,
         costUsdEstimate: plan.costUsdTotal,
@@ -688,7 +688,7 @@ export const monitoring = defineTool({
     return [
       {
         kind: "pipeline_orchestrator",
-        payload: { templateId: plan.templateId, input: plan.input },
+        payload: { templateId: plan.templateId, input: plan.input, plan },
         laneContext: {},
         costEstimate: plan.creditsTotal,
         costUsdEstimate: plan.costUsdTotal,
@@ -709,7 +709,7 @@ export const seoTagsByQuery = defineTool({
     return [
       {
         kind: "pipeline_orchestrator",
-        payload: { templateId: plan.templateId, input: plan.input },
+        payload: { templateId: plan.templateId, input: plan.input, plan },
         laneContext: {},
         costEstimate: plan.creditsTotal,
         costUsdEstimate: plan.costUsdTotal,
@@ -810,17 +810,17 @@ export const aiBotLogs = defineTool({
   descriptionRu:
     "Патч v3.8.1 §5: парсинг логов веб-сервера (.log/.gz) — реальная частота сканирования сайта ИИ-ботами (GPTBot, ClaudeBot, PerplexityBot и др.). 0 кредитов: локальная обработка.",
   schema: z.object({
-    projectId: uuidSchema.optional(),
-    /** Путь к файлу лога на сервере (.log или .gz; nginx combined / Apache / Bitrix). */
-    filePath: z.string().min(1).max(1024),
-  }),
-  buildUnits(input, ctx) {
+    projectId: uuidSchema,
+    /** Только ID загруженного файла проекта; серверный путь не принимается. */
+    importFileId: uuidSchema,
+  }).strict(),
+  buildUnits(input) {
     return [
       {
         kind: "ai_bot_logs" as const,
         payload: {
-          projectId: input.projectId ?? ctx.projectId,
-          filePath: input.filePath,
+          projectId: input.projectId,
+          importFileId: input.importFileId,
         },
         laneContext: {},
         costEstimate: 0,

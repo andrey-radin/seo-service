@@ -1,0 +1,11 @@
+00-README.md
+SAYT.md
+02-antislop-dizayn.md
+03-process-dizayna.md
+04-tz-na-dizayn-bloga.md
+05-chek-list-sborki.md
+06-seo-trebovaniya-i-razmetka.md
+07-vykat-indeksaciya.md
+08-semantika-i-kokon.md
+09-yur-obraztsy.md
+10-geo-aeo.md

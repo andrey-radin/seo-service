@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import { apiKeys, users } from "../schema/index";
 
@@ -203,6 +203,15 @@ export async function revokeApiKey(
 
   const row = rows[0];
   return row ? { ...row, ownerEmail: null, ownerName: null } : null;
+}
+
+/** Narrow 0108 SECURITY DEFINER lookup used before the tenant scope exists. */
+export async function resolveApiKeyWorkspace(db: Database, token: string): Promise<string | null> {
+  if (!isApiKeyToken(token)) return null;
+  const result = await db.execute<{ workspaceId: string | null }>(sql`
+    SELECT public.broker_api_key_workspace(${hashApiKey(token)}) AS "workspaceId"
+  `);
+  return result.rows[0]?.workspaceId ?? null;
 }
 
 export interface ApiKeyActor {

@@ -10,6 +10,8 @@ import {
 import { T1_TOOLS } from "./t1";
 import { T2_TOOLS } from "./t2";
 import { T3_TOOLS } from "./t3";
+import { CONTENT_TOOLS } from "./t-content";
+import { GROWTH_TOOLS } from "./t-growth";
 import {
   ToolInputError,
   ToolNotFoundError,
@@ -24,7 +26,7 @@ import {
 
 export type AnyTool = ToolDefinition<z.ZodType>;
 
-export const TOOLS: readonly AnyTool[] = [...T1_TOOLS, ...T2_TOOLS, ...T3_TOOLS].map(
+export const TOOLS: readonly AnyTool[] = [...T1_TOOLS, ...T2_TOOLS, ...T3_TOOLS, ...CONTENT_TOOLS, ...GROWTH_TOOLS].map(
   (tool) => tool as unknown as AnyTool,
 );
 

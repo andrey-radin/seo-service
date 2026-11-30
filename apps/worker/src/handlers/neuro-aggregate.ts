@@ -58,6 +58,14 @@ export interface NeuroAggregateSetReport {
   ok: number;
 }
 
+export interface NeuroBotAccessSummary {
+  robotsFound: boolean;
+  allowedCount: number;
+  blockedCount: number;
+  llmsTxt: { found: boolean; valid: boolean | null; status: number | null } | null;
+  llmsTxtCoverage: { crawlUrls: number; listed: number; missing: number } | null;
+}
+
 export interface NeuroAggregateReport {
   date: string;
   projectId: string;
@@ -73,6 +81,7 @@ export interface NeuroAggregateReport {
     citationCount: number;
     geoRank: number | null;
   };
+  botAccess: NeuroBotAccessSummary | null;
   notes: string[];
 }
 
@@ -99,6 +108,37 @@ function payloadString(value: unknown): string | null {
 function payloadEngines(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && item.length > 0);
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function botAccessSummary(value: unknown): NeuroBotAccessSummary | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const llms = record.llmsTxt && typeof record.llmsTxt === "object"
+    ? record.llmsTxt as Record<string, unknown>
+    : null;
+  const coverage = record.llmsTxtCoverage && typeof record.llmsTxtCoverage === "object"
+    ? record.llmsTxtCoverage as Record<string, unknown>
+    : null;
+  const crawlUrls = finiteNumber(coverage?.crawlUrls);
+  const listed = finiteNumber(coverage?.listed);
+  const missing = finiteNumber(coverage?.missing);
+  return {
+    robotsFound: record.robotsFound === true,
+    allowedCount: finiteNumber(record.allowedCount) ?? 0,
+    blockedCount: finiteNumber(record.blockedCount) ?? 0,
+    llmsTxt: llms ? {
+      found: llms.found === true,
+      valid: typeof llms.valid === "boolean" ? llms.valid : null,
+      status: finiteNumber(llms.status),
+    } : null,
+    llmsTxtCoverage: coverage && crawlUrls !== null && listed !== null && missing !== null
+      ? { crawlUrls, listed, missing }
+      : null,
+  };
 }
 
 function brandMentionCount(value: Record<string, unknown>): boolean {
@@ -249,6 +289,9 @@ export function createNeuroAggregateHandler(
       const setReports: NeuroAggregateSetReport[] = [];
       const records: NeuroMetricDailyRecord[] = [];
       const notes: string[] = [];
+      const run = await ctx.queue.getRun(ctx.job.runId);
+      const botAccess = botAccessSummary(run?.manifest.aiBotAccess);
+      if (!botAccess) notes.push("ai_bot_access/llms.txt не проверялись в этом run");
       const setGeoRanks: Array<number | null> = [];
       let totalChecked = 0;
       let totalOk = 0;
@@ -363,6 +406,7 @@ export function createNeuroAggregateHandler(
           citationCount: totalCitations,
           geoRank,
         },
+        botAccess,
         notes,
       };
 

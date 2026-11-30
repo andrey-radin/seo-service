@@ -44,6 +44,8 @@ import {
   listNeuroPromptSets,
   listNeuroSessions,
   listPositionSnapshots,
+  listRunAuditSnapshots,
+  saveRunAuditSnapshot,
   listProjectCompetitors,
   listProjectKeywordTargets,
   listTodoTasks,
@@ -117,6 +119,7 @@ import {
   type NeuroPromptSetRecord,
   type NeuroPromptSetRow,
   type PositionSnapshotRow,
+  type ProjectSnapshotRow,
   type ProjectCompetitorRow,
   type QueryMetricRecord,
   type SaveWordstatFrequenciesInput,
@@ -332,6 +335,8 @@ export interface DomainStore {
   ): Promise<KeywordTargetRow[]>;
   /** F-T2-07: граф последнего краула проекта (null — краула не было). */
   getLatestCrawlGraph(projectId: string): Promise<CrawlGraphRow | null>;
+  saveAuditSnapshot(input: { runId: string; projectId: string; data: Record<string, unknown> }): Promise<ProjectSnapshotRow>;
+  listAuditSnapshots(projectId: string, limit?: number): Promise<ProjectSnapshotRow[]>;
   /** F-T2-07: upsert TO DO с lifecycle §16.3. */
   upsertTodoTasks(input: UpsertTodoTasksInput): Promise<number>;
   /** F-T3-04: открытые TO DO проекта (для agent-чата). */
@@ -488,6 +493,8 @@ export function createDbDomainStore(db: Database): DomainStore {
     listProjectKeywordTargets: (projectId, keywordSetId) =>
       listProjectKeywordTargets(db, projectId, keywordSetId),
     getLatestCrawlGraph: (projectId) => getLatestCrawlGraph(db, projectId),
+    saveAuditSnapshot: (input) => saveRunAuditSnapshot(db, input),
+    listAuditSnapshots: (projectId, limit) => listRunAuditSnapshots(db, projectId, limit),
     upsertTodoTasks: (input) => upsertTodoTasks(db, input),
     listTodoTasks: (projectId, statuses) => listTodoTasks(db, projectId, statuses),
     listKeywordsBySet: (setId, projectId, limit) => listKeywordsBySet(db, setId, projectId, limit),

@@ -15,6 +15,7 @@ import type { DomainStore } from "./store";
 export const TODO_BUILD_LIMIT = 50;
 
 export interface TodoBuildResult {
+  projectId: string | null;
   host: string;
   totalFindings: number;
   tasks: TodoTaskDraft[];
@@ -31,7 +32,7 @@ export function todoHostFromUrl(url: string): string {
 
 export async function buildRunTodo(
   store: DomainStore,
-  input: { runId: string; projectId: string; host: string },
+  input: { runId: string; projectId: string | null; host: string },
 ): Promise<TodoBuildResult> {
   const findings = await store.listFindings(input.runId);
   const tasks = buildFindingsTodo(
@@ -47,22 +48,34 @@ export async function buildRunTodo(
     },
   );
 
-  const persisted = await store.upsertTodoTasks({
-    projectId: input.projectId,
-    runId: input.runId,
-    tasks: tasks.map((task) => ({
-      ...task,
-      sourceKind: "audit",
-      sourceRef: task.scopeRef,
-    })),
-  });
+  const persisted = input.projectId
+    ? await store.upsertTodoTasks({
+        projectId: input.projectId,
+        runId: input.runId,
+        tasks: tasks.map((task) => ({
+          ...task,
+          sourceKind: "audit",
+          sourceRef: task.scopeRef,
+        })),
+      })
+    : 0;
 
   return {
+    projectId: input.projectId,
     host: input.host,
     totalFindings: findings.length,
     tasks,
     persisted,
   };
+}
+
+export function optionalProjectId(payload: Record<string, unknown>): string | null {
+  const value = payload.projectId;
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.length === 0) {
+    throw new JobError("validation", "todo_build: projectId должен быть непустой строкой");
+  }
+  return value;
 }
 
 /** Валидация projectId для шага: без проекта TO DO некуда писать. */

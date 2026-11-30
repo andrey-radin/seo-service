@@ -1,0 +1,2 @@
+-- Metadata baseline for runs.cancel_requested. The executable column migration
+-- is applied by 0120_queue_run_cancel_state.sql after runtime role hardening.

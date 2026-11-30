@@ -3,7 +3,7 @@ import { z } from "zod";
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { getCurrentUser } from "@/lib/session";
 import { writeAuditLog } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
 export const dynamic = "force-dynamic";
@@ -115,11 +115,11 @@ export async function POST(request: Request) {
     }
   }
   if (changed.length > 0) writeEnvMap(path, env);
-  await writeAuditLog(getDb(), {
+  await withWorkspace(user.workspaceId, () => writeAuditLog(getDb(), {
     userId: user.id,
     action: "admin.env.update",
     target: changed.join(",") || "(none)",
     ip: clientIpFromHeader(request),
-  }).catch(() => undefined);
+  })).catch(() => undefined);
   return NextResponse.json({ ok: true, changed, restartRequired: true });
 }

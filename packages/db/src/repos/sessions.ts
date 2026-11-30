@@ -55,18 +55,17 @@ export async function findNeuroSession(
 export class VolumeEncryptionError extends Error {
   constructor(public readonly profilePath: string) {
     super(
-      `Профиль ${profilePath} находится на нешифрованном томе. Требуется BitLocker/LUKS или принятие риска profile_encryption_risk.`,
+      `Профиль ${profilePath} находится на нешифрованном томе. Требуется BitLocker/LUKS; браузерная сессия заблокирована.`,
     );
     this.name = "VolumeEncryptionError";
   }
 }
 
-/** Fail-closed при нешифрованном томе; выход — acceptance, а не игнор (§28.32, §28.42). */
+/** Fail-closed на нешифрованном томе; обход запрещён. */
 export function assertSessionVolumeEncryption(
   session: Pick<BrowserSessionRow, "profilePath" | "volumeEncrypted">,
-  hasEncryptionRiskAcceptance: boolean,
 ): void {
-  if (!session.volumeEncrypted && !hasEncryptionRiskAcceptance) {
+  if (!session.volumeEncrypted) {
     throw new VolumeEncryptionError(session.profilePath);
   }
 }

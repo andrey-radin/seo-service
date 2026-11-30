@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { uuidSchema } from "@seo/shared";
 import { NotFoundError, assertProjectAccess, getProjectChatRun } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,7 @@ export async function GET(
   if (!uuidSchema.safeParse(runId).success) {
     return NextResponse.json({ error: "Запуск не найден" }, { status: 404 });
   }
+  return await withWorkspace(user.workspaceId, async () => {
   const db = getDb();
   const run = await getProjectChatRun(db, runId);
   if (run === null) return NextResponse.json({ error: "Запуск не найден" }, { status: 404 });
@@ -47,5 +48,6 @@ export async function GET(
     status: run.status,
     finishedAt: run.finishedAt,
     chat: run.chat ?? null,
+  });
   });
 }

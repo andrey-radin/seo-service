@@ -4,7 +4,7 @@ import {
   getApiRun,
   listApiRunFindings,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { apiErrorResponse, authenticateApiRequest } from "@/lib/api-auth";
 import { parsePagination } from "@/lib/api-query";
 
@@ -29,16 +29,18 @@ export async function GET(
   }
 
   const { runId } = await params;
-  const db = getDb();
-  const run = await getApiRun(db, auth.actor, runId);
-  if (!run) {
+  const result = await withWorkspace(auth.actor.workspaceId, async () => {
+    const db = getDb();
+    const run = await getApiRun(db, auth.actor, runId);
+    if (!run) return null;
+    const items = await listApiRunFindings(db, run.id, page.limit, page.offset);
+    const total = await countApiRunFindings(db, run.id);
+    return { items, total };
+  });
+  if (!result) {
     return apiErrorResponse("not_found", 404, "Прогон не найден.", auth.headers);
   }
-
-  const [items, total] = await Promise.all([
-    listApiRunFindings(db, run.id, page.limit, page.offset),
-    countApiRunFindings(db, run.id),
-  ]);
+  const { items, total } = result;
 
   return NextResponse.json(
     {

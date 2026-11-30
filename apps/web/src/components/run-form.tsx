@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Route } from "next";
 import {
   formValuesToInputs,
   type FormField,
@@ -44,15 +45,21 @@ export default function RunForm({
   regions,
   keywordSetsByProject,
   promptSetsByProject,
+  initialProjectId,
+  redirectTo,
 }: {
   spec: RunFormSpec;
   projects: RunFormProject[];
   regions: RegionChoice[];
   keywordSetsByProject: Record<string, KeywordSetChoice[]>;
   promptSetsByProject: Record<string, PromptSetChoice[]>;
+  initialProjectId?: string;
+  redirectTo?: string;
 }) {
   const router = useRouter();
-  const defaultProjectId = projects[0]?.id ?? "";
+  const defaultProjectId = projects.some((project) => project.id === initialProjectId)
+    ? initialProjectId!
+    : projects[0]?.id ?? "";
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial = Object.fromEntries(spec.fields.map((field) => [field.name, field.defaultValue]));
     // Регион — самый частый обязательный выбор: подставляем регион проекта.
@@ -86,7 +93,7 @@ export default function RunForm({
     setValues((prev) => {
       const next = { ...prev };
       for (const field of spec.fields) {
-        if (field.kind === "keywordSet" || field.kind === "promptSet") next[field.name] = "";
+        if (field.kind === "keywordSet" || field.kind === "promptSet" || field.kind === "importFile") next[field.name] = "";
         if (field.kind === "regions" && splitCodes(prev[field.name]).length === 0) {
           next[field.name] = activeProject?.regions?.[0] ?? regions[0]?.code ?? "213";
         }
@@ -124,29 +131,7 @@ export default function RunForm({
     });
   }
 
-  async function onFilePicked(field: { name: string; label: string }, file: File) {
-    setUploadNote(null);
-    setError(null);
-    setUploading(true);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/uploads", { method: "POST", body });
-      const data = (await response.json()) as { path?: string; error?: string };
-      if (!response.ok || typeof data.path !== "string") {
-        setError(data.error ?? "Не удалось загрузить файл");
-        return;
-      }
-      setValue(field.name, data.path);
-      setUploadNote(`${field.label}: файл загружен (${file.name})`);
-    } catch {
-      setError("Ошибка сети при загрузке файла");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function onImportFilePicked(field: { name: string; label: string }, file: File) {
+  async function onImportFilePicked(field: FormField, file: File) {
     setUploadNote(null);
     setError(null);
     setUploading(true);
@@ -156,11 +141,13 @@ export default function RunForm({
         return;
       }
       const kind =
-        spec.id === "topvisor_import"
-          ? "topvisor"
-          : values.kind === "urls" || values.kind === "generic"
-            ? values.kind
-            : "keywords";
+        spec.id === "ai_bot_logs"
+          ? "generic"
+          : spec.id === "topvisor_import"
+            ? "topvisor"
+            : values.kind === "urls" || values.kind === "generic"
+              ? values.kind
+              : "keywords";
       const body = new FormData();
       body.append("projectId", projectId);
       body.append("kind", kind);
@@ -171,14 +158,18 @@ export default function RunForm({
         setError(data.error ?? "Не удалось загрузить файл импорта");
         return;
       }
-      setValue(
-        field.name,
-        JSON.stringify(
-          [{ importFileId: data.importFileId, originalName: data.originalName ?? file.name }],
-          null,
-          2,
-        ),
-      );
+      if (field.kind === "importFile") {
+        setValue(field.name, data.importFileId);
+      } else {
+        setValue(
+          field.name,
+          JSON.stringify(
+            [{ importFileId: data.importFileId, originalName: data.originalName ?? file.name }],
+            null,
+            2,
+          ),
+        );
+      }
       setUploadNote(`${field.label}: файл загружен (${file.name})`);
     } catch {
       setError("Ошибка сети при загрузке файла импорта");
@@ -215,17 +206,11 @@ export default function RunForm({
         const data = (await response.json()) as {
           error?: string;
           issues?: string[];
-          missingAcceptances?: string[];
           runId?: string;
         };
         if (!response.ok) {
           setError(data.error ?? "Не удалось поставить запуск");
           setIssues(data.issues ?? []);
-          if (data.missingAcceptances?.length) {
-            setError(
-              `${data.error ?? "Требуется принятие рисков"}: ${data.missingAcceptances.join(", ")} — примите их в «Настройках».`,
-            );
-          }
           if (created > 0) {
             setError(
               `Создано запусков: ${created}. Затем ошибка: ${data.error ?? "не удалось поставить запуск"}`,
@@ -236,7 +221,7 @@ export default function RunForm({
         }
         created += 1;
       }
-      router.push("/runs");
+      router.push((redirectTo ?? "/runs") as Route);
       router.refresh();
     } catch {
       setError("Ошибка сети");
@@ -255,6 +240,7 @@ export default function RunForm({
           <select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
+            disabled={Boolean(initialProjectId)}
             className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
           >
             <option value="">— без проекта —</option>
@@ -437,25 +423,25 @@ export default function RunForm({
                 {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
                 {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}
               </div>
-            ) : field.kind === "file" ? (
+            ) : field.kind === "importFile" ? (
               <div className="mt-1 space-y-1">
                 <input
                   type="file"
                   accept=".log,.gz"
-                  disabled={uploading}
+                  disabled={uploading || !projectId}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) void onFilePicked(field, file);
+                    if (file) void onImportFilePicked(field, file);
                   }}
                   className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
                 />
                 <input
                   type="text"
                   value={values[field.name] ?? ""}
-                  onChange={(e) => setValue(field.name, e.target.value)}
-                  placeholder="или путь к файлу на сервере"
+                  readOnly
+                  placeholder="ID загруженного файла"
                   spellCheck={false}
-                  className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                  className="w-full rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs"
                 />
                 {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
                 {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}

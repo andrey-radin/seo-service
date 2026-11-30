@@ -1,10 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { Route } from "next";
 import { NotFoundError, assertProjectAccess, listProjectChats } from "@seo/db";
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
-import AppShell from "@/components/app-shell";
+import { getDb, withWorkspace } from "@/lib/db";
 import ProjectChat from "@/components/project-chat";
 import type { ChatRunView } from "@/lib/chat-spec";
 
@@ -22,18 +19,21 @@ export default async function ProjectChatPage({
 }) {
   const { projectId } = await params;
   const user = await requireUser();
-  const db = getDb();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
 
-  let project;
+  let data;
   try {
-    project = await assertProjectAccess(db, actor, projectId);
+    data = await withWorkspace(user.workspaceId, async () => {
+      const db = getDb();
+      const project = await assertProjectAccess(db, actor, projectId);
+      const runs = await listProjectChats(db, projectId, 10);
+      return { project, runs };
+    });
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-
-  const runs = await listProjectChats(db, projectId, 10);
+  const { project, runs } = data;
   const initialChats: ChatRunView[] = runs.map((run) => ({
     runId: run.id,
     status: run.status,
@@ -42,18 +42,12 @@ export default async function ProjectChatPage({
   }));
 
   return (
-    <AppShell>
-      <Link
-        href={`/projects/${projectId}` as Route}
-        className="text-sm text-zinc-500 hover:text-zinc-700"
-      >
-        ← {project.name}
-      </Link>
-      <h1 className="mt-2 text-xl font-semibold text-zinc-900">Чат по проекту</h1>
+    <>
+      <h2 className="text-lg font-semibold text-zinc-900">Чат по проекту</h2>
       <p className="mt-1 text-sm text-zinc-600">
         {project.name} · {project.domain}
       </p>
       <ProjectChat projectId={projectId} initialChats={initialChats} />
-    </AppShell>
+    </>
   );
 }

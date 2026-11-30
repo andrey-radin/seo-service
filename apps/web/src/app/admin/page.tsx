@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, withSystem, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
@@ -9,7 +9,6 @@ import {
   jobsArchive,
   listAuditLog,
   listWorkerHeartbeats,
-  appliedMigrations,
   providerBudgets,
 } from "@seo/db";
 
@@ -36,20 +35,19 @@ const HEARTBEAT_STALE_SECONDS = 90;
 
 /** Сводки по очередям: живая очередь jobs + архив. */
 async function queueSummary() {
-  const db = getDb();
-  const [jobsByStatus, archiveCount, deadCount] = await Promise.all([
-    db
+  return withSystem(async () => {
+    const db = getDb();
+    const jobsByStatus = await db
       .select({ status: jobs.status, count: sql<number>`count(*)::int` })
       .from(jobs)
-      .groupBy(jobs.status),
-    db
+      .groupBy(jobs.status);
+    const archiveCount = await db
       .select({ count: sql<number>`count(*)::int` })
-      .from(jobsArchive),
-    db
+      .from(jobsArchive);
+    const deadCount = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(jobs)
-      .where(eq(jobs.status, "dead")),
-  ]);
+      .where(eq(jobs.status, "dead"));
 
   const byStatus: Record<string, number> = Object.fromEntries(
     jobsByStatus.map((row) => [row.status, row.count]),
@@ -60,39 +58,44 @@ async function queueSummary() {
     archive: archiveCount[0]?.count ?? 0,
     dead: deadCount[0]?.count ?? 0,
   };
+  });
 }
 
 /** Бюджеты провайдеров текущего workspace. */
 async function budgets(workspaceId: string) {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(providerBudgets)
-    .where(eq(providerBudgets.workspaceId, workspaceId))
-    .orderBy(providerBudgets.provider, providerBudgets.period);
-  return rows.map((row) => ({
-    provider: row.provider,
-    period: row.period,
-    limit: row.limitAmount,
-    used: row.usedAmount,
-    reserved: row.reservedAmount,
-    currency: row.currency,
-    hardStop: row.hardStop,
-    resetAt: row.resetAt.toISOString(),
-  }));
+  return withWorkspace(workspaceId, async () => {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(providerBudgets)
+      .where(eq(providerBudgets.workspaceId, workspaceId))
+      .orderBy(providerBudgets.provider, providerBudgets.period);
+    return rows.map((row) => ({
+      provider: row.provider,
+      period: row.period,
+      limit: row.limitAmount,
+      used: row.usedAmount,
+      reserved: row.reservedAmount,
+      currency: row.currency,
+      hardStop: row.hardStop,
+      resetAt: row.resetAt.toISOString(),
+    }));
+  });
 }
 
 export default async function AdminOverviewPage() {
   const user = await requireAdmin();
-  const db = getDb();
   const env = serverEnv();
 
-  const [workers, queue, migrations, audit, scoring, budgetRows] = await Promise.all([
-    listWorkerHeartbeats(db, HEARTBEAT_STALE_SECONDS),
+  const [[workers, audit, scoring], queue, budgetRows] = await Promise.all([
+    withSystem(async () => {
+      const db = getDb();
+      const workers = await listWorkerHeartbeats(db, HEARTBEAT_STALE_SECONDS);
+      const audit = await listAuditLog(db, { limit: 10 });
+      const scoring = await getActiveScoringConfig(db);
+      return [workers, audit, scoring] as const;
+    }),
     queueSummary(),
-    appliedMigrations(db),
-    listAuditLog(db, { limit: 10 }),
-    getActiveScoringConfig(db),
     budgets(user.workspaceId),
   ]);
 
@@ -120,11 +123,6 @@ export default async function AdminOverviewPage() {
       tone: deadJobs > 0 ? "text-red-600" : "text-zinc-800",
     },
     {
-      label: "Миграций применено",
-      value: String(migrations.length),
-      tone: "text-zinc-800",
-    },
-    {
       label: "Интеграций настроено",
       value: `${integrationsOn}/${integrationStatus.length}`,
       tone: "text-zinc-800",
@@ -145,7 +143,7 @@ export default async function AdminOverviewPage() {
       </p>
 
       {/* KPI-плитки в стиле AutoSEO Admin */}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="rounded-lg border border-zinc-200 bg-white p-4">
             <div className="text-xs text-zinc-500">{kpi.label}</div>
@@ -210,10 +208,8 @@ export default async function AdminOverviewPage() {
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
         <h2 className="text-base font-medium text-zinc-500">Схема БД</h2>
         <p className="mt-2 text-sm text-zinc-600">
-          Применено миграций: <span className="font-semibold">{migrations.length}</span>
-        </p>
-        <p className="mt-1 text-[11px] leading-4 text-zinc-400">
-          {migrations.join(", ") || "—"}
+          Миграции и RLS-проверки выполняются отдельным deployment-runner.
+          Runtime имеет только права на данные и не читает журнал миграций.
         </p>
         <p className="mt-3 text-sm text-zinc-700">
           Активный скоринг-конфиг:{" "}

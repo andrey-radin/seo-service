@@ -4,7 +4,7 @@ import type { Route } from "next";
 import { listAccessibleProjects } from "@seo/db";
 import { PipelineNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { pipelineFormSpec } from "@/lib/tool-form";
 import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
@@ -15,10 +15,15 @@ export const dynamic = "force-dynamic";
 /** Форма запуска сценария (§16): шаги собираются оркестратором в worker. */
 export default async function ScenarioRunPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ templateId: string }>;
+  searchParams: Promise<{ from?: string; project?: string }>;
 }) {
   const { templateId } = await params;
+  const { from, project: requestedProjectId } = await searchParams;
+  const backHref = requestedProjectId ? `/projects/${requestedProjectId}` : from === "tools" ? "/tools" : "/scenarios";
+  const backLabel = requestedProjectId ? "Проект" : from === "tools" ? "Инструменты" : "SEO-работы";
   const user = await requireUser();
 
   let spec;
@@ -29,19 +34,22 @@ export default async function ScenarioRunPage({
     throw error;
   }
 
-  const projects = await listAccessibleProjects(getDb(), {
-    userId: user.id,
-    workspaceId: user.workspaceId,
-    role: user.role,
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+  const { projects, runOptions } = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const projects = await listAccessibleProjects(db, actor);
+    return { projects, runOptions: await loadRunFormOptions(db, projects) };
   });
-  const runOptions = await loadRunFormOptions(getDb(), projects);
 
+  const contextProjectId = requestedProjectId && projects.some((project) => project.id === requestedProjectId)
+    ? requestedProjectId
+    : undefined;
   const steps = Object.entries(spec.stepTitlesRu ?? {});
 
   return (
     <AppShell>
-      <Link href={"/scenarios" as Route} className="text-sm text-zinc-500 hover:text-zinc-700">
-        ← Сценарии
+      <Link href={(contextProjectId ? `/projects/${contextProjectId}` : backHref) as Route} className="text-sm text-zinc-500 hover:text-zinc-700">
+        ← {contextProjectId ? "Проект" : backLabel}
       </Link>
       <h1 className="mt-2 text-xl font-semibold text-zinc-900">{spec.titleRu}</h1>
       <p className="mt-1 max-w-2xl text-sm text-zinc-600">{spec.descriptionRu}</p>
@@ -77,6 +85,8 @@ export default async function ScenarioRunPage({
           regions={runOptions.regions}
           keywordSetsByProject={runOptions.keywordSetsByProject}
           promptSetsByProject={runOptions.promptSetsByProject}
+          initialProjectId={contextProjectId}
+          redirectTo={contextProjectId ? `/projects/${contextProjectId}/results` : undefined}
         />
       </div>
     </AppShell>

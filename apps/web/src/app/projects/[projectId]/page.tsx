@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import type { Route } from "next";
 import {
   NotFoundError,
-  assertProjectAccess,
   getLatestRunWithFindings,
   getLatestRunWithScores,
+  getRunJobContext,
   listFindings,
+  listPositionSnapshots,
+  listTrafficDaily,
   listNeuroEngineHealth,
   listNeuroMetricsDaily,
   listProjectClusters,
@@ -18,8 +20,8 @@ import {
   listTodoTasks,
 } from "@seo/db";
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
-import AppShell from "@/components/app-shell";
+import { getDb, withWorkspace } from "@/lib/db";
+import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import FindingsPanel from "@/components/findings-panel";
 
 export const dynamic = "force-dynamic";
@@ -37,28 +39,6 @@ const SCORE_LABELS: Record<string, string> = {
 
 const SEVERITY_ORDER = ["critical", "warning", "info"] as const;
 
-/** Человекочитаемые названия шаблонов отчётов. */
-const TEMPLATE_LABELS: Record<string, string> = {
-  quick_audit: "Быстрый аудит",
-  quick_audit_pages: "Быстрый аудит · страницы",
-  quick_audit_findings: "Быстрый аудит · находки",
-  full_diagnostics: "Полная диагностика",
-  full_diagnostics_pages: "Полная диагностика · страницы",
-  full_diagnostics_findings: "Полная диагностика · находки",
-  full_diagnostics_workbook: "Полная диагностика · книга",
-  seo_tags: "SEO-теги",
-  seo_tags_csv: "SEO-теги · таблица",
-  monitoring: "Мониторинг",
-  monitoring_positions: "Мониторинг · позиции",
-  neuro_monitoring_metrics: "Нейро-мониторинг · метрики",
-  subdomains: "Поддомены",
-  mirrors: "Зеркала",
-  meta_tags: "Метатеги",
-  copywriting_brief: "ТЗ на копирайтинг",
-  seo_article: "SEO-статья",
-  geo_materials: "GEO-материалы",
-  topics: "Темы для статей",
-};
 const TODO_STATUS_LABELS: Record<string, string> = {
   open: "открыта",
   in_progress: "в работе",
@@ -90,10 +70,10 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /** Кольцо health-score в стиле AutoSEO: SVG circle с процентной обводкой. */
-function HealthRing({ value, color }: { value: number; color: string }) {
+function HealthRing({ value, color }: { value: number | null; color: string }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const filled = (Math.max(0, Math.min(100, value)) / 100) * circumference;
+  const filled = value === null ? 0 : (Math.max(0, Math.min(100, value)) / 100) * circumference;
   return (
     <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0">
       <circle cx="60" cy="60" r={radius} fill="none" stroke="#e4e4e7" strokeWidth="10" />
@@ -109,7 +89,7 @@ function HealthRing({ value, color }: { value: number; color: string }) {
         transform="rotate(-90 60 60)"
       />
       <text x="60" y="58" textAnchor="middle" className="fill-zinc-900 text-2xl font-semibold">
-        {value}
+        {value ?? "—"}
       </text>
       <text x="60" y="76" textAnchor="middle" className="fill-zinc-400 text-[9px]">
         SITE HEALTH
@@ -191,15 +171,13 @@ function phrases(count: number): string {
   return `${count} фраз`;
 }
 
-/** В UI показываем только имя файла: абсолютный путь — деталь сервера. */
-function fileName(path: string | null): string {
-  if (!path) return "файл не записан";
-  const parts = path.split(/[\\/]/);
-  return parts[parts.length - 1] ?? path;
-}
-
 function isoDay(value: Date): string {
   return value.toISOString().slice(0, 10);
+}
+
+function metric(value: number | null, digits = 0): string {
+  if (value === null || !Number.isFinite(value)) return "н/д";
+  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: digits }).format(value);
 }
 
 export default async function ProjectPage({
@@ -209,40 +187,52 @@ export default async function ProjectPage({
 }) {
   const { projectId } = await params;
   const user = await requireUser();
-  const db = getDb();
-  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
 
-  let project;
+  let data;
   try {
-    project = await assertProjectAccess(db, actor, projectId);
+    data = await withWorkspace(user.workspaceId, async () => {
+      const db = getDb();
+      // Access is checked by the project layout; keep data reads sequential.
+      const runs = await listProjectRuns(db, projectId, 20);
+      const keywordSets = await listProjectKeywordSets(db, projectId);
+      const clusters = await listProjectClusters(db, projectId, 10);
+      const todo = await listTodoTasks(db, projectId);
+      const reports = await listProjectReports(db, projectId, 20);
+      const competitors = await listProjectCompetitors(db, projectId);
+      const neuro = await listNeuroMetricsDaily(db, { projectId, limit: 200 });
+      const neuroHealth = await listNeuroEngineHealth(db);
+      const findingsRun = await getLatestRunWithFindings(db, projectId);
+      const scoresRun = await getLatestRunWithScores(db, projectId);
+      const findings = findingsRun ? await listFindings(db, findingsRun.id) : [];
+      const latestScores = scoresRun ? await listRunScores(db, scoresRun.id) : [];
+      const now = new Date();
+      const to = isoDay(now);
+      const from = isoDay(new Date(now.getTime() - 56 * 86_400_000));
+      const traffic = await listTrafficDaily(db, projectId, { from, to, source: "metrika" });
+      const positions = await listPositionSnapshots(db, { projectId, windowDays: 56, now });
+      const monitoringRun = runs.find((run) => run.toolId === "monitoring" && ["done", "partial"].includes(run.status));
+      const monitoringContext = monitoringRun ? await getRunJobContext(db, monitoringRun.id) : null;
+      const trafficSync = monitoringContext?.manifest.trafficSync as { goals?: Record<string, number> | null } | undefined;
+      return {
+        runs, keywordSets, clusters, todo, reports, competitors, neuro,
+        neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions,
+        monitoringGoals: trafficSync?.goals ?? null,
+      };
+    });
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-
-  const [runs, keywordSets, clusters, todo, reports, competitors, neuro, neuroHealth] =
-    await Promise.all([
-    listProjectRuns(db, projectId, 20),
-    listProjectKeywordSets(db, projectId),
-    listProjectClusters(db, projectId, 10),
-    listTodoTasks(db, projectId),
-    listProjectReports(db, projectId, 20),
-    listProjectCompetitors(db, projectId),
-    listNeuroMetricsDaily(db, { projectId, limit: 200 }),
-    listNeuroEngineHealth(db),
-  ]);
+  const {
+    runs, keywordSets, clusters, todo, reports, competitors, neuro,
+    neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions, monitoringGoals,
+  } = data;
+  const kpi = buildProjectKpiSummary({ traffic, positions, now: new Date() });
+  if (monitoringGoals) kpi.traffic.goals = monitoringGoals;
 
   // Находки и оценки — из последних прогонов, где они реально есть: последним
   // завершённым прогоном может оказаться чат, и секции опустели бы при живых
   // данных. Смешивать прогоны нельзя, поэтому у каждой секции свой запуск.
-  const [findingsRun, scoresRun] = await Promise.all([
-    getLatestRunWithFindings(db, projectId),
-    getLatestRunWithScores(db, projectId),
-  ]);
-  const [findings, latestScores] = await Promise.all([
-    findingsRun ? listFindings(db, findingsRun.id) : Promise.resolve([]),
-    scoresRun ? listRunScores(db, scoresRun.id) : Promise.resolve([]),
-  ]);
 
   const findingsBySeverity = new Map<string, number>();
   for (const finding of findings) {
@@ -259,31 +249,36 @@ export default async function ProjectPage({
   const keywordTotal = keywordSets.reduce((sum, set) => sum + set.keywordCount, 0);
 
   return (
-    <AppShell>
-      <Link href="/projects" className="text-sm text-zinc-500 hover:text-zinc-700">
-        ← Проекты
-      </Link>
-      <h1 className="mt-2 text-xl font-semibold text-zinc-900">{project.name}</h1>
-      <p className="mt-1 text-sm text-zinc-600">{project.domain}</p>
-      <p className="mt-1 text-xs text-zinc-400">
-        Регион: {project.settings.region?.join(", ") ?? "не задан"} · Устройство:{" "}
-        {project.settings.deviceDefault ?? "desktop"} · Метод SERP:{" "}
-        {project.settings.serpMethodDefault?.yandex ?? "auto"}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-3 text-sm">
-        <Link
-          href={`/projects/${projectId}/chat` as Route}
-          className="rounded-md border border-emerald-300 px-3 py-1.5 text-emerald-700 hover:bg-emerald-50"
-        >
-          Чат по проекту →
-        </Link>
-      </div>
+    <>
+      <Section title="Быстрые действия" subtitle="Запустите готовую цепочку или откройте рабочий раздел проекта.">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {([
+            ["/scenarios/quick_audit", "Быстрый аудит", "Первичная оценка сайта и список проблем."],
+            ["/scenarios/full_diagnostics", "Полная диагностика", "Краул, проверки, скоринг, TO DO и отчёт."],
+            ["/scenarios/semantics", "Собрать семантику", "Подсказки, Wordstat, лемматизация и группировка."],
+            ["/tools/serp_position_check", "Проверить позиции", "Точная проверка запроса и наших URL."],
+            [`/projects/${projectId}/content`, "Контент", "План, производство, review и публикация."],
+            [`/projects/${projectId}/monitoring`, "Мониторинг", "Динамика аудита, позиции, трафик и нейро."],
+            [`/projects/${projectId}/recommendations`, "Рекомендации", "Приоритеты из сохранённых evidence."],
+            [`/projects/${projectId}/forecast`, "SEO-прогноз", "Диапазоны кликов, confidence и допущения."],
+            [`/projects/${projectId}/chat`, "Чат по проекту", "Ответы по данным проекта со ссылками на источники."],
+          ] as const).map(([href, title, description]) => (
+            <Link
+              key={href}
+              href={`${href}${href.startsWith("/scenarios/") || href.startsWith("/tools/") ? `?project=${projectId}` : ""}` as Route}
+              className="rounded-md border border-zinc-200 p-3 hover:border-emerald-300 hover:bg-emerald-50/30"
+            >
+              <div className="text-sm font-medium text-zinc-800">{title}</div>
+              <p className="mt-1 text-xs text-zinc-500">{description}</p>
+            </Link>
+          ))}
+        </div>
+      </Section>
 
       {/* Hero: health + KPI в одну полосу (стиль AutoSEO). */}
       {(() => {
         const seoScore = latestScores.find((s) => s.kind === "seo" && s.scope === "site");
-        const anyScore = seoScore ?? latestScores[0];
-        const health = anyScore ? Math.round(anyScore.value) : null;
+        const health = seoScore ? Math.round(seoScore.value) : null;
         const critical = findingsBySeverity.get("critical") ?? 0;
         const warning = findingsBySeverity.get("warning") ?? 0;
         const info = findingsBySeverity.get("info") ?? 0;
@@ -291,7 +286,7 @@ export default async function ProjectPage({
         return (
           <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
             <div className="flex flex-wrap items-center gap-8">
-              <HealthRing value={health ?? 0} color={ringColor} />
+              <HealthRing value={health} color={ringColor} />
               <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
                 <div>
                   <div className="text-xs text-zinc-500">Критичные</div>
@@ -356,6 +351,47 @@ export default async function ProjectPage({
           </div>
         );
       })()}
+
+      <Section
+        title="Бизнес-KPI и поиск"
+        subtitle="Метрика и позиции: текущие 28 дней против предыдущих 28. Пустой источник показывается как н/д, а не ноль."
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-md border border-zinc-200 p-3">
+            <div className="text-xs text-zinc-500">Визиты Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-zinc-900">{metric(kpi.traffic.currentSessions)}</div>
+            <div className="mt-1 text-xs text-zinc-500">
+              {kpi.traffic.sessionsDeltaPct === null ? "сравнение н/д" : `${kpi.traffic.sessionsDeltaPct > 0 ? "+" : ""}${metric(kpi.traffic.sessionsDeltaPct, 1)}% к прошлому окну`}
+            </div>
+          </div>
+          <div className="rounded-md border border-zinc-200 p-3">
+            <div className="text-xs text-zinc-500">Пользователи Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-zinc-900">{metric(kpi.traffic.currentUsers)}</div>
+            <div className="mt-1 text-xs text-zinc-500">
+              {kpi.traffic.usersDeltaPct === null ? "сравнение н/д" : `${kpi.traffic.usersDeltaPct > 0 ? "+" : ""}${metric(kpi.traffic.usersDeltaPct, 1)}% к прошлому окну`}
+            </div>
+          </div>
+          <div className="rounded-md border border-zinc-200 p-3">
+            <div className="text-xs text-zinc-500">Цели Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-zinc-900">
+              {Object.keys(kpi.traffic.goals).length === 0 ? "н/д" : metric(Object.values(kpi.traffic.goals).reduce((total, value) => total + value, 0))}
+            </div>
+            <div className="mt-1 text-xs text-zinc-500">
+              {Object.entries(kpi.traffic.goals).slice(0, 3).map(([goal, count]) => `${goal}: ${count}`).join(" · ") || "цели не сохранены"}
+            </div>
+          </div>
+          <div className="rounded-md border border-zinc-200 p-3">
+            <div className="text-xs text-zinc-500">Запросы в ТОП-10</div>
+            <div className="mt-1 text-xl font-semibold text-zinc-900">
+              {kpi.positions.top10 === null || kpi.positions.tracked === null ? "н/д" : `${kpi.positions.top10} / ${kpi.positions.tracked}`}
+            </div>
+            <div className="mt-1 text-xs text-zinc-500">
+              средняя позиция {metric(kpi.positions.averagePosition, 1)} · рост {metric(kpi.positions.improved)} · падение {metric(kpi.positions.declined)}
+            </div>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-zinc-500">{kpi.notes.join(" ")}</p>
+      </Section>
 
       <Section
         title="Оценки"
@@ -436,6 +472,9 @@ export default async function ProjectPage({
             ))}
           </ul>
         )}
+        <Link href={`/projects/${projectId}/actions` as Route} className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
+          Открыть план SEO-работ →
+        </Link>
       </Section>
 
       <Section
@@ -589,75 +628,16 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Отчёты"
-        subtitle="Клик по названию файла — скачивание."
+        title="Результаты"
+        subtitle={`${runs.length} последних запусков и ${reports.length} отчётов. Все файлы и история — в одном разделе.`}
       >
-        {reports.length === 0 ? (
-          <Empty>Отчётов нет.</Empty>
-        ) : (
-          <ul className="divide-y divide-zinc-100">
-            {reports.map((report) => (
-              <li key={report.id} className="flex items-start justify-between gap-4 py-2">
-                <div>
-                  <div className="text-sm text-zinc-800">
-                    {TEMPLATE_LABELS[report.template] ?? report.template} · {report.format}
-                  </div>
-                  {report.path ? (
-                    <a
-                      href={`/api/reports/${report.id}/download`}
-                      className="mt-1 inline-flex items-center gap-1 break-all text-xs text-emerald-700 hover:underline"
-                      title="Скачать файл отчёта"
-                    >
-                      <span aria-hidden>⬇</span> {fileName(report.path)}
-                    </a>
-                  ) : (
-                    <div className="mt-1 break-all text-xs text-zinc-400">
-                      {fileName(report.path)}
-                    </div>
-                  )}
-                </div>
-                <span className="shrink-0 text-xs text-zinc-500">
-                  {isoDay(report.createdAt)}
-                  {report.evidenceComplete ? "" : " · evidence неполный"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Link
+          href={`/projects/${projectId}/results` as Route}
+          className="inline-block rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50"
+        >
+          Открыть запуски и отчёты →
+        </Link>
       </Section>
-
-      <Section title="История прогонов" subtitle="Последние 20 запусков проекта.">
-        {runs.length === 0 ? (
-          <Empty>Запусков ещё не было.</Empty>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 text-zinc-500">
-                <th className="py-2 pr-4">Дата</th>
-                <th className="py-2 pr-4">Инструмент</th>
-                <th className="py-2 pr-4">Тип</th>
-                <th className="py-2 pr-4">Статус</th>
-                <th className="py-2 pr-4">Кредиты</th>
-                <th className="py-2">Деградации</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => (
-                <tr key={run.id} className="border-b border-zinc-100">
-                  <td className="py-2 pr-4">{isoDay(run.createdAt)}</td>
-                  <td className="py-2 pr-4">{run.toolId ?? "—"}</td>
-                  <td className="py-2 pr-4">{run.kind}</td>
-                  <td className="py-2 pr-4">{run.status}</td>
-                  <td className="py-2 pr-4">{run.creditsUsed}</td>
-                  <td className="py-2 text-xs text-amber-700">
-                    {run.degradations.length > 0 ? run.degradations.join(", ") : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Section>
-    </AppShell>
+    </>
   );
 }

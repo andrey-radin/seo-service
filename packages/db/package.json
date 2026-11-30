@@ -17,6 +17,7 @@
     "@seo/llm": "workspace:*",
     "@seo/shared": "workspace:*",
     "better-auth": "^1.7.25",
+    "croner": "^11.0.1",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.16.3"
   },

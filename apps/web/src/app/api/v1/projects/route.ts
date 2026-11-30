@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { countApiProjects, listApiProjects } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { apiErrorResponse, authenticateApiRequest } from "@/lib/api-auth";
 import { parsePagination } from "@/lib/api-query";
 
@@ -21,11 +21,12 @@ export async function GET(request: Request) {
     );
   }
 
-  const db = getDb();
-  const [items, total] = await Promise.all([
-    listApiProjects(db, auth.actor, page.limit, page.offset),
-    countApiProjects(db, auth.actor),
-  ]);
+  const [items, total] = await withWorkspace(auth.actor.workspaceId, async () => {
+    const db = getDb();
+    const items = await listApiProjects(db, auth.actor, page.limit, page.offset);
+    const total = await countApiProjects(db, auth.actor);
+    return [items, total] as const;
+  });
 
   return NextResponse.json(
     {

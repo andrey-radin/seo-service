@@ -1,0 +1,15 @@
+komandnyy-centr/README.md
+komandnyy-centr/ack.json
+komandnyy-centr/build.py
+komandnyy-centr/gindex.py
+komandnyy-centr/sitelinks.py
+komandnyy-centr/sites.py
+komandnyy-centr/template.html
+komandnyy-centr/Командный-центр.html
+komandnyy-centr/ПРОМПТ-УСТАНОВКИ.md
+komandnyy-centr/data/
+komandnyy-centr/demo/fleet.json
+komandnyy-centr/schedule/linux-cron.txt
+komandnyy-centr/schedule/mac-launchd.plist
+komandnyy-centr/schedule/windows-build.bat
+komandnyy-centr/schedule/windows-register.txt

@@ -32,6 +32,7 @@ export const runs = pgTable(
     kind: text("kind").notNull(),
     toolId: text("tool_id"),
     status: text("status").notNull().default("queued"),
+    cancelRequested: boolean("cancel_requested").notNull().default(false),
     manifest: jsonb("manifest").$type<Record<string, unknown>>().notNull().default({}),
     costUsd: numeric("cost_usd", { precision: 12, scale: 6, mode: "number" }).notNull().default(0),
     creditsReserved: numeric("credits_reserved", { precision: 12, scale: 4, mode: "number" })
@@ -95,6 +96,8 @@ export const jobs = pgTable(
     costEstimate: numeric("cost_estimate", { precision: 12, scale: 4, mode: "number" })
       .notNull()
       .default(0),
+    /** Durable idempotency fence for terminal credit settlement/refund. */
+    creditsSettled: boolean("credits_settled").notNull().default(false),
     /** Экспоненциальный backoff без блокировки слота воркера. */
     availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

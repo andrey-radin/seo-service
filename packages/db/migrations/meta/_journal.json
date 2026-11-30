@@ -22,6 +22,48 @@
       "when": 1795451584857,
       "tag": "0002_many_butterfly",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795799808800,
+      "tag": "0003_schema_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795810099582,
+      "tag": "0117_provider_budget_precision",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795810099583,
+      "tag": "0118_queue_claim_broker",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795810099584,
+      "tag": "0119_queue_settlement_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795885405695,
+      "tag": "0007_happy_wolf_cub",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795976865966,
+      "tag": "0124_monitoring_schedules",
+      "breakpoints": true
     }
   ]
 }

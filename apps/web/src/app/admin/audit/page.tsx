@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { getDb, withSystem } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { listAuditLog } from "@seo/db";
 import { AuditAdminPanel } from "@/components/audit-admin-panel";
@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminAuditPage() {
   await requireAdmin();
-  const db = getDb();
-
-  const entries = await listAuditLog(db, { limit: 200 });
+  const entries = await withSystem(() => listAuditLog(getDb(), { limit: 200 }));
 
   return (
     <AuditAdminPanel

@@ -11,6 +11,7 @@ import {
 } from "./config";
 import type { HandlerRegistry } from "./handlers/types";
 import { createLogger, type Logger } from "./logger";
+import { runWithLlmContext } from "./llm-context";
 import type { WorkerQueue } from "./ports";
 
 /**
@@ -112,7 +113,7 @@ export class Worker {
       // Не дождались — возвращаем локи в очередь; stale-reclaim подстрахует.
       for (const entry of this.active.values()) {
         try {
-          await this.queue.release(entry.job.id, this.config.workerId);
+          await this.queue.release(entry.job.id, this.config.workerId, entry.job.attempts);
           this.logger.warn("job lock released on shutdown", {
             jobId: entry.job.id,
             runId: entry.job.runId,
@@ -190,7 +191,7 @@ export class Worker {
     entry.acquired = await this.acquireGroup(entry.group);
 
     if (!entry.acquired || this.stopping || entry.controller.signal.aborted) {
-      await this.queue.release(job.id, this.config.workerId);
+      await this.queue.release(job.id, this.config.workerId, job.attempts);
       return;
     }
 
@@ -210,38 +211,66 @@ export class Worker {
     const handler = this.registry.resolve(job.kind);
     log.info("job start", { handler: handler.id, unitIndex: job.unitIndex });
 
+    let workspaceId: string | null = null;
     try {
+      workspaceId = await this.queue.getWorkspaceId(job.runId);
+      if (!workspaceId) {
+        // Never execute an orphan/foreign run with a guessed or shared tenant.
+        await this.queue.release(job.id, this.config.workerId, job.attempts);
+        log.error("job workspace not found; lock released");
+        return;
+      }
+
       if (await this.queue.isCancelRequested(job.id)) {
         throw new JobError("cancelled", "cancel_requested before start");
       }
 
-      const result = await handler.handle({
-        job,
-        signal: entry.controller.signal,
-        log,
-        queue: this.queue,
-        env: this.config.env,
-      });
+      const scopedWorkspaceId = workspaceId;
+      await this.queue.withWorkspace(scopedWorkspaceId, async () => {
+        const result = await runWithLlmContext(
+          { workspaceId: scopedWorkspaceId, runId: job.runId },
+          () => handler.handle({
+            job,
+            signal: entry.controller.signal,
+            log,
+            queue: this.queue,
+            env: this.config.env,
+          }),
+        );
 
-      const finalized = await this.queue.finalize({
-        jobId: job.id,
-        workerId: this.config.workerId,
-        status: "done",
-        completeness: result?.completeness ?? 1,
-        browserSeconds: result?.browserSeconds ?? null,
-        captchaTimeoutSeconds: result?.captchaTimeoutSeconds ?? null,
-        deferSettlement: result?.deferSettlement ?? false,
-      });
+        const finalized = await this.queue.finalize({
+          jobId: job.id,
+          workerId: this.config.workerId,
+          attempts: job.attempts,
+          status: "done",
+          completeness: result?.completeness ?? 1,
+          browserSeconds: result?.browserSeconds ?? null,
+          captchaTimeoutSeconds: result?.captchaTimeoutSeconds ?? null,
+        });
 
-      log.info("job done", {
-        ms: Date.now() - startedAt,
-        spend: finalized.spend,
-        refund: finalized.refund,
+        if (!finalized.terminal) {
+          log.info("job finalization ignored: stale lease");
+        } else {
+          log.info("job done", {
+            ms: Date.now() - startedAt,
+            spend: finalized.spend,
+            refund: finalized.refund,
+          });
+        }
       });
     } catch (error) {
-      await this.handleFailure(entry, error, startedAt);
+      if (this.stopping && entry.controller.signal.aborted) {
+        // Broker release must stay outside the tenant scope.
+        await this.queue.release(job.id, this.config.workerId, job.attempts);
+        log.warn("job interrupted by shutdown, lock released");
+        return;
+      }
+      if (!workspaceId) throw error;
+      await this.queue.withWorkspace(workspaceId, () => this.handleFailure(entry, error, startedAt));
     } finally {
-      await this.safeNotifyRunTerminal(job.runId);
+      if (workspaceId) {
+        await this.queue.withWorkspace(workspaceId, () => this.safeNotifyRunTerminal(job.runId));
+      }
     }
   }
 
@@ -250,12 +279,13 @@ export class Worker {
     const log = this.logger.child({ jobId: job.id, runId: job.runId, kind: job.kind });
 
     const jobError = error instanceof JobError ? error : null;
-    const code: ErrorClassCode = jobError?.code ?? "unknown";
+    const code: ErrorClassCode = entry.controller.signal.aborted && !this.stopping
+      ? "cancelled" : jobError?.code ?? "unknown";
     const detail = jobError?.detail ?? (error instanceof Error ? error.message : String(error));
 
     if (this.stopping && entry.controller.signal.aborted) {
       try {
-        await this.queue.release(job.id, this.config.workerId);
+        await this.queue.release(job.id, this.config.workerId, job.attempts);
         log.warn("job interrupted by shutdown, lock released", { code });
       } catch (releaseError) {
         log.error("failed to release interrupted job", {
@@ -274,17 +304,19 @@ export class Worker {
     const finalized = await this.queue.finalize({
       jobId: job.id,
       workerId: this.config.workerId,
+      attempts: job.attempts,
       status: code === "cancelled" ? "cancelled" : "failed",
       errorClass: code,
       lastErrorDetail: detail.slice(0, 4_000),
     });
 
     if (!finalized.terminal) {
-      log.info("job scheduled for retry");
+      log.info(finalized.retried
+        ? "job scheduled for retry"
+        : "job finalization ignored: stale lease");
       return;
     }
 
-    await this.queue.failDependents(job.runId, job.id);
     if (finalized.status === "dead") {
       await this.queue.notifyJobDead({ jobId: job.id, runId: job.runId, errorClass: code });
     }
@@ -296,7 +328,8 @@ export class Worker {
     const entries = [...this.active.values()];
     for (const entry of entries) {
       try {
-        await this.queue.heartbeat(entry.job.id, this.config.workerId);
+        await this.queue.heartbeat(entry.job.id, this.config.workerId, entry.job.attempts);
+        if (await this.queue.isCancelRequested(entry.job.id)) entry.controller.abort();
       } catch (error) {
         this.logger.warn("heartbeat failed", {
           jobId: entry.job.id,
@@ -318,11 +351,28 @@ export class Worker {
       }
       for (const dead of result.dead) {
         this.logger.error("job moved to DLQ", dead);
-        await this.queue.failDependents(dead.runId, dead.jobId);
-        await this.queue.notifyJobDead({
-          jobId: dead.jobId,
-          runId: dead.runId,
-          errorClass: "timeout",
+        const workspaceId = await this.queue.getWorkspaceId(dead.runId);
+        if (!workspaceId) continue;
+        await this.queue.withWorkspace(workspaceId, async () => {
+          // Reclaim only mutates broker state. Finish the durable credit
+          // settlement in the owning tenant before cascading or notifying.
+          const finalized = await this.queue.finalize({
+            jobId: dead.jobId,
+            status: "failed",
+            errorClass: "timeout",
+          });
+          if (!finalized.terminal || finalized.status !== "dead") {
+            this.logger.info("reclaimed job not moved to DLQ", {
+              jobId: dead.jobId,
+              runId: dead.runId,
+            });
+            return;
+          }
+          await this.queue.notifyJobDead({
+            jobId: dead.jobId,
+            runId: dead.runId,
+            errorClass: "timeout",
+          });
         });
       }
     } catch (error) {

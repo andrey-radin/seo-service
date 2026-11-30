@@ -286,7 +286,7 @@ describe("createChatHandler", () => {
     expect((report.retrieval as { hits: number }).hits).toBe(0);
   });
 
-  it("политика не пропустила ни одну модель — недоступно, LLM не вызывается", async () => {
+  it("при отсутствии доступной модели LLM не вызывается", async () => {
     const { store, state } = createMemoryStore();
     seed(state);
     const { ctx, job } = createTestContext({ kind: "project_chat", payload: payload() });
@@ -301,7 +301,7 @@ describe("createChatHandler", () => {
     expect(calls.count).toBe(0);
     const report = chatReport(state, job.runId);
     expect(report.status).toBe("unavailable");
-    expect(String(report.reason)).toContain("политику");
+    expect(String(report.reason)).toContain("нет доступной");
   });
 
   it("модель из резолвера уходит в запрос вместо модели по умолчанию", async () => {

@@ -1,12 +1,11 @@
 import type { NextConfig } from "next";
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { loadRuntimeDotEnv } from "@seo/shared";
 
 // Next грузит .env только из каталога приложения; в монорепо он лежит в корне.
+// Runtime-loader исключает migration/admin URL из общего root .env.
 const rootEnv = resolve(process.cwd(), "../../.env");
-if (existsSync(rootEnv) && !process.env.DATABASE_URL) {
-  process.loadEnvFile(rootEnv);
-}
+loadRuntimeDotEnv([rootEnv]);
 
 /**
  * Next.js-оболочка (§23): web не выполняет тяжёлых задач, только UI + API.

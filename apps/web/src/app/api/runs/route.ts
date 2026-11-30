@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  AcceptanceRequiredError,
   CreditsExhaustedError,
   EnqueueValidationError,
   NotFoundError,
@@ -14,22 +13,24 @@ import {
   PipelineNotFoundError,
   ToolInputError,
   ToolNotFoundError,
-  buildPipelineUnits,
+  buildPipelinePlan,
   buildToolUnits,
   pipelineToolId,
+  type PipelinePlan,
   type ToolBuildContext,
 } from "@seo/tools";
 import { hasCloudSearchKey, hasCloudWordstatKey, type UnitSpecInput } from "@seo/shared";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { dailyCreditLimitFor } from "@/lib/credits";
+import { isDatabaseSchemaError } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Постановка запуска из UI (§14, §15.0): та же `enqueueRun`, что у API/скриптов —
- * со сметой, резервом кредитов, проверкой доступа и согласий (§25).
+ * со сметой, резервом кредитов и проверкой доступа к проекту.
  */
 
 interface RunBody {
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
       : {};
   const projectId = typeof body?.projectId === "string" && body.projectId ? body.projectId : null;
 
+  return await withWorkspace(user.workspaceId, async () => {
   const db = getDb();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
 
@@ -102,12 +104,12 @@ export async function POST(request: Request) {
     ...(promptSetSize === undefined ? {} : { promptSetSize }),
   };
 
-  let plan: { units: UnitSpecInput[] };
+  let plan: PipelinePlan | { units: UnitSpecInput[] };
   try {
     plan =
       targetKind === "tool"
         ? buildToolUnits(targetId, input, buildCtx)
-        : buildPipelineUnits(targetId, input, buildCtx);
+        : buildPipelinePlan(targetId, input, buildCtx);
   } catch (error) {
     if (error instanceof ToolInputError || error instanceof PipelineInputError) {
       return badRequest("Входные данные не прошли валидацию", error.issues);
@@ -129,7 +131,10 @@ export async function POST(request: Request) {
         toolId: targetKind === "tool" ? targetId : pipelineToolId(targetId),
         ...(projectId ? { projectId } : {}),
         initiatedBy: user.id,
-        manifest: { inputParams: input },
+        manifest: {
+          inputParams: input,
+          ...(targetKind === "pipeline" ? { pipelinePlan: plan } : {}),
+        },
         units: plan.units,
         ...(method ? { method } : {}),
       },
@@ -137,6 +142,8 @@ export async function POST(request: Request) {
         dailyCreditLimit: await dailyCreditLimitFor(db, user.id),
         cloudSearchAvailable: hasCloudSearchKey(env),
         cloudWordstatAvailable: hasCloudWordstatKey(env),
+        // Browser SERP provider пока возвращает engine_unavailable: не обещаем fallback.
+        browserSerpAvailable: false,
         adminCreditOverride: user.role === "admin",
       },
     );
@@ -150,21 +157,19 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    if (error instanceof AcceptanceRequiredError) {
-      return NextResponse.json(
-        {
-          error: "Требуется принятие рисков",
-          missingAcceptances: error.kinds,
-        },
-        { status: 409 },
-      );
-    }
     if (error instanceof CreditsExhaustedError) {
       return NextResponse.json({ error: error.message }, { status: 402 });
     }
     if (error instanceof EnqueueValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    if (isDatabaseSchemaError(error)) {
+      return NextResponse.json(
+        { error: "База данных требует обновления: примените миграции проекта и перезапустите worker.", issues: [] },
+        { status: 503 },
+      );
+    }
     throw error;
   }
+  });
 }

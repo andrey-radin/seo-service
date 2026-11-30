@@ -10,7 +10,7 @@ import {
   revokeApiKey,
   writeAuditLog,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
@@ -46,10 +46,12 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const keys = await listApiKeys(getDb(), {
-    workspaceId: user.workspaceId,
-    userId: user.role === "admin" ? undefined : user.id,
-  });
+  const keys = await withWorkspace(user.workspaceId, () =>
+    listApiKeys(getDb(), {
+      workspaceId: user.workspaceId,
+      userId: user.role === "admin" ? undefined : user.id,
+    }),
+  );
 
   return NextResponse.json({ keys }, { headers: NO_STORE });
 }
@@ -66,25 +68,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const db = getDb();
-  const created = await createApiKey(db, {
-    workspaceId: user.workspaceId,
-    userId: user.id,
-    name: parsed.data.name,
-    rateLimit: parsed.data.rateLimit,
-    scopes: parsed.data.scopes,
-  });
-
-  await writeAuditLog(db, {
-    userId: user.id,
-    action: "api_key.create",
-    target: `api_key:${created.key.id}`,
-    ip: clientIpFromHeader(request),
-    meta: {
-      prefix: created.key.prefix,
-      scopes: created.key.scopes,
-      rateLimit: created.key.rateLimit,
-    },
+  const created = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const key = await createApiKey(db, {
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      name: parsed.data.name,
+      rateLimit: parsed.data.rateLimit,
+      scopes: parsed.data.scopes,
+    });
+    await writeAuditLog(db, {
+      userId: user.id,
+      action: "api_key.create",
+      target: `api_key:${key.key.id}`,
+      ip: clientIpFromHeader(request),
+      meta: {
+        prefix: key.key.prefix,
+        scopes: key.key.scopes,
+        rateLimit: key.key.rateLimit,
+      },
+    });
+    return key;
   });
 
   // `token` — единственное место, где секрет покидает сервер.
@@ -103,23 +107,27 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }
 
-  const db = getDb();
-  const revoked = await revokeApiKey(db, {
-    workspaceId: user.workspaceId,
-    id: parsed.data.id,
-    userId: user.role === "admin" ? undefined : user.id,
+  const revoked = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const key = await revokeApiKey(db, {
+      workspaceId: user.workspaceId,
+      id: parsed.data.id,
+      userId: user.role === "admin" ? undefined : user.id,
+    });
+    if (key) {
+      await writeAuditLog(db, {
+        userId: user.id,
+        action: "api_key.revoke",
+        target: `api_key:${key.id}`,
+        ip: clientIpFromHeader(request),
+        meta: { prefix: key.prefix },
+      });
+    }
+    return key;
   });
   if (!revoked) {
     return NextResponse.json({ error: "Ключ не найден." }, { status: 404 });
   }
-
-  await writeAuditLog(db, {
-    userId: user.id,
-    action: "api_key.revoke",
-    target: `api_key:${revoked.id}`,
-    ip: clientIpFromHeader(request),
-    meta: { prefix: revoked.prefix },
-  });
 
   return NextResponse.json({ ok: true, key: revoked }, { headers: NO_STORE });
 }

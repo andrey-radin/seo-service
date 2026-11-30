@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { psiCheck } from "./google";
 import { gscSites, gscQueries } from "./google";
-import { wordstatFrequency, webmasterHosts, webmasterLinks, metrikaSummary } from "./yandex-cloud";
+import { wordstatFrequency, webmasterHosts, webmasterIndexing, webmasterLinks, metrikaGoals, metrikaSummary, metrikaTrafficSources } from "./yandex-cloud";
 import type { FetchResponse, FetchLike } from "./http";
 
 /**
@@ -141,6 +141,36 @@ describe("webmasterHosts", () => {
   });
 });
 
+describe("webmasterIndexing", () => {
+  it("читает историю страниц в поиске из search-urls/in-search/history", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(String(url));
+      if (String(url).endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({
+        history: [
+          { date: "2026-11-13T10:00:00.000+03:00", value: 284 },
+          { date: "2026-11-22T10:00:00.000+03:00", value: 280 },
+        ],
+      });
+    };
+    const result = await webmasterIndexing({ token: "t", hostId: "https:example.test:443", fetchImpl });
+    expect(result.ok).toBe(true);
+    expect(calls.some((url) => url.includes("/search-urls/in-search/history"))).toBe(true);
+    const data = result.data as {
+      points: Array<{ date: string; searchablePages: number; excludedPages: number | null }>;
+      latest: { searchablePages: number } | null;
+      trend: string;
+      change: number;
+    };
+    expect(data.points).toHaveLength(2);
+    expect(data.points[0]).toEqual({ date: "2026-11-13", searchablePages: 284, excludedPages: null });
+    expect(data.latest?.searchablePages).toBe(280);
+    expect(data.trend).toBe("down");
+    expect(data.change).toBe(-4);
+  });
+});
+
 describe("webmasterLinks", () => {
   it("внешние ссылки: samples-эндпоинт, парсинг и total", async () => {
     const calls: string[] = [];
@@ -205,5 +235,68 @@ describe("metrikaSummary", () => {
     if (!result.ok) throw new Error("unreachable");
     const data = result.data as { visits: number; users: number; pageviews: number };
     expect(data).toMatchObject({ visits: 100, users: 50, pageviews: 200 });
+  });
+});
+
+describe("metrikaTrafficSources", () => {
+  it("uses the documented trafficSource dimension", async () => {
+    let requested = "";
+    const fetchImpl: FetchLike = async (input) => {
+      requested = String(input);
+      return jsonResponse({ data: [{ dimensions: [{ name: "organic" }], metrics: [10, 8, 20] }] });
+    };
+    const result = await metrikaTrafficSources({
+      token: "t", counterId: "123", startDate: "2026-01-01", endDate: "2026-01-31", fetchImpl,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(new URL(requested).searchParams.get("dimensions")).toBe("ym:s:trafficSource");
+  });
+});
+
+describe("metrikaGoals", () => {
+  it("loads goal ids and requests parameterized visits/conversion metrics", async () => {
+    const urls: string[] = [];
+    const fetchImpl: FetchLike = async (input) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes("/management/v1/counter/123/goals")) {
+        return jsonResponse({ goals: [{ id: 7, name: "Заявка" }] });
+      }
+      return jsonResponse({ totals: [[12, 4.5]] });
+    };
+    const result = await metrikaGoals({
+      token: "t", counterId: "123", startDate: "2026-01-01", endDate: "2026-01-31", fetchImpl,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    expect(result.data).toMatchObject({
+      goals: [{ goalId: "7", goalName: "Заявка", visits: 12, conversionRate: 4.5 }],
+    });
+    const metrics = new URL(urls[1]!).searchParams.get("metrics") ?? "";
+    expect(metrics).toContain("ym:s:goal7visits");
+    expect(metrics).toContain("ym:s:goal7conversionRate");
+  });
+
+  it("batches goals to stay under the 20-metric API limit", async () => {
+    let statsCalls = 0;
+    const fetchImpl: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.includes("/management/v1/counter/123/goals")) {
+        return jsonResponse({ goals: Array.from({ length: 11 }, (_, index) => ({ id: index + 1, name: `Цель ${index + 1}` })) });
+      }
+      statsCalls += 1;
+      const metricCount = (new URL(url).searchParams.get("metrics") ?? "").split(",").length;
+      return jsonResponse({ totals: [Array.from({ length: metricCount }, (_, index) => index + 1)] });
+    };
+    const result = await metrikaGoals({
+      token: "t", counterId: "123", startDate: "2026-01-01", endDate: "2026-01-31", fetchImpl,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(statsCalls).toBe(2);
+    if (!result.ok) throw new Error("unreachable");
+    expect((result.data as { goals: unknown[] }).goals).toHaveLength(11);
   });
 });

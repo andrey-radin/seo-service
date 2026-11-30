@@ -152,21 +152,19 @@ export async function getLatestCrawlGraph(
   const runId = latest[0]?.runId;
   if (!runId) return null;
 
-  const [pageRows, linkRows] = await Promise.all([
-    db
-      .select({ url: crawlPages.url, meta: crawlPages.meta })
-      .from(crawlPages)
-      .where(eq(crawlPages.runId, runId)),
-    db
-      .select({
-        src: crawlLinks.src,
-        dst: crawlLinks.dst,
-        anchor: crawlLinks.anchor,
-        internal: crawlLinks.internal,
-      })
-      .from(crawlLinks)
-      .where(and(eq(crawlLinks.runId, runId), eq(crawlLinks.internal, true))),
-  ]);
+  const pageRows = await db
+    .select({ url: crawlPages.url, meta: crawlPages.meta })
+    .from(crawlPages)
+    .where(eq(crawlPages.runId, runId));
+  const linkRows = await db
+    .select({
+      src: crawlLinks.src,
+      dst: crawlLinks.dst,
+      anchor: crawlLinks.anchor,
+      internal: crawlLinks.internal,
+    })
+    .from(crawlLinks)
+    .where(and(eq(crawlLinks.runId, runId), eq(crawlLinks.internal, true)));
 
   return {
     runId,
@@ -273,6 +271,7 @@ export interface TodoTaskRow {
   priority: number;
   affected: string[];
   status: string;
+  dueDate: string | null;
 }
 
 /** Открытые задачи проекта (для UI/отчёта). */
@@ -292,6 +291,7 @@ export async function listTodoTasks(
       priority: todoTasks.priority,
       affected: todoTasks.affected,
       status: todoTasks.status,
+      dueDate: todoTasks.dueDate,
     })
     .from(todoTasks)
     .where(and(eq(todoTasks.projectId, projectId), inArray(todoTasks.status, [...statuses])))

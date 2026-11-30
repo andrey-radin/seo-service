@@ -128,6 +128,23 @@ export function createEvidenceHtmlReader(root: string): (ref: string) => Promise
   };
 }
 
+async function degradeOptionalSource(
+  ctx: JobContext,
+  store: DomainStore,
+  error: JobError,
+): Promise<HandlerResult | null> {
+  if (ctx.job.payload.optional !== true) return null;
+  await store.updateRunManifest(ctx.job.runId, {
+    extraAudit: {
+      status: "unavailable",
+      checkedAt: new Date().toISOString(),
+      error: error.message,
+    },
+  });
+  ctx.log.warn("extra audit optional source unavailable", { error: error.message });
+  return { completeness: 0 };
+}
+
 export function createExtraAuditHandler(
   store: DomainStore,
   options: ExtraAuditOptions = {},
@@ -159,10 +176,13 @@ export function createExtraAuditHandler(
 
       const pages = await store.listCrawlPages(sourceRunId, maxPages);
       if (pages.length === 0) {
-        throw new JobError(
+        const error = new JobError(
           "dependency_failed",
           `extra_audit: у прогона ${sourceRunId} нет crawl_pages — сначала нужен краул`,
         );
+        const degraded = await degradeOptionalSource(ctx, store, error);
+        if (degraded) return degraded;
+        throw error;
       }
 
       const scoring = await store.getActiveScoringConfig();
@@ -223,10 +243,13 @@ export function createExtraAuditHandler(
       );
 
       if (htmlPages === 0) {
-        throw new JobError(
+        const error = new JobError(
           "source_unavailable",
           `extra_audit: нет HTML в evidence для ${auditable.length} страниц прогона ${sourceRunId}`,
         );
+        const degraded = await degradeOptionalSource(ctx, store, error);
+        if (degraded) return degraded;
+        throw error;
       }
 
       const persisted = await store.replaceFindings(

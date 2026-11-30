@@ -1,7 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { Database } from "../client";
 import {
-  acceptances,
   configVersions,
   importMappings,
   notificationPrefs,
@@ -177,68 +176,4 @@ export async function listNotificationPrefs(
     projectName: row.projectName ?? null,
     events: row.events ?? {},
   }));
-}
-
-export interface AcceptanceView {
-  userName: string;
-  userEmail: string;
-  kinds: string[];
-}
-
-/** Исходная строка из join'а acceptances × users. */
-export interface AcceptanceRow {
-  userName: string;
-  userEmail: string;
-  kind: string;
-}
-
-/** Пользователи с принятыми согласиями (по userEmail). Чистая функция — для теста. */
-export function groupAcceptancesByUser(rows: readonly AcceptanceRow[]): AcceptanceView[] {
-  const byUser = new Map<string, AcceptanceView>();
-  for (const row of rows) {
-    const item = byUser.get(row.userEmail) ?? {
-      userName: row.userName,
-      userEmail: row.userEmail,
-      kinds: [],
-    };
-    item.kinds.push(row.kind);
-    byUser.set(row.userEmail, item);
-  }
-  return [...byUser.values()];
-}
-
-/** Согласия §25 пользователей workspace (что приняли). */
-export async function listAcceptancesPerUser(
-  db: Database,
-  workspaceId: string,
-): Promise<AcceptanceView[]> {
-  const rows = await db
-    .select({
-      userName: users.name,
-      userEmail: users.email,
-      kind: acceptances.kind,
-    })
-    .from(acceptances)
-    .innerJoin(users, eq(acceptances.userId, users.id))
-    .where(eq(users.workspaceId, workspaceId))
-    .orderBy(users.name, acceptances.kind);
-  return groupAcceptancesByUser(rows as AcceptanceRow[]);
-}
-
-/** Сколько согласий принято по каждому виду (аггрегат для сводки). */
-export async function acceptanceCounts(db: Database) {
-  const rows = await db
-    .select({ kind: acceptances.kind, count: sql<number>`count(*)::int` })
-    .from(acceptances)
-    .groupBy(acceptances.kind);
-  return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
-}
-
-/** Число пользователей workspace — для блока согласий (сколько всего). */
-export async function countWorkspaceUsers(db: Database, workspaceId: string): Promise<number> {
-  const rows = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(users)
-    .where(and(eq(users.workspaceId, workspaceId)));
-  return rows[0]?.count ?? 0;
 }

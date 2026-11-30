@@ -1,13 +1,12 @@
 import AppHeader from "./app-header";
 import AppSidebar from "./app-sidebar";
 import { getCurrentUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { listAccessibleProjects } from "@seo/db";
 
 /**
  * Разметка защищённых страниц: левая навигация + хедер + контент.
- * Сайдбар требует сессию; на публичных страницах (login, share) AppShell
- * не используется.
+ * Сайдбар требует сессию; на публичной странице входа AppShell не используется.
  */
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -22,11 +21,10 @@ export default async function AppShell({ children }: { children: React.ReactNode
     );
   }
 
-  const projects = await listAccessibleProjects(getDb(), {
-    userId: user.id,
-    workspaceId: user.workspaceId,
-    role: user.role,
-  });
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+  const projects = await withWorkspace(user.workspaceId, () =>
+    listAccessibleProjects(getDb(), actor),
+  );
 
   return (
     <div className="flex min-h-screen bg-zinc-50">

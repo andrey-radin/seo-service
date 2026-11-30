@@ -191,10 +191,10 @@ export function createTopicsHandler(
       if (options.resolveModel && taskModel === null) {
         const report: TopicsReport = {
           ...base,
-          reason: "ни одна модель LLM не проходит политику workspace",
+          reason: "нет доступной включённой модели LLM",
         };
         await store.updateRunManifest(job.runId, { topics: report });
-        log.warn("topics generation blocked by llm policy");
+        log.warn("topics generation has no available llm model");
         return { completeness: 0 };
       }
       const model = taskModel ?? modelFromEnv(ctx.env);

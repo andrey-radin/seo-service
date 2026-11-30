@@ -11,8 +11,7 @@ export type FieldKind =
   | "enum"
   | "lines"
   | "json"
-  | "file"
-  /** Несколько регионов (чек-боксы) — по одному запуску на регион. */
+  /** Регионы (чек-боксы) — по одному запуску на регион. */
   | "regions"
   /** Один регион из справочника (выпадающий список с названиями). */
   | "regionSelect"
@@ -22,6 +21,8 @@ export type FieldKind =
   | "promptSet"
   /** Массив значений enum (чек-боксы). */
   | "multiEnum"
+  /** Один загруженный файл проекта: сохраняет raw importFileId. */
+  | "importFile"
   /** Файл(ы) импорта: пикер загружает через /api/import-files и ставит importFileId. */
   | "importFiles";
 
@@ -131,7 +132,7 @@ export function formValuesToInputs(
       case "boolean":
         base[field.name] = raw === "true";
         break;
-      case "file":
+      case "importFile":
       case "keywordSet":
       case "promptSet":
       case "regionSelect":

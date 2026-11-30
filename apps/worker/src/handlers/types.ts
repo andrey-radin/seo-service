@@ -10,11 +10,6 @@ export interface HandlerResult {
   completeness?: number;
   browserSeconds?: number;
   captchaTimeoutSeconds?: number;
-  /**
-   * Не списывать/возвращать кредиты orchestrator-ом: резерв покрывает
-   * unit-джобы шагов, каждая из которых финализируется сама.
-   */
-  deferSettlement?: boolean;
 }
 
 export interface JobContext {

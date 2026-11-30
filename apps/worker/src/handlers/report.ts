@@ -10,6 +10,7 @@ import {
 import { buildXlsx, type XlsxCellValue, type XlsxSheet } from "@seo/reports";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
+import { buildQuickAuditInsights, type QuickAuditInsights } from "./quick-audit-insights";
 import type { MonitoringPositionLine, MonitoringSnapshot } from "./monitoring-aggregate";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -125,6 +126,29 @@ function sitemapSection(manifest: Record<string, unknown>): string {
     `- только в крауле: ${number("onlyInCrawl")}`,
   ];
   return lines.join("\n");
+}
+
+function quickAuditInsightsSection(manifest: Record<string, unknown>): string {
+  const raw = manifest.quickAuditInsights;
+  if (!raw || typeof raw !== "object") return "_Content/link-анализ не выполнялся._";
+  const insights = raw as QuickAuditInsights;
+  const duplicates = insights.nearDuplicates.slice(0, 10).map((entry) =>
+    `- ${entry.urls.join(" ↔ ")} — title similarity ${(entry.titleSimilarity * 100).toFixed(1)}%`);
+  const orphans = insights.orphans.slice(0, 10).map((url) => `- ${url}`);
+  return [
+    `- страниц в графе: ${insights.linkingSummary.pages}`,
+    `- внутренних ссылок: ${insights.linkingSummary.internalLinks}`,
+    `- orphans: ${insights.linkingSummary.orphanCount}`,
+    `- только в sitemap: ${insights.sitemapGaps.onlyInSitemap.length} примеров`,
+    `- только в крауле: ${insights.sitemapGaps.onlyInCrawl.length} примеров`,
+    "",
+    "### Near-duplicates",
+    ...duplicates,
+    "",
+    "### Orphans",
+    ...orphans,
+    ...insights.notes.map((note) => `\n_${note}_`),
+  ].join("\n");
 }
 
 interface ManifestCompetitorCandidate {
@@ -513,6 +537,10 @@ function buildSummary(
     "## Sitemap",
     "",
     sitemapSection(manifest),
+    "",
+    "## Content/link-анализ",
+    "",
+    quickAuditInsightsSection(manifest),
     "",
     "## Конкуренты",
     "",
@@ -1265,7 +1293,34 @@ export function createReportHandler(
       const findings = await store.listFindings(ctx.job.runId);
       const score = await store.getScore(ctx.job.runId, "seo");
       const run = await ctx.queue.getRun(ctx.job.runId);
-      const manifest = run?.manifest ?? {};
+      let manifest = run?.manifest ?? {};
+      if (reportKind === "quick_audit" && run?.projectId) {
+        const graph = await store.getLatestCrawlGraph(run.projectId);
+        if (graph?.runId === ctx.job.runId) {
+          const sitemap = manifest.sitemap && typeof manifest.sitemap === "object"
+            ? manifest.sitemap as Record<string, unknown>
+            : {};
+          const stringArray = (value: unknown): string[] => Array.isArray(value)
+            ? value.filter((entry): entry is string => typeof entry === "string")
+            : [];
+          const quickAuditInsights = buildQuickAuditInsights({
+            pages: pages.map((page) => ({
+              url: page.finalUrl ?? page.url,
+              status: page.status,
+              title: metaString(page.meta, "title"),
+              wordCount: metaNumber(page.meta, "wordCount"),
+              metaRobots: metaString(page.meta, "metaRobots"),
+            })),
+            links: graph.links,
+            sitemap: {
+              onlyInSitemapUrls: stringArray(sitemap.onlyInSitemapUrls),
+              onlyInCrawlUrls: stringArray(sitemap.onlyInCrawlUrls),
+            },
+          });
+          await store.updateRunManifest(ctx.job.runId, { quickAuditInsights });
+          manifest = { ...manifest, quickAuditInsights };
+        }
+      }
       const host = pageHost(pages);
       const generatedAt = new Date().toISOString();
 

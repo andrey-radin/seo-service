@@ -28,7 +28,7 @@ describe("tool registry (§15)", () => {
   it("keeps tiers and traceability to spec cards", () => {
     for (const tool of listTools()) {
       expect(tool.tier).toMatch(/^T[123]$/);
-      expect(tool.specId).toMatch(/^F-T[123]-\d{2}$/);
+      expect(tool.specId).toMatch(/^(?:F-T[123]-\d{2}|F-(?:CONTENT|GROWTH)-\d{2})$/);
       expect(tool.titleRu.length).toBeGreaterThan(0);
     }
   });

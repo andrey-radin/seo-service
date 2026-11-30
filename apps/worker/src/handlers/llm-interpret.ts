@@ -231,11 +231,11 @@ export function createLlmInterpretHandler(
             narrative: null,
             usage: null,
             costUsd: null,
-            reason: "ни одна модель LLM не проходит политику workspace",
+            reason: "нет доступной включённой модели LLM",
             generatedAt,
           };
           await store.updateRunManifest(job.runId, { llm: report });
-          log.warn("llm interpret blocked by llm policy");
+          log.warn("llm interpret has no available model");
           return { completeness: 0 };
         }
 

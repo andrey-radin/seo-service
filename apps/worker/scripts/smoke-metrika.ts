@@ -1,7 +1,7 @@
 import { metrikaDaily } from "@seo/integrations";
-import { loadDotEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv } from "@seo/shared";
 
-loadDotEnv(["D:/template/.env"]);
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 const result = await metrikaDaily({
   token: process.env.METRIKA_OAUTH_TOKEN ?? "",

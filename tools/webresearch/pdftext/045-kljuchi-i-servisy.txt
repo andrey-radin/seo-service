@@ -1,0 +1,425 @@
+    «» · SEO 2026 -
+
+KEYS.md --     
+  
+
+   « ».  
+--    .
+  --   .env   site.config.yml (  .gitignore ,  git  ).
+ -- :      .  ,    
+: python3 engine/seo-agent/orchestrator.py doctor .
+
+        :  site.config.yml    .md --   ( ).
+          --   .env .    .env .
+
+  
+
+  :    ( site.config.yml )    -- 
+( claude  codex ,   )  API-.    :
+          doctor .
+
+                                        
+
+ ANTHROPIC_API_KEY     /,              console.anthropic.com /
+ DEEPSEEK_API_KEY                      platform.deepseek.com
+
+CLAUDE_CLI_PATH /     :                  
+CODEX_CLI_PATH        ,     PATH       
+                     (  launchd/cron)
+
+  (  )
+
+                                      
+
+TELEGRAM_BOT_TOKEN                     ,    
+                                    
+
+TELEGRAM_CHAT_ID                     
+
+   DeepSeek --       (,   ). 
+ Anthropic -- DeepSeek- ,   .
+
+ :    
+
+   market.scope  site.config.yml :
+
+                            
+
+ ru --    . (, --
+          ), Yandex Cloud (
+          Wordstat), Google Search
+          Console
+
+ intl --   Google Search  Wordstat  .  :  
+          Console           ( orchestrator.py suggest --
+                           ),    sitemap + IndexNow
+                           Bing (Google IndexNow  )
+                                  
+ both                           --
+
+ suggest ( )  hreflang (  )  
+ .  drift (    )   geo (
+    -) -- :     .
+
+ (   )
+
+                                                       
+ DEEPSEEK_API_KEY
+ GSC_OAUTH_REFRESH_TOKEN (+       + advisory-           Anthropic ()
+ _CLIENT_ID / _CLIENT_SECRET )   + fallback
+                                                        Google.  
+ YANDEX_WEBMASTER_TOKEN             Google
+                                                      7 ,  
+ TOPVISOR_API_TOKEN (+                                  «Testing» --
+ TOPVISOR_PROJECT_ID )                                 Publish app.
+ PSI_API_KEY                                          --  « 
+ YANDEX_CLOUD_API_KEY (+                             Search Console» 
+ YC_FOLDER_ID )
+                                 +                     ,  
+                                                     .   :
+                                                      _USER_ID  _HOST_ID
+                                                      --   
+                                                         site.config.yml .
+                                                       6 .  --
+                                                      «  Search
+                                                     Console» 
+
+                                  (M3)                 
+
+                                                        PSI
+                                (Core Web Vitals)  
+
+                                                         .
+                                Wordstat (M1) --     ,   -- 
+                                                     «Wordstat» 
+                                     
+ ARSENKIN_API_TOKEN
+                                     : 
+ APIFY_TOKEN           (           .  ( 
+                      =  ,         ): arsenkin.ru ( /
+ SERPAPI_KEY            3  URL     , ~2200 /) 
+ INDEXNOW_KEY        -10 --          API
+ RESEND_API_KEY      ) + 
+ EMAIL_TO            .  
+ EMAIL_FROM          :   
+                       
+                       , 
+                      -- doctor
+                     ,  
+                     
+
+                                       
+                                   -- ,  . :
+                      (+  ,        apify.com  Settings  Integrations.
+                        )           ~$0.001­0.002  ;
+                                      --
+                                    APIFY_MAX_PAGES ( 
+                                   120)
+
+                     AEO --   AI-  AEO- 
+                     
+
+                                      IndexNow
+                     URL
+
+                                     ,   
+                     ( Resend)     . : resend.com  API Keys
+
+                     ,   -             ,
+                      (               Resend 
+                      )
+
+                     .:              
+                     (              onboarding@resend.dev -- 
+                       Resend)     Resend   
+
+  Search Console --   
+
+   .      (, ,  ),
+ .        --
+https://vasinki.ru/guides/api-poiskovikov/.  -- .
+
+. (~7 )
+
+  --    ,  OAuth- ,    .
+ 1. oauth.yandex.ru/client/new   ,  «-».
+ 2. Redirect URI --  https://oauth.yandex.ru/verification_code .
+ 3.    --  : webmaster:hostinfo  webmaster:verify .
+ 4.    ClientID.
+ 5.    https://oauth.yandex.ru/authorize?response_type=token&client_id=
+
+    <ClientID>     .
+
+  .    .env  YANDEX_WEBMASTER_TOKEN=... --    :
+ user_id  host_id       site.config.yml ,  
+https-.       :    ,  
+ . _USER_ID  _HOST_ID  .env.example --  ,   .
+
+       :      API 
+           .  
+  ,  :
+
+     # user_id
+    curl -s -H "Authorization: OAuth " https://api.webmaster.yandex.net/v4/user/
+    # host_id ( ,  https:example.ru:443)
+    curl -s -H "Authorization: OAuth "
+    https://api.webmaster.yandex.net/v4/user/USER_ID/hosts/
+
+  Windows  curl.exe --  PowerShell   Invoke-WebRequest 
+
+  -H .
+
+   OAuth ,   Bearer --   .   6 ,
+
+ :  ,    . 401 =  ,
+ 403 =  ,        --   ,  -
+.
+
+Google Search Console --  
+
+    --                       -- OAUTH
+                            7    (.
+                            )
+                            ,  
+                             Publish app
+   
+
+   GSC    email 
+   
+
+  (  ): Google Cloud Console      Google
+Search Console API  Service Accounts    Keys  Create new key (JSON)  .
+  : GSC          
+ client_email  JSON   .     ,  
+  .
+
+  (OAuth):     API  OAuth consent screen ( External)  
+Publish app,  «In production»  Credentials  OAuth client ID   Desktop app  
+JSON     ./venv-python engine/seo-agent/modules/gsc_oauth_setup.py (
+,   .env ).
+
+  7 .      External   «Testing»  refresh-
+
+,   7  --    Google.   ,  
+«  Google»    invalid_grant .   Publish app.   
+
+ : 100 refresh-    ,     
+
+ .      .
+
+   DNS --   . Google   DNS :  
+
+  «»  ,   ,   
+
+ .       ,     .
+
+   Google  Indexing API   --   
+
+     .   :  , ,
+
+   . IndexNow    Bing, Google -- .
+
+Wordstat (Yandex Cloud) --       
+
+  .  API-   Yandex Cloud  Search API (scope
+ yc.search-api.execute ).     ,  OAuth- .   
+ api.wordstat.yandex.net --   API ,    
+.   .
+
+  ,     :
+
+                                                   
+
+YANDEX_CLOUD_API_KEY    ,                          AQVN... --
+                                                   
+
+YC_FOLDER_ID          ,     .                      b1g...
+                       403 Permission denied    
+
+ (~10 )
+
+ 1. . console.yandex.cloud --   .     
+     default  .
+
+ 2.  . Billing       . Search API
+    ,       .  ( Search API, 
+    06.08.2026): Wordstat GetTop  GetDynamics -- 20   1000 , GetRegionsDistribution
+    -- 50 , GetRegionsTree .   100 /  ~2    --  
+     ,   .   Search API  ,  - (488   1000
+      ). :        4
+    000   60  (    ).    :  
+     ,      ,   
+    .      --      
+    ,     .
+
+ 3. .  :     API-.   
+          Search API -- .   
+    (scope) --  yc.search-api.execute .  ,    : 
+          search-api.webSearch.user     
+      API-  scope yc.search-api.execute .
+
+ 4.   .      ,   --
+    ,   .
+ 5. Folder ID.     --  b1g...  ,  
+    « » (      /folders/ ).   folderId
+        .    id   id   -- 
+     .
+ 6.   .env (  site.config.yml ,  git  ):
+
+      YANDEX_CLOUD_API_KEY=AQVN..._... YC_FOLDER_ID=b1g...
+
+ 7. : ./venv-python engine/seo-agent/orchestrator.py doctor ./venv-python
+    engine/seo-agent/modules/wordstat_api.py " "    
+      .  --   .
+
+ (   )
+
+     403 Permission denied    --  9   10   YC_FOLDER_ID  
+        /scope.
+       . ,  Search API    Yandex
+    Cloud.  ,   folderId  ,    --  ,   
+    Yandex Cloud: « Search API ()  ».
+     100   ,  429 .   --   ~100  ;
+        .
+      .   ( ! + [ ] ) API  . 
+     --    -.
+    -      (  ,   ).
+      :       ,  «», 300­500 /
+    ,  50/80/100%.
+
+  --   1.4 /wordstat-api-poluchenie.pdf :   curl ,
+  «      » ( 401 / 403 / 429 / does not match with
+service account folder ID ),   ( /dynamics -- , /regions --  
+),   «-  CSV  »   Python   
+Claude Code.    ,  : https://vasinki.ru/guides/wordstat-api/
+
+URL  (   site.config.yml , env 
+)
+
+      site.config.yml ( site.domain , site.base_url ,
+ stack.sitemap_url ).   ,      --  
+GitHub Actions,      workflow.        
+ example.com --     ,       .
+
+                                                 
+ GSC_SITE_URL  property  Google Search Console   sc-domain:<site.domain>
+
+SITE_URL_BASE                                   site.base_url
+
+SITEMAP_URL     sitemap.xml                     stack.sitemap_url 
+                                                <base>/sitemap.xml
+                                                    
+ M2_SITE_ROOT
+                         M2                        SITE_URL_BASE /
+ SEO_SITE_DOMAIN                                   site.base_url
+ OWN_SITES
+                         Telegram-                 site.domain
+ GITHUB_REPO (
+ GITHUB_REPOSITORY )      «                         site.domain
+ EXTRA_URL_MAP          » (
+                      )
+ PSI_URLS
+                       <owner>/<repo>  -Issues/PR  -- ( Actions  )
+ FLAGSHIP_PATHS       (M4/)
+
+                      JSON {-: /url}               {}
+
+                       - 
+
+                       URL   PageSpeed             /,/blog
+                      (M2),  
+
+                                                   /blog
+                       (M5)
+
+/ ( -- images.provider  site.config.yml)
+
+   provider: html --    .   HTML/CSS-
+ ( + -)      headless Chrome, ~2 /
+, 0 .   --  /   Google Chrome
+(  Chromium/Edge); doctor   ,     
+  CHROME_BIN .   -- : google.com/chrome ( Linux-
+ apt install chromium / chromium-browser ).
+
+    --   ,   :  site.config.yml 
+ images.brand.accent (HEX), images.brand.theme ( dark / light ), images.site_label .  .env 
+  .
+
+                                              
+-- (  Chrome)
+                       provider: html (      google.com/chrome;    
+ CF_ACCOUNT_ID        )                       CHROME_BIN
+
+                       provider: cloudflare  dash.cloudflare.com   
+                                             ,    «Account ID»
+                                             ( Workers & Pages  Overview)
+
+CF_API_TOKEN          provider: cloudflare   dash.cloudflare.com  My Profile  API
+                                             Tokens  Create Token   «Workers
+                                             AI (Read/Run)». :   
+                                             (   Workers AI),  
+                                               
+                                                  
+
+CF_IMAGE_MODEL             .:   Workers AI  
+                                                                               @cf/black-forest-labs/flux-1-schnell
+
+CF_IMAGE_STEPS             .:                      4 (  =  
+                                                 )
+
+HIGGSFIELD_API_KEY (+      provider: higgsfield-api  cloud.higgsfield.ai  API keys
+HIGGSFIELD_API_SECRET )
+
+HIGGSFIELD_IMAGE_MODEL     .:   (.               id    Higgsfield
+                           Nano Banana)
+                                                  aistudio.google.com  API key. 
+GEMINI_API_KEY             provider: gemini-api
+                                                      
+                                                 Gemini API --  
+                                                 (  $0.04/)
+
+--                         provider: mcp --        :   
+
+                             MCP                 images.mcp_note , Claude/Codex 
+
+                           Claude/Codex            (docs/STACK.md)
+
+  Cloudflare Workers AI: 10 000 / --  Free   Paid  Workers
+
+ .  flux-1-schnell : 4.80    512×512 + 9.60   ( 4 )
+  1024×1024  58   170 / .   -- $0.011 
+
+1000  ( $0.0006  ).
+
+  (  stack.kind  ) nextjs
+
+Nextjs-      --   .   CMS:
+
+                            
+                           WordPress REST (Application Password)
+ WP_BASE_URL / WP_USER /
+ WP_APP_PASSWORD           Payload CMS REST
+
+ PAYLOAD_BASE_URL /        Bitrix REST-webhook --   stack.kind: bitrix +
+ PAYLOAD_API_KEY /          bitrix.publish_mode: rest-draft . Handoff- ( )
+ PAYLOAD_COLLECTION          :       
+                           ( iblock )
+ BITRIX_WEBHOOK_URL
+
+- ( ,    )
+
+ (  )                       
+ GSC_SERVICE_ACCOUNT_FILE  JSON - Google ( OAuth)
+ (  )                    
+ GSC_OAUTH_CLIENT_FILE  client_secret.json  Google Cloud
+
+    ,    .env . doctor  .
+
+ 
+
+ 1. cp .env.example .env
+ 2.   (  )   .
+ 3. python3 engine/seo-agent/orchestrator.py doctor -- ,     ( 
+
+         ).
+

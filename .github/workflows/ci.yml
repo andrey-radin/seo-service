@@ -52,7 +52,7 @@ jobs:
         run: node scripts/license-check.mjs
 
       - name: Rules-manifest gate (helpers/rules без bump версии → fail)
-        run: pnpm gate:rules-manifest
+        run: pnpm gate:rules
 
   secret-scan:
     name: gitleaks

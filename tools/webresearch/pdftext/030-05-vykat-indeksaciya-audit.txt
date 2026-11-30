@@ -1,0 +1,145 @@
+    «» · SEO 2026  1.7
+
+, 
+   
+
+    ,      
+ -- ,      
+,    .
+
+     --     (  ).
+
+ « » ·    1.7                   1 · 2026
+ +  +                     
+ 
+
+ 1.   :  
+ 2.   :   
+ 3.  : 4 
+ 4.       
+ 5. :    
+ 6.  - 
+
+1   
+
+       VPS (Docker + -HTTPS  Caddy).
+      A-  IP ;   .
+    -: git push     .  - 
+       .
+
+    2­3  -- 
+      2      Google/   ,   .
+
+2   
+
+  ,  « » --  .   , 
+  ,   .
+
+                                          
+               URL                        200,  404/500
+robots.txt    /robots.txt                  ; CSS/JS 
+
+sitemap.xml   /sitemap.xml                 URL,  
+                                         title, description, canonical,  H1
+             (Ctrl+U)
+             Rich Results Test (Google)  JSON-LD  
+              / DevTools                 ,   ,  
+                                         
+
+             PageSpeed Insights          LCP < 2,5c, CLS < 0,1, INP < 200
+    robots.txt,   
+     Google     ( isRoboted ).   
+     robots.txt (   ), Google     --  
+     ,   noindex .  robots.txt  ,    
+   .
+
+3   :   
+
+    --   
+    API      Google . Google Indexing API
+   ,        : JobPosting () 
+    BroadcastEvent  VideoObject ( ).    
+        --      Google.
+     «    Google»    .
+     ,   -- :   
+   .
+
+ 1. Sitemap  .  sitemap.xml  Google Search Console  .. 
+     ,    ,    «».
+
+ 2. IndexNow.    Bing,  URL   .  :  
+      ,  ,    . Google  IndexNow  .
+
+ 3.       .  - 
+     --   .  :  Google Search Console    URL 
+       (Google      ),  .   
+     .    300       --  
+     .
+
+ 4.   «  ».  :      
+        30­40%  ,     
+    .       ;   --   
+    ,   URL.
+
+     :    ( 
+),   ,      
+. ,   ,   «».
+
+     sitemap
+    sitemap.xml  Google  ,    «
+   » (sitelinks)   --   . Sitelinks  , 
+      .
+4      
+
+  Google  « » (  --  hostAge ,  
+ «   »).    --   ,   
+.          
+( documentHistory ),      .
+
+    
+          Content Warehouse API (
+    hostAge ).       , Google --  
+   .
+
+5 :    
+
+     2­3  --  ,  .   
+     .      2026  
+ (  --   ).
+
+   
+           ,   .
+       --     3.
+
+6  - 
+
+            HTTPS,  
+          URL  200
+         robots.txt       CSS/JS
+         sitemap.xml ,     URL
+            title, description,  H1, canonical
+         JSON-LD  Rich Results Test  
+           
+         CWV      
+         Sitemap   GSC  
+         IndexNow  ( /Bing,   )
+         2­3   
+     --  2
+
+       .    -: -, 
+       «», SEO-    .
+
+   
+
+       SEO 2026.      -- 
+  :
+
+       Google (Content Warehouse API,  2024) -- 
+     isRoboted , hostAge , documentHistory .    (iPullRank): ipullrank.com/google-
+    algo-leak; SparkToro: sparktoro.com.
+      sitemap -- Google Search Central: developers.google.com/search/docs. Core Web
+    Vitals: web.dev/articles/vitals.
+
+   Google    .   « »  
+1.7.
+

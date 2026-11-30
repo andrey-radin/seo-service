@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { Lane } from "@seo/shared";
 import type { Database } from "../client";
 import { workerHeartbeats } from "../schema/index";
@@ -69,12 +69,4 @@ export async function listWorkerHeartbeats(
 
 export async function removeWorkerHeartbeat(db: Database, workerId: string): Promise<void> {
   await db.delete(workerHeartbeats).where(eq(workerHeartbeats.workerId, workerId));
-}
-
-/** Диагностика /readyz: сколько миграций применено. */
-export async function appliedMigrations(db: Database): Promise<string[]> {
-  const result = await db.execute<{ name: string }>(sql`
-    SELECT name FROM schema_migrations ORDER BY name
-  `);
-  return result.rows.map((row) => row.name);
 }

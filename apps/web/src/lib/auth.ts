@@ -6,7 +6,7 @@ import {
   authVerifications,
   users,
 } from "@seo/db";
-import { getDb } from "./db";
+import { getDatabase } from "./db";
 import { serverEnv } from "./server-env";
 import { authCookieConfig } from "./auth-cookie";
 
@@ -62,7 +62,7 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     appName: "SEO-центр «SEO-center»",
     baseURL: env.APP_URL,
     secret: env.BETTER_AUTH_SECRET,
-    database: drizzleAdapter(getDb(), {
+    database: drizzleAdapter(getDatabase().identityDb, {
       provider: "pg",
       schema: {
         user: users,

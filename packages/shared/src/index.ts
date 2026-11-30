@@ -2,6 +2,7 @@ export * from "./errors";
 export * from "./spend-policy";
 export * from "./pricing";
 export * from "./contracts/common";
+export * from "./contracts/content";
 export * from "./contracts/enqueue";
 export * from "./contracts/integrations";
 export * from "./contracts/llm-cache";

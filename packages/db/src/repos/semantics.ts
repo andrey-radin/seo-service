@@ -136,6 +136,83 @@ export interface WordstatFrequencyEntry {
   shows: number;
 }
 
+export interface SemanticPlanningRecord {
+  phrase: string;
+  source: string;
+  collectedAt: Date;
+  shows: number | null;
+  intent: string | null;
+  commerciality: number | null;
+  competition: number | null;
+  used: boolean;
+}
+
+/**
+ * Measured queries for content planning. Wordstat supplies demand, query_metrics
+ * supplies intent/commerciality, and existing targets/claims mark used phrases.
+ * Rows without either measured source are omitted instead of inventing demand.
+ */
+export async function listSemanticPlanningRows(
+  db: Database,
+  input: { projectId: string; region: string },
+): Promise<SemanticPlanningRecord[]> {
+  const result = await db.execute<{
+    phrase: string;
+    source: string;
+    collectedAt: Date;
+    shows: number | string | null;
+    intent: string | null;
+    commerciality: number | string | null;
+    competition: number | string | null;
+    used: boolean;
+  }>(sql`
+    SELECT k.phrase AS phrase,
+           coalesce(w.source, 'query_metrics') AS source,
+           coalesce(w.collected_at, q.checked_at) AS "collectedAt",
+           w.shows AS shows,
+           q.intent AS intent,
+           q.commerciality AS "commerciality",
+           q.competition AS competition,
+           (
+             EXISTS (SELECT 1 FROM keyword_targets kt WHERE kt.keyword_id = k.id)
+             OR EXISTS (
+               SELECT 1
+               FROM content_keyword_claims ckc
+               JOIN content_versions cv ON cv.id = ckc.version_id AND cv.workspace_id = ckc.workspace_id
+               JOIN content_items ci ON ci.id = cv.item_id AND ci.workspace_id = cv.workspace_id
+               WHERE ci.project_id = ${input.projectId}
+                 AND lower(ckc.phrase) = lower(k.phrase)
+             )
+           ) AS used
+    FROM keywords k
+    JOIN keyword_sets ks ON ks.id = k.set_id
+    LEFT JOIN LATERAL (
+      SELECT wr.source, wr.shows, wr.collected_at
+      FROM wordstat_results wr
+      WHERE wr.phrase = k.phrase
+        AND wr.region = ${input.region}
+        AND (wr.project_id = ${input.projectId} OR wr.project_id IS NULL)
+      ORDER BY wr.collected_at DESC, wr.id DESC
+      LIMIT 1
+    ) w ON true
+    LEFT JOIN query_metrics q ON q.keyword_id = k.id AND q.region = ${input.region}
+    WHERE ks.project_id = ${input.projectId}
+      AND (w.source IS NOT NULL OR q.keyword_id IS NOT NULL)
+    ORDER BY k.phrase, k.id
+  `);
+
+  return result.rows.map((row) => ({
+    phrase: row.phrase,
+    source: row.source,
+    collectedAt: row.collectedAt,
+    shows: row.shows === null ? null : Number(row.shows),
+    intent: row.intent,
+    commerciality: row.commerciality === null ? null : Number(row.commerciality),
+    competition: row.competition === null ? null : Number(row.competition),
+    used: row.used,
+  }));
+}
+
 /** Запись в wordstat_results: проект сейчас + originProjectRef (проект на стороне сбора). */
 export interface SaveWordstatFrequenciesInput {
   projectId: string | null;

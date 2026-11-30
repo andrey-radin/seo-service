@@ -420,7 +420,7 @@ export const quickAudit = defineTool({
     return [
       {
         kind: "pipeline_orchestrator",
-        payload: { templateId: plan.templateId, input: plan.input },
+        payload: { templateId: plan.templateId, input: plan.input, plan },
         laneContext: {},
         costEstimate: plan.creditsTotal,
         costUsdEstimate: plan.costUsdTotal,

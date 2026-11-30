@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
 import Link from "next/link";
 import type { Route } from "next";
@@ -42,22 +42,24 @@ const STATUS_LABELS: Record<string, string> = {
 export default async function RunsPage() {
   const user = await requireUser();
 
-  const rows = await getDb()
-    .select({
-      id: runs.id,
-      toolId: runs.toolId,
-      kind: runs.kind,
-      status: runs.status,
-      createdAt: runs.createdAt,
-      finishedAt: runs.finishedAt,
-      creditsReserved: runs.creditsReserved,
-      creditsUsed: runs.creditsUsed,
-      degradations: runs.degradations,
-    })
-    .from(runs)
-    .where(eq(runs.initiatedBy, user.id))
-    .orderBy(desc(runs.createdAt))
-    .limit(50);
+  const rows = await withWorkspace(user.workspaceId, () =>
+    getDb()
+      .select({
+        id: runs.id,
+        toolId: runs.toolId,
+        kind: runs.kind,
+        status: runs.status,
+        createdAt: runs.createdAt,
+        finishedAt: runs.finishedAt,
+        creditsReserved: runs.creditsReserved,
+        creditsUsed: runs.creditsUsed,
+        degradations: runs.degradations,
+      })
+      .from(runs)
+      .where(eq(runs.initiatedBy, user.id))
+      .orderBy(desc(runs.createdAt))
+      .limit(50),
+  );
 
   return (
     <AppShell>

@@ -3,7 +3,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { uuidSchema } from "@seo/shared";
 import { NotFoundError, assertProjectAccess, getReportWithProject } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -26,13 +26,10 @@ export async function GET(
     return NextResponse.json({ error: "Отчёт не найден" }, { status: 404 });
   }
 
-  const db = getDb();
-  const report = await getReportWithProject(db, reportId);
-  if (report === null || report.path === null) {
-    return NextResponse.json({ error: "Отчёт не найден" }, { status: 404 });
-  }
-
-  if (report.projectId !== null) {
+  const report = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const report = await getReportWithProject(db, reportId);
+    if (!report || report.path === null || report.projectId === null) return null;
     try {
       await assertProjectAccess(
         db,
@@ -40,14 +37,12 @@ export async function GET(
         report.projectId,
       );
     } catch (error) {
-      if (error instanceof NotFoundError) {
-        return NextResponse.json({ error: "Отчёт не найден" }, { status: 404 });
-      }
+      if (error instanceof NotFoundError) return null;
       throw error;
     }
-  } else if (report.runId) {
-    // Без проекта — отдаём только если юзер до сих пор видит запуск по другим
-    // правилам. Для простоты: 404 (отчёт без проекта в UI не должен появляться).
+    return { ...report, path: report.path };
+  });
+  if (report === null) {
     return NextResponse.json({ error: "Отчёт не найден" }, { status: 404 });
   }
 

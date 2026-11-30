@@ -1,45 +1,24 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
-import { listAcceptances, listApiKeys, listShareLinks } from "@seo/db";
-import { getDb } from "@/lib/db";
-import { ACCEPTANCE_TEXTS } from "@/lib/acceptances";
+import { listApiKeys } from "@seo/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
-import AcceptancesPanel from "@/components/acceptances-panel";
 import ApiKeysPanel from "@/components/api-keys-panel";
-import ShareLinksPanel from "@/components/share-links-panel";
 import EnvKeysPanel, { type EnvKeyView } from "@/components/env-keys-panel";
-import type { ShareLinkPublic } from "@seo/db";
 
 export const dynamic = "force-dynamic";
 
-/** Настройки: статус окружения и интеграций (без секретов), согласия §25. */
+/** Настройки: статус окружения, интеграций и учётная запись (без секретов). */
 export default async function SettingsPage() {
   const user = await requireUser();
   const env = serverEnv();
-  const db = getDb();
-  const accepted = await listAcceptances(db, user.id);
-  const apiKeys = await listApiKeys(db, {
-    workspaceId: user.workspaceId,
-    userId: user.role === "admin" ? undefined : user.id,
-  });
-  const shares = await listShareLinks(db, {
-    workspaceId: user.workspaceId,
-    userId: user.id,
-    role: user.role,
-  });
-  const shareLinks = shares.map((link: ShareLinkPublic) => ({
-    id: link.id,
-    targetType: link.targetType,
-    targetId: link.targetId,
-    allowDownload: link.allowDownload,
-    createdByEmail: link.createdByEmail,
-    createdAt: link.createdAt.toISOString(),
-    expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
-    revokedAt: link.revokedAt ? link.revokedAt.toISOString() : null,
-    viewCount: link.viewCount,
-    lastViewAt: link.lastViewAt ? link.lastViewAt.toISOString() : null,
-  }));
+  const apiKeys = user.role === "admin"
+    ? await withWorkspace(user.workspaceId, () =>
+        listApiKeys(getDb(), { workspaceId: user.workspaceId }),
+      )
+    : [];
 
   const integrations = [
     { name: "Yandex Search API (cloud)", enabled: hasCloudSearchKey(env) },
@@ -72,19 +51,19 @@ export default async function SettingsPage() {
     <AppShell>
       <h1 className="text-xl font-semibold text-zinc-900">Настройки</h1>
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Дефолты системы (из коробки)</h2>
+        <h2 className="text-base font-medium text-zinc-500">Текущие параметры системы</h2>
         <p className="mt-1 text-xs text-zinc-400">
-          Эти значения применяются автоматически, без ручной настройки. Переопределяются в .env.
+          Фактические значения с учётом .env и defaults. Изменяются только в конфигурации сервера.
         </p>
         <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">APP_URL</span><span className="text-zinc-800">http://localhost:3000</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Краулер: глубина / таймаут / лимит</span><span className="text-zinc-800">5 / 20 с / 2 МБ</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Параллельность: crawl / llm / reports</span><span className="text-zinc-800">2 / 2 / 2</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">SERP / нейро: параллельность на движок</span><span className="text-zinc-800">1 / 1</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Браузерные сессии (макс)</span><span className="text-zinc-800">3</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">LLM: таймаут / месячный бюджет</span><span className="text-zinc-800">60 с / $10</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">User-Agent краулера</span><span className="text-zinc-800">seo-service-crawler/0.1</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Ключ шифрования (master key)</span><span className="text-zinc-800">infra/keys/master.key v1</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">APP_URL</span><span className="text-zinc-800">{env.APP_URL}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">Краулер: глубина / таймаут / лимит</span><span className="text-zinc-800">{env.CRAWL_MAX_DEPTH} / {Math.round(env.CRAWL_TIMEOUT_MS / 1000)} с / {Math.round(env.CRAWL_MAX_BYTES / 1024 / 1024)} МБ</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">Параллельность: crawl / llm / reports</span><span className="text-zinc-800">{env.CONCURRENCY_CRAWL} / {env.CONCURRENCY_LLM} / {env.CONCURRENCY_REPORTS}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">SERP / нейро: параллельность на движок</span><span className="text-zinc-800">{env.CONCURRENCY_SERP_PER_ENGINE} / {env.CONCURRENCY_NEURO_PER_ENGINE}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">Браузерные сессии (макс)</span><span className="text-zinc-800">{env.BROWSER_SESSIONS_MAX}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">LLM: таймаут / месячный бюджет</span><span className="text-zinc-800">{Math.round(env.LLM_TIMEOUT_MS / 1000)} с / ${env.LLM_MONTHLY_BUDGET_USD}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">User-Agent краулера</span><span className="text-zinc-800">{env.CRAWL_USER_AGENT}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-zinc-600">Ключ шифрования (master key)</span><span className="text-zinc-800">{env.MASTER_KEY_PATH} v{env.MASTER_KEY_VERSION}</span></div>
         </div>
       </section>
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
@@ -100,6 +79,13 @@ export default async function SettingsPage() {
           ))}
         </ul>
       </section>
+      {user.role === "admin" && (
+        <section className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+          <h2 className="text-base font-medium text-emerald-900">LLM: несколько моделей</h2>
+          <p className="mt-1 text-sm text-emerald-800">Можно назначить умную модель для сложных задач и простую для метатегов/тем, а затем переопределить любую задачу отдельно.</p>
+          <Link href="/admin/llm" className="mt-3 inline-block text-sm font-medium text-emerald-800 hover:underline">Настройки LLM и моделей по задачам →</Link>
+        </section>
+      )}
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
         <h2 className="text-base font-medium text-zinc-500">Учётная запись</h2>
         <p className="mt-3 text-sm text-zinc-700">
@@ -107,22 +93,22 @@ export default async function SettingsPage() {
         </p>
       </section>
       {user.role === "admin" && <EnvKeysPanel initialKeys={envKeyRows} />}
-      <ShareLinksPanel showOwner={user.role === "admin"} links={shareLinks} />
-      <ApiKeysPanel
-        showOwner={user.role === "admin"}
-        keys={apiKeys.map((key) => ({
-          id: key.id,
-          name: key.name,
-          prefix: key.prefix,
-          scopes: key.scopes,
-          disabled: key.disabled,
-          rateLimit: key.rateLimit,
-          lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
-          createdAt: key.createdAt.toISOString(),
-          ownerEmail: key.ownerEmail,
-        }))}
-      />
-      <AcceptancesPanel accepted={accepted} items={ACCEPTANCE_TEXTS} />
+      {user.role === "admin" && (
+        <ApiKeysPanel
+          showOwner
+          keys={apiKeys.map((key) => ({
+            id: key.id,
+            name: key.name,
+            prefix: key.prefix,
+            scopes: key.scopes,
+            disabled: key.disabled,
+            rateLimit: key.rateLimit,
+            lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
+            createdAt: key.createdAt.toISOString(),
+            ownerEmail: key.ownerEmail,
+          }))}
+        />
+      )}
     </AppShell>
   );
 }

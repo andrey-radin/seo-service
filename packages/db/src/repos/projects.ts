@@ -1,5 +1,6 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "../client";
+import { currentWorkspaceId } from "../client";
 import {
   clusterItems,
   clusters,
@@ -11,7 +12,140 @@ import {
   scores,
 } from "../schema/index";
 
-import { projects } from "../schema/index";
+import { projects, type ProjectSettings } from "../schema/index";
+import { assertProjectAccess, type Actor } from "./access";
+import { writeAuditLog } from "./audit";
+
+export class ProjectDomainConflictError extends Error {
+  constructor() {
+    super("Проект с таким доменом уже существует");
+    this.name = "ProjectDomainConflictError";
+  }
+}
+
+/** Accept a hostname or HTTP(S) URL and persist only its canonical host. */
+export function normalizeProjectDomain(value: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+  } catch {
+    throw new Error("Некорректный домен");
+  }
+  if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error("Некорректный домен");
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host || !host.includes(".") || host.length > 253 || /\s/.test(host)) {
+    throw new Error("Укажите домен вида example.ru");
+  }
+  return host;
+}
+
+function assertActorScope(actor: Actor): void {
+  const workspaceId = currentWorkspaceId();
+  if (workspaceId !== actor.workspaceId) {
+    throw new Error("Project operation workspace does not match actor workspace");
+  }
+}
+
+export interface CreateProjectInput {
+  name: string;
+  domain: string;
+  settings?: Partial<ProjectSettings>;
+}
+
+export async function createProject(
+  db: Database,
+  actor: Actor,
+  input: CreateProjectInput,
+): Promise<typeof projects.$inferSelect> {
+  assertActorScope(actor);
+  const name = input.name.trim();
+  const domain = normalizeProjectDomain(input.domain);
+  if (!name) throw new Error("Название проекта обязательно");
+
+  try {
+    return await db.transaction(async (txc) => {
+      const tx = txc as unknown as Database;
+      const rows = await tx
+        .insert(projects)
+        .values({
+          workspaceId: actor.workspaceId,
+          ownerId: actor.userId,
+          name,
+          domain,
+          settings: input.settings ?? {},
+        })
+        .returning();
+      const project = rows[0];
+      if (!project) throw new Error("Project insert returned no row");
+      await writeAuditLog(tx, {
+        userId: actor.userId,
+        action: "project.create",
+        target: `project:${project.id}`,
+        meta: { workspaceId: actor.workspaceId, domain },
+      });
+      return project;
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") throw new ProjectDomainConflictError();
+    throw error;
+  }
+}
+
+export interface UpdateProjectInput {
+  name?: string;
+  domain?: string;
+  settings?: Partial<ProjectSettings>;
+}
+
+export async function updateProject(
+  db: Database,
+  actor: Actor,
+  projectId: string,
+  input: UpdateProjectInput,
+): Promise<typeof projects.$inferSelect | null> {
+  assertActorScope(actor);
+  const values: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
+  if (input.name !== undefined) {
+    const name = input.name.trim();
+    if (!name) throw new Error("Название проекта обязательно");
+    values.name = name;
+  }
+  if (input.domain !== undefined) values.domain = normalizeProjectDomain(input.domain);
+
+  try {
+    return await db.transaction(async (txc) => {
+      const tx = txc as unknown as Database;
+      const existing = await assertProjectAccess(tx, actor, projectId);
+      if (input.settings !== undefined) {
+        values.settings = { ...existing.settings, ...input.settings };
+      }
+      const conditions = [eq(projects.id, projectId), eq(projects.workspaceId, actor.workspaceId)];
+      if (actor.role !== "admin") conditions.push(eq(projects.ownerId, actor.userId));
+      const rows = await tx
+        .update(projects)
+        .set(values)
+        .where(and(...conditions))
+        .returning();
+      const project = rows[0];
+      if (!project) return null;
+      await writeAuditLog(tx, {
+        userId: actor.userId,
+        action: "project.update",
+        target: `project:${project.id}`,
+        meta: {
+          workspaceId: actor.workspaceId,
+          changedFields: Object.keys(values).filter((key) => key !== "updatedAt"),
+        },
+      });
+      return project;
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") throw new ProjectDomainConflictError();
+    throw error;
+  }
+}
 
 /**
  * F-T1-20: каскадное удаление проекта. Потверждение домена обязательно:

@@ -1,0 +1,302 @@
+    «» · SEO 2026  1.5
+
+:  
+  
+
+       --
+.  :   + SEO-   
+   --        
+(React + SSG).    Claude Code / Codex / Cowork.
+
+  ,  -:     --    (Wordstat /  /
+
+)    «».
+
+ « » ·    1.5                       1 · 2026
+ :               «-  »
+ 
+
+ 1.    
+ 2.    
+ 3. :   
+ 4.   ( )
+ 5.     --  
+ 6.    +  
+
+1    
+
+        .     
+     --    «-»,    
+  SEO: - + - .
+
+     ,    (-  ),     
+    Google,   ,  .
+       + SEO-    10­20 .
+       :        (React + SSG).
+
+    --  
+     Apify (  ~$5)  Wordstat API (,   
+   4000 ) --   .   --   
+        :  ~80%,   . 
+    Wordstat API --   «  Wordstat API».
+
+2    
+
+   ,     . ,  :
+ ·  ·  .  --  .
+
+                    
+
+      -- ,  ,   .        /  --   
+      --   /  / .       .
+      --  /  /  /        /  .
+      /  / %.            .
+                         / - -- , 
+                         .
+3 :   
+
+ ( )         
+
+   ,          :      .
+  +               
+ «?  --  go    «».
+  ».   ,     ,   .
+--    .
+.
+
+   :   .
+
+4   --  
+
+  ,             Claude
+Code / Codex / Cowork.         (Opus /
+  «think») --    .
+##  ()
+
+- : <  1­3 : ,  ,   >
+-  / : <   >
+- : < :  /  /  /  /  / %>
+- : <  |  | > (   -- « »)
+-  /  : < >
+-  : < >
+-  / -: <,    --  >
+
+:    (   ) |  ( )
+
+
+
+# 
+
+ -- SEO-   .     
+   + SEO-   ( , Google
+)     :
+
+1.      --   -   /
+     - (v0, Lovable, Higgsfield, Stitch, Figma AI  ..).
+
+2.     --   Claude Code / Codex: React + SSG
+     (Next.js App Router,      ),  
+      -.
+
+: ,  , .    --  
+ (Wordstat, , ),    «». 
+SEO: - + - ,   -.
+
+## 
+-  ():   4 ,   + ,
+
+    «?  --  go   »,     «go».
+- :  ;        «».
+
+## Preflight ( ,  1 )
+     :
+-  (SERP):  WebSearch / ? -  
+
+   (WebSearch   Google).      ,  .
+-  :  Apify (MCP- Apify__*: search-actors,
+
+   call-actor, get-dataset-items, apify--rag-web-browser)?    
+     sitemap.xml +    URL .
+- :    Wordstat (API /   wordstat.yandex.ru)?
+          ,    «».
+: «: SERP=[...], Apify=[...], Wordstat=[...].»
+
+##  1.   , , 
+-   (2­4): , , JTBD,   ( ).
+-    --    («  », «
+
+   », «», «   ...»),  .
+-   --   ( ):
+
+   -  (,  ): «...», « ...», «... », ,
+       «vs», , -.
+
+   -  (-): «...», «...», «...», «... »,
+       «... []», «...», «/...».
+
+     8­15 -   .
+- :    .
+
+##  2. :  +  
+-  : 4­6  (2­3 . + 2­3 )  -10   
+   Google.  :   ,   ( /  /  /
+    /  / ),    / -. 
+   1­3     ( -).
+
+-  :   -- /sitemap.xml ( URL  ,
+      -).  /  -- Apify:
+     URL  apify/rag-web-browser;  20­50  
+   apify/website-content-crawler. : 1­3 ,  30­50 ./,
+    2­3.  Apify  8­12  URL .
+
+-   :  URL/  ;     
+   (, /, -, -, /,
+   ,  E-E-A-T); on-page- - (, , CTA,
+   ., FAQ/Schema);     ;   .
+
+- :  «        ».
+
+##  3. Wordstat:   
+-  - ( 1) +     Wordstat.  
+
+      « »,  .
+-     / (  ).    
+
+   .  ,  ,  .
+- :   ( ,  ) vs /.
+-  Wordstat    +,   «».
+- :          .
+
+##  4. :   + SEO-
+ :
+- - --  .    .
+-  / - --  -:  (pillar) + -,
+
+         -.
+-   E-E-A-T -- /, /, , ,
+
+   - ( YMYL   -- ).
+- - --   .
+-  URL (), ,  .
+SEO-:
+-    (    ).
+-   (    ).
+- -    10­20 URL: , , -, .
+-    (  -).
+- -  SSG: CWV, Schema   (Organization/Article/FAQPage/
+
+   BreadcrumbList/LocalBusiness), sitemap, robots, , OG, .
+- - / AEO:    -   AI Overviews.
+-   -:   ,  /.
+
+ ###  (  = )
+
+.   +  +   .  
+: «   ?  --  go,    .»
+   5  «go». (  --  .)
+
+##  5.  
+
+###  A -- ____[].md ( --)
+1.    -- , ,  ,  (2­3  + 1­2
+
+       ).
+2. - --  ( ),  (), /,
+
+     /,    ,  (///
+     //),  (hover/active/disabled/error),  .
+3.      (,  -/,
+      ,  , ).  : , +,  
+     ,  CTA,  /., FAQ, ,  .
+4.    -- ,   , , -,
+         alt/ARIA-.
+    5.  --    ( ,  ), 
+
+            SSG.
+
+    ###  B -- __React_SSG_[].md ( Claude Code / Codex)
+    1.   : Next.js App Router + SSG/ISR (   ),
+
+         TypeScript, MDX  ,  git-push.
+    2.    :  app/,   (/[slug],
+
+         /blog/[slug], /[city]/...),  -,  .
+    3. -:   .mdx  content/blog,  (title,
+
+         description, slug, date, author, cluster, canonical, cover),
+         generateStaticParams  SSG.  --     
+               (   -).
+    4. SEO-: generateMetadata (title/description/OG/canonical), JSON-LD  
+         (Organization/Article/FAQPage/BreadcrumbList/LocalBusiness), sitemap.xml 
+         robots.txt (-),  , hreflang/  ,
+                4.
+    5.  (CWV): , next/image,  JS,  ,
+           Lighthouse/CWV.
+    6. -  :   A   - --  
+         /;  Tailwind +  UI-kit     A.
+    7. : git-push ,    (  .env,
+           /),    .
+    8. Definition of Done: , ,  sitemap, Lighthouse 
+         ,  .mdx-      .
+
+    ## 
+    1.   + SEO- (  --  ).
+    2. ____[].md -- .
+    3. __React_SSG_[].md -- .
+
+    ##  
+    -      :   «».
+    - :  -- , Google -- ;  -/AEO.
+    - -   --  ,  .
+    -  --   .env,      .
+    - Apify --  ( /).
+    -    :   ,  -,
+
+         -.
+
+5    
+
+  --       .   «»    
+,   .
+
+    + SEO-
+
+     (- + -), ,   
+     10­20 URL.
+
+        A
+      -  (Claude Design / v0 / Lovable / Higgsfield / Stitch). -
+    +     .
+
+      -- REACT + SSG  B
+
+     Claude Code / Codex.  : , , -, SEO-,
+   , .   -.
+
+6    + 
+
+     ( A)   Claude Design ( v0 / Lovable / Higgsfield).  : Share 
+          B  Claude Code.
+     ( B)   Claude Code,  ,  --dangerously-skip-permissions
+    ( «»).       ( CLAUDE.md , , changelog,
+     hot.md ), .   --   -- ,     .
+         :     / 
+     /  --    .
+
+  -:   
+
+               -- 
+    ,        +  
+    .     --      
+   (,    , ,    cookie).  -
+        ~15 000     .
+
+     
+
+        +     Claude Design  
+   : youtube.com/watch?v=_8yS4zrgQlE.       
+     .
+
+ :    --     «-  » (, ,
+, , SEO)      .  --       .
+

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@seo/core": "workspace:*",
     "@seo/db": "workspace:*",
     "@seo/llm": "workspace:*",
     "@seo/shared": "workspace:*",
@@ -29,6 +30,7 @@
     "@tailwindcss/postcss": "^4.1.16",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "jsdom": "^27.4.0",
     "tailwindcss": "^4.1.16"
   }
 }

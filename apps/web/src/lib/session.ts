@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { users } from "@seo/db";
 import { getAuth } from "./auth";
-import { getDb } from "./db";
+import { getDatabase, withSystem } from "./db";
 import { redirect } from "next/navigation";
 
 /**
@@ -30,18 +30,19 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const userId = session?.user?.id;
   if (!userId) return null;
 
-  const rows = await getDb()
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      role: users.role,
-      workspaceId: users.workspaceId,
-      blockedAt: users.blockedAt,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
+  const rows = await withSystem(() =>
+    getDatabase().db.select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        workspaceId: users.workspaceId,
+        blockedAt: users.blockedAt,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+  );
 
   const row = rows[0];
   if (!row || row.blockedAt) return null;

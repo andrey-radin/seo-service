@@ -303,4 +303,31 @@ describe("auditSeoTags", () => {
     expect(withoutTemplate.report.generation.rows).toEqual([]);
     expect(withoutTemplate.report.generation.note).toContain("template");
   });
+
+  it("audits own pages separately and returns non-applying tag recommendations", async () => {
+    const loader = loaderFor({
+      "https://competitor.test/seo": htmlWith("SEO аудит и продвижение", "Подробное описание SEO аудита и продвижения сайта", "SEO аудит"),
+      "https://site.test/own": htmlWith(null, null, null),
+    });
+
+    const { report } = await auditSeoTags(
+      {
+        urls: ["https://competitor.test/seo"],
+        ownUrls: ["https://site.test/own"],
+        template: null,
+        generate: false,
+        thresholds: { titleMinPx: 200, titleMaxPx: 580, descriptionMinPx: 400, descriptionMaxPx: 990 },
+      },
+      { loader, timeoutMs: 1000 },
+    );
+
+    expect(report.rows.map((entry) => entry.url)).toEqual(["https://competitor.test/seo"]);
+    expect(report.ownRows.map((entry) => entry.url)).toEqual(["https://site.test/own"]);
+    expect(report.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ url: "https://site.test/own", field: "title", severity: "critical" }),
+      expect.objectContaining({ url: "https://site.test/own", field: "description", severity: "warning" }),
+      expect.objectContaining({ url: "https://site.test/own", field: "h1", severity: "critical" }),
+    ]));
+    expect(report.recommendations.every((entry) => entry.suggested.length > 0)).toBe(true);
+  });
 });

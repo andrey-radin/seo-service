@@ -36,7 +36,7 @@ export function AuditAdminPanel({ initialEntries }: Props) {
       <h1 className="text-xl font-semibold text-zinc-900">Журнал аудита</h1>
       <p className="mt-2 max-w-3xl text-sm text-zinc-600">
         Кто и что менял в системе: пользователи, лимиты, интеграции, очередь,
-        политика LLM. Журнал read-only — записи не редактируются и не удаляются.
+        настройки моделей. Журнал read-only — записи не редактируются и не удаляются.
         Секретов здесь нет.
       </p>
 

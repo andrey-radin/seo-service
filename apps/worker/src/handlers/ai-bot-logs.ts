@@ -1,7 +1,9 @@
 import { createReadStream } from "node:fs";
+import { resolve } from "node:path";
 import { createGunzip, type Gunzip } from "node:zlib";
 import readline from "node:readline";
-import { JobError } from "@seo/shared";
+import { z } from "zod";
+import { JobError, safePath, uuidSchema } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -70,7 +72,9 @@ export interface AiBotLogPageRow {
 
 export interface AiBotLogsReport {
   checkedAt: string;
+  /** Пользовательское имя; серверный путь в отчёт не попадает. */
   file: string;
+  importFileId: string;
   totalLines: number;
   matchedLines: number;
   /** Хиты по дням (для графика). */
@@ -87,9 +91,14 @@ export interface AiBotLogsHandlerOptions {
   maxFileBytes?: number;
   /** Кол-во дней в графике (агрегация по дням). */
   maxDays?: number;
-  /** Готовый текстовый stream (для тестов; иначе файл из payload). */
+  /** Готовый текстовый stream (для тестов; ownership/import record проверяется). */
   readStream?: NodeJS.ReadableStream;
 }
+
+const aiBotLogsPayloadSchema = z.object({
+  projectId: uuidSchema,
+  importFileId: uuidSchema,
+}).strict();
 
 interface AggregateState {
   totalLines: number;
@@ -189,13 +198,28 @@ export function createAiBotLogsHandler(
         );
       }
 
-      const filePath = typeof job.payload.filePath === "string" ? job.payload.filePath : null;
-      const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
-      const maxDays = options.maxDays ?? DEFAULT_MAX_DAYS;
-      if (filePath === null && options.readStream === undefined) {
-        throw new JobError("validation", "ai_bot_logs: укажите filePath (.log или .gz)");
+      const parsed = aiBotLogsPayloadSchema.safeParse(job.payload);
+      if (!parsed.success) {
+        throw new JobError(
+          "validation",
+          `ai_bot_logs: ${parsed.error.issues.map((issue) => issue.message).join("; ")}`,
+        );
+      }
+      const { projectId, importFileId } = parsed.data;
+      const file = await store.getImportFile(importFileId);
+      if (!file || file.path === null || file.projectId !== projectId) {
+        throw new JobError("validation", "ai_bot_logs: файл не найден или принадлежит другому проекту");
+      }
+      if (file.kind !== "generic" || !/\.(log|gz)$/i.test(file.originalName)) {
+        throw new JobError("validation", "ai_bot_logs: нужен загруженный generic-файл .log или .gz");
+      }
+      const canonicalPath = safePath(resolve(ctx.env.UPLOAD_DIR, "imports"), file.path);
+      if (canonicalPath === null) {
+        throw new JobError("validation", "ai_bot_logs: путь импорта вне uploads/imports или является symlink");
       }
 
+      const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+      const maxDays = options.maxDays ?? DEFAULT_MAX_DAYS;
       const state: AggregateState = {
         totalLines: 0,
         matched: 0,
@@ -207,22 +231,23 @@ export function createAiBotLogsHandler(
       let source: NodeJS.ReadableStream | null = options.readStream ?? null;
       let gzStream: Gunzip | null = null;
       try {
+        const { stat } = await import("node:fs/promises");
+        const info = await stat(canonicalPath).catch(() => null);
+        if (info === null) {
+          throw new JobError("validation", `ai_bot_logs: файл ${importFileId} не найден`);
+        }
+        if (!info.isFile()) {
+          throw new JobError("validation", "ai_bot_logs: импорт не является обычным файлом");
+        }
+        if (info.size > maxFileBytes) {
+          throw new JobError(
+            "validation",
+            `ai_bot_logs: файл ${file.originalName} больше лимита ${Math.round(maxFileBytes / 1024 / 1024)} МБ`,
+          );
+        }
         if (source === null) {
-          // Обязательный импорт здесь: для тестов node:fs не нужен.
-          const { stat } = await import("node:fs/promises");
-          const info = await stat(filePath as string).catch(() => null);
-          if (info === null) {
-            throw new JobError("validation", `ai_bot_logs: файл не найден: ${filePath}`);
-          }
-          if (info.size > maxFileBytes) {
-            throw new JobError(
-              "validation",
-              `ai_bot_logs: файл ${filePath} больше лимита ${Math.round(maxFileBytes / 1024 / 1024)} МБ`,
-            );
-          }
-          const isGz = (filePath as string).toLowerCase().endsWith(".gz");
-          const fileStream = createReadStream(filePath as string, { encoding: "utf8" });
-          if (isGz) {
+          const fileStream = createReadStream(canonicalPath, { encoding: "utf8" });
+          if (/\.gz$/i.test(file.originalName)) {
             gzStream = createGunzip();
             source = fileStream.pipe(gzStream);
           } else {
@@ -241,7 +266,8 @@ export function createAiBotLogsHandler(
 
       const report: AiBotLogsReport = {
         checkedAt: new Date().toISOString(),
-        file: filePath ?? "<stream>",
+        file: file.originalName,
+        importFileId,
         totalLines: state.totalLines,
         matchedLines: state.matched,
         byDay,

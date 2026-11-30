@@ -1,0 +1,94 @@
+    «» · SEO 2026 -
+
+    
+ 
+
+   « ».  
+--    .
+             -    
+        (,    ). :      --
+               ,   .   
+        :        ( ·  ·  ·  ·
+         ·  · ).   «     / 
+        » --   .
+
+  
+
+  = : ,  , , ,  ( 
+/       ),     (PDF) 
+.       .
+
+  (   )
+
+1.   
+
+        +  (OAuth  / magic-link  email  ). 
+    -  .
+      ( /authors/ +  /author/{slug}/ , Person/ProfilePage, sameAs 
+    ,   ,  approval) -- E-E-A-T.
+    Trust Layer:  /editorial-policy/ , /corrections-and-updates/ , /ai-content-policy/ .
+       ,   /.   /«
+    »/«».
+     «»  « »: ,  ,  ,
+    .
+
+2.   on-page SEO
+
+      : , title/description, , , 
+    .
+           : , ,
+    , SEO, E-E-A-T, , .
+          ( ): , , ,
+     , canonical,  H1    + .
+        : /  Schema.org,
+        (. seo-mikrorazmetka.md ).
+
+3.   - ()
+
+    -:    -      G, 
+    (Soft),  ,   .
+     :   - ,   /
+     +    .
+     SEO-API  Claude (  /G, Wordstat-,  
+    SERP,  LSI).
+4.   (  / CPA)
+
+        /go/... :  ,  
+     URL     ;   ,  
+     .  , sub_id / click_id , , .
+       + fallback  /:   /JSON,
+      , , rollback.
+    /: health-check  N   AI-, 
+    healthy/warning/degraded, -  fallback   ,  
+    Telegram,      .  (CTR/CR/EPC/
+    ) --     .
+     :        --   
+          .
+
+5.    
+
+     -   Data API: GeoIP ( fallback), -
+    ,    backend + ,  .
+     SEO-   (, , 
+    ,  , , , )   
+       URL//.
+        +     , fallback 
+       (   ).
+
+6. , , Local SEO
+
+          API ( + ).
+     (VK/OK/IG/TG) +   ; SMM-:     
+            /UTM-.
+    Local SEO:       / Google Business Profile  . (
+     ).
+
+7.  
+
+        - ( ///
+     ; DNS//SSL// --    ).
+
+          :   =     
+         .       --    
+          .
+

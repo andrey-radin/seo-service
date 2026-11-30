@@ -146,10 +146,36 @@ export async function settleUnitCredits(db: Database, input: SettleUnitInput): P
   const unitCost = round4(input.unitCost);
   const spend = round4(Math.min(input.spend, unitCost));
   const refund = round4(Math.max(0, unitCost - spend));
+  if (unitCost === 0) return;
+
+  const lockedRun = await db.execute<{ id: string }>(sql`
+    SELECT id FROM runs WHERE id = ${input.runId} FOR UPDATE
+  `);
+  if (!lockedRun.rows[0]) throw new Error("Owning run not found");
+
+  const locked = await db.execute<{ reserved: number }>(sql`
+    SELECT reserved FROM credits
+    WHERE user_id = ${input.userId} AND date = ${date}
+    FOR UPDATE
+  `);
+  const creditRow = locked.rows[0];
+  if (!creditRow) throw new Error("Credits state not found");
+  if (Number(creditRow.reserved) + 0.00001 < unitCost) {
+    throw new Error("Insufficient reserved credits for unit settlement");
+  }
+
+  const updatedRun = await db.execute<{ id: string }>(sql`
+    UPDATE runs
+    SET credits_reserved = credits_reserved - ${unitCost}::numeric,
+        credits_used = credits_used + ${spend}::numeric
+    WHERE id = ${input.runId} AND credits_reserved >= ${unitCost}::numeric
+    RETURNING id
+  `);
+  if (!updatedRun.rows[0]) throw new Error("Run reserve does not cover unit settlement");
 
   await db.execute(sql`
     UPDATE credits
-    SET reserved = GREATEST(0, reserved - ${unitCost}::numeric),
+    SET reserved = reserved - ${unitCost}::numeric,
         used = used + ${spend}::numeric
     WHERE user_id = ${input.userId} AND date = ${date}
   `);
@@ -180,10 +206,34 @@ export async function releaseRunReserve(
   const date = input.date ?? mskDate();
   const amount = round4(input.amount);
   if (amount <= 0) return;
-  await db.execute(sql`
-    UPDATE credits
-    SET reserved = GREATEST(0, reserved - ${amount}::numeric)
+
+  const lockedRun = await db.execute<{ credits_reserved: number }>(sql`
+    SELECT credits_reserved FROM runs WHERE id = ${input.runId} FOR UPDATE
+  `);
+  const runRow = lockedRun.rows[0];
+  if (!runRow) throw new Error("Owning run not found");
+  if (Number(runRow.credits_reserved) + 0.00001 < amount) {
+    throw new Error("Run reserve does not cover requested release");
+  }
+
+  const locked = await db.execute<{ reserved: number }>(sql`
+    SELECT reserved FROM credits
     WHERE user_id = ${input.userId} AND date = ${date}
+    FOR UPDATE
+  `);
+  const creditRow = locked.rows[0];
+  if (!creditRow) throw new Error("Credits state not found");
+  if (Number(creditRow.reserved) + 0.00001 < amount) {
+    throw new Error("Credits reserve does not cover requested release");
+  }
+
+  await db.execute(sql`
+    UPDATE credits SET reserved = reserved - ${amount}::numeric
+    WHERE user_id = ${input.userId} AND date = ${date}
+  `);
+  await db.execute(sql`
+    UPDATE runs SET credits_reserved = credits_reserved - ${amount}::numeric
+    WHERE id = ${input.runId}
   `);
   await db.insert(creditLedger).values({
     userId: input.userId,

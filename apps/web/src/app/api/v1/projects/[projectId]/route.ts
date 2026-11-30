@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ForbiddenError, NotFoundError, getApiProject } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { apiErrorResponse, authenticateApiRequest } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,9 @@ export async function GET(
   const { projectId } = await params;
 
   try {
-    const project = await getApiProject(getDb(), auth.actor, projectId);
+    const project = await withWorkspace(auth.actor.workspaceId, () =>
+      getApiProject(getDb(), auth.actor, projectId),
+    );
     if (!project) {
       return apiErrorResponse("not_found", 404, "Проект не найден.", auth.headers);
     }

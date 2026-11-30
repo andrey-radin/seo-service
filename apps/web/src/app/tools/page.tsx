@@ -3,7 +3,8 @@ import type { Route } from "next";
 import { requireUser } from "@/lib/session";
 import AppShell from "@/components/app-shell";
 import InfoHint from "@/components/info-hint";
-import { listTools, listPipelines } from "@seo/tools";
+import { listTools } from "@seo/tools";
+import { buildToolCatalog } from "@/lib/tool-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -49,69 +50,72 @@ function TierLegend() {
   );
 }
 
-/** Карточки инструментов и сценариев из реестра §15; запуск — на странице карточки. */
+function ToolCard({ tool }: { tool: ReturnType<typeof listTools>[number] }) {
+  return (
+    <Link
+      href={`/tools/${tool.id}` as Route}
+      className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-zinc-800">{tool.titleRu}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          <TierBadge tier={tool.tier} />
+          <InfoHint title={tool.titleRu} description={tool.descriptionRu} />
+        </span>
+      </div>
+      <p className="mt-1 text-sm text-zinc-600">{tool.descriptionRu}</p>
+    </Link>
+  );
+}
+
+/** Каталог одиночных инструментов. Сценарии и действия проекта живут в своих разделах. */
 export default async function ToolsPage() {
   await requireUser();
-  const tools = listTools();
-  const pipelines = listPipelines();
+  const catalog = buildToolCatalog(listTools());
+  const primaryCount = catalog.groups.reduce((total, group) => total + group.tools.length, 0);
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Инструменты</h1>
-      <p className="mt-1 text-sm text-zinc-600">
-        Нажмите на карточку, чтобы открыть форму запуска. Значок «?» — что делает
-        инструмент и какой результат вы получите.
-      </p>
-
-      <section className="mt-6">
-        <h2 className="text-base font-medium text-zinc-500">Инструменты</h2>
-        <TierLegend />
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {tools.map((tool) => (
-            <Link
-              key={tool.id}
-              href={`/tools/${tool.id}` as Route}
-              className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-zinc-800">{tool.titleRu}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <TierBadge tier={tool.tier} />
-                  <InfoHint title={tool.titleRu} description={tool.descriptionRu} />
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-zinc-600">{tool.descriptionRu}</p>
-            </Link>
-          ))}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-900">Инструменты</h1>
+          <p className="mt-1 max-w-2xl text-sm text-zinc-600">
+            Отдельные операции для точечной работы. Для готовой цепочки используйте{" "}
+            <Link href="/scenarios" className="text-emerald-700 hover:underline">сценарии</Link>;
+            импорт, экспорт и удаление находятся внутри проекта.
+          </p>
         </div>
-      </section>
+        <span className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-500">
+          {primaryCount} основных
+        </span>
+      </div>
+      <TierLegend />
 
-      <section className="mt-8">
-        <h2 className="text-base font-medium text-zinc-500">Сценарии</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          Многошаговые прогоны: краулер + проверки + отчёт собираются автоматически.
-        </p>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {pipelines.map((pipeline) => (
-            <Link
-              key={pipeline.id}
-              href={`/scenarios/${pipeline.id}` as Route}
-              className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-zinc-800">{pipeline.titleRu}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500">
-                    {pipeline.stepCount} шагов
-                  </span>
-                  <InfoHint title={pipeline.titleRu} description={pipeline.descriptionRu} />
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-zinc-600">{pipeline.descriptionRu}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <div className="mt-6 space-y-7">
+        {catalog.groups.map((group) => (
+          <section key={group.id}>
+            <h2 className="text-base font-medium text-zinc-700">{group.title}</h2>
+            <p className="mt-1 text-xs text-zinc-500">{group.description}</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {group.tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {catalog.advanced.length > 0 && (
+        <details className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-700">
+            Дополнительные и служебные инструменты ({catalog.advanced.length})
+          </summary>
+          <p className="mt-2 text-xs text-zinc-500">
+            Специализированный анализ текстов, кластеризация, очистка HTML, логи и новые операции. Они не нужны для большинства ежедневных задач.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {catalog.advanced.map((tool) => <ToolCard key={tool.id} tool={tool} />)}
+          </div>
+        </details>
+      )}
     </AppShell>
   );
 }

@@ -1,0 +1,845 @@
+[
+  {
+    "url": "https://vasinki.ru/guides/6-proektov-v-claude.pdf",
+    "final": "https://vasinki.ru/guides/6-proektov-v-claude.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 1060271,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\001-6-proektov-v-claude.pdf",
+    "sha256": "a2cbd11894b305ac333faeaef02361bc5304845b4895ffe9834d72fae0f96116"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-05-ekonomiya-tokenov/pravila.md",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\002-pravila.md",
+    "resolved_url": "https://vasinki.ru/ekonomiya-tokenov/pravila.md"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-13-samoaudit/audit.py",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\003-audit.py",
+    "resolved_url": "https://vasinki.ru/samoaudit/audit.py"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-13-samoaudit/samoaudit-checklist.pdf",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\004-samoaudit-checklist.pdf",
+    "resolved_url": "https://vasinki.ru/samoaudit/samoaudit-checklist.pdf"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-14-geo-optimizaciya/prompt.txt",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\005-prompt.txt",
+    "resolved_url": "https://vasinki.ru/geo-optimizaciya/prompt.txt"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-16-cdn-dlya-sayta/cdn-runbook-llm.md",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\006-cdn-runbook-llm.md",
+    "resolved_url": "https://vasinki.ru/cdn-dlya-sayta/cdn-runbook-llm.md"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-16-cdn-dlya-sayta/tspu-watch.py",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\007-tspu-watch.py",
+    "resolved_url": "https://vasinki.ru/cdn-dlya-sayta/tspu-watch.py"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-19-claude-na-servere/instrukciya.md",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\008-instrukciya.md",
+    "resolved_url": "https://vasinki.ru/claude-na-servere/instrukciya.md"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-29-ii-ofis-hermes/ii-ofis-starter.zip",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\009-ii-ofis-starter.zip",
+    "resolved_url": "https://vasinki.ru/ii-ofis-hermes/ii-ofis-starter.zip"
+  },
+  {
+    "url": "https://vasinki.ru/guides/guide-29-ii-ofis-hermes/instrukciya.md",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\010-instrukciya.md"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/00-README.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/00-README.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 5325,
+    "magic": "# ÐÐ°Ðº",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\011-00-README.md",
+    "sha256": "f36607aea05c6a8f94c09a085521ea0e4a4acb58485137677b6ccb9857fd3664"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/02-antislop-dizayn.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/02-antislop-dizayn.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 27282,
+    "magic": "# ÐÐ½Ñ",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\012-02-antislop-dizayn.md",
+    "sha256": "c5b629de774d3ec310a0fbf4639c65cd8fdd88e16cbf3a15b7ae0687240468d2"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/03-process-dizayna.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/03-process-dizayna.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 22338,
+    "magic": "# ÐÐ¸Ð·",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\013-03-process-dizayna.md",
+    "sha256": "1e5a4ad427bda9b334e2852c8d0a1be6cdb3575974bd208d86336cd577efeb8a"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/04-tz-na-dizayn-bloga.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/04-tz-na-dizayn-bloga.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 29897,
+    "magic": "# ÐÑÐ¾",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\014-04-tz-na-dizayn-bloga.md",
+    "sha256": "4ba98757c591b45ae4545e70fb7878152c08a2e3d9a6eecdbafe98abc7a85a84"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/05-chek-list-sborki.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/05-chek-list-sborki.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 16446,
+    "magic": "# Ð§ÐµÐº",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\015-05-chek-list-sborki.md",
+    "sha256": "e8af533c0671b8b5d4616d0103ac0a0de22a36d5e4c2057595b2b4eba7d78a56"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/06-seo-trebovaniya-i-razmetka.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/06-seo-trebovaniya-i-razmetka.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 19244,
+    "magic": "# SEO-Ñ",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\016-06-seo-trebovaniya-i-razmetka.md",
+    "sha256": "85ee51774b7bfe65d68d5acf148093846083d9e01df47cf3a70d91338ac7f1b3"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/07-vykat-indeksaciya.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/07-vykat-indeksaciya.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 10192,
+    "magic": "# ÐÑÐº",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\017-07-vykat-indeksaciya.md",
+    "sha256": "c6340b806be8ad5d7c539ce0ef19f7c05bea330a3a6c717ae8d7ae0a10e608a4"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/08-semantika-i-kokon.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/08-semantika-i-kokon.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 15226,
+    "magic": "# Ð¡ÐµÐ¼",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\018-08-semantika-i-kokon.md",
+    "sha256": "6e4a0bbec03ebce73b9c7f314d4ef44cfeca432b489bf024259d1799b3a660c3"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/09-yur-obraztsy.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/09-yur-obraztsy.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 14180,
+    "magic": "# Ð®ÑÐ¸",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\019-09-yur-obraztsy.md",
+    "sha256": "bf8c9588ab05c03a78f3f7a44d0e8fbdc6ad6f09539941afebeb3cefc96dcfaa"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/10-geo-aeo.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/10-geo-aeo.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 7536,
+    "magic": "# GEO / ",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\020-10-geo-aeo.md",
+    "sha256": "0b74a10f7f6592785a18ac8827c6cc4d99dd7a49ce2ddc94982390d02c613a27"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/SAYT.md",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/paket/SAYT.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 27963,
+    "magic": "# SAYT.m",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\021-SAYT.md",
+    "sha256": "b460324b5669fd8d0abf15dca1642cc63138d1083ae507be12c7dac41d90a545"
+  },
+  {
+    "url": "https://vasinki.ru/guides/kak-sdelat-sayt/sayt-paket.zip",
+    "final": "https://vasinki.ru/guides/kak-sdelat-sayt/sayt-paket.zip",
+    "status": 200,
+    "type": "application/zip",
+    "bytes": 67664,
+    "magic": "PK\u0003\u0004\u0014\u0000\u0000\u0000",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\022-sayt-paket.zip",
+    "sha256": "cdb62f773a4a5440e22d7d3cba7510c49f0db70414c12a54632ec39d6bb52206"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/otchet-mesyaca/primer-otcheta.pdf",
+    "status": 200,
+    "file": "D:\\template\\tools\\webresearch\\attachments\\023-primer-otcheta.pdf",
+    "type": "application/pdf",
+    "bytes": 672696,
+    "sha256": "0770f5a5e2fac567c58a2df92d98062df5b22b4e19f854761c34524b95647301",
+    "magic": "%PDF-1.4"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/otchet-mesyaca/zavod-otchet-zagotovki-1.31.0.zip",
+    "status": 200,
+    "file": "D:\\template\\tools\\webresearch\\attachments\\024-zavod-otchet-zagotovki-1.31.0.zip",
+    "type": "application/zip",
+    "bytes": 438872,
+    "sha256": "37bc69e4cf587f3387cf9bd6aa9faab1bc650704025e99c965c437a4b554c598",
+    "magic": "PK\u0003\u0004\u0014\u0000\u0000\u0000"
+  },
+  {
+    "url": "https://vasinki.ru/guides/sayt-md/SAYT.md",
+    "final": "https://vasinki.ru/guides/sayt-md/SAYT.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 45587,
+    "magic": "# SAYT.m",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\025-SAYT.md",
+    "sha256": "f4d00deccc7ce30611391a472020b8b07fbee7eff5b225888c05fc4ab126692c"
+  },
+  {
+    "url": "https://vasinki.ru/guides/seo-mashina.pdf",
+    "final": "https://vasinki.ru/guides/seo-mashina.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 5095052,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\026-seo-mashina.pdf",
+    "sha256": "d5bf018f97436718248c03a6515365df5be938eb02ab7b82e551120e07fe8887"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/vnedrenie-zavoda/kp-primer-klining.pdf",
+    "status": 200,
+    "file": "D:\\template\\tools\\webresearch\\attachments\\027-kp-primer-klining.pdf",
+    "type": "application/pdf",
+    "bytes": 2144825,
+    "sha256": "565c0206ea3f3141c4e0347485a392a06fcf2172268b2a4899a842dd1e52798c",
+    "magic": "%PDF-1.4"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/03-semantika-i-semanticheskiy-kokon.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/03-semantika-i-semanticheskiy-kokon.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 293600,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\028-03-semantika-i-semanticheskiy-kokon.pdf",
+    "sha256": "ef60b8d89711cfd63f2dd469b733cc777b45dfe9243fddd16b97b65f6f2ca4e0"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/04-seo-trebovaniya-k-shablonu.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/04-seo-trebovaniya-k-shablonu.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 286470,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\029-04-seo-trebovaniya-k-shablonu.pdf",
+    "sha256": "6a089b957e754d25c2fce4b5d1ffeaab15e661131e18a49221f2ed7752aa2980"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/05-vykat-indeksaciya-audit.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/05-vykat-indeksaciya-audit.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 216387,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\030-05-vykat-indeksaciya-audit.pdf",
+    "sha256": "0fabc15ff4646270fc24f1a32cebc79b01cb9010f8852bd1b9bb718f2a586aa0"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/10-ssylki-i-brend-2026.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/10-ssylki-i-brend-2026.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 224829,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\031-10-ssylki-i-brend-2026.pdf",
+    "sha256": "9176b6eea8191ceab6aab29c9de4faf13613f38d0810e449177c1b36eb26b727"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/11-eeat-i-seo-v-epohu-ii.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/11-eeat-i-seo-v-epohu-ii.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 228190,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\032-11-eeat-i-seo-v-epohu-ii.pdf",
+    "sha256": "341d260a8eabf4a0489825bbdf7f73fac2a6843c0c1305ff5daaa711fcf34c0c"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/12-avtosbor-semantiki-po-api-2026.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/12-avtosbor-semantiki-po-api-2026.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 415761,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\033-12-avtosbor-semantiki-po-api-2026.pdf",
+    "sha256": "df4f62d7d268ee5a9ebe572d08c73491338a631c363a3f06eaab7d9ecc36eb45"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/13-prompt-pak-sbor-semantiki-2026.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/13-prompt-pak-sbor-semantiki-2026.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 220468,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\034-13-prompt-pak-sbor-semantiki-2026.pdf",
+    "sha256": "b3d8c2f4bd61d08066f9e56bafa4ce88042523d7ecc2a3980519d9a299568c29"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/14-prompt-analitika-i-tz.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/14-prompt-analitika-i-tz.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 297842,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\035-14-prompt-analitika-i-tz.pdf",
+    "sha256": "98e54ff978f07db769f7c49a4c43ad5f6793cce15de817f6888efff392ebe4d0"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/SAYT.md",
+    "final": "https://vasinki.ru/tseh/materialy/SAYT.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 50260,
+    "magic": "# SAYT.m",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\036-SAYT.md",
+    "sha256": "a9713c351c9810c1b6df7792f76878aa22dca09a1083ff4697817e8beb9104ba"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/chek-list-sborki-sajta.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/chek-list-sborki-sajta.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 196404,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\037-chek-list-sborki-sajta.pdf",
+    "sha256": "36ab5e7252c4c53b070bff3726f12e0d349d155def31f0f39e9557d696c2cc1d"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/gaid-git-github.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/gaid-git-github.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 268233,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\038-gaid-git-github.pdf",
+    "sha256": "26b4804def7148a63e06dce6a6b38056fa17d6f12b027162d45b0afe742d8174"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/gaid-razvedka-nishi.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/gaid-razvedka-nishi.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 238362,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\039-gaid-razvedka-nishi.pdf",
+    "sha256": "e90551fe547930cf13db33b0afdc34ac09b8e6e3804a2b51b950b0684a415ab5"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/gaid-razvedka-nishi/razvedka-nishi.zip",
+    "final": "https://vasinki.ru/tseh/materialy/gaid-razvedka-nishi/razvedka-nishi.zip",
+    "status": 200,
+    "type": "application/zip",
+    "bytes": 74403,
+    "magic": "PK\u0003\u0004\u0014\u0000\u0000\u0000",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\040-razvedka-nishi.zip",
+    "sha256": "569a5f54d1897328346eb830f20010b2616b38a3dd141b4307dbd6da01b845e9"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/geo-aeo-osnovy.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/geo-aeo-osnovy.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 94686,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\041-geo-aeo-osnovy.pdf",
+    "sha256": "82c7eeade819b79e66153db2a97668a7050276961404acee3fc4cb5905bf8a80"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/karta-potoka-kratkaya.md",
+    "final": "https://vasinki.ru/tseh/materialy/karta-potoka-kratkaya.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 141098,
+    "magic": "<!--\nÐ­Ñ",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\042-karta-potoka-kratkaya.md",
+    "sha256": "ecca375f049122bdd8a81c23ee214cd11a7a607d475aa88def538adcf33fc111"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/karta-potoka.md",
+    "final": "https://vasinki.ru/tseh/materialy/karta-potoka.md",
+    "status": 200,
+    "type": "application/octet-stream",
+    "bytes": 843693,
+    "magic": "<!--\nÐ­Ñ",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\043-karta-potoka.md",
+    "sha256": "53b8e9a02f2c644bee4299044f13f1bf2a68062c5bfcde4b319ffdceff5a1b66"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/karta-potoka.zip",
+    "final": "https://vasinki.ru/tseh/materialy/karta-potoka.zip",
+    "status": 200,
+    "type": "application/zip",
+    "bytes": 613961,
+    "magic": "PK\u0003\u0004\u0014\u0000\u0000\u0000",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\044-karta-potoka.zip",
+    "sha256": "0e1b8118a9be1caa6607f6a68f47a32754e0ff122cd7ddfedc946a6664e97f3d"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/kljuchi-i-servisy.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/kljuchi-i-servisy.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 470694,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\045-kljuchi-i-servisy.pdf",
+    "sha256": "b2b5ef0b549f58ee9651f5174e882427420b3666eef0125cddba90696271299f"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/komandnyy-centr/demo.html",
+    "final": "https://vasinki.ru/tseh/materialy/komandnyy-centr/demo.html",
+    "status": 200,
+    "type": "text/html",
+    "bytes": 119262,
+    "magic": "<!DOCTYP",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\046-demo.html",
+    "sha256": "9bede7c0418dfebf325504d3f4179444c0d06e237317b608b0adc2d89e14421e"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/komandnyy-centr/komandnyy-centr.zip",
+    "final": "https://vasinki.ru/tseh/materialy/komandnyy-centr/komandnyy-centr.zip",
+    "status": 200,
+    "type": "application/zip",
+    "bytes": 131362,
+    "magic": "PK\u0003\u0004\u0014\u0000\u0000\u0000",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\047-komandnyy-centr.zip",
+    "sha256": "ce7f840f74f2b9db93de3ab95155b3678323e7f4ed553b93a588748cbf045806"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/komandnyy-centr/zavody-demo.html",
+    "final": "https://vasinki.ru/tseh/materialy/komandnyy-centr/zavody-demo.html",
+    "status": 200,
+    "type": "text/html",
+    "bytes": 162835,
+    "magic": "<!DOCTYP",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\048-zavody-demo.html",
+    "sha256": "5bd18cb2a1dcc3f19682f38d89d596cc63bc58edf41313d1f7a28d91094364af"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/okruzhenie-prezentaciya.pdf",
+    "status": 404,
+    "error": "HTTP Error 404: Not Found",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\049-okruzhenie-prezentaciya.pdf",
+    "resolved_url": "https://vasinki.ru/tseh/materialy/00-okruzhenie-prezentaciya.pdf"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/plan-razvitiya-sajta.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/plan-razvitiya-sajta.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 135397,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\050-plan-razvitiya-sajta.pdf",
+    "sha256": "686c9c40e375b53a156b49460f3addd3e79417e98a88d6c1ae7cad7c9171e36a"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/pravila-claude-gotovye.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/pravila-claude-gotovye.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 140811,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\051-pravila-claude-gotovye.pdf",
+    "sha256": "1fb44acb2d64edd04d3f2be3db3127fbc1f5580ba5e18aa85c11c5d029667d0e"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/proverka-seo-mashiny.html",
+    "final": "https://vasinki.ru/tseh/materialy/proverka-seo-mashiny.html",
+    "status": 200,
+    "type": "text/html",
+    "bytes": 124986,
+    "magic": "<!DOCTYP",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\052-proverka-seo-mashiny.html",
+    "sha256": "e9727cbdc1a06db959ebe160761b84e872e35cf90d379ebf183d3753022d738a"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/razvitie-bloga.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/razvitie-bloga.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 851499,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\053-razvitie-bloga.pdf",
+    "sha256": "329250a1148cb5439b7fd98e6a88968baafcce477472ef93c539bd49604cffa8"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/semantika-ekspert-prezentaciya.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/semantika-ekspert-prezentaciya.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 2986240,
+    "magic": "%PDF-1.3",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\054-semantika-ekspert-prezentaciya.pdf",
+    "sha256": "296587a7a4896a59578b168ffe2c363c0f5569a4aea19d75fac1aaa309cf8599"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/seo-checklist-95.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/seo-checklist-95.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 181095,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\055-seo-checklist-95.pdf",
+    "sha256": "03e7f1f341c3bfb3d5730c2d52cd6b5387090aaf30a17fca47607e95ef37967e"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/seo-mikrorazmetka.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/seo-mikrorazmetka.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 122124,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\056-seo-mikrorazmetka.pdf",
+    "sha256": "a5462fd6360c8931dd8f1ce8242c45d4b821847e098ce46c5cfaa32a9f96ef35"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/usilenie-info-sayta.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/usilenie-info-sayta.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 386894,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\057-usilenie-info-sayta.pdf",
+    "sha256": "7cb4006f9f397206751189c06059d15e16e4fa0fad765268f558c73d3299b9f9"
+  },
+  {
+    "url": "https://vasinki.ru/tseh/materialy/wordstat-api-poluchenie.pdf",
+    "final": "https://vasinki.ru/tseh/materialy/wordstat-api-poluchenie.pdf",
+    "status": 200,
+    "type": "application/pdf",
+    "bytes": 765059,
+    "magic": "%PDF-1.4",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\058-wordstat-api-poluchenie.pdf",
+    "sha256": "67dc526d4f6e8d71e18c415aa814b7b9f59345a70f67c67e74fc082469f8d65e"
+  },
+  {
+    "url": "https://vasinki.ru/video/gaid-seo.mp4",
+    "final": "https://vasinki.ru/video/gaid-seo.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 193455439,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\059-gaid-seo.mp4",
+    "sha256": "97f63246c48635cbcf9878d4aabdc5611b9eef0437a6734cd68fd1156f4e2f44",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/primer-golova-ekran.mp4",
+    "final": "https://vasinki.ru/video/primer-golova-ekran.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 10183586,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\060-primer-golova-ekran.mp4",
+    "sha256": "29e8c2325039081a30deed0c3c9d580b8595ceaed4b236f33ad001fa7e4a84e8",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/primer-montazher.mp4",
+    "final": "https://vasinki.ru/video/primer-montazher.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 16867648,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\061-primer-montazher.mp4",
+    "sha256": "f46722ba4a77b2511c06b405a04316b943ddea1dfee90e62fc74ca2376a1eb81",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/razbor-bfl.mp4",
+    "final": "https://vasinki.ru/video/razbor-bfl.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 186349972,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\062-razbor-bfl.mp4",
+    "sha256": "36082b41d5598192e145273c23081ac3ecc1360dbbb65bc808eacbcb2e093305",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/razbor-gruzhub.mp4",
+    "final": "https://vasinki.ru/video/razbor-gruzhub.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 110568407,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\063-razbor-gruzhub.mp4",
+    "sha256": "36a6562aa772b674b836e2ac1d0ad0814dc6ef5cd5b630445d5fdffaa8ebb8c9",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/razbor-lazery.mp4",
+    "final": "https://vasinki.ru/video/razbor-lazery.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 121515859,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\064-razbor-lazery.mp4",
+    "sha256": "3610df542f212e383f8beddb396bf85ec485e76c99e8981e69cfc32f81c12a22",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok-zarabatyvaem.mp4",
+    "final": "https://vasinki.ru/video/urok-zarabatyvaem.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 236569850,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\065-urok-zarabatyvaem.mp4",
+    "sha256": "b5ce2e5126194db7efff399e18ef770c7fb3947c485d182904d66d887eb62ad7",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok01-vvodnyy-0909.mp4",
+    "final": "https://vasinki.ru/video/urok01-vvodnyy-0909.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 130152382,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\066-urok01-vvodnyy-0909.mp4",
+    "sha256": "1b8a1842f8861d92ddf8f7c1e29551457e8fec9a2bea2aef47757505a091693f",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok02-nisha.mp4",
+    "final": "https://vasinki.ru/video/urok02-nisha.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 60352090,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\067-urok02-nisha.mp4",
+    "sha256": "f6762c6d1922ed480e22d39eaee97546f2a2e549da7fcb888f7f88e6c2b87f08",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok03-semantika-prostaya.mp4",
+    "final": "https://vasinki.ru/video/urok03-semantika-prostaya.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 49977390,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\068-urok03-semantika-prostaya.mp4",
+    "sha256": "9b82c6e7fb07ab2c8143a634512fe8562725928b4aa04ed9dececb4e46ec0e1a",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok04-semantika-expert.mp4",
+    "final": "https://vasinki.ru/video/urok04-semantika-expert.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 165251571,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\069-urok04-semantika-expert.mp4",
+    "sha256": "bf64a3d800ed4a706de3114a2b6df02c148fdd3451b19bd33e637a8c792465ed",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok05-avtoraspakovka.mp4",
+    "final": "https://vasinki.ru/video/urok05-avtoraspakovka.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 62965891,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\070-urok05-avtoraspakovka.mp4",
+    "sha256": "6d1b740e0213437c00a6acbf1f2692e0adf97d2370e89fbb24fd2de99fc25545",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok05-raspakovka-zavoda.mp4",
+    "final": "https://vasinki.ru/video/urok05-raspakovka-zavoda.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 125131238,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\071-urok05-raspakovka-zavoda.mp4",
+    "sha256": "011f336f9d75ba1b415aafa662f86f66e7ed9f2416f50d5eec1cafc0f5336a0b",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok05-razbor-pulta.mp4",
+    "final": "https://vasinki.ru/video/urok05-razbor-pulta.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 116011387,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\072-urok05-razbor-pulta.mp4",
+    "sha256": "4e0aa96cc54ccf61588764126b3825292e6fcea764969be75328b69d7948bb98",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok06-redizayn-stitch.mp4",
+    "final": "https://vasinki.ru/video/urok06-redizayn-stitch.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 40635236,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\073-urok06-redizayn-stitch.mp4",
+    "sha256": "874d59dc20d3b3f3cb061c84a88990bff75c8434df74a52c3c9043b610fb930f",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok06-sozdaem-sayt.mp4",
+    "final": "https://vasinki.ru/video/urok06-sozdaem-sayt.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 68933335,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\074-urok06-sozdaem-sayt.mp4",
+    "sha256": "5175fca15d9ecabb71327815c6bbe8c6ea8eb5fea5f966a41df6c8861acca661",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok07-optimizaciya-stati.mp4",
+    "final": "https://vasinki.ru/video/urok07-optimizaciya-stati.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 62329364,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\075-urok07-optimizaciya-stati.mp4",
+    "sha256": "b3f5794357ae92794edf454ee5a4a1d9dde870a62e7359e1064f6a01fe54b4de",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok10-domen-hosting.mp4",
+    "final": "https://vasinki.ru/video/urok10-domen-hosting.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 31684581,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\076-urok10-domen-hosting.mp4",
+    "sha256": "7c27f0504eaa35d0635c3ef083ece790820cf3e982d7fa5365dcb24fa605bd1d",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok10-sayt-v-internete.mp4",
+    "final": "https://vasinki.ru/video/urok10-sayt-v-internete.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 84915360,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\077-urok10-sayt-v-internete.mp4",
+    "sha256": "bb0d18a64a3bcf83d82e28686defa78b2185206502fc0d694f3f0f052dcd6fd0",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok16-kommercheskie-stranicy.mp4",
+    "final": "https://vasinki.ru/video/urok16-kommercheskie-stranicy.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 16022361,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\078-urok16-kommercheskie-stranicy.mp4",
+    "sha256": "2be9b09d33c87465b300795add54a1e200cdec7e754307d045fb52f161739052",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok18-usilenie.mp4",
+    "final": "https://vasinki.ru/video/urok18-usilenie.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 53574437,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\079-urok18-usilenie.mp4",
+    "sha256": "afd40c489260a4cd3b5bf5020452b1dfb0c72f39937b7d49c0e0853086760c0e",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok19-razvitie-bloga.mp4",
+    "final": "https://vasinki.ru/video/urok19-razvitie-bloga.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 41871341,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\080-urok19-razvitie-bloga.mp4",
+    "sha256": "3a8b14fdabd6e67478d38154df013f66e10afd724c98eea3c3969fa8a11b04de",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok23-sledim-za-zavodom.mp4",
+    "final": "https://vasinki.ru/video/urok23-sledim-za-zavodom.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 65044142,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\081-urok23-sledim-za-zavodom.mp4",
+    "sha256": "30b75e3085cb11a9dcf63499f3e74a235ec926b71b1d253d47e994edee220231",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok25-nakrutka-pf.mp4",
+    "final": "https://vasinki.ru/video/urok25-nakrutka-pf.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 68947129,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\082-urok25-nakrutka-pf.mp4",
+    "sha256": "9f1d52c774a56d7e4ca77113661b9dba421770267a8d1c9cb7165b6f2bdfbe07",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/urok26-konchilis-temy.mp4",
+    "final": "https://vasinki.ru/video/urok26-konchilis-temy.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 16463905,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\083-urok26-konchilis-temy.mp4",
+    "sha256": "87bb3246d347307bcdc94f84c1469531ae653672d478a4b022723f932a180305",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/vstrecha-seo-razbor-blogov.mp4",
+    "final": "https://vasinki.ru/video/vstrecha-seo-razbor-blogov.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 137863856,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\084-vstrecha-seo-razbor-blogov.mp4",
+    "sha256": "bc5a678d8b6e1b24213b4060cc5493547b8e6d4d92775a6107b89b76d151d006",
+    "deleted_after_inventory": true
+  },
+  {
+    "url": "https://vasinki.ru/video/vstrecha-vopros-otvet-0309.mp4",
+    "final": "https://vasinki.ru/video/vstrecha-vopros-otvet-0309.mp4",
+    "status": 200,
+    "type": "video/mp4",
+    "bytes": 280084466,
+    "magic": "\u0000\u0000\u0000 ftyp",
+    "file": "D:\\template\\tools\\webresearch\\attachments\\085-vstrecha-vopros-otvet-0309.mp4",
+    "sha256": "a0918533dbc3464721714e005e35d415beb8bdaa4d66c5bf70b25bc9d7585ae4",
+    "deleted_after_inventory": true
+  }
+]

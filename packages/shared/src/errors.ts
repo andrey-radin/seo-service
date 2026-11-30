@@ -6,7 +6,6 @@
 
 export const ERROR_CLASS_CODES = [
   "validation",
-  "acceptance_required",
   "credits_exhausted",
   "provider_budget_exhausted",
   "llm_budget_exceeded",
@@ -42,7 +41,6 @@ export interface ErrorClassDefinition {
 /** Seed §5.2 + M13 (session_missing, chunk_insert_failed). Append-only. */
 export const ERROR_CLASSES: readonly ErrorClassDefinition[] = [
   { code: "validation", retryable: false, severity: "critical", userMessageRu: "Ошибка валидации входных данных" },
-  { code: "acceptance_required", retryable: false, severity: "critical", userMessageRu: "Требуется принятие рисков в настройках" },
   { code: "credits_exhausted", retryable: false, severity: "warning", userMessageRu: "Недостаточно кредитов для выполнения задачи" },
   { code: "provider_budget_exhausted", retryable: false, severity: "warning", userMessageRu: "Исчерпан бюджет провайдера" },
   { code: "llm_budget_exceeded", retryable: false, severity: "warning", userMessageRu: "Превышен бюджет LLM" },

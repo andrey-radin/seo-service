@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { listAdminJobs } from "@seo/db";
 import { QueueAdminPanel } from "@/components/queue-admin-panel";
@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
  * операции retry/discard — через API /api/admin/queue с записью в audit_log.
  */
 export default async function AdminQueuePage() {
-  await requireAdmin();
-  const db = getDb();
-
-  const { jobs, archive } = await listAdminJobs(db);
+  const user = await requireAdmin();
+  const { jobs, archive } = await withWorkspace(user.workspaceId, () =>
+    listAdminJobs(getDb(), { workspaceId: user.workspaceId })
+  );
 
   return (
     <QueueAdminPanel

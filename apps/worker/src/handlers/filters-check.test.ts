@@ -23,6 +23,7 @@ function traffic(days: number, value: (offset: number) => number) {
     channel: string;
     sessions: number;
     users: number;
+    goals: Record<string, number>;
   }> = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     rows.push({
@@ -32,6 +33,7 @@ function traffic(days: number, value: (offset: number) => number) {
       channel: "all",
       sessions: value(-offset),
       users: value(-offset),
+      goals: {},
     });
   }
   return rows;

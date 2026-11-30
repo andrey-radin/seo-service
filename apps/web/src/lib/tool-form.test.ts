@@ -4,6 +4,8 @@ import { pipelineFormSpec, toolFormSpec } from "./tool-form";
 
 /** Форма запуска (§15): схема → поля, значения → вход инструмента. */
 
+const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+
 describe("toolFormSpec", () => {
   it("строит поля из схемы и отдельно отмечает выбор проекта", () => {
     const spec = toolFormSpec("quick_audit");
@@ -49,6 +51,22 @@ describe("toolFormSpec", () => {
     const spec = pipelineFormSpec("quick_audit");
     expect(spec.kind).toBe("pipeline");
     expect(spec.steps).toBeGreaterThan(1);
+  });
+
+  it("AI-боты используют tenant-owned importFileId вместо server path", () => {
+    const spec = toolFormSpec("ai_bot_logs");
+    const field = spec.fields.find((item) => item.name === "importFileId");
+    expect(field).toMatchObject({ kind: "importFile", required: true, requiresProject: true });
+    expect(field?.hint).toContain("Серверные пути не принимаются");
+    expect(spec.fields.some((item) => item.name === "filePath")).toBe(false);
+
+    const { inputs, issues } = formValuesToInputs(
+      spec,
+      { importFileId: "33333333-3333-4333-8333-333333333333" },
+      PROJECT_ID,
+    );
+    expect(issues).toEqual([]);
+    expect(inputs[0]?.importFileId).toBe("33333333-3333-4333-8333-333333333333");
   });
 
   it("неизвестный инструмент — ToolNotFoundError", () => {

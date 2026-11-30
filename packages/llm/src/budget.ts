@@ -1,4 +1,153 @@
-import { LlmError } from "./types";
+import { LlmError, type LlmUsage } from "./types";
+
+/**
+ * Durable, cross-process budget contract implemented by the database repository.
+ * settle() and refund() must be idempotent for a reservation because a client can
+ * lose the response after the database has committed the transition.
+ */
+export interface ProviderBudgetStore {
+  reserve(input: {
+    workspaceId: string;
+    provider: string;
+    period: "daily" | "monthly";
+    amountUsd: number;
+    runId?: string | null;
+    model: string;
+    taskKind?: string;
+    promptTokens: number;
+    maxOutputTokens: number;
+  }): Promise<{ reservationId: string; amountUsd: number; currency: "USD" }>;
+  settle(input: {
+    workspaceId: string;
+    reservationId: string;
+    actualAmountUsd: number;
+    usage: LlmUsage;
+  }): Promise<{ amountUsd: number; currency: "USD" }>;
+  refund(input: {
+    workspaceId: string;
+    reservationId: string;
+    reason: string;
+  }): Promise<void>;
+}
+
+export interface DurableLlmBudgetOptions {
+  store: ProviderBudgetStore;
+  /** Read from the request/job AsyncLocalStorage scope, never from global state. */
+  context: () => {
+    workspaceId: string;
+    runId?: string | null;
+    provider?: string;
+    period?: "daily" | "monthly";
+    taskKind?: string;
+  };
+  inputUsdPer1M: number;
+  outputUsdPer1M: number;
+}
+
+export interface LlmBudgetReservation {
+  reservationId: string;
+  amountUsd: number;
+  currency: "USD";
+}
+
+/**
+ * Durable §9.6 guard. Each HTTP attempt reserves under a row lock; reported
+ * non-zero usage is settled and attempts without it are refunded. No process-local
+ * counters participate in the hard-limit decision.
+ */
+export class DurableLlmBudget implements LlmBudgetGuard {
+  private readonly rates: LlmPriceRates;
+
+  constructor(private readonly options: DurableLlmBudgetOptions) {
+    this.rates = {
+      inputUsdPer1M: Math.max(0, options.inputUsdPer1M),
+      outputUsdPer1M: Math.max(0, options.outputUsdPer1M),
+    };
+  }
+
+  costFor(promptTokens: number, completionTokens: number): number {
+    const cost =
+      (promptTokens / 1_000_000) * this.rates.inputUsdPer1M +
+      (completionTokens / 1_000_000) * this.rates.outputUsdPer1M;
+    return Math.round(cost * 1_000_000) / 1_000_000;
+  }
+
+  /** Kept for the common provider interface; reserve() is the atomic check. */
+  async assertCanSpend(_estimatedPromptTokens: number, _maxOutputTokens: number): Promise<void> {}
+
+  async reserve(input: {
+    model: string;
+    promptTokens: number;
+    maxOutputTokens: number;
+    taskKind?: string;
+  }): Promise<LlmBudgetReservation> {
+    const context = this.options.context();
+    if (!context.workspaceId) throw new LlmError("budget_exceeded", "LLM workspace context is missing");
+    try {
+      return await this.options.store.reserve({
+        ...context,
+        provider: context.provider ?? "llm_go",
+        period: context.period ?? "monthly",
+        amountUsd: this.costFor(input.promptTokens, input.maxOutputTokens),
+        model: input.model,
+        taskKind: input.taskKind ?? context.taskKind,
+        promptTokens: input.promptTokens,
+        maxOutputTokens: input.maxOutputTokens,
+      });
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === "provider_budget_exceeded" || code === "provider_budget_exhausted") {
+        throw new LlmError("budget_exceeded", error instanceof Error ? error.message : String(error));
+      }
+      // The store may have committed the reservation before its response was
+      // lost. Retrying an unknown outcome can create a second reservation.
+      throw new LlmError(
+        "provider_unavailable",
+        `LLM budget reservation failed: ${error instanceof Error ? error.message : String(error)}`,
+        { retryable: false },
+      );
+    }
+  }
+
+  async settle(reservation: LlmBudgetReservation, usage: LlmUsage): Promise<number> {
+    const context = this.options.context();
+    const result = await this.options.store.settle({
+      workspaceId: context.workspaceId,
+      reservationId: reservation.reservationId,
+      actualAmountUsd: this.costFor(usage.promptTokens, usage.completionTokens),
+      usage,
+    });
+    return result.amountUsd;
+  }
+
+  async refund(reservation: LlmBudgetReservation, reason: string): Promise<void> {
+    const context = this.options.context();
+    await this.options.store.refund({
+      workspaceId: context.workspaceId,
+      reservationId: reservation.reservationId,
+      reason,
+    });
+  }
+}
+
+/**
+ * Common provider budget contract. Legacy in-process guards account through
+ * recordUsage(); durable guards expose reserve/settle/refund instead. A durable
+ * guard must provide all three methods so every HTTP attempt has one terminal
+ * accounting transition.
+ */
+export interface LlmBudgetGuard {
+  assertCanSpend(estimatedPromptTokens: number, maxOutputTokens: number): void | Promise<void>;
+  recordUsage?(promptTokens: number, completionTokens: number): number | Promise<number>;
+  reserve?(input: {
+    model: string;
+    promptTokens: number;
+    maxOutputTokens: number;
+    taskKind?: string;
+  }): Promise<LlmBudgetReservation>;
+  settle?(reservation: LlmBudgetReservation, usage: LlmUsage): Promise<number>;
+  refund?(reservation: LlmBudgetReservation, reason: string): Promise<void>;
+}
 
 /**
  * Бюджет LLM (§9.6): per-model guard + общий месячный лимит в USD.

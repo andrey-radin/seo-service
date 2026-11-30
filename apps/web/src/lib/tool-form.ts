@@ -115,7 +115,7 @@ const LABELS: Record<string, string> = {
   metrics: "Метрики (JSON)",
   params: "Параметры (JSON)",
   pairs: "Пары «URL + запрос» (JSON)",
-  filePath: "Файл логов AI-ботов (.log / .gz)",
+  importFileId: "Файл логов AI-ботов (.log / .gz)",
   strategy: "Стратегия PageSpeed",
   fromCrawl: "Брать страницы из краула",
   crawlLimit: "Сколько страниц из краула",
@@ -151,8 +151,8 @@ const HINTS: Record<string, string> = {
   renderJs: "Рендерить страницу в браузере: медленнее, но нужно для JS-сайтов.",
   checks: "Отметьте, что нужно проверить.",
   categories: "Отметьте категории аудита, которые включить.",
-  filePath:
-    "Выберите файл лога (nginx combined / Apache / Bitrix) или укажите путь на сервере; до 100 МБ, .log или .gz.",
+  importFileId:
+    "Загрузите лог (nginx combined / Apache / Bitrix) в проект; до 50 МБ, .log или .gz. Серверные пути не принимаются.",
   pairs: 'JSON-массив пар: [{"url":"https://…","query":"…"}].',
   mapping: "JSON-объект соответствия колонок файла и полей системы.",
   defaults: "JSON со значениями по умолчанию для импорта.",
@@ -271,7 +271,7 @@ const KIND_OVERRIDES: Record<string, FieldKind> = {
   compareRegion: "regionSelect",
   keywordSetId: "keywordSet",
   promptSetId: "promptSet",
-  filePath: "file",
+  importFileId: "importFile",
   files: "importFiles",
 };
 
@@ -331,7 +331,8 @@ function fieldsFromSchema(schema: z.ZodType): { fields: FormField[]; acceptsProj
     const enumValues = kind === "multiEnum" ? prop.items?.enum : prop.enum;
     const options = Array.isArray(enumValues) ? enumValues.map((value) => String(value)) : undefined;
     const hint = HINTS[name] ?? prop.description;
-    const requiresProject = kind === "keywordSet" || kind === "promptSet";
+    const requiresProject =
+      kind === "keywordSet" || kind === "promptSet" || kind === "importFile";
 
     fields.push({
       name,

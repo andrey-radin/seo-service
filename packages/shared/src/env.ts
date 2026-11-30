@@ -4,11 +4,24 @@ import { z } from "zod";
 
 /** Валидация окружения. Fail-fast при старте web и worker (§8, §23). */
 
+/** Deployment credentials must stay in the migration/deployment process only. */
+export const DEPLOYMENT_ONLY_ENV_KEYS = [
+  "MIGRATION_DATABASE_URL",
+  "DEPLOYMENT_ADMIN_DATABASE_URL",
+  "BACKUP_DATABASE_URL",
+  "PREFLIGHT_DATABASE_URL",
+] as const;
+
+export interface LoadDotEnvOptions {
+  omit?: readonly string[];
+}
+
 /**
  * Загружает .env-файлы до валидации окружения, не перетирая уже заданные
  * переменные (приоритет у реального окружения). Возвращает загруженные пути.
  */
-export function loadDotEnv(paths: readonly string[]): string[] {
+export function loadDotEnv(paths: readonly string[], options: LoadDotEnvOptions = {}): string[] {
+  const omitted = new Set(options.omit);
   const loaded: string[] = [];
   for (const path of paths) {
     if (!existsSync(path)) continue;
@@ -17,7 +30,7 @@ export function loadDotEnv(paths: readonly string[]): string[] {
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
       if (!match) continue;
       const key = match[1]!;
-      if (process.env[key] !== undefined) continue;
+      if (omitted.has(key) || process.env[key] !== undefined) continue;
       let value = match[2]!.trim();
       if (
         (value.startsWith('"') && value.endsWith('"')) ||
@@ -30,6 +43,11 @@ export function loadDotEnv(paths: readonly string[]): string[] {
     loaded.push(path);
   }
   return loaded;
+}
+
+/** Web/worker share a root .env with deployment tooling, but never inherit its privileged URLs. */
+export function loadRuntimeDotEnv(paths: readonly string[]): string[] {
+  return loadDotEnv(paths, { omit: DEPLOYMENT_ONLY_ENV_KEYS });
 }
 
 /** Кандидаты .env для процесса, запущенного из каталога пакета/приложения. */
@@ -152,6 +170,12 @@ export class EnvError extends Error {
 }
 
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const leakedDeploymentKeys = DEPLOYMENT_ONLY_ENV_KEYS.filter((key) => source[key] !== undefined);
+  if (leakedDeploymentKeys.length > 0) {
+    throw new EnvError(leakedDeploymentKeys.map(
+      (key) => `${key}: deployment-only credential is not allowed in the web/worker runtime`,
+    ));
+  }
   const result = envSchema.safeParse(source);
   if (!result.success) {
     throw new EnvError(

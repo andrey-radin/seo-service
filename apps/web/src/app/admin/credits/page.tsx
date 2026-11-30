@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import {
   listCreditsByWorkspace,
@@ -17,14 +17,14 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminCreditsPage() {
   const user = await requireAdmin();
-  const db = getDb();
   const today = mskDate();
-
-  const [credits, ledger, costs] = await Promise.all([
-    listCreditsByWorkspace(db, user.workspaceId, today),
-    listCreditLedger(db, { limit: 200 }),
-    listToolCosts(db),
-  ]);
+  const [credits, ledger, costs] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const credits = await listCreditsByWorkspace(db, user.workspaceId, today);
+    const ledger = await listCreditLedger(db, { limit: 200 });
+    const costs = await listToolCosts(db);
+    return [credits, ledger, costs] as const;
+  });
 
   return (
     <CreditsAdminPanel

@@ -18,6 +18,8 @@ export interface NotificationInput {
   entityType?: string | null;
   entityId?: string | null;
   actionRequired?: boolean;
+  /** Stable delivery identity for at-least-once adapters (for example outbox.dedupeKey). */
+  deliveryDedupeKey?: string;
 }
 
 export interface NotificationRecord {
@@ -42,7 +44,10 @@ export async function emitNotification(
   db: Database,
   input: NotificationInput,
 ): Promise<NotificationRecord | null> {
-  const dedupKey = dedupKeyFor(input);
+  // Outbox identities are opaque: lookup and persistence must use the exact
+  // same value, including otherwise-valid surrounding whitespace.
+  const dedupKey = input.deliveryDedupeKey ?? dedupKeyFor(input);
+  if (!dedupKey.trim() || dedupKey.length > 512) throw new Error("Notification delivery dedupe key is invalid");
 
   const actor = await db
     .select({ workspaceId: users.workspaceId })

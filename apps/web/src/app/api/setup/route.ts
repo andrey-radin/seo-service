@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasAnyUser, bootstrapAdmin, BootstrapError } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withSystem } from "@/lib/db";
 import { serverEnv } from "@/lib/server-env";
 
 export const dynamic = "force-dynamic";
@@ -8,12 +8,12 @@ export const dynamic = "force-dynamic";
 /** First-run bootstrap (§25): создать admin один раз, регистрация закрыта. */
 
 export async function GET() {
-  const hasUser = await hasAnyUser(getDb());
+  const hasUser = await withSystem(() => hasAnyUser(getDb()));
   return NextResponse.json({ needed: !hasUser, setupConfigured: Boolean(serverEnv().SETUP_CODE) });
 }
 
 export async function POST(request: Request) {
-  if (await hasAnyUser(getDb())) {
+  if (await withSystem(() => hasAnyUser(getDb()))) {
     return NextResponse.json({ error: "Bootstrap уже выполнен, регистрация закрыта" }, { status: 409 });
   }
 
@@ -34,15 +34,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "SETUP_CODE не настроен на сервере" }, { status: 500 });
   }
 
+  const email = body.email;
+  const password = body.password;
   try {
-    const result = await bootstrapAdmin(getDb(), {
-      email: body.email,
-      name: body.name ?? body.email.split("@")[0] ?? "Admin",
-      password: body.password,
+    const result = await withSystem(() => bootstrapAdmin(getDb(), {
+      email,
+      name: body.name ?? email.split("@")[0] ?? "Admin",
+      password,
       workspaceName: body.workspaceName,
       setupCode: body.setupCode ?? "",
       expectedSetupCode: expected,
-    });
+    }));
     return NextResponse.json({ ok: true, userId: result.userId }, { status: 201 });
   } catch (error) {
     if (error instanceof BootstrapError) {

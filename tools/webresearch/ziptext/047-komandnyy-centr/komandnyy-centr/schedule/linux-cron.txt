@@ -1,0 +1,5 @@
+Linux: сборка в 08:30 и 19:30. crontab -e и добавь строку (ПАПКА — путь к komandnyy-centr):
+
+30 8,19 * * * cd ПАПКА && /usr/bin/python3 build.py >> data/build.log 2>&1
+
+Проверка: crontab -l | grep build.py, журнал — ПАПКА/data/build.log.

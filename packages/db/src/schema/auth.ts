@@ -40,6 +40,7 @@ export const users = pgTable(
     uniqueIndex("users_email_uq").on(sql`lower(${t.email})`),
     check("users_role_chk", sql`${t.role} IN ('user', 'admin')`),
     index("users_workspace_idx").on(t.workspaceId),
+    uniqueIndex("users_workspace_id_id_uq").on(t.workspaceId, t.id),
   ],
 );
 
@@ -125,6 +126,7 @@ export const projects = pgTable(
     index("projects_workspace_idx").on(t.workspaceId),
     index("projects_owner_idx").on(t.ownerId),
     uniqueIndex("projects_workspace_domain_uq").on(t.workspaceId, t.domain),
+    uniqueIndex("projects_workspace_id_id_uq").on(t.workspaceId, t.id),
   ],
 );
 
@@ -158,6 +160,7 @@ export const credentials = pgTable(
     ),
     index("credentials_workspace_idx").on(t.workspaceId),
     index("credentials_project_idx").on(t.projectId),
+    uniqueIndex("credentials_workspace_id_id_uq").on(t.workspaceId, t.id),
   ],
 );
 

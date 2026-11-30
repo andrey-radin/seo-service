@@ -1,6 +1,8 @@
 import {
   RULES,
   computeSeoScore,
+  diffAuditSnapshots,
+  type AuditSnapshot,
   extractPageFacts,
   type PageFacts,
   type RuleContext,
@@ -28,6 +30,7 @@ import {
 } from "../evidence/page";
 import { createRenderTransport, type RenderTransport } from "../browser/render-transport";
 import { buildSiteTree } from "./site-structure";
+import { buildAuditSnapshot } from "./audit-snapshot";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -435,6 +438,23 @@ async function runCrawl(
           maxDepth: structure.maxDepth,
           urls: structure.urlCount,
         });
+      }
+
+      if (run.projectId) {
+        const pages = await store.listCrawlPages(job.runId);
+        const auditFindings = await store.listFindings(job.runId);
+        const snapshot = buildAuditSnapshot({
+          capturedAt: new Date().toISOString(),
+          pages,
+          findings: auditFindings,
+        });
+        const snapshots = await store.listAuditSnapshots(run.projectId, 10);
+        const previous = snapshots.find((entry) => entry.runId !== job.runId)?.data as AuditSnapshot | undefined ?? null;
+        if (!snapshots.some((entry) => entry.runId === job.runId)) {
+          await store.saveAuditSnapshot({ runId: job.runId, projectId: run.projectId, data: { ...snapshot } });
+        }
+        const auditDiff = diffAuditSnapshots(previous, snapshot);
+        await store.updateRunManifest(job.runId, { auditDiff });
       }
 
       log.info("crawl finished", {

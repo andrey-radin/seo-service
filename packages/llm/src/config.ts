@@ -1,5 +1,5 @@
 import type { Env } from "@seo/shared";
-import { LlmBudget } from "./budget";
+import { LlmBudget, type LlmBudgetGuard } from "./budget";
 import { createOpenAiCompatibleProvider, type OpenAiCompatibleConfig } from "./openai-compatible";
 import type { LlmProvider } from "./types";
 
@@ -27,7 +27,7 @@ export interface ProviderFactoryOptions {
   /** Уже израсходовано в месяце (provider_usage_ledger). */
   spentUsd?: number;
   fetchImpl?: OpenAiCompatibleConfig["fetchImpl"];
-  budget?: LlmBudget;
+  budget?: LlmBudgetGuard;
 }
 
 export function createLlmProvider(env: LlmEnvLike, options: ProviderFactoryOptions = {}): LlmProvider {

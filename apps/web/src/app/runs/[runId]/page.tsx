@@ -5,7 +5,7 @@ import { uuidSchema } from "@seo/shared";
 import { NotFoundError, assertProjectAccess, runs } from "@seo/db";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
@@ -101,25 +101,25 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
   const { runId } = await params;
   if (!uuidSchema.safeParse(runId).success) notFound();
 
-  const db = getDb();
-  const runRows = await db.select().from(runs).where(eq(runs.id, runId)).limit(1);
-  const run = runRows[0];
-  if (run === undefined) notFound();
-
-  if (run.projectId !== null) {
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+  const run = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const runRows = await db.select().from(runs).where(eq(runs.id, runId)).limit(1);
+    const run = runRows[0];
+    if (!run) return null;
     try {
-      await assertProjectAccess(
-        db,
-        { userId: user.id, workspaceId: user.workspaceId, role: user.role },
-        run.projectId,
-      );
+      if (run.projectId !== null) {
+        await assertProjectAccess(db, actor, run.projectId);
+      } else if (run.initiatedBy !== user.id) {
+        return null;
+      }
     } catch (error) {
-      if (error instanceof NotFoundError) notFound();
+      if (error instanceof NotFoundError) return null;
       throw error;
     }
-  } else if (run.initiatedBy !== user.id) {
-    notFound();
-  }
+    return run;
+  });
+  if (!run) notFound();
 
   const manifest = isObject(run.manifest) ? run.manifest : {};
 

@@ -22,6 +22,13 @@ export const RUN_STATUSES = [
 export const runStatusSchema = z.enum(RUN_STATUSES);
 export type RunStatus = z.infer<typeof runStatusSchema>;
 
+export const TERMINAL_RUN_STATUSES = ["done", "partial", "failed", "cancelled"] as const;
+export type TerminalRunStatus = (typeof TERMINAL_RUN_STATUSES)[number];
+
+export function isTerminalRunStatus(status: string): status is TerminalRunStatus {
+  return (TERMINAL_RUN_STATUSES as readonly string[]).includes(status);
+}
+
 export const JOB_STATUSES = [
   "queued",
   "running",
@@ -60,6 +67,23 @@ export const JOB_KINDS = [
   "pipeline_orchestrator",
   "llm_interpret",
   "content_generate",
+  "content_plan",
+  "content_brief",
+  "content_draft",
+  "content_edit",
+  "content_fact_check",
+  "content_gate",
+  "content_publish",
+  "content_verify",
+  "content_rollback",
+  "content_refresh",
+  "near_duplicate_audit",
+  "image_cover",
+  "image_render",
+  "growth_advice",
+  "strategy_advise",
+  "schedule_tick",
+  "notification_deliver",
   "meta_tag_edit",
   "topics_generate",
   "project_chat",
@@ -145,6 +169,7 @@ export const CREDENTIAL_PROVIDERS = [
   "google_psi",
   "opencode",
   "yandex_direct",
+  "github",
 ] as const;
 export const credentialProviderSchema = z.enum(CREDENTIAL_PROVIDERS);
 export type CredentialProvider = z.infer<typeof credentialProviderSchema>;
@@ -156,21 +181,6 @@ export const PROVIDER_BUDGET_KEYS = [
   "embeddings",
 ] as const;
 export const providerBudgetKeySchema = z.enum(PROVIDER_BUDGET_KEYS);
-
-export const ACCEPTANCE_KINDS = [
-  "serp_tos",
-  "wordstat_tos",
-  "home_ip",
-  "go_tos",
-  "llm_data_policy",
-  "no_external_notifications",
-  "neuro_engine_tos",
-  "neuro_shared_account",
-  "profile_encryption_risk",
-  "autologon_risk",
-] as const;
-export const acceptanceKindSchema = z.enum(ACCEPTANCE_KINDS);
-export type AcceptanceKind = z.infer<typeof acceptanceKindSchema>;
 
 export const uuidSchema = z.uuid();
 export const isoDateTimeSchema = z.iso.datetime({ offset: true });

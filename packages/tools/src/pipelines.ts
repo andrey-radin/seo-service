@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { contentProduceInputSchema, contentReleaseInputSchema } from "@seo/content";
 import {
   creditsFor,
+  frozenPipelinePlanSchema,
   unitSpecSchema,
   uuidSchema,
   type CollectionMethod,
+  type FrozenPipelinePlan,
   type JobKind,
   type LaneContextInput,
   type UnitSpecInput,
@@ -38,7 +41,9 @@ export type PipelineId =
   | "neuro_monitoring"
   | "competitors"
   | "semantics"
-  | "seo_tags_by_query";
+  | "seo_tags_by_query"
+  | "content_produce"
+  | "content_release";
 
 // ---------------------------------------------------------------------------
 // Входы сценариев. Совпадают со схемами инструментов-обёрток (t1/t2), чтобы
@@ -107,12 +112,16 @@ export const semanticsInputSchema = z.object({
 export const seoTagsByQueryInputSchema = z.object({
   projectId: uuidSchema,
   queries: phrasesSchema(50),
+  ownUrls: z.array(z.url().max(2048)).max(100).optional(),
   region: regionSchema,
   device: deviceSchema,
   engine: serpEngineSchema.default("yandex"),
   method: methodSchema.default("auto"),
   depth: depthSchema(10, 100).default(10),
 });
+
+/** Единый контракт API, tool-card и frozen pipeline: refresh не теряет lineage. */
+export { contentProduceInputSchema, contentReleaseInputSchema };
 
 // ---------------------------------------------------------------------------
 // Шаги
@@ -123,8 +132,8 @@ export interface PipelineStepDefinition<I> {
   stepId: string;
   /** Порядок выполнения (зависимости обязаны иметь меньший order). */
   order: number;
-  /** kind unit-джобы (§6). */
-  kind: JobKind;
+  /** kind unit-джобы (§6); для операций publish/rollback может зависеть от входа. */
+  kind: JobKind | ((input: I) => JobKind);
   /** Инструмент/карточка, которой принадлежит шаг (для UI и трассировки). */
   toolId: string;
   dependsOn: readonly string[];
@@ -211,13 +220,14 @@ export function definePipeline<S extends z.ZodType>(
       const steps: BuiltPipelineStep[] = [];
       for (const step of definition.steps) {
         if (step.enabled && !step.enabled(input)) continue;
+        const unit = step.build(input, ctx);
         steps.push({
           stepId: step.stepId,
           order: step.order,
-          kind: step.kind,
+          kind: typeof step.kind === "function" ? step.kind(input) : step.kind,
           toolId: step.toolId,
           dependsOn: [...step.dependsOn],
-          unit: step.build(input, ctx),
+          unit,
         });
       }
       return steps.sort((left, right) => left.order - right.order);
@@ -266,6 +276,7 @@ const quickAudit = definePipeline({
   stepTitlesRu: {
     crawl: "Обход сайта (краулер)",
     sitemap: "Проверка XML-sitemap",
+    todo: "Центр SEO-действий",
     report: "Сборка отчёта",
   },
   steps: [
@@ -307,11 +318,24 @@ const quickAudit = definePipeline({
       },
     },
     {
+      stepId: "todo",
+      order: 25,
+      kind: "tool_run",
+      toolId: "todo_build",
+      dependsOn: ["crawl", "sitemap"],
+      build(input, ctx) {
+        return zero("tool_run", {
+          toolId: "todo_build",
+          projectId: input.projectId ?? ctx.projectId ?? null,
+        });
+      },
+    },
+    {
       stepId: "report",
       order: 30,
       kind: "report_render",
       toolId: "report_render",
-      dependsOn: ["crawl", "sitemap"],
+      dependsOn: ["crawl", "sitemap", "todo"],
       build(input) {
         return {
           kind: "report_render",
@@ -325,14 +349,21 @@ const quickAudit = definePipeline({
 });
 
 /**
- * F-T2-14 «Полная диагностика» (§16.1): краул → проверки → интеграции →
- * скор → LLM-нарратив → TO DO → отчёт.
- *
- * Шаг `checks` берёт URL из `crawl_pages` этого run-а (`fromCrawl`): на момент
- * постановки плана список страниц ещё неизвестен. `extra_audit_categories`
- * (F-T2-16) и `filters_check` в шаблон не входят — обработчиков для них пока
- * нет, а шаблон обязан запускаться целиком, а не падать на заглушке.
+ * F-T2-14 «Полная диагностика» (§16.1): все producers findings завершаются до
+ * scores/LLM/TODO. Optional-источники (интеграции, PSI, extra audit, filters)
+ * сами записывают явный unavailable/partial; зависимости не позволяют скрыть
+ * их завершение более поздним агрегатом.
  */
+const FULL_DIAGNOSTICS_FINDINGS_STEPS = [
+  "crawl",
+  "sitemap",
+  "checks",
+  "integrations",
+  "psi_top",
+  "extra_audit",
+  "filters",
+] as const;
+
 const fullDiagnostics = definePipeline({
   id: "full_diagnostics",
   specId: "F-T2-14",
@@ -347,6 +378,8 @@ const fullDiagnostics = definePipeline({
     checks: "Технические проверки",
     integrations: "Интеграции (Вебмастер/GSC)",
     psi_top: "PageSpeed по топ-страницам",
+    extra_audit: "Дополнительные аудит-категории",
+    filters: "Проверка фильтров Яндекса",
     scores: "Пересчёт скоров",
     llm: "LLM-разбор результатов",
     todo: "Формирование TO DO",
@@ -414,6 +447,7 @@ const fullDiagnostics = definePipeline({
         return zero("integration_sync", {
           target: "full_diagnostics",
           projectId: input.projectId,
+          optional: true,
         });
       },
     },
@@ -432,6 +466,7 @@ const fullDiagnostics = definePipeline({
             strategy: "mobile",
             fromCrawl: true,
             crawlLimit: 10,
+            optional: true,
           },
           laneContext: {},
           costEstimate: creditsFor("psi.url", 10),
@@ -439,11 +474,39 @@ const fullDiagnostics = definePipeline({
       },
     },
     {
-      stepId: "scores",
+      stepId: "extra_audit",
       order: 50,
+      kind: "extra_audit",
+      toolId: "extra_audit_categories",
+      dependsOn: ["crawl"],
+      build(input) {
+        return zero("extra_audit", {
+          projectId: input.projectId,
+          categories: ["a11y", "perf", "hreflang", "images", "outlinks"],
+          optional: true,
+        });
+      },
+    },
+    {
+      stepId: "filters",
+      order: 55,
+      kind: "filters_check",
+      toolId: "yandex_filters",
+      dependsOn: ["crawl"],
+      build(input) {
+        return zero("filters_check", {
+          projectId: input.projectId,
+          periodDays: 28,
+          optional: true,
+        });
+      },
+    },
+    {
+      stepId: "scores",
+      order: 70,
       kind: "tool_run",
       toolId: "score_refresh",
-      dependsOn: ["crawl"],
+      dependsOn: FULL_DIAGNOSTICS_FINDINGS_STEPS,
       build(input) {
         return zero("tool_run", {
           toolId: "score_refresh",
@@ -453,10 +516,10 @@ const fullDiagnostics = definePipeline({
     },
     {
       stepId: "llm",
-      order: 60,
+      order: 80,
       kind: "llm_interpret",
       toolId: "llm_interpret",
-      dependsOn: ["checks", "integrations", "scores"],
+      dependsOn: [...FULL_DIAGNOSTICS_FINDINGS_STEPS, "scores"],
       build(input) {
         // Один логический вызов модели; объём страниц на смету не влияет.
         return {
@@ -469,10 +532,10 @@ const fullDiagnostics = definePipeline({
     },
     {
       stepId: "todo",
-      order: 70,
+      order: 90,
       kind: "tool_run",
       toolId: "todo_build",
-      dependsOn: ["scores"],
+      dependsOn: [...FULL_DIAGNOSTICS_FINDINGS_STEPS, "scores"],
       build(input) {
         return zero("tool_run", {
           toolId: "todo_build",
@@ -482,10 +545,10 @@ const fullDiagnostics = definePipeline({
     },
     {
       stepId: "report",
-      order: 90,
+      order: 100,
       kind: "report_render",
       toolId: "report_render",
-      dependsOn: ["crawl", "sitemap", "checks", "integrations", "psi_top", "scores", "llm", "todo"],
+      dependsOn: [...FULL_DIAGNOSTICS_FINDINGS_STEPS, "scores", "llm", "todo"],
       build(input) {
         return {
           kind: "report_render",
@@ -640,6 +703,7 @@ const neuroMonitoring = definePipeline({
   schema: neuroMonitoringInputSchema,
   stepTitlesRu: {
     checks: "Нейро-проверки",
+    bot_access: "Доступность AI-ботов и llms.txt",
     aggregate: "Сборка агрегата",
     report: "Сборка отчёта",
   },
@@ -665,11 +729,26 @@ const neuroMonitoring = definePipeline({
       },
     },
     {
-      stepId: "aggregate",
+      stepId: "bot_access",
       order: 20,
+      kind: "tool_run",
+      toolId: "ai_bot_access",
+      dependsOn: ["checks"],
+      build(input) {
+        return zero("tool_run", {
+          toolId: "ai_bot_access",
+          projectId: input.projectId,
+          checkLlmsTxt: true,
+          fetchWithBotUa: false,
+        });
+      },
+    },
+    {
+      stepId: "aggregate",
+      order: 30,
       kind: "neuro_aggregate",
       toolId: "neuro_aggregate",
-      dependsOn: ["checks"],
+      dependsOn: ["checks", "bot_access"],
       build(input) {
         return zero("neuro_aggregate", {
           projectId: input.projectId,
@@ -680,7 +759,7 @@ const neuroMonitoring = definePipeline({
     },
     {
       stepId: "report",
-      order: 30,
+      order: 40,
       kind: "report_render",
       toolId: "report_render",
       dependsOn: ["aggregate"],
@@ -701,12 +780,11 @@ const competitors = definePipeline({
   specId: "F-T2-04",
   titleRu: "Конкуренты",
   descriptionRu:
-    "Поиск конкурентов по поисковой выдаче на фразах из семантики: близость, доля видимости (SoV), кандидаты на подтверждение. На выходе — список конкурентов и отчёт. Нужен набор фраз в семантике проекта.",
+    "Поиск конкурентов по поисковой выдаче на фразах из семантики: близость, доля видимости (SoV), кандидаты на подтверждение. Результат сохраняется в карточке запуска. Нужен набор фраз в семантике проекта.",
   tier: "T2",
   schema: competitorsInputSchema,
   stepTitlesRu: {
     discovery: "Поиск конкурентов по SERP",
-    report: "Сборка отчёта",
   },
   steps: [
     {
@@ -733,21 +811,6 @@ const competitors = definePipeline({
         };
       },
     },
-    {
-      stepId: "report",
-      order: 20,
-      kind: "report_render",
-      toolId: "report_render",
-      dependsOn: ["discovery"],
-      build(input) {
-        return {
-          kind: "report_render",
-          payload: { reportKind: "competitors", projectId: input.projectId },
-          laneContext: {},
-          costEstimate: 0,
-        };
-      },
-    },
   ],
 });
 
@@ -756,7 +819,7 @@ const semantics = definePipeline({
   specId: "F-T1-05",
   titleRu: "Семантика",
   descriptionRu:
-    "Сбор семантического ядра: подсказки поисковых систем, частотность Wordstat, лемматизация и группировка фраз. На выходе — набор фраз для дальнейшего анализа. Требует рабочие источники подсказок и Wordstat.",
+    "Сбор семантического ядра: подсказки поисковых систем, частотность Wordstat, лемматизация и группировка фраз. Результат сохраняется в семантике проекта и карточке запуска. Требует рабочие источники подсказок и Wordstat.",
   tier: "T1",
   schema: semanticsInputSchema,
   stepTitlesRu: {
@@ -764,7 +827,6 @@ const semantics = definePipeline({
     wordstat: "Сбор частот Wordstat",
     lemma: "Лемматизация и группировка",
     cluster: "Кластеризация по ТОП",
-    report: "Сборка отчёта",
   },
   steps: [
     {
@@ -815,12 +877,12 @@ const semantics = definePipeline({
       kind: "lemma",
       toolId: "lemma_group",
       dependsOn: ["suggest", "wordstat"],
-      build(input) {
+      build(input, ctx) {
         return zero("lemma", {
-          mode: "merge",
-          projectId: input.projectId ?? null,
-          sourceSteps: ["suggest", "wordstat"],
+          projectId: input.projectId ?? ctx.projectId,
+          phrases: input.phrases,
           method: "lemma",
+          saveAsSet: true,
         });
       },
     },
@@ -831,28 +893,26 @@ const semantics = definePipeline({
       toolId: "cluster_by_top",
       dependsOn: ["lemma"],
       enabled: (input) => input.includeSerpTop,
-      build(input) {
-        return zero("cluster_by_top", {
-          projectId: input.projectId ?? null,
-          keywordSetId: null,
-          method: input.clustersMethod,
-          depth: 10,
-          costBasis: "runtime",
-        });
-      },
-    },
-    {
-      stepId: "report",
-      order: 90,
-      kind: "report_render",
-      toolId: "report_render",
-      dependsOn: ["lemma"],
-      build(input) {
+      build(input, ctx) {
+        const projectId = input.projectId ?? ctx.projectId;
+        if (!projectId) {
+          throw new Error("semantics: projectId обязателен для кластеризации по ТОП");
+        }
         return {
-          kind: "report_render",
-          payload: { reportKind: "semantics", projectId: input.projectId ?? null },
-          laneContext: {},
-          costEstimate: 0,
+          kind: "cluster_by_top",
+          payload: {
+            projectId,
+            keywordSetId: null,
+            keywordSetIdRef: "lemmaGroup.save.setId",
+            region: input.region,
+            device: ctx.device ?? "desktop",
+            engine: "yandex",
+            method: input.clustersMethod,
+            threshold: 3,
+            depth: 10,
+          },
+          laneContext: serpLane(undefined, ctx),
+          costEstimate: serpCost(input.phrases.length, 10),
         };
       },
     },
@@ -912,6 +972,7 @@ const seoTagsByQuery = definePipeline({
             toolId: "seo_tags",
             projectId: input.projectId,
             urlsFromStep: "serp",
+            ...(input.ownUrls ? { ownUrls: input.ownUrls } : {}),
             generate: false,
             costBasis: "runtime",
           },
@@ -938,6 +999,165 @@ const seoTagsByQuery = definePipeline({
   ],
 });
 
+function contentProduceLane(input: { engine: string; method: string }, ctx: ToolBuildContext): LaneContextInput {
+  const method = input.method === "auto" ? ctx.method : input.method;
+  if (input.engine !== "yandex" || method === "browser") {
+    throw new PipelineInputError(
+      "content_produce",
+      ["Для SERP-бриффа сейчас доступен Yandex в service-lane; browser/Google не подменяются облачным fallback"],
+    );
+  }
+  return method === "cloud" ? { method } : {};
+}
+
+const contentProduce = definePipeline({
+  id: "content_produce",
+  specId: "F-CONTENT-01",
+  titleRu: "Производство статьи",
+  descriptionRu:
+    "Проверка конфликтов, SERP-бриф, генерация, редактура, проверка фактов по источникам и quality gates. Завершается ручным утверждением точной версии; публикация выполняется отдельным сценарием.",
+  tier: "T2",
+  schema: contentProduceInputSchema,
+  stepTitlesRu: {
+    plan: "План и preflight",
+    copywriting: "SERP-бриф",
+    brief: "Неизменяемый бриф",
+    draft: "Черновик",
+    edit: "Редактура",
+    fact_check: "Проверка источников",
+    gate: "Контроль качества",
+  },
+  steps: [
+    {
+      stepId: "plan",
+      order: 10,
+      kind: "content_plan",
+      toolId: "content_plan",
+      dependsOn: [],
+      build(input) {
+        return zero("content_plan", { ...input });
+      },
+    },
+    {
+      stepId: "copywriting",
+      order: 20,
+      kind: "tz_copywriting",
+      toolId: "copywriting_brief",
+      dependsOn: ["plan"],
+      build(input, ctx) {
+        return {
+          kind: "tz_copywriting",
+          payload: {
+            projectId: input.projectId,
+            queries: input.semanticCore.length > 0 ? input.semanticCore : [input.topic],
+            region: input.region,
+            device: input.device,
+            engine: input.engine,
+            method: input.method,
+            topDepth: 10,
+            ourUrl: input.primaryUrl,
+          },
+          laneContext: contentProduceLane(input, ctx),
+          costEstimate: creditsFor("serp.query", input.semanticCore.length || 1) + creditsFor("crawl.page", 100),
+        };
+      },
+    },
+    {
+      stepId: "brief",
+      order: 30,
+      kind: "content_brief",
+      toolId: "content_produce",
+      dependsOn: ["plan", "copywriting"],
+      build(input) {
+        return zero("content_brief", { ...input });
+      },
+    },
+    {
+      stepId: "draft",
+      order: 40,
+      kind: "content_draft",
+      toolId: "content_produce",
+      dependsOn: ["brief"],
+      build(input) {
+        return {
+          kind: "content_draft",
+          payload: { ...input },
+          laneContext: {},
+          costEstimate: creditsFor("llm.call", 1),
+        };
+      },
+    },
+    {
+      stepId: "edit",
+      order: 50,
+      kind: "content_edit",
+      toolId: "content_produce",
+      dependsOn: ["draft"],
+      build(input) {
+        return {
+          kind: "content_edit",
+          payload: { ...input },
+          laneContext: {},
+          costEstimate: creditsFor("llm.call", 1),
+        };
+      },
+    },
+    {
+      stepId: "fact_check",
+      order: 60,
+      kind: "content_fact_check",
+      toolId: "content_produce",
+      dependsOn: ["edit"],
+      build(input) {
+        return {
+          kind: "content_fact_check",
+          payload: { ...input },
+          laneContext: {},
+          costEstimate: creditsFor("crawl.page", input.sources.length),
+        };
+      },
+    },
+    {
+      stepId: "gate",
+      order: 70,
+      kind: "content_gate",
+      toolId: "content_produce",
+      dependsOn: ["fact_check"],
+      build(input) {
+        return zero("content_gate", { ...input });
+      },
+    },
+  ],
+});
+
+const contentRelease = definePipeline({
+  id: "content_release",
+  specId: "F-CONTENT-02",
+  titleRu: "Публикация и откат статьи",
+  descriptionRu:
+    "Создаёт отдельную GitHub-ветку и PR, затем проверяет живую страницу до перевода в published. Откат также создаёт новый PR с предыдущей версией и никогда не пушит прямо в основную ветку.",
+  tier: "T2",
+  schema: contentReleaseInputSchema,
+  stepTitlesRu: { release: "PR, публикация и проверка" },
+  steps: [
+    {
+      stepId: "release",
+      order: 10,
+      kind: (input) => input.operation === "rollback" ? "content_rollback" : "content_publish",
+      toolId: "content_release",
+      dependsOn: [],
+      build(input) {
+        return {
+          kind: input.operation === "rollback" ? "content_rollback" : "content_publish",
+          payload: { ...input },
+          laneContext: {},
+          costEstimate: 0,
+        };
+      },
+    },
+  ],
+});
+
 export const PIPELINES: readonly PipelineDescriptor[] = [
   quickAudit,
   fullDiagnostics,
@@ -946,6 +1166,8 @@ export const PIPELINES: readonly PipelineDescriptor[] = [
   competitors,
   semantics,
   seoTagsByQuery,
+  contentProduce,
+  contentRelease,
 ];
 
 const PIPELINES_BY_ID = new Map(PIPELINES.map((pipeline) => [pipeline.id, pipeline]));
@@ -969,15 +1191,14 @@ export interface PipelinePlanStep {
   unitIndex: number;
 }
 
-export interface PipelinePlan {
-  templateId: PipelineId;
-  specId: string;
-  titleRu: string;
-  input: unknown;
-  steps: PipelinePlanStep[];
-  units: UnitSpecInput[];
-  creditsTotal: number;
-  costUsdTotal: number;
+export type PipelinePlan = FrozenPipelinePlan;
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
 }
 
 export function buildPipelinePlan(
@@ -1055,16 +1276,18 @@ export function buildPipelinePlan(
   const creditsTotal = round4(units.reduce((sum, unit) => sum + unit.costEstimate, 0));
   const costUsdTotal = round8(units.reduce((sum, unit) => sum + unit.costUsdEstimate, 0));
 
-  return {
+  const candidate = {
     templateId: pipeline.id,
     specId: pipeline.specId,
     titleRu: pipeline.titleRu,
     input: parsed.data,
+    context: { ...ctx },
     steps,
     units,
     creditsTotal,
     costUsdTotal,
   };
+  return deepFreeze(frozenPipelinePlanSchema.parse(candidate));
 }
 
 function round4(value: number): number {

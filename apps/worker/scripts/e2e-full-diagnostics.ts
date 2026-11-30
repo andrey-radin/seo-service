@@ -10,7 +10,7 @@
  * run и печатает строки crawl_pages/findings/scores/reports/todo_tasks плюс
  * manifest-срезы шагов checks/integrations/llm.
  */
-import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
 import {
   countCrawlLinks,
@@ -24,7 +24,7 @@ import {
   listTodoTasks,
 } from "@seo/db";
 
-loadDotEnv(defaultDotEnvPaths());
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
 

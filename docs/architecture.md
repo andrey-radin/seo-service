@@ -12,11 +12,11 @@ PNPM workspace, Next.js (web), отдельный worker-процесс, Postgre
 apps/web/                  Next.js 16 (App Router), UI ru, auth, SSE, health
 apps/worker/               единственный вычислительный воркер (один процесс — один lane)
 packages/core/             SEO-правила + хелперы + манифест правил (rules-manifest.json)
-packages/content/          LLM-контент: статьи, GEO-материалы, метатеги, темы (F-T3-03/05)
+packages/content/          lifecycle статей: plan/brief/draft/fact-check, immutable versions, evidence gates
 packages/crawler/          (F2) fetch, robots, sitemap
 packages/db/               схема Drizzle + репозитории (seeds/migrations)
 packages/importers/        импорт TopVisor/файлов
-packages/integrations/     адаптеры Яндекс Cloud / Google PSI / OpenCode Go
+packages/integrations/     адаптеры Яндекс Cloud / Google PSI / OpenCode Go / GitHub PR
 packages/llm/              LLM-провайдеры и политика бюджета
 packages/neuro/            нейро-мониторинг (F3/F2b)
 packages/reports/          генераторы отчётов «SEO-center»
@@ -29,7 +29,7 @@ infra/                     Caddyfile, install-скрипты, restic, systemd/Wi
 docs/                      архитектура, эксплуатация, пользовательская
 ```
 
-Порядок слоёв: `shared` ← `{core, db, tools, crawler, llm, neuro, reports, serp,
+Порядок слоёв: `shared` ← `{core, db, tools, content, crawler, llm, neuro, reports, serp,
 importers, integrations, skills}` ← `{worker, web}`. Кольцевые зависимости и клиентские
 импорты node-only пакетов запрещены и проверяются `scripts/import-graph.mjs`.
 
@@ -48,22 +48,67 @@ Browser-профили не имеют доступа к БД; наружу не
 ## 3. Очередь джоб (worker + репозитории `packages/db`)
 
 - `enqueueRun/enqueueUnit` — постановка, единый оркестратор пайплайнов
-  (`pipeline_orchestrator`, `run_id → runs(kind='pipeline')`).
-- Acceptances (§25) — общая матрица `requiredAcceptances` проверяется в **обеих**
-  точках: `enqueueRun` (по units запуска) и `enqueueUnit` (по kind/laneContext
-  юнита + `neuroSessionScope` из `run.manifest`). Согласия принимаются в
-  `/settings` → `POST /api/acceptances`; отзыв — `DELETE`.
-- `claimNextJob` — `FOR UPDATE SKIP LOCKED`, запись `locked_by/locked_at`.
-- Heartbeat: worker пишет `worker_heartbeats`, web `/readyz` проверяет живость.
-- `reclaimStaleJobs` — возвращает `dead: [{jobId, runId}]` для DLQ-уведомлений.
+  (`pipeline_orchestrator`, `run_id → runs(kind='pipeline')`). Приёмка согласий и
+  подтверждений передачи данных не проверяется: соответствующие UI/API/repository
+  функции удалены по решению владельца.
+- `claimNextJob` — `FOR UPDATE SKIP LOCKED`, запись `locked_by/locked_at`; узкий
+  `SECURITY DEFINER` broker из `0118` разрешает cross-workspace claim при FORCE RLS,
+  не расширяя runtime DML-права.
+- Heartbeat: worker пишет `worker_heartbeats`, web `/readyz` проверяет БД и живость
+  worker-процесса; migration journal относится к deployment-проверке и возвращается
+  как `migrations: null`.
+- `reclaimStaleJobs` делегирует cross-workspace recovery узкому
+  `SECURITY DEFINER` broker из `0121` (PL/pgSQL qualification fixes — `0122`/`0123`): candidate runs блокируются
+  `FOR UPDATE SKIP LOCKED`, stale running jobs возвращаются в очередь/DLQ, а уже
+  `dead` jobs с `credits_settled=false` включаются отдельно. Worker финализирует
+  reclaimed dead jobs в tenant scope до dependency cascade/DLQ-уведомлений.
 - `finalizeUnit` — списание кредитов, ретраи (`retried:true`), исчерпание попыток → `dead` (DLQ).
-- `failDependentJobs` — каскадный откат зависимых unit (refund `dependency_failed`).
-- Отмена: `isJobCancelRequested` + `releaseJobLock`.
+  Claim fencing использует точные `workerId + attempts`; durable `jobs.credits_settled`
+  из `0119` не даёт гасить резерв повторно при recovery.
+- `failDependentJobs` — рекурсивный транзитивный каскад зависимых unit
+  (refund `dependency_failed`), а не только непосредственных children.
+- `requestRunCancel` блокирует run до jobs и выставляет durable
+  `runs.cancel_requested`; queued/paused jobs immediately получают `cancelled`,
+  очищенный lease и zero-spend settlement; running jobs завершаются cooperatively
+  через `broker_is_job_cancel_requested` + `releaseJobLock`. Claim/materialization
+  проверяют marker, а финализация перекрывает даже успешный результат нулевым spend.
+- Admin retry/discard используют тот же run-first lock order. Retry восстанавливает
+  резерв уже settled dead job ровно один раз, discard гасит queued/paused reserve at zero.
+  Materialized orchestrator нельзя retry/discard напрямую: сначала обрабатываются его units.
+  POST определяет владельца через broker и выполняет mutation/audit только в workspace scope.
 
 Кредиты: резерв на orchestrator-юните (`reserveCredits:false` на шагах,
 `deferSettlement:true` на финализации). Шаги гасят собственные части резерва.
+Frozen plan валидируется рекурсивно; materialized children должны совпадать с owning
+project, общей сметой, unit positions, kinds, idempotency keys и стоимости каждого unit.
+Cleanup освобождает только непредставленную часть резерва, поэтому отмена orchestrator
+не возвращает кредиты одновременно за parent и за уже materialized children.
 
-## 4. Auth и доступ (§4, §25)
+### SEO operating layer
+
+- Центр действий использует существующую `todo_tasks`: root-cause grouping, ручные статусы,
+  assignee/due date и ignore reason; findings остаются immutable evidence.
+- `quick_audit` включает zero-cost `todo_build`, поэтому аудит автоматически обновляет действия.
+- Проектная KPI-панель агрегирует Метрику, цели и позиции за равные 28-дневные окна; пустой
+  источник возвращает `null`/`н/д`.
+- Audit snapshots в `project_snapshots` сравниваются чистым `diffAuditSnapshots`: baseline,
+  new/resolved/worsened/improved findings, page changes, sitemap diff и root-cause alerts.
+- `computeSeoForecast` — детерминированный planning heuristic с диапазонами, confidence и
+  явными допущениями; UI не представляет его как гарантию.
+- Content gate объединяет near-duplicate и ranking cannibalization, сохраняет план внутренних
+  ссылок; refresh score учитывает возраст, verification, gates, facts и position drop.
+- Metrika goals сохраняются в monitoring manifest; editorial calendar читает материалы,
+  владельцев и расписания без второй системы планирования.
+- LLM-настройки остаются per-task: `diagnostics_narrative`, `content_generate`,
+  `project_chat`, `citation_quality` образуют сложную группу, `meta_tag_edit` и
+  `topics_generate` — простую. Admin-preset назначает две модели сразу, сохраняя
+  индивидуальные overrides и fallback-цепочки.
+- Project shell — единый layout для `/projects/<id>/*`: общий заголовок, вкладки,
+  контекстный запуск с закреплённым проектом и единые results/settings. Каталог
+  инструментов содержит только standalone операции; scenario wrappers и project actions
+  скрыты из него, но остаются доступны через API.
+
+## 4. Auth и доступ
 
 - **better-auth** (email/password), drizzle-адаптер. Регистрация закрыта: bootstrap
   создаёт admin один раз через `/api/setup` с `SETUP_CODE`; sign-up извне → 403.
@@ -76,19 +121,28 @@ Browser-профили не имеют доступа к БД; наружу не
   `disabled` и `blocked_at` владельца; scopes (`read`) и лимит — в `api_keys`.
   Чтение идёт через `packages/db` (`repos/api.ts`), наружу не отдаётся
   `runs.manifest`. Контракт — `docs/api-v1.md`.
-- **Guest share (F6)**: `share_links`/`share_link_views` хранят `sha256(token)`,
-  опциональный scrypt-пароль и публичные метаданные (`target_type='report'`
-  добавляется через `reports`/`runs`/`projects`). Секретная ссылка —
-  `/share/<token>`; успешный доступ засчитывает `viewCount`/`lastViewAt`.
-- **RLS (F6, миграция 0104)**: policies на `projects/runs/findings/scores/api_keys/
-  share_links` по `workspace_id = current_setting('app.workspace_id')`; GUC выставляется
-  в `createDb` (`APP_WORKSPACE_ID`) для web и worker. Стенд — один workspace, поэтому
-  изоляция между workspace-ами вручную не проверялась; мульти-тенант — позже.
+- **Публичные отчёты:** guest-share UI/API и `/share/<token>` удалены. Таблицы
+  `share_links`/`share_link_views`, исторические миграции и RLS-контракты сохранены,
+  чтобы не выполнять необратимую миграцию; новых публичных ссылок продукт не создаёт.
+- **RLS:** исходные `0104` policies расширены миграцией `0108_rls_hardening`: web/worker
+  выставляют tenant context через `DbHandle.withWorkspace`/`withSystem`, tenant-таблицы
+  используют `FORCE ROW LEVEL SECURITY`, а pre-auth/broker lookup вынесены в узкие
+  `SECURITY DEFINER` helpers. Сам `AsyncLocalStorage` хранится в process-wide
+  `globalThis`, чтобы отдельные Next.js server/SSR module graphs использовали один
+  tenant context. Запросы внутри одного scope последовательны: node-postgres не
+  поддерживает concurrent query на checked-out `PoolClient`. `0113_content_tenant_fk_hardening` добавляет composite
+  same-workspace/same-item FK и tenant-триггеры для `run_id`, поэтому ошибочный caller
+  не может связать контент с чужим проектом, владельцем, версией или run. В репозитории
+  есть integration-тесты с двумя workspaces, но без `TEST_DATABASE_URL` они skip;
+  фактический прогон PostgreSQL/RLS в текущем рабочем дереве не подтверждён.
 
 ## 5. Уведомления (§24)
 
 - Персистентность в БД + дедуп kind+entity+окно; UI — колокольчик/центр `/notifications`.
 - Доставка SSE: `LISTEN notifications` → `/api/notifications/stream` (фильтр по userId).
+- Durable outbox (`notification_outbox`, retry/lease) отделяет доменное событие от доставки;
+  `0114` добавляет defaults `content.published`, `content.rolled_back` и
+  `content.publication_failed` существующим workspaces без перезаписи пользовательских правил.
 - Внешние источники (Uptime Kuma, restic, cron) → внутренний webhook
   `POST /api/internal/alerts` (shared secret) → notifications admin.
 
@@ -110,7 +164,27 @@ CI-gate: правка хелперов/правил без bump версии →
 Единый runner (`packages/db/src/migrate.ts`): advisory-lock (42424242,1),
 pre-flight для деструктивных (нет активных runs/jobs), авто-бэкап pg_dump,
 транзакции, журнал `schema_migrations`. Дымовые миграции (триггеры/seed) — отдельными
-SQL-файлами. `pnpm db:migrate`.
+SQL-файлами. `pnpm db:migrate`. `0003_schema_sync` — пустой Drizzle metadata baseline
+для ранее добавленных SQL-only миграций; content/operational срез использует `0108`–`0124`
+(RLS hardening, lifecycle, publication, scheduling/outbox, growth constraints,
+tenant FK hardening, notification defaults). `0115_runtime_role_hardening` разделяет
+schema-owner, runtime и deployment admin, `0116_durable_publication_artifact`
+сохраняет точный release input до внешнего вызова, `0117_provider_budget_precision`
+приводит денежные счётчики к шести знакам. `0118_queue_claim_broker` добавляет узкий
+cross-workspace claim broker, `0119_queue_settlement_state` — durable per-unit settlement
+fence и quiesced legacy reserve reconciliation; snapshot `0006` отражает metadata-изменение
+`credits_settled` без дублирующей SQL-миграции. `0120_queue_run_cancel_state` добавляет
+`runs.cancel_requested` и cancellation broker, `0121_queue_reclaim_broker` выносит
+cross-workspace stale recovery в pinned helper; `0122`/`0123` исправляют неоднозначные
+PL/pgSQL-ссылки в reclaim; snapshot `0007` содержит `cancel_requested`.
+`0124_monitoring_schedules` расширяет schedule-kind constraint; snapshot `0008`
+синхронизирован с новыми operational kinds.
+
+Источник истины для RLS/FORCE RLS, role memberships и EXECUTE grants — SQL-миграции
+и `infra/sql/verify-rls.sql`. Drizzle snapshots описывают metadata-схему, но не
+объявляют RLS/policies и не заменяют admin-verifier. После `0115` runtime `seo`
+не имеет доступа к `schema_migrations`; журнал и checksum проверяет migration runner,
+а готовность приложения — нет.
 
 ## 9. Донаторы и лицензии
 
@@ -128,21 +202,25 @@ tool quick_audit → pipeline_orchestrator (head-джоба)
    → report_render                              + report_evidence_refs
 ```
 
-`full_diagnostics` (F-T2-14) — тот же оркестратор, восемь шагов:
+`full_diagnostics` (F-T2-14) — тот же оркестратор, одиннадцать шагов:
 
 ```
 crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
-      → integrations (PSI + Вебмастер) → scores (tool_run score_refresh)
-      → llm (llm_interpret) → todo (tool_run todo_build) → report_render
+      → integrations (PSI + Вебмастер) → psi_top → extra_audit → filters
+      → scores (tool_run score_refresh) → llm (llm_interpret)
+      → todo (tool_run todo_build) → report_render
 ```
 
 Шаг `checks` не знает URL на момент постановки плана: `fromCrawl: true` берёт
-2xx/3xx-страницы из `crawl_pages` этого run-а. `scores` пересчитывает SEO-скор
-из сохранённых находок (краул уже посчитал его, но к моменту `scores` в БД
-могут быть находки других шагов). `llm` пишет нарратив только по агрегатам и
-деградирует в fact-only при любой ошибке провайдера, `todo` строит задачи
-детерминированно. `extra_audit_categories` (F-T2-16) и `filters_check` в шаблон
-не входят: обработчиков нет, а шаблон обязан проходить целиком.
+2xx/3xx-страницы из `crawl_pages` этого run-а. `scores` ждёт все findings-шаги
+(`crawl`, `sitemap`, `checks`, `integrations`, `psi_top`, `extra_audit`, `filters`),
+поэтому поздний producer не оставляет частичный скор. `llm` использует результаты PSI
+и extra-audit, `todo` строит задачи детерминированно. `integrations`, `psi_top`,
+`extra_audit` и `filters` помечены `optional` в frozen plan. Недоступность PSI/
+Вебмастера сохраняется как `unavailable`, пустой PSI top и ошибка extra-audit дают
+`completeness: 0`, а отсутствие краула для filters — явный `insufficient_data`.
+Это не нулевые метрики и не ложный успех; обязательные validation/lane-ошибки
+сохраняют обычную retry/DLQ-семантику.
 
 - **Разделение ответственности**: `@seo/crawler` — только транспорт и обход
   (FetchResult: статус, заголовки, байты, TTFB, charset). Извлечение фактов
@@ -224,8 +302,11 @@ crawl → sitemap (tool_run) → checks (tech_checks, fromCrawl)
 
 `integration_sync` с `target=traffic` теперь запрашивает **реальную** Метрику
 (`metrikaDaily`: dimension `ym:s:date`) и upsert'ит дневные строки в `traffic_daily`;
-без токена/счётчика — честный `unavailable`. `webmaster_queries` и `region_binding`
-честно сообщают, что endpoint для текущих scopes недоступен.
+без токена/счётчика — честный `unavailable`. Вебмастер читает число страниц в поиске
+из `/search-urls/in-search/history` (`webmasterIndexing`); `/indexing/history` содержит
+только HTTP-статусы робота. `webmaster_queries` и `region_binding` остаются частичными
+по коду: рабочие query-эндпоинты (/search-queries/popular, /all/history) ещё не
+подключены к `integration_sync`, а `/regions/` отдаёт 404.
 
 `project_chat` использует гибридный retrieval: `BM25 + 0.25 × cosine` по `ref`,
 взятым из pgvector; без векторов остаётся чистый BM25 (честная деградация).
@@ -523,39 +604,53 @@ neuro_monitoring`) строится из агрегатов, без данных
 последнее считается `unknown` — «разрешено по умолчанию» не выдаётся за явное правило.
 Пробные GET с UA бота (`fetchWithBotUa`) по умолчанию выключены.
 
-### Контент и GEO (`packages/content`, F-T3-03)
+### Content lifecycle, release и scheduler (`content_*`)
 
-LLM-контент отделён от транспорта: домен — чистые функции, вызов модели — в воркере.
+Старые T3-рубрики `seo_article`, `geo_materials`, `seo_metatags`, `seo_topics`,
+`project_chat`, `embedding_build` остаются для разовых материалов и чата. Публикационный
+контур построен отдельно как project-bound lifecycle:
 
-- `packages/content` не знает ни про БД, ни про сеть: Zod-схемы входа
-  (`articleInputSchema`, `geoInputSchema`, `contentPayloadSchema`), схемы ответа
-  (`articleSchema`, `geoMaterialsSchema`), версионированные промпты
-  (`PROMPT_VERSION = "content.v2"`), хэш входа `contentInputHash` и docx-блоки.
-  Пакет зависит только от `@seo/shared`, `@seo/llm` (типы) и `@seo/reports`.
-- `packages/tools` получил tier `T3` и две карточки: `seo_article` и
-  `geo_materials`. Обе ставят **один** unit `content_generate` с `mode` в
-  payload; смета — `llm.call` ×1 (5 кредитов). Частоты собираются отдельным
-  инструментом `wordstat_collect`, а здесь читаются из глобального кэша, поэтому
-  отдельных кредитов за сбор нет.
-- `content_generate` — `ALWAYS_SERVICE`: браузер не нужен. Payload валидируется
-  той же схемой, что и форма; ошибка — `validation`, browser-lane —
-  `engine_unavailable`.
-- Кэш: `llm_cache` со `scope=client` и обязательным `project_id` (§28.56).
-  Ключ — `(project_id, input_hash, prompt_version, model)`; `input_hash`
-  нормализует порядок/регистр семядра и промптов, но включает частотность.
-  Хэш не зависит от `prompt_version` — версия входит в ключ отдельно, поэтому
-  старые ответы не переиспользуются после правки промпта.
-- Провайдер вызывается через `completeStructured` с ретраями: при
-  `LLM_SUPPORTS_JSON_SCHEMA=false` точная JSON-форма задана в системном
-  промпте, а ответ проверяется Zod. Раздел статьи без абзаца/списка —
-  невалиден (иначе модель возвращает одно оглавление).
-- Деградация: нет провайдера, `provider_unavailable`, `invalid_output` или
-  `finish_reason=length` → `manifest.content.status = "unavailable"` и
-  `completeness: 0`; `.docx` не пишется, прогон не падает. Это тот же принцип,
-  что у `llm_interpret`, но с отдельным kind: контент — не нарратив к отчёту.
-- `.docx` собирается `buildDocx` из `contentDocxBlocks` и регистрируется в
-  `reports` (`seo_article` / `geo_materials`, `format=docx`); полный ответ и
-  путь к файлу — в `manifest.content`.
+- `packages/content/src/lifecycle` содержит state machine, Zod-снимки `content-article.v1`,
+  canonical hash, evidence/fact contracts и 12 gates: ownership, URL uniqueness,
+  structure, body hygiene, facts/evidence, sources/links, duplicates, internal links,
+  images, GEO/AEO, warning-oriented expertise/E-E-A-T и release preflight. Blocking failure запрещает approval;
+  числовые и проверяемые claims требуют verified sources/evidence.
+- `content_plan` создаёт plan/brief; `content_produce` запускает pipeline
+  `plan → copywriting → brief → draft → edit → fact_check → gate`; `content_refresh`
+  требует точные `contentId`, `refreshFromVersionId` и причину. Версии неизменяемы
+  на уровне SQL trigger, а `content_reviews`/`content_gate_results` привязаны к
+  exact version. Релиз разрешён только для `fact_checked` версии с approval record.
+- `content_release` ставит отдельный pipeline с операцией publish/rollback. Цель —
+  `publication_targets(adapter='github_pr')`; credential — статическая GitHub-запись
+  с tenant/scope preflight. `@seo/integrations/github-pr` создаёт отдельную ветку и PR,
+  никогда не пушит в base branch, ограничивает `contentPath`, число/размер файлов и
+  проверяет точное совпадение tree/blob. Retry находит прежнюю ветку/PR по стабильному
+  publication UUID.
+- Статус `published` выставляется только после live verification: robots/noindex,
+  canonical, metadata и digest отрендеренного контента. Ошибки публикации и уведомления
+  редактируют credentials/tokens. История `publications`/`publication_attempts`
+  неизменяема; удаление цели — логический disable, чтобы не ломать audit trail.
+- Web API под `/api/projects/[projectId]/content/**` валидирует strict body, строит
+  tenant identity на сервере, проверяет owner/domain/keyword set/cluster/item/version/
+  target и возвращает allowlist DTO без frozen payload, tenant identity и secrets.
+  UI списка и карточки поддерживает lifecycle, review, release/rollback и цели.
+- `content_schedules` хранит immutable snapshot `{schemaVersion: 1, run}`. Content API
+  заново строит snapshot через реальный `buildToolUnits` registry, operational API —
+  через `buildPipelinePlan`; план от клиента не принимается. Durable scheduler использует
+  cron/DST, occurrence idempotency, leases, retry/backoff и `FOR UPDATE SKIP LOCKED`;
+  UI умеет create/pause/resume/disable. `0124` расширяет kinds на `monitoring` и
+  `neuro_monitoring` без второй таблицы расписаний. Raw `timestamptz` из claim нормализуется
+  в `Date` перед расчётом следующего occurrence.
+  Notification outbox отделяет событие от доставки.
+- Growth-инструменты: `near_duplicate_audit` (title/body Jaccard и `<main>` 5-gram),
+  локальная SVG-обложка 1200×630 и evidence-based `growth_advice` с истечением срока
+  рекомендаций. Они не требуют внешней сети или платных image providers.
+
+LLM budget получает точный `{workspaceId, runId}` через `AsyncLocalStorage` вокруг
+каждого handler-вызова; concurrent jobs не делят контекст, а finalize/idle идут без него.
+Это нужно для durable reserve/settle/refund по run. Локальные миграции `0108`–`0124`,
+RLS-verifier, queue-run, operational schedule integration и UI-smoke выполнены; живые
+GitHub PR/deploy и качество LLM-контента не проверялись.
 
 ### Метатеги и темы (`seo_metatags`/`seo_topics`, F-T3-05/F-T3-03)
 
@@ -569,7 +664,7 @@ LLM-контент отделён от транспорта: домен — чи
   `excludedTopics`/`competitorTopics`), `topicsOutputSchema`,
   `buildTopicsMessages` (`TOPICS_PROMPT_VERSION = "topics.v1"`), `topicsCsv`.
 - kind-ы `meta_tag_edit`/`topics_generate`: `ALWAYS_SERVICE` (браузер не нужен),
-  вне `REFERENCE_ALLOWLIST`, по §25 требуют `llm_data_policy`/`go_tos`, входят в
+  вне `REFERENCE_ALLOWLIST`, входят в
   `LLM_TASKS` — модель задаётся per-task в админке.
 - Кэш как у контента: `llm_cache`, `scope=client`, ключ
   `(project_id, input_hash, prompt_version, model)`; promptVersion входит в ключ.
@@ -591,10 +686,9 @@ LLM-контент отделён от транспорта: домен — чи
   `buildProjectDocs` из уже прочитанных строк, BM25-lite `retrieve`, промпт
   `buildChatMessages` и отчёт `ChatReport`. Пакет зависит от `@seo/shared`
   (лемматизация) и `@seo/llm` (типы); ни БД, ни сети.
-- Поиск **лексический**: BM25 по леммам `@seo/shared`, без эмбеддингов.
-  Провайдер эмбеддингов не выбран (F-T3-02), поэтому «похожесть по смыслу» не
-  изображается. Когда появится `EmbeddingProvider`, сигнатура `retrieve` не
-  меняется — гибридный скор добавляется внутри.
+- Поиск **гибридный**: BM25 по леммам `@seo/shared` плюс cosine по pgvector-подписям
+  (`embedding_build`, HNSW `vector_cosine_ops`). Вectors отсутствуют — честная деградация
+  до чистого BM25, а не имитация смысловой близости.
 - Фрагмент строится только из реальных данных: `ref` вида
   `finding:<rule>`, `position:<phrase>`, `neuro:<engine>`, `todo:<taskKey>`.
   Нет данных — нет фрагмента (а не «нули»); `null`-метрики подписаны «нет

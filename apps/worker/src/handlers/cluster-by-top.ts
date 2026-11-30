@@ -122,6 +122,30 @@ function resolveDevice(raw: unknown): "desktop" | "mobile" | "tablet" {
   return raw === "mobile" || raw === "tablet" ? raw : "desktop";
 }
 
+/** Artifact reference из semantics: набор создаётся lemma-шагом во время run. */
+async function resolveKeywordSetId(ctx: JobContext): Promise<string> {
+  const direct = payloadString(ctx.job.payload, "keywordSetId");
+  if (direct) return direct;
+
+  const reference = payloadString(ctx.job.payload, "keywordSetIdRef");
+  if (reference !== "lemmaGroup.save.setId") {
+    throw new JobError("validation", "cluster_by_top: payload.keywordSetId обязателен");
+  }
+  const run = await ctx.queue.getRun(ctx.job.runId);
+  const lemmaGroup = run?.manifest.lemmaGroup;
+  if (lemmaGroup === null || typeof lemmaGroup !== "object") {
+    throw new JobError("dependency_failed", "cluster_by_top: нет artifact lemmaGroup.save.setId");
+  }
+  const save = (lemmaGroup as Record<string, unknown>).save;
+  const setId = save !== null && typeof save === "object"
+    ? (save as Record<string, unknown>).setId
+    : null;
+  if (typeof setId !== "string" || setId.length === 0) {
+    throw new JobError("dependency_failed", "cluster_by_top: lemmaGroup.save.setId пуст");
+  }
+  return setId;
+}
+
 export function createClusterByTopHandler(
   store: DomainStore,
   options: SerpHandlerOptions = {},
@@ -143,7 +167,7 @@ export function createClusterByTopHandler(
       if (!projectId) {
         throw new JobError("validation", "cluster_by_top: payload.projectId обязателен");
       }
-      const keywordSetId = payloadString(payload, "keywordSetId");
+      const keywordSetId = await resolveKeywordSetId(ctx);
       if (!keywordSetId) {
         throw new JobError("validation", "cluster_by_top: payload.keywordSetId обязателен");
       }

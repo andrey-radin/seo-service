@@ -1,0 +1,1091 @@
+ 
+
+-  
+
+     : , Reels,  -,
+,  .     Claude Code --  ,
+  .
+
+    
+
+         curl -fsSL https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/i
+         nstall.sh | bash
+
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+  Instagram-    :    
+Claude Code            PNG
+1080×1350.    -- , Claude     , 
+.
+
+  
+
+     / -- Claude Code     
+ (, , )        .  
+      :    HTML , 
+,  0 .   --   .
+
+ 
+
+   Node.js --     ( node build.mjs ),    
+   ,  node:fs / node:child_process .
+   Google Chrome --  HTML-  PNG  headless-.  
+   : /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+   (macOS).
+    -- 1­2  .ttf    (  +
+   ),      @font-face  base64.  
+   Google Fonts    (  Unbounded/Inter --   , 
+      ).
+   macOS sips --  PNG    2× ( ). 
+   Linux/Windows  -- ffmpeg -vf scale=1080:1350  ImageMagick magick -
+   . resize
+ API-   --    .
+
+  
+
+ :   ,  .    
+   (     AI-) --   
+HTML/CSS-: , , , ,   ,  
+.
+:
+
+  1. Claude Code     ( =   , 
+   --  /).
+
+  2.    HTML- ( <section class="slide">  ,
+    <style>      @font-face ).
+
+  3. Headless Chrome   HTML-    1080×1350  2×
+    ( --force-device-scale-factor=2 ) --    , 
+      .
+
+  4. sips ( ffmpeg )  2×-   1080×1350.
+  5.   --  PNG ( slide-01.png ... slide-NN.png ),  
+
+     Instagram.
+
+  Claude Code
+
+1.   .  :
+    Instagram   «   5  ,  ».
+  1080×1350, 7­8 .  -- :    , 
+ ,   ,    (« X,  Y»)  
+ AI-.    --   carousels/14_solo-company/build.mjs , 
+    .      ,  
+  --   .
+
+2.    (   -- , , badge-
+)  ,  HTML.  ,  ,
+ «».
+3.   HTML- --    /,  CSS 
+ ,   @font-face (base64,      
+).
+4.    -- node build.mjs ,   out/slide-01.png ... slide-
+. NN.png
+5.   --     (Finder/Preview),  
+ ( , ,  ) --   HTML  .
+ :  -- ,    .
+- build.mjs (, /   ):
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const DIR = import.meta.dirname;               //  
+
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const font =
+
+readFileSync(`${DIR}/../_assets/fonts/Unbounded.ttf`).toString('base64');
+
+mkdirSync(`${DIR}/out`, { recursive: true });
+
+// ------ :  HTML- ------
+const slides = [
+
+   `<section class="slide cover">
+         <h1>     </h1>
+         <div class="sub">,   5   --  </div>
+
+     </section>`,
+   `<section class="slide">
+
+         <div class="badge"> 1</div>
+         <h1>  </h1>
+         <div class="p">    --   ,    .
+</div>
+     </section>`,
+   // ...  
+];
+
+const css = `
+@font-face{font-family:'D';src:url(data:font/ttf;base64,${font})
+format('truetype');}
+*{margin:0;padding:0;box-sizing:border-box}
+.slide{width:1080px;height:1350px;background:#0E0F12;color:#F2F3F5;
+
+   font-family:'D',sans-serif;padding:64px}
+h1{font-size:80px;line-height:1.05}
+.badge{color:#FF7A1A;font-weight:700;margin-bottom:24px}
+.sub,.p{font-size:38px;color:#8A8F98;margin-top:24px}
+`;
+
+const page = html => `<!doctype html><html><head><meta charset="utf-8">
+   <style>${css}</style></head><body>${html}</body></html>`;
+
+slides.forEach((s, i) => {
+   const n = String(i + 1).padStart(2, '0');
+   const f = `${DIR}/out/slide-${n}.html`;
+   writeFileSync(f, page(s));
+   execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars',
+       '--force-device-scale-factor=2', `--screenshot=${DIR}/out/slide-${n}@2x.png`,
+       '--window-size=1080,1350', `file://${f}`], { stdio: 'ignore' });
+   execFileSync('sips', ['-z', '1350', '1080', `${DIR}/out/slide-${n}@2x.png`,
+       '--out', `${DIR}/out/slide-${n}.png`], { stdio: 'ignore' });
+   console.log('rendered', n);
+});
+
+: --   ,   node build.mjs
+.  out/slide-01.png ... slide-NN.png
+
+   
+
+  (  -- RULES.md   carousels/ ):
+    = ,   ,  «   
+   ».      --  .
+      , 7­8   (  ).
+    :  -kicker    ()  
+      . .
+     .   (  ),    
+       --  ,   «».
+     2­3 :   (,  ) +
+    +     /.
+    =  +  -- ,  .   --  CTA
+   («» / «» /    ),   
+   .
+   : ,  ,   .  ,   .
+    :   « X,  Y»,  «   -- ...», 
+   «......».?»,--«.»,  AI- «
+    -- . - --   ,   
+   (/).
+
+
+
+    @font-face   base64/ file:// -- headless Chrome   
+       url() ,       
+    .
+  2×   ,     1080×1350 --    
+. +  --force-device-scale-factor=2 --window-size=1080,1350
+ 2160×2700  sips -z 1350 1080 .
+--headless=new ,   --headless --     
+Chrome      (   @font-face ).
+   .  8­9  --   , 
+ ,   .
+       --    
+( ,  ,  ),   .
+   -- . execFileSync     Chrome/
+    ,    --   «file
+not found»      .
+B-roll:   Claude Code  -
+  Reels
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+       --    
+   .     Claude Code.
+
+ 
+
+    --       
+     ,        
+,    .      
+      «     ».
+
+ 
+
+   ffmpeg --  ,  ,  .
+   whisper.cpp (, ) --     
+   .  ggml-large-v3.bin ,  whisper-cli .
+    Higgsfield ( : fal,  Kling) --    ,
+      .
+     -- ~/Movies ()  ~/Documents/ YT
+   () --   .
+
+ :   
+
+      -- . :    , 
+  -- 3 :
+  1.    (image) --     .
+  2.    (image) --   .
+  3.   (image-to-video, firstlast) --     
+
+   :  , , .
+:  -- Nano Banana Pro (Higgsfield),        ,
+    .  -- Seedance/Veo/Kling  Higgsfield ( 
+,    ). Generate_audio  -  -- 
+/VO  .
+  :
+
+    ( ).      /. 
+    3 :
+ 1) first frame (image) --  ,  ;
+ 2) last frame (image) --      ;
+ 3) video (image-to-video, firstlast) --  : [ ] |
+ [ ] | [//],    --    .
+ :   2­4 ,  9:16.
+
+ : «...»
+     3 ,  -- Nano Banana Pro  first/last, -
+  .   -- 1 ,    ( ,
+ ).
+
+ :   (0 )
+
+   --  ,  .      
+  : video-pipeline/vasin/broll-catalog/ .   
+ (      ),     
+      .
+
+  
+index.tsv -- : id (md5 ) ·  ·  · 
+ ·  .
+sheets/<id>.jpg --   4×3 (12     ),
+ .
+screencasts/<id>.txt (+ .json ) --     (
+).
+screencasts/<id>/<idx>_<>.jpg -- hi-res    
+,     .
+CATALOG.md --  : id ·  ·  ·  ·  
+ ·  ·   ( :).
+
+
+
+--   ( , ), tools/broll_index.py
+               ~/Movies ~/Documents/ YT
+   .mov/.mp4/.m4v    ( ffmpeg ...
+fps=12/dur,tile=4x3 )     index.tsv .  --  
+id ,    .  (CapCut-, iMovie/FCP-
+, backups)     .
+tools/broll_batches.py --  ,      
+ (<400px  ),    id    24  -- 
+     .
+-- tools/broll_screencast.py <id> [<id>...] [--step 20] [--maxframes 12]
+   : (1) whisper.cpp   
+, 0 , CPU; (2)  hi-res  (1280px)   
+--    .  .
+tools/broll_assemble.py --    ( parts/ , parts_long/ ,
+parts_strong/ )   CATALOG.md ,   -,
+  .
+
+  Claude Code
+
+1.    :
+
+    cd ~/Projects/vasinki/video-pipeline
+    python3 tools/broll_index.py
+
+1.   id,     CATALOG.md :
+         cd vasin/broll-catalog
+         comm -23 <(cut -f1 index.tsv | tail -n +2 | sort) <(grep -oE '^\| [0-9a-f]{8}'
+   CATALOG.md | tr -d '| ' | sort)
+
+  1.  .  (     broll_batches.py ) 
+    sheets/<id>.jpg     :    (1­3
+   ), , 2­5     ( # #
+    ..), # #claude # # # #- #broll
+     :.
+
+  2.    ( # )   :
+
+         python3 tools/broll_screencast.py <id> --step 20 --maxframes 12
+
+   +      (  /
+. /  Claude Code / Obsidian / Telegram  .. --  
+docs/rules/video-indexing.md )    --     
+.
+
+  1.   CATALOG.md (  broll_assemble.py ,   
+   ).
+
+  2.    --   : «  . 
+    CATALOG.md   +    -- grep   
+   ,     screencasts_*.md (  
+   ,, ")».
+
+  3.  :
+
+         ffmpeg -ss <> -t <> -i <--index.tsv> -c copy cut.mp4
+
+(  -c copy ,     ).
+
+
+
+        CATALOG.md  --   (300+ ),
+     grep  /,   .
+   Whisper-    --   
+   (« ...») ,   .    «/ »,
+  .
+     --   /
+    hi-res ,   .txt - 
+ broll_screencast.py   --step .
+  (>5 ) --   --maxframes   
+,  --maxframes .
+    --      . 
+ first/last frame ,    - (.
+static_gate.py / vision_gate.py   ,  
+).
+       --   
+/    broll_index.py ,     .
+ Reels
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+  Claude Code     Reels    
+  --       ,  .
+
+  
+
+Claude Code    ,    :
+  1.   --  Reels/Shorts   ,  ,
+      .
+  2.   --    ,     
+   ,  ,  .   (    CTA), 
+    .
+  3.      --      
+   .
+
+ -- :   .      :  «
+  »  «          
+».
+
+ 1. 
+
+ .      -- video-
+pipeline/tools/viral_scout.py (Apify, YouTube- + Instagram hashtag-,
+  free- ~$5/).    ,   
+    --     «».
+      .   :  
+   -- Claude    ( , ,
+   ,  , , CTA)    ,   
+,   .   :
+
+    : Apify ( instagram-scraper ,  APIFY_TOKEN , free ~$5/)
+     Instagram- (Composio),  yt-dlp   .
+    mp4 .
+   : ffmpeg   ( -vf fps=2 )    
+   ( tile ),   -- select='gt(scene,0.3)' ;   whisper  VO 
+    .
+   :  /   --     (
+    ,  ,     ).
+   :      --     .
+   .       --  
+ (« ,  ,   ,  
+LIVE, CTA ,,  "»),  Claude   .     .
+  -- .   - (   ,  ,
+ ),  .    :  ,  , 
+.    « ,   5 » --  
+« ,   ,     ». 
+   .
+ --      1,5 .  «  ...», 
+ : «80   350   »  «    ,  
+». Shorts/Reels 22  --  ,   .
+CTA --  ,  «,  ». «  »,
+«  », «    X» --    (. 
+,   5 CTA   ).
+   .   -- ,    (« 
+  Claude Code», «   »),  -- 3­5 
+ ,  -   .
+  :
+    - (/ ).    :
+    -- ,   " "       ,
+     -- , ,   (. docs/rules/brand-voice.md).
+
+   : [/].
+        : [, ,     ].
+
+   :
+   1.  (/, 1.5 ,  ).
+   2.  15-25 ,    VO.
+   3. CTA   [ /  / ].
+   4.     (  --  ) + 3-5 .
+
+ 2.   --   
+
+  --  ,   .  ,   
+  --      ,     (   ,
+   ).
+                             / 
+2--               +
+        ,                    tools/style2_compose.py
+                 /
+                -,          (rembg + PIL + ffmpeg), 0 
+3 --             
+        (, ,                 kostya , HyperFrames
+4--     )                   (headless Chrome + ffmpeg),
+                            0
+5 -- -    , «    + motion-  , - tools/style4.py
+        »,         +         Higgsfield, ~$0.02­
+                SFX         0.15/
+                            HTML- +
+                - +
+         ( ,                 hedra_talk.py
+         ) --    
+                            (OmniHuman), ~$2/
+                -:
+         ,      -
+        -       , 
+        « ,     , -
+                  
+         »
+
+ 2 --  
+
+ ,    : ~40%  , ~50%   
+    - ( --  ,  -
+  -,  b-roll), ~10% b-roll   .   ~2
+,    .     --   
+  -.  :  #33383D +  
+.   -- . #4CAE83
+        docs/rules/style-2-talkinghead.md
+
+ 3 --   ( kostya)
+
+   « »,    Reels:   
+-  WPM 190,   15%.  --  caption-
+ HyperFrames (-rail  +  hero-    matte-
+, 1  )  motion- (, callout-, badge)   
+ . SFX --  2­3  .   kostya , 
+      .   --
+. docs/rules/style-3-montage-agent.md
+
+ 4 -- 
+
+ ,        : - 
+«»  .   --    
+  -  (Higgsfield, voice_id ),   
+    .   (     --
+  ),       ,    2.
+    ,       .
+    --   ( voicelab/accent.py ), 
+   .   -- docs/rules/style-4-autostyle.md .
+
+ 5 -- -
+
+   ,     :
+   55/45 --   (  
+,   ),      
+ LIVE .  -   ( --  ,
+  -- - #FF7A1A UPPERCASE),      .
+ --  i2i     (    -- 
+),    OmniHuman/Hedra.    
+,  -- :     ,  «comment LINK»-
+  .   -- docs/rules/style-5-slop.md .
+
+ 3. 
+
+     ,   :
+  1. .   --      ( 2). -
+    Higgsfield --     ( 4  5,    3 
+     ).  ,  , -
+   ElevenLabs --   «-».
+  2.  . whisper-cli -ml 1 -oj    -- 
+    ,      .
+
+  3.     (   2,   ): 
+    --     ,    .   «»,
+   «», «», «»   .     .   --
+    whisper    ,      .
+
+  4.  --    :  - (2, 4),
+    rail+motion (3),     (5).
+
+  5.   9:16 -- 1080×1920, 30fps, h264, yuv420p , -crf 18 -movflags
+   +faststart .   --   video-pipeline/vasin/ , 
+    --   .
+
+ 
+
+   Apify / Instagram- (Composio) / yt-dlp --  - 
+    .
+   ffmpeg / ffprobe -- , , , ,   ( ).
+   whisper.cpp ( whisper-cli +  ggml-large-v3.bin ) --   
+   , , 0 .
+   rembg ( u2net_human_seg , CoreML) --    ,  2  4.
+   Node@26 + HYPERFRAMES_ROOT --  HyperFrames   3 ( Node
+   20  ,  23+).
+   Higgsfield MCP ( generate_audio ) -- - ,  4  5.
+    hedra_talk.py (OmniHuman) --  ,  5.
+   headless Chrome --  HTML-/  PNG,  3  5.
+   PIL / numpy --  , - ,  2.
+  -- 0 .   ,   : - (~$0.02­0.15/
+)   OmniHuman (~$2/).
+
+
+
+      , .    accent.py -
+       --    .
+   ElevenLabs    -- -  302.   Higgsfield
+   MCP.
+Node  20   HyperFrames --  Node@26  PATH,  
+  CLI.
+   4   9:16,   
+  .
+ --  ,     ( 4):  
+   --  ffmpeg  .
+  -,      .
+-      - --   , 
+  loudnorm    (  3).
+ rembg   .     ,  
+--   RVM ( ),    «».
+     5   --   .  i2i 
+  + - («preserve skin texture, no smoothing, not AI»).
+wan2_7 --   .      OmniHuman
+ Hedra.
+ 5  ,   .   ,
+«»- -- :    ,    
+.
+    .   ( ,
+ )        
+,    motion- .
+-
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+        -- ,  , 
+,  .
+
+  
+
+  ,      t.me/vasin_launch/184:  
+   Qwen3-TTS-1.7B.   10    --  
+    ,   .  Mac (M-) 10-
+    30-60      . 
+Windows    8  .
+ :
+
+   .  ,  ~4 ,   .
+   .      --  ,      
+   .
+   .     --    , 
+        .
+   .       .
+       ~10 .
+   --       (ElevenLabs
+ Higgsfield)   ,    .  --
+ ,    .
+
+ 
+
+   . Mac  Apple Silicon (M1  ) --     MPS. Windows
+   --  GPU  8+   (CUDA).
+   Python 3.12 +    (venv).    
+    TTS- -- qwen-tts    transformers , 
+       ( F5-TTS).
+    Qwen/Qwen3-TTS-12Hz-1.7B-Base --   ModelScope (
+   Alibaba),   HuggingFace:   IP HuggingFace  
+    (SSL record layer failure), ModelScope -- .
+   Whisper ( openai-whisper ) --      
+   .    Azure CDN,    HF.
+   SoX ( brew install sox  Mac) --   , 
+    qwen-tts .
+   : RUAccent --      (. 
+   «»).
+  1.7B  Qwen3-TTS  --   ,   . 
+         :  
+  ,   XTTS-v2  MiniMax.
+
+
+
+   # 1.    Qwen (uv  pip,    venv)
+   mkdir voicelab && cd voicelab
+   uv venv .venv-qwen --python 3.12
+   uv pip install qwen-tts modelscope soundfile openai-whisper
+
+   # 2.   --  ModelScope,  HuggingFace
+   .venv-qwen/bin/modelscope download \
+
+       --model Qwen/Qwen3-TTS-12Hz-1.7B-Base \
+       --local_dir ./qwen3tts-1.7b
+
+   # 3. SoX (Mac)
+   brew install sox
+
+   ~4.2 ,   .  Mac M1 Pro   
+  ~60  (   ),    .
+   
+
+    --  ,     .
+   10-11   .  , , ,    /.
+      ,     --   , 
+     .
+      WAV, 24  ( ref_kostya.wav ).
+       --    whisper:
+
+   .venv-qwen/bin/whisper ref_kostya.wav --model small --language ru \
+       --output_format txt --output_dir .
+
+  ( ref_kostya.txt )     ,   
+WAV --    «ref_text»,       .
+
+ 
+
+ -- qwen_gen.py ,     -- qvoice.sh :
+
+./qvoice.sh "  "                          #   
+./qvoice.sh "" my_voice.wav my_voice.txt   #  
+OUT=~/Downloads/.wav ./qvoice.sh ""        #   
+
+  --   :
+
+   wavs, sr = model.generate_voice_clone(
+           text=text,
+           language="Russian",
+           ref_audio=ref_audio,
+           ref_text=ref_text,
+
+   )
+
+ Apple Silicon: , , (flash- device="mps" dtype="float16" attn_implementation="sdpa"
+attn  Mac ),   PYTORCH_ENABLE_MPS_FALLBACK=1 -- 
+    CPU    .
+ ,  :
+  1.   ,    .  Qwen 
+     ~300     --    / 
+     .
+  2.  -- ,    (. «» ).
+  3.    . Qwen  --       
+     .  3      
+     :
+
+   .venv-qwen/bin/python reel_qwen_takes.py ref_kostya segments.txt out 3
+
+ segments.txt --   , 3 --  .  :
+    /     (  +  25 ),
+      (9 )   --    ,
+       ~0.24    --  
+        .
+
+
+
+ --     TTS:  («» vs «»)  
+,  Qwen,         
+.
+
+            -- Qwen      
+      ,   .
+     --       , 
+     ,  ( )    ref_text --
+    ,    «»    
+    .
+         accent.py   RUAccent (turbo3.1, 
+     ):
+
+   .venv-qwen/bin/python accent.py "  " --form plus
+         --   
+   ,         .
+     ,  Qwen   --  : 
+      ElevenLabs (   Higgsfield).  
+      (U+0301)    
+    --        .
+
+
+
+     ( + , U+0301)       Qwen -- 
+    ,      .   
+   ,       .   
+    --     ,   .
+   .             
+      --    3    ,   
+   .
+       .  ~300     
+    «» --   .
+   HuggingFace   IP  --    whisper 
+   ModelScope/Azure CDN,   HF .
+     venv  TTS- -- qwen-tts   
+    transformers ,   F5-TTS  .
+     10    / --   , 
+    .
+-
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+  Claude Code     -- ,    
+CapCut. Claude         
+       Reels.   -- .
+
+ 
+
+       .    whisper   
+    --  « ».
+     motion- --    ,    HTML/ffmpeg
+      .
+       Reels: 1080×1920, 30fps, h264,   .
+   0   .    (ffmpeg, whisper.cpp,
+   Remotion/HyperFrames).   --    -  -B-roll,
+      .
+ 
+
+                              
+/ ffmpeg ffprobe              , , ,   Reels
+( +  whisper.cpp whisper-cli     --    
+) ggml-large-v3.bin             
+Node.js (., Remotion)          -  captions.py
+Node@23+ (., HyperFrames)        +
+                              motion- ( 3)
+Python venv                    ( , , tighten.py transcribe.py
+                              ) captions.py
+
+     video-pipeline/ ( VP ,  source ). .venv/bin/activate
+    .
+
+ 1 --    
+
+       -- whisper   .
+
+   ffmpeg -i in.mp4 -ar 16000 -ac 1 -c:a pcm_s16le /tmp/a.wav
+   whisper-cli -m ~/.whisper-models/ggml-large-v3.bin -f /tmp/a.wav -l ru \
+
+       -ml 1 -sow -oj -of /tmp/words
+
+-ml 1 -sow --  «  =  », -oj -- JSON  
+from/to  .     -- tools/transcribe.py ,  
+  Groq whisper (  ,  )   
+whisper.cpp:
+
+   python tools/transcribe.py --in in.mp4 --out words.json --engine whisper-cpp --lang
+   ru
+ --    [{"w": "", "start": 1.23, "end": 1.41}, ...]
+.      ,   QA- 
+.
+ : «    in.mp4  tools/transcribe.py ,
+ whisper-cpp,   words.json ».
+
+ 2 --    ( )
+
+ :    --     .  
+ .
+ :
+
+     --     ~0.35­0.6 ( 
+   /,    );
+   -   -- «», «», «», «» ( ), «»,
+   «», «», « »;
+        --      « ...»  «
+    ...» --    ,  =    ;
+      --    ,   .
+   :    .   --   
+,   words.json (     ,   
+).   «[]»  «[]»     
+.
+     (    , 
+ ):
+
+   python tools/tighten.py --in cut.mp4 --out tight.mp4 \
+       --noise -30dB --min-sil 0.35 --pad 0.07
+
+  ffmpeg silencedetect ,     --min-sil ,
+  --pad     ( )   
+filter_complex trim/concat .     ,   
+ ( ,  ),    words.json -- 
+ start/end     ffmpeg -f concat .
+  --   transcribe.py    :  
+,  ,   .   (,   ) 
+     --  20­60    .
+ : « tighten.py  cut.mp4  --min-sil 0.35 ,  
+  words.json -- ,        ,  
+  "//"  ».
+
+ 3 --  (  )
+
+  ,  ,     words.json .
+- (Remotion,  1/2) --   ,  
+CapCut/Submagic:
+
+python tools/captions.py --in tight.mp4 --out final_subs.mp4 --words words.json
+
+ (, , )    captions/src/Captions.tsx ,  --
+pnpm studio . : --words-per-phrase (    ), --
+accumulate (  ), --hook (-   ), --montage
+(b-roll  + -  JSON-).
+
+ ASS- ( ,    Remotion,   ffmpeg
+,   ): ass=
+build_reel.sh
+   [Script Info]
+   PlayResX: 1080
+   PlayResY: 1920
+
+   [V4+ Styles]
+   Format: Name, Fontname, Fontsize, PrimaryColour, Bold, Alignment
+   Style: Default,Arial Bold,64,&H00E6FFFF,1,2
+
+   [Events]
+   Format: Layer, Start, End, Style, Text
+   Dialogue: 0,0:00:01.20,0:00:01.60,Default,,{\1c&H00E6FFFF&}
+   Dialogue: 0,0:00:01.60,0:00:02.00,Default,,{\1c&H00E6FFFF&}
+
+  --   words.json ,    2­4  .
+ - + motion- (HyperFrames,  3) --
+   caption- (rail- + hero-    matte-
+)  motion-   (counter/callout/cards/badge).   
+( Node 23+, matte  u2net  CPU ~2fps),   «» .
+  embedded-captions ,   25+   -- 
+ loud (Anton, ),   «  » -- anchor .
+ -- . docs/rules/style-3-montage-agent.md
+ -   -    -- 
+  CLI-      .
+ : « -  tight.mp4  captions.py , 
+    words.json , 3   ».
+
+ 4 -- /overlay
+
+     ,     : -,
+  ( + ), LIVE-,  .  -
+ ffmpeg --  ,     .
+   build_reel.sh --   (,  ,  ) +
+ +  +   :
+   ffmpeg -v error -y \
+       -i top.mp4 -i face.mp4 -loop 1 -i live_badge.png -i vo_master.mp3 \
+       -filter_complex "\
+           color=c=#0a0a0a:s=1080x1920:d=$DUR[bg]; \
+
+   [1:v]scale=1080:1280:force_original_aspect_ratio=increase,crop=1080:1280,setsar=1[fa
+   ce]; \
+
+   [0:v]scale=1080:640:force_original_aspect_ratio=increase,crop=1080:640,setsar=1[top]
+   ;\
+
+           [bg][top]overlay=0:0:shortest=0[a]; \
+           [a][face]overlay=0:640[b]; \
+           [b][2:v]overlay=W-w-34:26[c]; \
+           [c]ass=captions.ass:fontsdir=fonts[v]" \
+       -map "[v]" -map 3:a -t $DUR \
+       -c:v libx264 -pix_fmt yuv420p -r 30 -c:a aac -b:a 192k out.mp4
+
+: color=        scale+crop  
+   overlay=x:y         ass=  
+     .  overlay  --   
+   .
+ motion- ( , callout-,    ) --
+HyperFrames- embedded-captions / motion-graphics ( 3):  2­5 
+ ,  /,   HTML  headless Chrome,  
+ffmpeg-.
+ : « overlay:   (640px),   (1280px), LIVE-
+    ,   vo_master.mp3 ,    .ass -- 
+ ». build_reel.sh
+
+ 5 --   Reels
+
+  1080×1920, 30fps, h264, yuv420p (    
+),    .      --
+,  concat  :
+   ffmpeg -i seg.mp4 -vf
+   "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-
+   ih)/2" \
+
+       -r 30 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -ar 44100 seg_n.mp4
+
+  (    build_reel.sh ,   
+):
+
+   ffmpeg -v error -y \
+       -i top.mp4 -i face.mp4 -loop 1 -i live_badge.png -i vo_master.mp3 \
+       -filter_complex "...    4..." \
+       -map "[v]" -map 3:a -t $DUR \
+       -c:v libx264 -pix_fmt yuv420p -r 30 -c:a aac -b:a 192k "$OUT"
+
+-t $DUR    , -map 3:a     
+(VO),    .   --   vasin/ ,  
+ _*.json / --     .
+ : «   Reels   ,   $DUR
+, 1080×1920/30fps/h264,   vasin/<>_v1.mp4 ».
+
+
+
+      ,   . /    
+    words.json --    .   1,   --
+   .
+     . ,  ,  >0.6  ,  
+       -- ,  «» .
+     concat .  fps/pix_fmt/   ffmpeg
+   concat      ( ,   ). 
+     scale+pad+crf  .
+      ,    .  loudnorm  
+     ,      (-  
+     -) --    
+     . loudnorm=I=-16:TP=-1.5
+   Whisper       .   -l ru / --
+   lang ru ,         .
+   QA   -- .  transcribe.py  :  ,
+     ,  ,   .      
+   .
+     --  1080×1920/30fps/h264/yuv420p/ -movflags
+   +faststart .    - --  ,   «
+   »    Reels/TikTok.
+   -- docs/rules/montage-local.md ( runbook),
+docs/rules/style-3-montage-agent.md ( HyperFrames-),
+docs/rules/style-4-autostyle.md (- +  ,   
+   ).
+   Claude Code
+
+     : curl -fsSL
+
+    https://raw.githubusercontent.com/vasin-k-i/content-pipeline/main/install.sh |
+
+ bash --   GitHub
+   ,      Claude Code 
+    ,   ,      .
+
+   
+
+Claude Code       .    --
+ :  ,  ,   ,   
+.  5­10     ,   .
+« » --         .  
+:  _BRAIN/    + ,  
+     Claude Code +   ( /- ),
+    .      ,  Claude
+        .
+ --  Markdown.    Obsidian-vault,   
+ .   ,  -.
+
+ 
+
+   Claude    .       --  
+   (, , )     
+    .
+   -, ,  --   .  «   », 
+    _BRAIN/STATE.md (  ), _BRAIN/STACK.md (//-
+   ), _BRAIN// (  ,   ).
+     .    --     
+      .     / .    
+    / .       hot.md ,   
+       .
+   -.      ,   « »
+   (  ).  --  , Claude   , 
+   .
+
+ ( )
+
+macOS / Linux,  Windows --  Git Bash:
+
+   curl -fsSL https://raw.githubusercontent.com/vasin-k-i/second-brain-
+   kit/main/install.sh | bash
+
+  :
+  1.      ~/.second-brain-kit .
+  2.   _BRAIN/  ~/SecondBrain (   
+    ). -    --  
+   ,    .
+  3.   ~/.claude/CLAUDE.md    ( ,
+    --     )   @STATE.md
+    @STACK.md   «  ». 
+    CLAUDE.md   .bak  .
+  4.  SessionStart- -- ,      
+    .     CLAUDE.md    .
+  5.   ( /capture , /find , , /daily /research  ) 
+    . ~/.claude/skills/
+
+  Claude Code:
+
+   /setup-second-brain
+
+Claude    --  ,  ,   
+ --    STATE.md , PROJECTS.md ,  STACK.md (
+ ,   ).   : /setup-second-brain --
+. deep
+  _BRAIN/
+
+ (   ,  ):
+
+                     
+                     , ,  --  100 
+ CONTEXT.md            ,    
+ STATE.md           , , ,    (  )
+ STACK.md           :  /  /  /    
+ PROJECTS.md           --     
+ MEMORY.md            «  » --   
+ hot.md               -- , ,   
+ CRITICAL_FACTS.md
+
+ (  ,    ):
+    / --  , ,   
+    / -- ADR,   
+    / --    
+    / --  
+    / --  
+    Postmortem/ --  
+    / -- ,   
+    raw/ --  ,  
+
+ 
+
+   , , , ,     STACK.md . 
+      ,    --  .
+        STATE.md .    --  PROJECTS.md .
+       -- ,  . rg -i '_'
+   . ~/SecondBrain/_BRAIN
+    ,     . //
+  / (  --  # # ).  
+  .    . /ADR-NNN__.md
+     /.md
+  .md  .  ,    ( .env ,
+ ).
+ -- --.       .
+
+   --   : /capture /save /find /ingest
+/health (  ), /challenge /emerge /panel /connect (),
+/daily /recap /review /decide (), /research (  API-).
+ --   (, Writer, SEO-)   (-,
+  ) --    ,   .
+
+
+
+  ,     :
+
+   curl -fsSL https://raw.githubusercontent.com/vasin-k-i/second-brain-
+   kit/main/install/install-skills.sh | bash
+
+  ( +  +  ,     ):
+
+   curl -fsSL https://raw.githubusercontent.com/vasin-k-i/second-brain-
+   kit/main/install/update.sh | bash
+
+ :  ~/.claude/CLAUDE.md  .bak    vault,
+   .
+
+
+
+    SessionStart-   .  @import  CLAUDE.md --  
+   ,    settings.json       .
+      Claude « » --    ,  .
+     .    STATE.md / STACK.md   
+    --    «»,    
+   .  --  /  / ,   .
+       . INDEX.md   --
+      ,   .   --  ,  
+      .
+     .       ,  
+   , --   : .md - , ,   
+    .     .env .
+     install.sh ,   «» --   
+   ,    .     ,  
+    , --     --deep .
+
+ --   · vasinki.ru · @vasin_launch · @vasin.launch
+

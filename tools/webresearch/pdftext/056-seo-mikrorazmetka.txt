@@ -1,0 +1,77 @@
+    «» · SEO 2026 -
+
+ 
+(Schema.org)   
+
+   « ».  
+--    .
+          ,     
+        .    .   «  » --
+          .
+
+  ,   
+
+   ,      .   
+ ,      :
+ 1. Schema --   .       
+
+    .
+ 2.     .     --  ,
+
+        ,  .   -- FAQPage : Google 
+          .
+ 3.    ,     ,    .
+          --   , 
+            .
+  :     . - , 
+      ,   « 
+».   --     .
+
+ 
+
+    Organization --   (   «»): /, , , ,
+    .  .
+    WebSite --   :  , URL,  SearchAction ( 
+    ).  Google  .
+    Article / BlogPosting / NewsArticle --   . Article -- ,
+     BlogPosting --  , NewsArticle --  . : headline, description,
+    image, author, publisher, datePublished, dateModified, mainEntityOfPage .
+    BreadcrumbList --  .
+    Person --   (       Article). : name,
+    image, url, sameAs .    -- .  .
+
+ 
+
+   FAQPage --        -, 
+
+    .     : Google   
+     FAQ-   .  FAQPage «   
+    » --  .   FAQ  ,     
+    , --   ,    .
+    ImageObject --     (, , URL);   Article.
+    WebPage --  : name, description, breadcrumb, primaryImageOfPage,
+    lastReviewed, speakable ().    .
+    CollectionPage --  // (,  Article). . /seo/ , /ai/ ,
+     /guides/ .
+    ItemList --  , , ,  («10 ...»).
+
+
+
+    VideoObject --      (    +   ).
+    HowTo --  - (. «  ...»).    -.
+    Product --       (     ).
+    Review --     /  .
+    SoftwareApplication --    AI/SaaS/-: operatingSystem,
+    applicationCategory, offers, aggregateRating .
+    Service --   .
+    Event --    .
+    Course --    .
+    QAPage --    FAQ:     ,    (
+    Stack Overflow).
+
+        :    Claude  ,   ,   
+        ,      --   
+        .      (Rich Results Test /
+        .)  ,      
+        .   --   «»,   .
+

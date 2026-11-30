@@ -94,7 +94,7 @@ export type WebmasterHost = z.infer<typeof webmasterHostSchema>;
 export const webmasterPointSchema = z.object({
   date: z.string(),
   searchablePages: z.number(),
-  excludedPages: z.number(),
+  excludedPages: z.number().nullable(),
 });
 export type WebmasterPoint = z.infer<typeof webmasterPointSchema>;
 

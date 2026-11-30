@@ -2,26 +2,16 @@ import { and, eq, sql } from "drizzle-orm";
 import {
   detectCatalogDrift,
   driftNotification,
-  evaluateModelPolicy,
   type CatalogDrift,
   type DriftNotification,
   type LlmAvailableVia,
   type LlmBilling,
   type LlmModelFacts,
-  type LlmPolicyConfig,
-  type LlmPolicyMode,
 } from "@seo/llm";
 import type { Database } from "../client";
-import { llmModels, llmPolicy, llmSettings } from "../schema/index";
+import { llmModels, llmSettings } from "../schema/index";
 
-/**
- * §9.1–§9.9: каталог моделей, политика и настройки per-task.
- *
- * Репозиторий намеренно тонкий: решения (что запрещено, что выбрать) считает
- * `@seo/llm` чистыми функциями, здесь — только хранение и сверка с БД. Так
- * политику можно показать в UI, записать в audit_log и проверить тестом без
- * базы, а код запросов остаётся очевидным.
- */
+/** Каталог моделей, доступность и настройки per-task. */
 
 export interface LlmModelRow {
   id: string;
@@ -32,16 +22,32 @@ export interface LlmModelRow {
   pricing: Record<string, unknown>;
   billing: LlmBilling;
   goMonthlyLimit: number | null;
-  retentionDays: number | null;
-  trainsOnData: boolean;
-  regionRestrictions: string[];
   availableVia: LlmAvailableVia;
   enabled: boolean;
   health: string;
   syncedAt: Date | null;
 }
 
-function toRow(row: typeof llmModels.$inferSelect): LlmModelRow {
+// Legacy privacy columns remain in the schema for compatibility with existing
+// installations, but are neither read nor updated by the application.
+const modelColumns = {
+  id: llmModels.id,
+  displayName: llmModels.displayName,
+  apiFamily: llmModels.apiFamily,
+  contextWindow: llmModels.contextWindow,
+  capabilities: llmModels.capabilities,
+  pricing: llmModels.pricing,
+  billing: llmModels.billing,
+  goMonthlyLimit: llmModels.goMonthlyLimit,
+  availableVia: llmModels.availableVia,
+  enabled: llmModels.enabled,
+  health: llmModels.health,
+  syncedAt: llmModels.syncedAt,
+};
+
+type ModelRecord = Pick<typeof llmModels.$inferSelect, keyof typeof modelColumns>;
+
+function toRow(row: ModelRecord): LlmModelRow {
   return {
     id: row.id,
     displayName: row.displayName,
@@ -51,9 +57,6 @@ function toRow(row: typeof llmModels.$inferSelect): LlmModelRow {
     pricing: row.pricing,
     billing: row.billing as LlmBilling,
     goMonthlyLimit: row.goMonthlyLimit,
-    retentionDays: row.retentionDays,
-    trainsOnData: row.trainsOnData,
-    regionRestrictions: row.regionRestrictions,
     availableVia: row.availableVia as LlmAvailableVia,
     enabled: row.enabled,
     health: row.health,
@@ -64,11 +67,6 @@ function toRow(row: typeof llmModels.$inferSelect): LlmModelRow {
 export function factsOf(row: LlmModelRow): LlmModelFacts {
   return {
     id: row.id,
-    trainsOnData: row.trainsOnData,
-    retentionDays: row.retentionDays,
-    regionRestrictions: row.regionRestrictions,
-    billing: row.billing,
-    availableVia: row.availableVia,
     enabled: row.enabled,
     health: row.health,
   };
@@ -79,12 +77,12 @@ export async function listLlmModels(
   options: { enabledOnly?: boolean } = {},
 ): Promise<LlmModelRow[]> {
   const rows = options.enabledOnly
-    ? await db.select().from(llmModels).where(eq(llmModels.enabled, true)).orderBy(llmModels.id)
-    : await db.select().from(llmModels).orderBy(llmModels.id);
+    ? await db.select(modelColumns).from(llmModels).where(eq(llmModels.enabled, true)).orderBy(llmModels.id)
+    : await db.select(modelColumns).from(llmModels).orderBy(llmModels.id);
   return rows.map(toRow);
 }
 
-/** Факты по каталогу — вход для `chooseTaskModel`/`evaluateModelPolicy`. */
+/** Доступность моделей для `chooseTaskModel`. */
 export async function llmFactsMap(db: Database): Promise<Map<string, LlmModelFacts>> {
   const rows = await listLlmModels(db);
   return new Map(rows.map((row) => [row.id, factsOf(row)]));
@@ -95,10 +93,6 @@ export interface CatalogModelInput {
   displayName?: string;
   apiFamily?: string | null;
   contextWindow?: number | null;
-  /** Курируемые факты: провайдер их не сообщает (§9.1). */
-  trainsOnData?: boolean;
-  retentionDays?: number | null;
-  regionRestrictions?: string[];
   billing?: LlmBilling;
   availableVia?: LlmAvailableVia;
   capabilities?: Record<string, unknown>;
@@ -113,16 +107,7 @@ export interface SyncCatalogInput {
   now?: Date;
 }
 
-/**
- * Слияние каталога провайдера с курируемыми фактами (§9.1).
- *
- * Провайдер отдаёт только идентификаторы: обучается ли модель на данных,
- * сколько хранит и как оплачивается — он не сообщает. Поэтому уже известные
- * факты сохраняются, а новая модель получает **консервативный** дефолт:
- * «обучается на данных», срок хранения неизвестен, оплата с баланса. Такую
- * модель политика не пропустит, пока админ не подтвердит факты — и это
- * правильный порядок: сначала факты, потом данные клиента.
- */
+/** Слияние списка провайдера с сохранёнными техническими данными каталога. */
 export function mergeCatalogFacts(
   existing: readonly LlmModelRow[],
   listed: readonly { id: string; displayName?: string }[],
@@ -135,9 +120,6 @@ export function mergeCatalogFacts(
       displayName: row?.displayName ?? model.displayName ?? model.id,
       apiFamily: row?.apiFamily ?? null,
       contextWindow: row?.contextWindow ?? null,
-      trainsOnData: row ? row.trainsOnData : true,
-      retentionDays: row ? row.retentionDays : null,
-      regionRestrictions: row?.regionRestrictions ?? [],
       billing: row?.billing ?? "balance",
       availableVia: row?.availableVia ?? "api",
       capabilities: row?.capabilities ?? {},
@@ -159,8 +141,8 @@ export interface SyncCatalogResult {
  * Синхронизация каталога с провайдером (§9.1, §9.9).
  *
  * Исчезнувшая модель **не удаляется** (на неё могут ссылаться `llm_settings`,
- * FK — restrict): она помечается `health=missing`, и политика её больше не
- * пропускает. Включённость (`enabled`) не трогаем: это выбор администратора, а
+ * FK — restrict): она помечается `health=missing` и не выбирается для вызовов.
+ * Включённость (`enabled`) не трогаем: это выбор администратора, а
  * не следствие синхронизации.
  */
 export async function syncLlmCatalog(
@@ -182,9 +164,6 @@ export async function syncLlmCatalog(
       displayName: model.displayName ?? model.id,
       apiFamily: model.apiFamily ?? null,
       contextWindow: model.contextWindow ?? null,
-      trainsOnData: model.trainsOnData ?? false,
-      retentionDays: model.retentionDays ?? null,
-      regionRestrictions: model.regionRestrictions ?? [],
       billing: model.billing ?? "go_included",
       availableVia: model.availableVia ?? "both",
       capabilities: model.capabilities ?? {},
@@ -201,9 +180,6 @@ export async function syncLlmCatalog(
           displayName: values.displayName,
           apiFamily: values.apiFamily,
           contextWindow: values.contextWindow,
-          trainsOnData: values.trainsOnData,
-          retentionDays: values.retentionDays,
-          regionRestrictions: values.regionRestrictions,
           billing: values.billing,
           availableVia: values.availableVia,
           capabilities: values.capabilities,
@@ -307,86 +283,8 @@ export async function deleteLlmSetting(
   return deleted.length > 0;
 }
 
-export interface LlmPolicyRow {
-  mode: LlmPolicyMode;
-  perModelOverrides: Record<string, Record<string, unknown>>;
-  version: number;
-}
-
-export async function getLlmPolicy(db: Database, workspaceId: string): Promise<LlmPolicyRow> {
-  const rows = await db
-    .select({
-      mode: llmPolicy.mode,
-      perModelOverrides: llmPolicy.perModelOverrides,
-      version: llmPolicy.version,
-    })
-    .from(llmPolicy)
-    .where(eq(llmPolicy.workspaceId, workspaceId))
-    .limit(1);
-
-  const row = rows[0];
-  if (!row) return { mode: "strict", perModelOverrides: {}, version: 0 };
-  return {
-    mode: row.mode as LlmPolicyMode,
-    perModelOverrides: row.perModelOverrides as Record<string, Record<string, unknown>>,
-    version: row.version,
-  };
-}
-
-/** Политика в виде, который понимает `@seo/llm`. */
-export function policyConfigOf(row: LlmPolicyRow): LlmPolicyConfig {
-  return {
-    mode: row.mode,
-    perModelOverrides: row.perModelOverrides,
-  };
-}
-
-/**
- * Сохранение политики: `version` растёт при каждом изменении — он попадает в
- * манифест прогона, поэтому по отчёту видно, по какой политике считали.
- */
-export async function setLlmPolicy(
-  db: Database,
-  input: { workspaceId: string; mode: LlmPolicyMode; perModelOverrides?: Record<string, unknown> },
-): Promise<LlmPolicyRow> {
-  const inserted = await db
-    .insert(llmPolicy)
-    .values({
-      workspaceId: input.workspaceId,
-      mode: input.mode,
-      perModelOverrides: (input.perModelOverrides ?? {}) as Record<string, unknown>,
-      version: 1,
-    })
-    .onConflictDoUpdate({
-      target: llmPolicy.workspaceId,
-      set: {
-        mode: input.mode,
-        perModelOverrides: (input.perModelOverrides ?? {}) as Record<string, unknown>,
-        version: sql`${llmPolicy.version} + 1`,
-      },
-    })
-    .returning({
-      mode: llmPolicy.mode,
-      perModelOverrides: llmPolicy.perModelOverrides,
-      version: llmPolicy.version,
-    });
-
-  const row = inserted[0];
-  if (!row) throw new LlmSettingError("не удалось сохранить политику LLM");
-  return {
-    mode: row.mode as LlmPolicyMode,
-    perModelOverrides: row.perModelOverrides as Record<string, Record<string, unknown>>,
-    version: row.version,
-  };
-}
-
-/** Решение политики по конкретной модели — то, что показывает UI. */
-export function decideForModel(row: LlmModelRow, policy: LlmPolicyConfig) {
-  return evaluateModelPolicy(factsOf(row), policy);
-}
-
 export async function getLlmModel(db: Database, modelId: string): Promise<LlmModelRow | null> {
-  const rows = await db.select().from(llmModels).where(eq(llmModels.id, modelId)).limit(1);
+  const rows = await db.select(modelColumns).from(llmModels).where(eq(llmModels.id, modelId)).limit(1);
   const row = rows[0];
   return row ? toRow(row) : null;
 }
@@ -406,40 +304,9 @@ export async function setLlmModelEnabled(
     .update(llmModels)
     .set({ enabled: input.enabled })
     .where(eq(llmModels.id, input.modelId))
-    .returning();
+    .returning(modelColumns);
 
   const row = updated[0];
   if (!row) throw new LlmSettingError(`не удалось обновить модель «${input.modelId}»`);
   return { before, after: toRow(row) };
-}
-
-/** Курируемые факты модели (privacy/region/billing) — правит администратор, не sync. */
-export async function setLlmModelFacts(
-  db: Database,
-  input: {
-    modelId: string;
-    trainsOnData?: boolean;
-    retentionDays?: number | null;
-    regionRestrictions?: string[];
-    billing?: LlmBilling;
-    availableVia?: LlmAvailableVia;
-  },
-): Promise<LlmModelRow> {
-  const updated = await db
-    .update(llmModels)
-    .set({
-      ...(input.trainsOnData !== undefined ? { trainsOnData: input.trainsOnData } : {}),
-      ...(input.retentionDays !== undefined ? { retentionDays: input.retentionDays } : {}),
-      ...(input.regionRestrictions !== undefined
-        ? { regionRestrictions: input.regionRestrictions }
-        : {}),
-      ...(input.billing !== undefined ? { billing: input.billing } : {}),
-      ...(input.availableVia !== undefined ? { availableVia: input.availableVia } : {}),
-    })
-    .where(eq(llmModels.id, input.modelId))
-    .returning();
-
-  const row = updated[0];
-  if (!row) throw new LlmSettingError(`модели «${input.modelId}» нет в каталоге`);
-  return toRow(row);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FetchLike } from "@seo/integrations";
-import { createIntegrationsHandler, type IntegrationsReport } from "./integrations";
+import { createIntegrationsHandler, type IntegrationsReport, type TrafficSyncReport } from "./integrations";
 import { createMemoryStore, createTestContext, seedPage } from "./test-support";
 
 /** F-T2-14: шаг `integrations` — PSI и Вебмастер без симуляции данных. */
@@ -88,6 +88,33 @@ describe("createIntegrationsHandler", () => {
     await expect(createIntegrationsHandler(store).handle(ctx)).rejects.toMatchObject({
       code: "validation",
     });
+  });
+
+  it("traffic sync сохраняет визиты и цели Метрики без выдуманных значений", async () => {
+    const { store, state } = createMemoryStore();
+    const fetchImpl: FetchLike = async (url) => {
+      const parsed = new URL(url);
+      let json: unknown;
+      if (parsed.pathname.includes("/counter/1/goals")) {
+        json = { goals: [{ id: 42, name: "Заявка" }] };
+      } else if (parsed.searchParams.has("dimensions")) {
+        json = { data: [{ dimensions: [{ name: "2026-11-28" }], metrics: [100, 80, 150] }] };
+      } else {
+        json = { totals: [[5, 5]] };
+      }
+      return { ok: true, status: 200, text: async () => "", json: async () => json };
+    };
+    const { ctx, job } = createTestContext({
+      kind: "integration_sync",
+      payload: { target: "traffic", projectId: "project-1", periodDays: 28 },
+      env: { METRIKA_OAUTH_TOKEN: "token", METRIKA_COUNTER_ID: "1" },
+    });
+    await createIntegrationsHandler(store, { fetchImpl }).handle(ctx);
+    const report = state.manifests.get(job.runId)?.trafficSync as TrafficSyncReport;
+    expect(report.status).toBe("ok");
+    expect(report.goals).toEqual({ totalVisits: 5, byGoal: { Заявка: 5 } });
+    expect(state.trafficDaily).toHaveLength(1);
+    expect(state.trafficDaily[0]).toMatchObject({ sessions: 100, users: 80 });
   });
 
   it("browser lane отвергается", async () => {

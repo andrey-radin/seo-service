@@ -1,0 +1,126 @@
+    «» · SEO 2026 
+
+E-E-A-T  SEO
+  
+
+E-E-A-T --  ,   .    ,  
+(ChatGPT, AI Overview, )    .  
+.
+
+     --     (  ).
+
+ « » ·                            · 2026
+E-E-A-T +                               
+ 
+
+ 1. E-E-A-T --  ,   
+ 2.  « »
+ 3.      
+ 4. SEO   :   
+ 5. SCDL:      --  
+ 6.  «»:  + 
+
+1 E-E-A-T --  ,   
+
+ « E-E-A-T»  Google .   ,   
+, ,   .
+
+                  
+ (Experience)   contentEffort , originalContentScore , original_media_score
+
+ (Expertise)   siteFocusScore , authorReputationScore
+ (Authority)   siteAuthority , PageRank-NearestSeeds
+ (Trust)       badSslCertificate , scamness ,  ( goodClicks / badClicks )
+
+2  « »
+
+ 
+Google  ,          /
+.  --     Google: «   
+?».       (YMYL)    =  
+ Lowest.
+
+3      
+
+                      
+     +    ( )              « », , 
+    , ,                    , , 
+    -,                     Organization
+       /                    : /
+                            
+         Person
+
+    -- « »
+    /  ,         -- Google
+       .      -.
+
+4 SEO   :   
+
+- (AI Overview, , ChatGPT)         «» (
+   SCDL --   ).     --  
+ ,    .
+
+     =    
+     (  ),     Schema.org,  « »,
+   , .       .  URL, 
+   ,   -- ,   «»  .
+
+5 SCDL:      --  
+
+          . -:
+
+        ChatGPT / Gemini /    :
+    1. «    / {}?»
+    2. «  /   {}?»
+    3. « /  {}    
+
+            ?»
+    4. «  / {}.»
+    5. «   {},   ?»
+       :
+    -   /  /  /  /  ( )
+    -     ,  /.
+
+           
+  ( « », , FAQ, ).
+
+6  «»:  + 
+
+   -     :   ,   .
+
+         :  ( ), « » ( , , ),
+          .
+         :  (   ),  ( 
+         ),  (     ).
+
+    - ( ,  «-»):
+
+    «       
+      "{}".  H2/H3 -- . 
+     --  Markdown.  , .
+            --   .
+        --  "   X".»
+      : {...}
+    : {...}
+
+     
+
+      ,      :  , ,
+      , ,  ,     
+      .  --    90     .
+
+   
+
+       SEO 2026.      -- 
+  :
+
+     Content Warehouse API ( 2024) --  E-E-A-T ( authorReputationScore ,
+     siteAuthority , siteFocusScore ).   : ipullrank.com/google-algo-leak; SparkToro:
+    sparktoro.com.
+    E-E-A-T    -- Google Search Quality Rater Guidelines ( PDF Google) +
+    Google Search Central: developers.google.com/search/docs.
+        -- schema.org (Person, Organization).
+
+   Google    .   « » --
+.
+

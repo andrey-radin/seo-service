@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { listNotifications, markNotificationRead } from "@seo/db";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +10,9 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const rows = await listNotifications(getDb(), {
-    userId: user.id,
-    limit: 50,
-  });
+  const rows = await withWorkspace(user.workspaceId, () =>
+    listNotifications(getDb(), { userId: user.id, limit: 50 }),
+  );
 
   return NextResponse.json({
     items: rows.map((row) => ({
@@ -39,6 +38,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "id required" }, { status: 400 });
   }
 
-  await markNotificationRead(getDb(), user.id, body.id);
+  const notificationId = body.id;
+  await withWorkspace(user.workspaceId, () =>
+    markNotificationRead(getDb(), user.id, notificationId),
+  );
   return NextResponse.json({ ok: true });
 }

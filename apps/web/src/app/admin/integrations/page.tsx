@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { eq } from "drizzle-orm";
 import { credentials, listSessions } from "@seo/db";
@@ -12,10 +12,9 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminIntegrationsPage() {
   const user = await requireAdmin();
-  const db = getDb();
-
-  const [creds, sessions] = await Promise.all([
-    db
+  const [creds, sessions] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const creds = await db
       .select({
         id: credentials.id,
         scope: credentials.scope,
@@ -28,9 +27,10 @@ export default async function AdminIntegrationsPage() {
       })
       .from(credentials)
       .where(eq(credentials.workspaceId, user.workspaceId))
-      .orderBy(credentials.provider, credentials.createdAt),
-    listSessions(db),
-  ]);
+      .orderBy(credentials.provider, credentials.createdAt);
+    const sessions = await listSessions(db);
+    return [creds, sessions] as const;
+  });
 
   return (
     <IntegrationsAdminPanel

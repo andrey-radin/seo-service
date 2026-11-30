@@ -1,0 +1,130 @@
+import { notFound } from "next/navigation";
+import { NotFoundError, assertProjectAccess, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
+import { diffAuditSnapshots } from "@seo/core";
+import MonitoringSchedules from "@/components/monitoring-schedules";
+import { contentScheduleView } from "@/lib/content-dto";
+import { parseAuditSnapshot } from "@/lib/audit-snapshot";
+import { requireUser } from "@/lib/session";
+import { getDb, withWorkspace } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProjectMonitoringPage({ params }: {
+  params: Promise<{ projectId: string }>;
+}) {
+  const { projectId } = await params;
+  const user = await requireUser();
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+  try {
+    const { diff, snapshotCount, schedules, promptSets, keywordCount, region, device } = await withWorkspace(user.workspaceId, async () => {
+      const db = getDb();
+      const project = await assertProjectAccess(db, actor, projectId);
+      const region = project.settings.region?.[0] ?? "213";
+      const device = project.settings.deviceDefault ?? "desktop";
+      const schedules = await listContentSchedules(db, actor, {
+        projectId,
+        includeDisabled: true,
+        kinds: ["monitoring", "neuro_monitoring"],
+        limit: 100,
+      });
+      const promptSetRows = await listNeuroPromptSets(db, projectId);
+      const promptSets: Array<{ id: string; name: string; promptCount: number }> = [];
+      for (const set of promptSetRows) {
+        const prompts = await listNeuroPrompts(db, set.id, 500);
+        promptSets.push({ id: set.id, name: set.name, promptCount: prompts.length });
+      }
+      const semantics = await listSemanticPlanningRows(db, { projectId, region });
+      const snapshots = (await listProjectSnapshots(db, actor, projectId, { limit: 50 }))
+        .filter((entry) => entry.label === "Audit snapshot");
+      const current = snapshots[0] ? parseAuditSnapshot(snapshots[0].data) : null;
+      const previous = snapshots[1] ? parseAuditSnapshot(snapshots[1].data) : null;
+      return {
+        snapshotCount: snapshots.length,
+        diff: current ? diffAuditSnapshots(previous, current) : null,
+        schedules: schedules.map(contentScheduleView),
+        promptSets,
+        keywordCount: semantics.length,
+        region,
+        device,
+      };
+    });
+    return (
+      <>
+        <h2 className="text-lg font-semibold text-zinc-900">Инкрементальный мониторинг</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          Снимков аудита: {snapshotCount}. Сравниваются два последних обхода; первый снимок становится baseline, а не выдуманным улучшением.
+        </p>
+        {!diff ? (
+          <p className="mt-5 rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600">Снимков пока нет. Запустите аудит проекта.</p>
+        ) : diff.kind === "baseline" ? (
+          <div className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            Baseline создан: {diff.snapshot.pages.length} страниц, {diff.snapshot.findings.length} находок. Следующий аудит покажет изменения.
+          </div>
+        ) : (
+          <div className="mt-5 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Новые", diff.findings.new.length],
+                ["Исчезли", diff.findings.resolved.length],
+                ["Ухудшились", diff.findings.worsened.length],
+                ["Улучшились", diff.findings.improved.length],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="rounded-md border border-zinc-200 bg-white p-3">
+                  <div className="text-xs text-zinc-500">{label}</div>
+                  <div className="mt-1 text-xl font-semibold text-zinc-900">{value}</div>
+                </div>
+              ))}
+            </div>
+            <section className="rounded-lg border border-zinc-200 bg-white p-4">
+              <h2 className="font-medium text-zinc-900">Алерты по корневой причине</h2>
+              {diff.rootCauseAlerts.length === 0 ? (
+                <p className="mt-2 text-sm text-zinc-600">Новых или ухудшившихся групп нет.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-zinc-100">
+                  {diff.rootCauseAlerts.map((alert) => (
+                    <li key={alert.rootCause} className="py-2 text-sm">
+                      <span className="font-medium text-zinc-900">{alert.rootCause}</span>
+                      <span className="ml-2 text-xs text-zinc-500">{alert.severity} · URL: {alert.urls.length} · новых: {alert.newFindingKeys.length} · ухудшилось: {alert.worsenedFindingKeys.length}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="rounded-lg border border-zinc-200 bg-white p-4">
+              <h2 className="font-medium text-zinc-900">Изменения страниц</h2>
+              {diff.changedPages.length === 0 ? (
+                <p className="mt-2 text-sm text-zinc-600">Status/title/canonical/noindex не изменились.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-zinc-100">
+                  {diff.changedPages.slice(0, 100).map((page) => (
+                    <li key={page.url} className="py-2 text-sm">
+                      <div className="break-all text-zinc-800">{page.url}</div>
+                      <div className="mt-1 text-xs text-zinc-500">{page.changes.map((change) => `${change.field}: ${String(change.from)} → ${String(change.to)}`).join(" · ")}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            {diff.sitemap && (
+              <section className="rounded-lg border border-zinc-200 bg-white p-4">
+                <h2 className="font-medium text-zinc-900">Sitemap: +{diff.sitemap.added.length} / −{diff.sitemap.removed.length}</h2>
+                <p className="mt-2 text-sm text-zinc-600">Добавлено: {diff.sitemap.added.slice(0, 10).join(", ") || "—"}. Удалено: {diff.sitemap.removed.slice(0, 10).join(", ") || "—"}.</p>
+              </section>
+            )}
+          </div>
+        )}
+        <MonitoringSchedules
+          projectId={projectId}
+          initialSchedules={schedules}
+          promptSets={promptSets}
+          defaultRegion={region}
+          defaultDevice={device}
+          keywordCount={keywordCount}
+        />
+      </>
+    );
+  } catch (error) {
+    if (error instanceof NotFoundError) notFound();
+    throw error;
+  }
+}

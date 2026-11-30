@@ -6,7 +6,7 @@ import {
   getApiProject,
   listApiProjectRuns,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { apiErrorResponse, authenticateApiRequest } from "@/lib/api-auth";
 import { parsePagination } from "@/lib/api-query";
 
@@ -31,18 +31,19 @@ export async function GET(
   }
 
   const { projectId } = await params;
-  const db = getDb();
-
   try {
-    const project = await getApiProject(db, auth.actor, projectId);
-    if (!project) {
+    const result = await withWorkspace(auth.actor.workspaceId, async () => {
+      const db = getDb();
+      const project = await getApiProject(db, auth.actor, projectId);
+      if (!project) return null;
+      const items = await listApiProjectRuns(db, project.id, page.limit, page.offset);
+      const total = await countApiProjectRuns(db, project.id);
+      return { items, total };
+    });
+    if (!result) {
       return apiErrorResponse("not_found", 404, "Проект не найден.", auth.headers);
     }
-
-    const [items, total] = await Promise.all([
-      listApiProjectRuns(db, project.id, page.limit, page.offset),
-      countApiProjectRuns(db, project.id),
-    ]);
+    const { items, total } = result;
 
     return NextResponse.json(
       {

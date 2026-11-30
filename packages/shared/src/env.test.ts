@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { defaultDotEnvPaths, loadDotEnv, parseEnv } from "./env";
+import {
+  DEPLOYMENT_ONLY_ENV_KEYS,
+  defaultDotEnvPaths,
+  loadDotEnv,
+  loadRuntimeDotEnv,
+  parseEnv,
+} from "./env";
 
 const created: string[] = [];
 const touched: string[] = [];
@@ -59,6 +65,20 @@ describe("loadDotEnv", () => {
     expect(process.env.SEO_TEST_PRECEDENCE).toBe("from-process");
   });
 
+  it("не загружает migration/admin credentials в runtime-процесс", () => {
+    const file = makeEnvFile([
+      "SEO_TEST_RUNTIME=loaded",
+      ...DEPLOYMENT_ONLY_ENV_KEYS.map((key) => `${key}=postgres://privileged/db`),
+    ].join("\n"));
+    setEnv("SEO_TEST_RUNTIME", undefined);
+    for (const key of DEPLOYMENT_ONLY_ENV_KEYS) setEnv(key, undefined);
+
+    expect(loadRuntimeDotEnv([file])).toEqual([file]);
+
+    expect(process.env.SEO_TEST_RUNTIME).toBe("loaded");
+    for (const key of DEPLOYMENT_ONLY_ENV_KEYS) expect(process.env[key]).toBeUndefined();
+  });
+
   it("отсутствующие файлы игнорируются", () => {
     expect(loadDotEnv(["Z:\\definitely\\missing\\.env"])).toEqual([]);
   });
@@ -71,6 +91,15 @@ describe("defaultDotEnvPaths", () => {
     expect(paths).toContain(join(cwd, ".env"));
     expect(paths).toContain(join(resolve("/repo"), ".env"));
     expect(paths).toContain(join(resolve("/repo/apps"), ".env"));
+  });
+});
+
+describe("runtime credential boundary", () => {
+  it("rejects inherited deployment-only credentials instead of silently ignoring them", () => {
+    expect(() => parseEnv({
+      DATABASE_URL: "postgres://runtime/db",
+      DEPLOYMENT_ADMIN_DATABASE_URL: "postgres://admin/db",
+    })).toThrow(/DEPLOYMENT_ADMIN_DATABASE_URL.*runtime/);
   });
 });
 

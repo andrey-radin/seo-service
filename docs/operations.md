@@ -24,18 +24,159 @@
 - Клиентские утилиты (`psql`, `pg_dump`, `pg_restore`, `createdb`) в PATH не попадают.
   Runner миграций ищет их сам: `PG_BIN` → `C:\Program Files\PostgreSQL\<PG_MAJOR|18>\bin`
   → `pg_dump` из PATH. Если PostgreSQL стоит в нестандартном каталоге, задайте `PG_BIN`.
-- Роль и БД под `.env.example`: `CREATE ROLE seo LOGIN PASSWORD 'seo' CREATEDB;`
-  и `CREATE DATABASE seo_service OWNER seo;` от суперпользователя (`postgres`).
+- Runtime и миграции используют разные роли. От `postgres` для новой БД:
+  ```sql
+  CREATE ROLE seo_migrator LOGIN PASSWORD '<migration password>'
+    NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
+  CREATE ROLE seo LOGIN PASSWORD '<runtime password>'
+    NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
+  CREATE DATABASE seo_service OWNER seo_migrator;
+  ```
+  Deployment-переменные runner:
+  - `DATABASE_URL` — только runtime `seo`; web/worker не получают остальные URL;
+  - `MIGRATION_DATABASE_URL` — `seo_migrator` для обычных миграций;
+  - `DEPLOYMENT_ADMIN_DATABASE_URL` — `postgres`/другой суперпользователь;
+    только `CREATEROLE` недостаточен для создания `BYPASSRLS` helper. URL
+    используется только для privileged-миграций `0115`, `0118`–`0123`;
+  - `BACKUP_DATABASE_URL` — admin или `BYPASSRLS` с полными правами для `pg_dump`;
+  - `PREFLIGHT_DATABASE_URL` — admin/`BYPASSRLS` для проверки активных runs/jobs
+    перед деструктивными миграциями. Может совпадать с backup URL, но runner
+    открывает отдельное подключение и выполняет `BEGIN READ ONLY`.
+
+  Для существующей БД, где владельцем ещё является `seo`, admin создаёт только
+  `seo_migrator` с атрибутами выше. **Не выдавайте `seo_migrator` роли `seo` и не
+  запускайте `0115` текущим owner:** старый `seo NOCREATEROLE` не может создать
+  receiving role, выдать membership/CREATEDB или корректно передать владение.
+  Runner применяет `0115` один раз через `DEPLOYMENT_ADMIN_DATABASE_URL`; если есть
+  более ранние pending-миграции, `MIGRATION_DATABASE_URL` временно указывает на
+  прежнего владельца. Если после `0115` остались pending-миграции, повторите
+  runner с `MIGRATION_DATABASE_URL=seo_migrator`: права старого owner уже
+  отозваны, и попытка продолжить его соединением корректно завершится ошибкой.
 
 ## 2. Миграции БД
 
 ```
-pnpm db:migrate        # единый runner: advisory-lock, авто-бэкап, транзакции
+pnpm db:migrate        # advisory-lock, privileged backup/preflight, транзакции
 pnpm db:generate       # генерация новой миграции (drizzle-kit)
 ```
 
-Деструктивные миграции требуют остановки очереди: runner проверяет отсутствие
-активных runs/jobs и берёт advisory-lock (при занятости — честный отказ).
+На новой БД до runner admin создаёт `CREATE EXTENSION IF NOT EXISTS vector;` в
+`public`; `0106_embeddings.sql` затем только добавляет таблицы/индекс. Установка
+и обновление extensions от `seo_migrator` не предполагается.
+
+`MIGRATION_DATABASE_URL` обязателен; fallback на runtime `DATABASE_URL` отсутствует.
+`0115_runtime_role_hardening.sql` должен быть применён ровно один раз admin-URL
+(short-lived подключение runner, общий advisory-lock). Миграция передаёт БД,
+схему `public` и все ещё контролируемые admin/seo/seo_migrator public-объекты
+роли `seo_migrator` (включая pgvector type/functions, если их установил старый
+owner), оставляет `seo` только DML внутри RLS без schema/database CREATE и
+TRUNCATE, включает RLS + FORCE на 14 критических tenant-таблицах. Объекты,
+уже принадлежащие другой роли, не переписываются.
+
+Для pre-auth lookup создаётся `seo_rls_helper NOLOGIN NOINHERIT BYPASSRLS
+NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`. Только три функции
+`broker_api_key_workspace`, `broker_share_workspace`, `broker_run_workspace`
+переходят этому владельцу и получают явный EXECUTE для `seo`; у runtime и migrator
+нет membership в helper. Helper получает только schema USAGE и SELECT на
+`api_keys`, `users`, `share_links`, `runs`, `projects`: `BYPASSRLS` отключает RLS,
+но не табличные ACL. Тот же явный EXECUTE получает invoker-safe
+`recompute_report_evidence_complete(uuid)`, которую вызывают triggers
+`report_evidence_refs` (RLS остаётся под текущим workspace GUC). Остальные
+прикладные функции не имеют runtime EXECUTE, включая default privileges будущих
+функций. Доверенные функции-члены расширений
+(в частности pgvector casts/operators) сохраняют extension ACL; прямые grant для
+`seo` при этом отзываются. Устанавливайте и обновляйте extensions от admin, не от
+`seo_migrator`, чтобы его restrictive function defaults не затронули extension
+scripts. Изменение/drop broker-helpers требует admin: `seo_migrator` намеренно не
+может стать helper или обходить FORCE RLS.
+
+Проверка после деплоя — от admin, ожидаемый результат ноль строк:
+
+```bash
+psql "$DEPLOYMENT_ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/sql/verify-rls.sql
+```
+
+Verifier проверяет точные 14 таблиц, ownership/RLS/FORCE, schema/database DDL,
+прямые и транзитивные privileged memberships, атрибуты ролей, владельца helpers
+и фактические/default EXECUTE grants. Любая строка — небезопасная конфигурация;
+revoke unsafe membership выполняет admin, после чего `0115` можно повторить.
+
+Локальная проверка 2026-11-29 (`seo_service`, PostgreSQL 18): миграции `0108`–`0124`
+применены с backup/preflight, повторный runner сообщает `no pending migrations`,
+RLS-verifier возвращает ноль строк. Runtime-роль успешно вызывает claim/reclaim brokers;
+реальный WOLF `quick_audit` завершился `done` (100 страниц, 7 755 ссылок, 312 findings,
+SEO score 76). Next.js и service-worker использовались для UI-smoke; после UX
+simplification production build пересобран. Authenticated smoke проверил 40 форм
+инструментов (23 основные + 17 advanced), 9 сценариев, главную, настройки,
+LLM-preset и 9 страниц WOLF без console errors; project context закрепляет проект,
+report download возвращает 200, operational schedules API — 200 и только
+monitoring/neuro kinds, удалённые share/acceptances маршруты — 404.
+Отдельная `seo_service_test` создана и мигрирована с нуля; полный gates с ней —
+199 файлов / 2017 passed / 1 skipped, включая реальный create→claim→frozen-run
+operational schedule integration. `pg_hba.conf` восстановлен на `scram-sha-256`;
+секреты остаются только в `.env`.
+
+Content/operational срез использует SQL `0108`–`0124`; `0116_durable_publication_artifact`
+добавляет immutable release input до любого GitHub-вызова, а
+`0117_provider_budget_precision` переводит budget counters на `numeric(12, 6)`.
+`0118_queue_claim_broker` открывает только узкий cross-workspace claim path при FORCE RLS,
+`0119_queue_settlement_state` добавляет per-unit fence `credits_settled` и quiesced
+legacy reserve reconciliation; Drizzle snapshot `0006` синхронизирован с этой
+metadata-колонкой без дополнительной SQL-миграции. `0120_queue_run_cancel_state`
+добавляет durable `runs.cancel_requested` и cancellation broker,
+`0121_queue_reclaim_broker` выносит stale recovery в pinned cross-workspace helper;
+`0122`/`0123` исправляют неоднозначные PL/pgSQL-ссылки `RETURNS TABLE`-параметров
+с CTE-столбцами в reclaim. Snapshot `0007` синхронизирован с `cancel_requested`.
+`0124_monitoring_schedules` расширяет `content_schedules_kind_chk` на `monitoring` и
+`neuro_monitoring`; snapshot `0008` синхронизирован с constraint. Raw claim timestamps
+нормализуются в `Date`, иначе node-postgres возвращает `timestamptz` строкой.
+Эти файлы должны войти в тот же журналируемый runner. Drizzle snapshots не объявляют
+RLS и не считаются источником истины для policies/ролей.
+
+`pg_dump` перед миграцией требует `BACKUP_DATABASE_URL`; `SKIP_DB_BACKUP=1`
+допустим только в dev. Владелец схемы `seo_migrator NOBYPASSRLS` не может сделать
+полный dump FORCE-RLS таблиц. `--enable-row-security` не заменяет admin/BYPASSRLS
+подключение и не является полноценным backup.
+
+Деструктивные миграции требуют остановки очереди: отдельный privileged preflight
+проверяет отсутствие активных runs/jobs в read-only транзакции и берёт общий
+advisory-lock (при занятости — честный отказ). Без `PREFLIGHT_DATABASE_URL` runner
+отказывается применять такие миграции.
+
+### Production preflight и алерты
+
+Перед релизом выполняется read-only проверка окружения, БД/ролей, heartbeats service и browser
+worker, master-key, restic snapshot freshness, Wordstat/Метрики/Вебмастера/LLM:
+
+```bash
+pnpm --filter @seo/worker exec tsx scripts/production-preflight.ts --json
+```
+
+Скрипт не печатает секреты и не меняет БД. В текущем dev-окружении он правильно возвращает
+`fail` для `NODE_ENV=production`, отсутствующего browser-worker heartbeat, restic repository/
+password file и `BROWSER_VOLUME_ENCRYPTED`; БД, web, Metrika, Webmaster, Wordstat и LLM-конфиг
+проходят. Restic backup использует стабильный logical path
+`postgresql/<database>.dump`; restore восстанавливает его и master-key по тому же
+`MASTER_KEY_PATH`. Успех и ошибка отправляются раздельными `backup_succeeded`/`backup_failed`.
+Endpoint `/api/internal/alerts` принимает `X-Internal-Secret` и создаёт уведомления администраторам.
+
+### Отдельная тестовая БД
+
+Для RLS/FK/locking/concurrency используется отдельная БД, не рабочая `seo_service`:
+
+```bash
+TEST_DATABASE_URL=postgres://seo:<runtime-password>@127.0.0.1:5432/seo_service_test \
+TEST_DATABASE_ADMIN_URL=postgres://postgres:<admin-password>@127.0.0.1:5432/seo_service_test \
+pnpm test
+```
+
+Перед первым прогоном admin создаёт `seo_service_test OWNER seo_migrator`, устанавливает
+`CREATE EXTENSION vector` и применяет миграции runner'ом с URL тестовой БД. Текущий прогон:
+30 миграций с нуля, RLS-verifier чист, полный suite — 2017 passed / 1 skipped.
+
+Все tenant/system repository и page-чтения выполняются последовательно на одном checked-out
+PostgreSQL connection. `Promise.all` допустим только между независимыми scopes/пулами; concurrent
+`PoolClient.query` запрещён.
 
 ## 3. Bootstrap и доступ
 
@@ -43,12 +184,9 @@ pnpm db:generate       # генерация новой миграции (drizzle
   введите `SETUP_CODE` из `.env`, email и пароль admin (>=12 символов).
 - После создания admin регистрация закрыта навсегда (403 на sign-up).
 - Создание новых пользователей — из Admin UI (роль/сброс/блокировка).
-- Согласия (§25): каждый пользователь принимает риски сам в `/settings` →
-  «Согласия и риски» (`POST /api/acceptances`, отзыв — `DELETE`). Запись идёт от
-  имени сессии, «за другого» выдать согласие нельзя. Согласия проверяются в
-  `enqueueRun` **и** `enqueueUnit`, поэтому обойти их скриптом не получится:
-  запуск упадёт `AcceptanceRequiredError` со списком недостающих пунктов.
-  Текущее состояние — `select kind, version from acceptances;`.
+- Согласия/риски §25 и подтверждения передачи данных LLM удалены из UI, API и
+  очереди. Таблица `acceptances` и исторические миграции сохранены без destructive
+  migration; приложение её не читает и не пишет.
 
 ## 4. Доступ коллег (§23.2)
 
@@ -69,6 +207,9 @@ pnpm db:generate       # генерация новой миграции (drizzle
 
 - `infra/restic/backup.sh` — pg_dump + evidence/reports/profiles + master-key,
   шифрование (RESTIC_PASSWORD), restic forget/prune (7d/4w/12m), `restic check`.
+  `PGHOST`/`PGUSER`/`PGPASSWORD` для скрипта должны указывать admin/BYPASSRLS роль
+  с полными правами dump, не runtime `seo` и не `seo_migrator`: иначе dump
+  FORCE-RLS таблиц неполон.
 - Расписание: cron/systemd timer (Linux) или Task Scheduler (Windows).
 - Результат → `POST /api/internal/alerts` (webhook) → уведомление admin.
 - `infra/restic/restore.sh` — восстановление на новой машине (RPO ≤24h, RTO ≤1h).
@@ -77,8 +218,12 @@ pnpm db:generate       # генерация новой миграции (drizzle
 ## 6. Мониторинг (§23.4)
 
 - `GET /api/healthz` — живость процесса (без БД).
-- `GET /api/readyz` — готовность: БД доступна, миграции применены, есть живой worker.
-  Отдаёт 503 + список проблем при деградации. Используется Uptime Kuma (опционально).
+- `GET /api/readyz` — готовность приложения: `SELECT 1` к БД и хотя бы один живой
+  worker-процесс. Отдаёт 503 + список проблем при деградации. Поле `migrations`
+  намеренно `null`: runtime `seo` после `0115` не читает deployment-only
+  `schema_migrations`. Применённость/checksum миграций проверяют `pnpm db:migrate`
+  и admin-verifier `infra/sql/verify-rls.sql`, а не этот endpoint. Используется
+  Uptime Kuma (опционально).
 - Heartbeat worker'ов в `worker_heartbeats`; окно просрочки → `worker_down`-уведомление.
 - Метрики (System UI): queue depth/stuck/DLQ, disk, captcha_rate, LLM cost, session health.
 
@@ -105,7 +250,13 @@ pnpm db:generate       # генерация новой миграции (drizzle
 - Для каждой фразы: `goto` → ввод в поле → Enter → ожидание до 8 с → парс таблиц
   «Топы запросов / Запросы со словами» из DOM (колонка «Число запросов»). Результат
   пишется через `store.saveWordstatFrequencies` в `wordstat_results` с
-  `source=agent`, `freq_type`, `region`, `shows`, `collected_at`.
+  `source=agent`, `freq_type`, `region`, `shows`, `collected_at`. Точная частотность
+  seed-фразы дополнительно берётся из блока «Общее число запросов», если её нет в таблице.
+- `chromium.launch()` создаёт Browser, затем отдельный BrowserContext. Если Playwright
+  bundle не установлен, handler принимает `executablePath` системного Chrome/Edge.
+- Для Яндекс ID используется полный `storageState` (cookies + localStorage), а не
+  только cookies домена Wordstat. Пустой результат (в т.ч. редирект на страницу
+  авторизации) → `source_unavailable`, а не ложный `completeness: 1`.
 - Нет файла куков или нет `playwright-core` → `source_unavailable`, частоты не
   выдумываются. Cloud Wordstat API (`source=cloud`) в коде не используется: по
   решению владельца сначала API (если появится ключ), сейчас — браузер с куками.
@@ -160,17 +311,38 @@ pnpm db:generate       # генерация новой миграции (drizzle
 
 - В `.env` (не коммитится): `METRIKA_OAUTH_TOKEN`, `METRIKA_COUNTER_ID`,
   `YANDEX_WEBMASTER_TOKEN`, `YANDEX_WEBMASTER_USER_ID`, `YANDEX_WEBMASTER_HOST_ID`,
-  `YANDEX_OAUTH_CLIENT_ID`. Токен для Метрики рабочий, счётчик `qegg.ru` = 95208675;
-  токен Вебмастера рабочий (`user_id=161655272`, host `lapka-online.ru`).
-- `traffic_sync` запрашивает дневные срезы (`ym:s:date`) и upsert'ит `traffic_daily`;
-  пустые источники помечаются «н/д», а не нулями.
-- Endpoint'ы Вебмастера для поисковых запросов/региона текущему токену недоступны —
-  честный `unavailable`, не симуляция. GSC OAuth не подключён.
+  `YANDEX_OAUTH_CLIENT_ID`, `YANDEX_OAUTH_CLIENT_SECRET`. Секреты и идентификаторы
+  OAuth-приложения выданы владельцем 2026-11-30; в репозиторий не попадают.
+- Метрика: счётчик `qegg.ru` = 95208675; `traffic_sync` запрашивает дневные срезы
+  (`ym:s:date`) и upsert'ит `traffic_daily`; пустые источники помечаются «н/д».
+- Вебмастер: `user_id=167128403`, 160 подтверждённых хостов, привязанный хост
+  `https:qegg.ru:443` (`host_data_status=OK`, `verified=true`). Старый хост
+  `https:lapka-online.ru:443` в этом аккаунте отсутствует.
+- Проверка 2026-11-30 через `@seo/integrations` (read-only): `webmasterHosts` → 160,
+  `webmasterLinks` → `count=161`, `webmasterIndexing` → 280 страниц в индексе
+  на 2026-11-22 (284 на 2026-11-13), тренд снижение. Число страниц в поиске
+  читается из `/search-urls/in-search/history` (`history[].value`); `/indexing/history`
+  отдаёт только HTTP-статусы робота (`indicators.HTTP_2XX/3XX/4XX`) и для динамики
+  индекса не подходит. Исключённые страницы в этом ответе отсутствуют — `null`, не zero.
+- Запросы: `/search-queries/popular?order_by=TOTAL_SHOWS` и
+  `/search-queries/all/history?query_indicator=TOTAL_SHOWS` отвечают 200
+  (для `qegg.ru` popular вернул `count=0`, aggregate history — реальные показы);
+  `/regions/` → 404. Обработчик `webmaster_queries` эти endpoint'ы пока не использует,
+  `region_binding` остаётся честно недоступным. GSC OAuth не подключён.
 
 ## 8. Инциденты/порядок
 
 - Очередь встала: проверьте `worker_heartbeats`, `/readyz`; перезапустите службу,
-  reclaimed-джобы вернутся в пул.
+  stale running jobs вернутся в пул/DLQ. Уже `dead` jobs с `credits_settled=false`
+  попадают в recovery отдельно, чтобы незавершённый резерв был погашен до уведомления.
+- Admin retry/discard работают только в workspace владельца job. Retry восстанавливает
+  резерв settled dead job ровно один раз; discard queued/paused job гасит его at zero.
+  Materialized `pipeline_orchestrator` нельзя переоткрыть или отменить напрямую —
+  Admin API вернёт conflict, пока не обработаны его units.
+- До production-включения queue hardening на отдельной `TEST_DATABASE_URL` проверить
+  реальные PostgreSQL-сценарии: cross-workspace claim при FORCE RLS, recursive dependency
+  CTE, run-first `SKIP LOCKED`, reclaim dead/unsettled jobs и concurrent cancel/retry без
+  двойного списания. Mocked tests эти гарантии не доказывают.
 - Пролив секретов (gitleaks): немедленно ротировать ключ, добавить в REDACTED/историю;
   см. политику безопасности.
 - SPOF ПК: бэкапы/escrow обязательны, UPS рекомендован (§23.9).
@@ -178,7 +350,9 @@ pnpm db:generate       # генерация новой миграции (drizzle
 ## 9. Обновление
 
 - Patches: `pnpm up --latest --filter` ежемесячно; мажоры — только между фазами (§23.6).
-- Раскатка: стоп → миграция (с авто-бэкапом) → старт. Проверка `/readyz`.
+- Раскатка: стоп → миграция (с авто-бэкапом и preflight) → admin-проверка
+  `infra/sql/verify-rls.sql` → старт. `/api/readyz` подтверждает БД и worker, но не
+  заменяет проверку migration journal/RLS.
 
 ## 10. Аудит сайта: краулер и отчёты (§11.2, §16, §17.22)
 
@@ -1001,9 +1175,9 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
   Evidence: `neuro_answer` (html + text + links) и `neuro_screenshot` (PNG).
 - Кредиты: 2 за проверку (`neuro.check`), то есть `движки × промпты`.
 - **browser-worker требует `BROWSER_VOLUME_ENCRYPTED=1`** (§28.42): без него
-  воркер падает на старте, а джобы остаются в `queued`. Флаг ставится после
-  принятия риска `profile_encryption_risk`; на локальном стенде профили лежат
-  в `C:\Temp`.
+  воркер падает на старте, а джобы остаются в `queued`. Флаг ставится только после
+  фактического включения BitLocker/LUKS; acceptance-обхода больше нет. На локальном
+  стенде профили лежат в `C:\Temp`.
 - **Кириллица в `--prompts` под PowerShell 5.1** ломается, если `.ps1` сохранён
   без BOM: аргументы приходят mojibake и попадают в `neuro_prompts`. Сохраняйте
   скрипт в UTF-8 **с BOM** (`[System.IO.File]::WriteAllText($p,$c,(New-Object
@@ -1203,8 +1377,7 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - **Отчёт:** `<run>/topics.csv` (`template=topics_generate`, `format=csv`):
   название, H2-структура, запросы с частотой (или без неё), intent, whyUnique.
 
-Оба kind-а маршрутизируются только в service-lane (§6) и по §25 требуют
-согласий `llm_data_policy`/`go_tos`.
+Оба kind-а маршрутизируются только в service-lane (§6). Отдельные подтверждения LLM-политик для запуска не требуются.
 
 ### Чат по проекту (`project_chat`, F-T3-04)
 
@@ -1234,16 +1407,17 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-tool-run.ts `
 - **Деградация (§9.6, §28.8):** нет провайдера, ошибка LLM или невалидный
   ответ → `manifest.chat.status = "unavailable"`, `completeness: 0`, причина
   в `reason`. Это не падение прогона.
-- **Поиск лексический** (BM25 по леммам), без эмбеддингов: провайдер
-  эмбеддингов пока не выбран. Вопросы формулируйте словами, которые есть в
-  данных проекта.
+- **Поиск гибридный:** BM25 по леммам + `0.25 × cosine` по локальным или
+  внешним векторным подписям; пустой векторный кэш честно деградирует до BM25.
+  Провайдер эмбеддингов настраивается в `.env` (`EMBEDDING_PROVIDER=local|openai`).
 - **Отчёт:** `manifest.chat` — вопрос, ответ, `model`, `usage`, `costUsd`,
   `retrieval` (`docs`/`hits`/`byKind`), `citations`, `droppedCitations`,
   `insufficientData`, `followUps`, `promptVersion`, `generatedAt`.
 
 ### Полная диагностика (`full_diagnostics`, F-T2-14)
 
-Сценарий из восьми шагов: краул → sitemap → техпроверки → интеграции →
+Сценарий из одиннадцати шагов: краул → sitemap → техпроверки → интеграции →
+PageSpeed по топу → дополнительные аудит-категории → фильтры Яндекса →
 пересчёт скора → LLM-нарратив → TO DO → отчёт (CSV/Markdown + XLSX).
 
 ```powershell
@@ -1263,6 +1437,11 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-full-diagnostics.ts `
   пишет `status=unavailable`; отчёт остаётся полным, но без нарратива.
 - `todo` создаёт задачи в `todo_tasks` (по умолчанию `scope=site`, лимит 50) и
   дублирует их в `manifest.todo` — отчёт читает манифест, а не таблицу.
+- `psi_top`, `extra_audit` и `filters` включены в frozen plan как optional.
+  Недоступные PSI/Вебмастер записывают `unavailable`; пустой PSI top и ошибка
+  extra-audit возвращают `completeness: 0`; отсутствие краула для filters даёт
+  `insufficient_data`, а не нулевой показатель. `scores` ждёт завершения всех
+  findings-шагов, включая эти источники.
 - Отчёт: `<run>/full_diagnostics-{pages,findings}.csv`, `-summary.md` и
   `full_diagnostics.xlsx` (листы «Сводка», «Страницы», «Находки», «Скоры»,
   «TO DO»); в `reports` появляется строка `format=xlsx`.
@@ -1336,19 +1515,10 @@ pnpm --filter @seo/worker exec tsx scripts/e2e-quick-audit.ts \
   `prefix`, `last_used_at`. Legacy-строки без владельца миграция не удаляет, но
   аутентификация их отклоняет (fail-closed).
 
-## 12. Guest share — ссылки на отчёты (F6)
+## 12. Публичные ссылки на отчёты — удалены
 
-- Только `report`: ссылка создаётся для `reports` в workspace (проверка через
-  `runs`/`projects`); для других `target_type` ответ честно `400 unsupported_target`.
-- Секрет — `base64url` 32 символа; в БД — `sha256`, в UI — не отображается.
-  Пароль хранится как `password_hash` (better-auth/scrypt); сам пароль не логируется.
-- Срок: умолчание **7 дней**, максимум 30 дней (`ttlMs` в `POST /api/shares`);
-  истёкшие ссылки не отдают контент (`404`).
-- Публичная страница `/share/<token>`; API: `GET/POST /api/shares/token/<token>`
-  (`GET` без пароля засчитывает просмотр, `POST` с `{"password":"..."}`).
-- Метрики: `viewCount`, `lastViewAt`; просмотры фиксируются в `share_link_views`
-  с ip/ua. Ссылка отзывается (`revokedAt`); строка сохраняется для истории.
-- Управление: `GET/POST/DELETE /api/shares` (сессия): создание, список по workspace,
-  отзыв; аудит в `audit_log` (`share.create`, `share.revoke`).
-- Гости получают только метаданные отчёта (template/format/path/createdAt);
-  админ видит `createdByEmail` и отозванные ссылки в списке из настроек.
+Guest-share UI/API и публичный `/share/<token>` удалены по решению владельца.
+Новые ссылки не создаются, старые токены приложением не обслуживаются. Таблицы
+`share_links`/`share_link_views`, `broker_share_workspace` и исторические миграции
+сохранены без destructive migration для целостности БД и истории. Внешняя передача
+сейчас выполняется скачанным файлом отчёта по внутреннему процессу.

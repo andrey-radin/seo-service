@@ -1,5 +1,5 @@
 import { psiCheck, type FetchLike } from "@seo/integrations";
-import { JobError } from "@seo/shared";
+import { JobError, type PsiData } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
 
@@ -19,6 +19,12 @@ export interface PsiBulkHandlerOptions {
   maxUrls?: number;
 }
 
+export interface PsiVitalMetrics {
+  lcpMs: number | null;
+  cls: number | null;
+  inpMs: number | null;
+}
+
 export interface PsiBulkRow {
   url: string;
   ok: boolean;
@@ -27,9 +33,10 @@ export interface PsiBulkRow {
   seo: number | null;
   accessibility: number | null;
   bestPractices: number | null;
-  lcpMs: number | null;
-  cls: number | null;
-  inpMs: number | null;
+  /** Lab Lighthouse metrics; null means the request/data source is unavailable. */
+  lab: PsiVitalMetrics | null;
+  /** CrUX field metrics; null explicitly means field data is unavailable. */
+  field: PsiVitalMetrics | null;
 }
 
 export interface PsiBulkReport {
@@ -39,6 +46,9 @@ export interface PsiBulkReport {
   failed: number;
   rows: PsiBulkRow[];
   notes: string[];
+  /** Явная деградация, когда ни один URL не удалось проверить. */
+  status?: "unavailable";
+  error?: string;
 }
 
 const DEFAULT_MAX_URLS = 50;
@@ -59,25 +69,28 @@ function rowFromResult(url: string, result: Awaited<ReturnType<typeof psiCheck>>
       seo: null,
       accessibility: null,
       bestPractices: null,
-      lcpMs: null,
-      cls: null,
-      inpMs: null,
+      lab: null,
+      field: null,
     };
   }
-  const data = result.data as {
-    scores?: { performance?: number | null; seo?: number | null; accessibility?: number | null; bestPractices?: number | null };
-    lab?: { lcpMs?: number | null; cls?: number | null; inpMs?: number | null };
-  };
+  const data = result.data as PsiData;
   return {
     url,
     ok: true,
-    performance: data.scores?.performance ?? null,
-    seo: data.scores?.seo ?? null,
-    accessibility: data.scores?.accessibility ?? null,
-    bestPractices: data.scores?.bestPractices ?? null,
-    lcpMs: data.lab?.lcpMs ?? null,
-    cls: data.lab?.cls ?? null,
-    inpMs: data.lab?.inpMs ?? null,
+    performance: data.scores.performance,
+    seo: data.scores.seo,
+    accessibility: data.scores.accessibility,
+    bestPractices: data.scores.bestPractices,
+    lab: {
+      lcpMs: data.lab.lcpMs,
+      cls: data.lab.cls,
+      inpMs: data.lab.inpMs,
+    },
+    field: data.field === null ? null : {
+      lcpMs: data.field.lcpMs,
+      cls: data.field.cls,
+      inpMs: data.field.inpMs,
+    },
   };
 }
 
@@ -131,7 +144,24 @@ export function createPsiBulkHandler(
         urls = urls.slice(0, maxUrls);
       }
       if (urls.length === 0) {
-        throw new JobError("validation", "psi_bulk: нет URL для проверки");
+        const message = "psi_bulk: нет URL для проверки";
+        if (job.payload.optional === true) {
+          await store.updateRunManifest(job.runId, {
+            psiBulk: {
+              status: "unavailable",
+              checkedAt: new Date().toISOString(),
+              strategy,
+              checked: 0,
+              failed: 0,
+              rows: [],
+              notes,
+              error: message,
+            },
+          });
+          log.warn("psi_bulk optional source unavailable", { reason: message });
+          return { completeness: 0 };
+        }
+        throw new JobError("validation", message);
       }
 
       const rows: PsiBulkRow[] = [];
@@ -154,6 +184,9 @@ export function createPsiBulkHandler(
         failed,
         rows,
         notes,
+        ...(rows.length > 0 && failed === rows.length
+          ? { status: "unavailable" as const, error: "psi_bulk: все проверки PSI недоступны" }
+          : {}),
       };
       await store.updateRunManifest(job.runId, { psiBulk: report });
 
@@ -162,7 +195,7 @@ export function createPsiBulkHandler(
         failed,
         strategy,
       });
-      return { completeness: 1 };
+      return { completeness: (rows.length - failed) / rows.length };
     },
   };
 }

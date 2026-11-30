@@ -9,7 +9,7 @@
  * Ставит pipeline_orchestrator через enqueueRun, ждёт терминального статуса
  * run и печатает фактические строки crawl_pages/crawl_links/findings/scores/reports.
  */
-import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
 import {
   countCrawlLinks,
@@ -22,7 +22,7 @@ import {
   listReports,
 } from "@seo/db";
 
-loadDotEnv(defaultDotEnvPaths());
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
 

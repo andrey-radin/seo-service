@@ -241,6 +241,25 @@ describe("createToolRunHandler (ai_bot_access)", () => {
     expect(report.llmsTxtCoverage).toEqual({ crawlUrls: 1, listed: 1, missing: 0 });
   });
 
+  it("резолвит домен из projectId, если payload.url не задан", async () => {
+    const projectId = "11111111-1111-4111-8111-111111111111";
+    const { store, state } = createMemoryStore();
+    state.projectDomains.set(projectId, "site.test");
+    seedPage(state, { url: "https://site.test/" });
+    const { ctx, job } = createTestContext({
+      kind: "tool_run",
+      payload: { toolId: "ai_bot_access", projectId, checkLlmsTxt: false },
+    });
+    const handler = createToolRunHandler(store, {
+      fetchPageImpl: loaderFor({ "https://site.test/robots.txt": "User-agent: *\nAllow: /\n" }),
+    });
+
+    await handler.handle(ctx);
+
+    const report = state.manifests.get(job.runId)?.aiBotAccess as Record<string, unknown>;
+    expect(report.origin).toBe("https://site.test");
+  });
+
   it("без справочника в БД использует AI_BOTS_SEED (21 бот)", async () => {
     const { store, state } = createMemoryStore();
     seedPage(state, { url: "https://site.test/" });

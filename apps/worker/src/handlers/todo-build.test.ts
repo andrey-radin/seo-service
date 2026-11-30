@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRunTodo, requireProjectId, todoHostFromUrl } from "./todo-build";
+import { buildRunTodo, optionalProjectId, requireProjectId, todoHostFromUrl } from "./todo-build";
 import { createMemoryStore, seedPage } from "./test-support";
 
 /** F-T2-14: шаг `todo` строит задачи из находок и пишет их в `todo_tasks`. */
@@ -56,6 +56,18 @@ describe("buildRunTodo", () => {
     expect(stored.sourceKind).toBe("audit");
   });
 
+  it("без проекта строит отчёт, но не сохраняет задачи", async () => {
+    const { store, state } = createMemoryStore();
+    state.findings = [{
+      id: "f1", ruleId: "h1_missing", severity: "critical",
+      url: "https://site.test/", evidenceRefs: [], data: { message: "Нет H1" },
+    }];
+    const result = await buildRunTodo(store, { runId: "run-1", projectId: null, host: "site.test" });
+    expect(result.tasks).toHaveLength(1);
+    expect(result.persisted).toBe(0);
+    expect(state.todoTasks.size).toBe(0);
+  });
+
   it("без находок не пишет ничего", async () => {
     const { store, state } = createMemoryStore();
     const result = await buildRunTodo(store, {
@@ -73,6 +85,14 @@ describe("todoHostFromUrl", () => {
   it("извлекает хост и терпит не-URL", () => {
     expect(todoHostFromUrl("https://site.test/a")).toBe("site.test");
     expect(todoHostFromUrl("not a url")).toBe("not a url");
+  });
+});
+
+describe("optionalProjectId", () => {
+  it("разрешает отсутствие проекта, но отвергает пустую строку", () => {
+    expect(optionalProjectId({})).toBeNull();
+    expect(optionalProjectId({ projectId: "project-1" })).toBe("project-1");
+    expect(() => optionalProjectId({ projectId: "" })).toThrow();
   });
 });
 

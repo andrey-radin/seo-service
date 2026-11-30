@@ -11,6 +11,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOMAIN="${1:-seo.example.com}"
 ENV_FILE="$ROOT/.env"
+# Overrides keep installer tests entirely inside a temporary tree.
+SYSTEMD_SYSTEM_DIR="${SYSTEMD_SYSTEM_DIR:-/etc/systemd/system}"
+SEO_CONFIG_DIR="${SEO_CONFIG_DIR:-/etc/seo-service}"
+SERVICE_USER="${SUDO_USER:-root}"
+if [ "$SERVICE_USER" != root ] && command -v getent >/dev/null 2>&1; then
+  SERVICE_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
+else
+  SERVICE_HOME="${HOME:-/root}"
+fi
+SEO_USER_CONFIG_DIR="${SEO_USER_CONFIG_DIR:-$SERVICE_HOME/.config/seo-service}"
+SEO_USER_UNIT_DIR="${SEO_USER_UNIT_DIR:-$SERVICE_HOME/.config/systemd/user}"
 
 echo "==> Проверка инструментов"
 for cmd in node pnpm git gitleaks psql; do
@@ -31,7 +42,22 @@ fi
 # --- systemd system units для web и service-worker (always-on) ---
 echo "==> Генерируем systemd units"
 
-WEB_UNIT=/etc/systemd/system/seo-web.service
+# Root .env also serves the migration runner. Give application services a
+# separate 0600 file so schema-owner/superuser credentials never enter their env.
+RUNTIME_ENV="$SEO_CONFIG_DIR/runtime.env"
+mkdir -p "$SEO_CONFIG_DIR"
+chmod 700 "$SEO_CONFIG_DIR"
+umask 077
+while IFS= read -r line || [ -n "$line" ]; do
+  if [[ "$line" =~ ^[[:space:]]*(MIGRATION_DATABASE_URL|DEPLOYMENT_ADMIN_DATABASE_URL|BACKUP_DATABASE_URL|PREFLIGHT_DATABASE_URL)= ]]; then
+    continue
+  fi
+  printf '%s\n' "$line"
+done < "$ENV_FILE" > "$RUNTIME_ENV"
+chown root:root "$RUNTIME_ENV"
+chmod 600 "$RUNTIME_ENV"
+
+WEB_UNIT="$SYSTEMD_SYSTEM_DIR/seo-web.service"
 cat > "$WEB_UNIT" <<EOF
 [Unit]
 Description=SEO web (Next.js)
@@ -42,7 +68,7 @@ Requires=postgresql.service
 Type=simple
 User=${SUDO_USER:-root}
 WorkingDirectory=$ROOT
-EnvironmentFile=$ENV_FILE
+EnvironmentFile=$RUNTIME_ENV
 ExecStart=$(command -v pnpm) --filter @seo/web start
 Restart=on-failure
 RestartSec=5
@@ -51,7 +77,7 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
-SVC_UNIT=/etc/systemd/system/seo-service-worker.service
+SVC_UNIT="$SYSTEMD_SYSTEM_DIR/seo-service-worker.service"
 cat > "$SVC_UNIT" <<EOF
 [Unit]
 Description=SEO service worker (lane=service)
@@ -62,7 +88,7 @@ Requires=postgresql.service
 Type=simple
 User=${SUDO_USER:-root}
 WorkingDirectory=$ROOT
-EnvironmentFile=$ENV_FILE
+EnvironmentFile=$RUNTIME_ENV
 Environment=WORKER_LANE=service
 ExecStart=$(command -v pnpm) --filter @seo/worker start
 Restart=on-failure
@@ -75,6 +101,50 @@ EOF
 systemctl daemon-reload
 systemctl enable --now seo-web.service seo-service-worker.service 2>/dev/null || true
 echo "    Настроены: seo-web.service, seo-service-worker.service"
+
+# --- browser-worker: user unit, started with the owner's login session ---
+# The documented Linux browser pattern is a user unit (not a root service): it
+# keeps browser profiles in the owner's session and never receives deployment URLs.
+if [ "$SERVICE_USER" != root ] && [ -n "$SERVICE_HOME" ] && command -v runuser >/dev/null 2>&1; then
+  USER_GROUP="$(id -gn "$SERVICE_USER")"
+  USER_UID="$(id -u "$SERVICE_USER")"
+  USER_RUNTIME_ENV="$SEO_USER_CONFIG_DIR/runtime.env"
+  BROWSER_UNIT="$SEO_USER_UNIT_DIR/seo-browser-worker.service"
+  install -d -m 700 -o "$SERVICE_USER" -g "$USER_GROUP" "$SEO_USER_CONFIG_DIR" "$SEO_USER_UNIT_DIR"
+  install -m 600 -o "$SERVICE_USER" -g "$USER_GROUP" "$RUNTIME_ENV" "$USER_RUNTIME_ENV"
+
+  cat > "$BROWSER_UNIT" <<EOF
+[Unit]
+Description=SEO browser worker (lane=browser)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=$ROOT
+EnvironmentFile=$USER_RUNTIME_ENV
+Environment=WORKER_LANE=browser
+Environment=BROWSER_VOLUME_ENCRYPTED=1
+Environment=NODE_ENV=production
+ExecStart=$(command -v pnpm) --filter @seo/worker start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target
+EOF
+  chown "$SERVICE_USER:$USER_GROUP" "$BROWSER_UNIT"
+  chmod 644 "$BROWSER_UNIT"
+
+  if runuser -u "$SERVICE_USER" -- env XDG_RUNTIME_DIR="/run/user/$USER_UID" systemctl --user daemon-reload \
+    && runuser -u "$SERVICE_USER" -- env XDG_RUNTIME_DIR="/run/user/$USER_UID" systemctl --user enable --now seo-browser-worker.service; then
+    echo "    Настроен: seo-browser-worker.service (user unit, старт при входе $SERVICE_USER)"
+  else
+    echo "    User unit создан, но user systemd недоступен; после входа выполните systemctl --user enable --now seo-browser-worker.service"
+  fi
+else
+  echo "    Browser worker: запускайте от владельца через PM2 (infra/ecosystem.browser.config.cjs) или user unit вручную."
+fi
 
 # --- master-key ---
 MK="$ROOT/infra/keys/master.key"

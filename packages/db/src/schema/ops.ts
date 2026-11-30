@@ -116,10 +116,10 @@ export const providerBudgets = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     period: text("period").notNull(),
-    limitAmount: numeric("limit_amount", { precision: 12, scale: 4, mode: "number" }).notNull(),
+    limitAmount: numeric("limit_amount", { precision: 12, scale: 6, mode: "number" }).notNull(),
     currency: text("currency").notNull(),
-    usedAmount: numeric("used_amount", { precision: 12, scale: 4, mode: "number" }).notNull().default(0),
-    reservedAmount: numeric("reserved_amount", { precision: 12, scale: 4, mode: "number" })
+    usedAmount: numeric("used_amount", { precision: 12, scale: 6, mode: "number" }).notNull().default(0),
+    reservedAmount: numeric("reserved_amount", { precision: 12, scale: 6, mode: "number" })
       .notNull()
       .default(0),
     resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),

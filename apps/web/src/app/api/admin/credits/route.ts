@@ -8,7 +8,7 @@ import {
   setUserDailyLimit,
   writeAuditLog,
 } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
@@ -35,16 +35,17 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const db = getDb();
   const url = new URL(request.url);
   const userId = url.searchParams.get("userId");
   const today = mskDate();
 
-  const [credits, ledger, costs] = await Promise.all([
-    listCreditsByWorkspace(db, user.workspaceId, today),
-    listCreditLedger(db, { userId: userId ?? undefined, limit: 200 }),
-    listToolCosts(db),
-  ]);
+  const [credits, ledger, costs] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const credits = await listCreditsByWorkspace(db, user.workspaceId, today);
+    const ledger = await listCreditLedger(db, { userId: userId ?? undefined, limit: 200 });
+    const costs = await listToolCosts(db);
+    return [credits, ledger, costs] as const;
+  });
 
   return NextResponse.json({ date: today, credits, ledger, costs });
 }
@@ -62,18 +63,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const db = getDb();
   const ip = clientIpFromHeader(request);
 
   try {
     const { userId, dailyLimit } = parsed.data;
-    await setUserDailyLimit(db, { userId, date: mskDate(), dailyLimit });
-    await writeAuditLog(db, {
-      userId: user.id,
-      action: "admin.credits.limit",
-      target: `user:${userId}`,
-      ip,
-      meta: { dailyLimit },
+    await withWorkspace(user.workspaceId, async () => {
+      const db = getDb();
+      await setUserDailyLimit(db, { userId, date: mskDate(), dailyLimit });
+      await writeAuditLog(db, {
+        userId: user.id,
+        action: "admin.credits.limit",
+        target: `user:${userId}`,
+        ip,
+        meta: { dailyLimit },
+      });
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

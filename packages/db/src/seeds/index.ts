@@ -16,7 +16,7 @@ export interface NotificationRuleSeed {
   actionRequired: boolean;
 }
 
-/** Полная матрица §24 (34 kind). 0 = без дедупа. */
+/** Полная матрица §24 (34 kind) + три события content release. 0 = без дедупа. */
 export const NOTIFICATION_RULES_SEED: readonly NotificationRuleSeed[] = [
   { kind: "job_completed", dedupWindowMinutes: 0, severity: "info", actionRequired: false },
   { kind: "job_failed", dedupWindowMinutes: 15, severity: "critical", actionRequired: true },
@@ -52,6 +52,9 @@ export const NOTIFICATION_RULES_SEED: readonly NotificationRuleSeed[] = [
   { kind: "neuro_check_done", dedupWindowMinutes: 0, severity: "info", actionRequired: false },
   { kind: "neuro_engine_unavailable", dedupWindowMinutes: 360, severity: "warning", actionRequired: true },
   { kind: "snapshot_created", dedupWindowMinutes: 0, severity: "info", actionRequired: false },
+  { kind: "content.published", dedupWindowMinutes: 0, severity: "info", actionRequired: false },
+  { kind: "content.rolled_back", dedupWindowMinutes: 0, severity: "warning", actionRequired: false },
+  { kind: "content.publication_failed", dedupWindowMinutes: 0, severity: "critical", actionRequired: true },
 ];
 
 export interface RegionSeed {

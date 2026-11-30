@@ -1,10 +1,10 @@
 import {
   claimJobs,
   enqueueUnit,
-  failDependentJobs,
   finalizeUnit,
   getRunBillingContext,
   getRunJobContext,
+  getRunWorkspaceIdForBroker,
   heartbeatJob,
   isJobCancelRequested,
   notifyJobDead,
@@ -12,8 +12,9 @@ import {
   heartbeatWorker,
   reclaimStaleJobs,
   releaseJobLock,
+  enqueuePipelinePlan,
   type ClaimedJob,
-  type Database,
+  type DbHandle,
   type EnqueueUnitParams,
   type FinalizeUnitInput,
   type FinalizeUnitResult,
@@ -21,7 +22,7 @@ import {
   type RunBillingContext,
   type RunJobContext,
 } from "@seo/db";
-import type { Lane } from "@seo/shared";
+import type { FrozenPipelinePlan, Lane } from "@seo/shared";
 
 /**
  * Порт очереди: worker не знает про SQL. Тесты подменяют порт, продовый
@@ -29,16 +30,21 @@ import type { Lane } from "@seo/shared";
  */
 
 export interface WorkerQueue {
+  /** Broker lookup before the tenant context is known. */
+  getWorkspaceId(runId: string): Promise<string | null>;
+  /** Execute all domain queries for a job under its tenant GUC. */
+  withWorkspace<T>(workspaceId: string, operation: () => Promise<T>): Promise<T>;
   claimJobs(input: { lane: Lane; workerId: string; limit: number }): Promise<ClaimedJob[]>;
-  heartbeat(jobId: string, workerId: string): Promise<void>;
+  heartbeat(jobId: string, workerId: string, attempts: number): Promise<void>;
   reclaim(staleMinutes: number, lane: Lane): Promise<ReclaimResult>;
   finalize(input: FinalizeUnitInput): Promise<FinalizeUnitResult>;
-  release(jobId: string, workerId: string): Promise<void>;
+  release(jobId: string, workerId: string, attempts: number): Promise<void>;
   isCancelRequested(jobId: string): Promise<boolean>;
   getRun(runId: string): Promise<RunJobContext | null>;
   getBilling(runId: string): Promise<RunBillingContext | null>;
   enqueueUnit(params: EnqueueUnitParams): Promise<string>;
-  failDependents(runId: string, failedJobId: string): Promise<string[]>;
+  /** Insert the immutable pipeline plan atomically; billing stays server-owned. */
+  enqueuePlan(input: { runId: string; plan: FrozenPipelinePlan }): Promise<Array<{ unitIndex: number; jobId: string }>>;
   /** DLQ-уведомление (§6): после max_attempts джоба становится dead. */
   notifyJobDead(input: {
     jobId: string;
@@ -51,20 +57,26 @@ export interface WorkerQueue {
   heartbeatWorker(input: { workerId: string; lane: Lane; version: string }): Promise<void>;
 }
 
-export function createDbQueue(db: Database): WorkerQueue {
+export function createDbQueue(handle: DbHandle): WorkerQueue {
+  const system = <T>(operation: () => Promise<T>): Promise<T> => handle.withSystem(operation);
   return {
-    claimJobs: (input) => claimJobs(db, input),
-    heartbeat: (jobId, workerId) => heartbeatJob(db, jobId, workerId),
-    reclaim: (staleMinutes, lane) => reclaimStaleJobs(db, staleMinutes, lane),
-    finalize: (input) => finalizeUnit(db, input),
-    release: (jobId, workerId) => releaseJobLock(db, jobId, workerId),
-    isCancelRequested: (jobId) => isJobCancelRequested(db, jobId),
-    getRun: (runId) => getRunJobContext(db, runId),
-    getBilling: (runId) => getRunBillingContext(db, runId),
-    enqueueUnit: (params) => enqueueUnit(db, params),
-    failDependents: (runId, failedJobId) => failDependentJobs(db, runId, failedJobId),
-    notifyJobDead: (input) => notifyJobDead(db, input),
-    notifyRunTerminal: (runId) => notifyRunTerminal(db, runId),
-    heartbeatWorker: (input) => heartbeatWorker(db, input),
+    getWorkspaceId: (runId) => system(() => getRunWorkspaceIdForBroker(handle.db, runId)),
+    withWorkspace: (workspaceId, operation) => handle.withWorkspace(workspaceId, operation),
+    // Queue locks and worker heartbeats are global broker state, not tenant data.
+    claimJobs: (input) => system(() => claimJobs(handle.db, input)),
+    heartbeat: (jobId, workerId, attempts) => system(() => heartbeatJob(handle.db, jobId, workerId, attempts)),
+    reclaim: (staleMinutes, lane) => system(() => reclaimStaleJobs(handle.db, staleMinutes, lane)),
+    release: (jobId, workerId, attempts) => system(() => releaseJobLock(handle.db, jobId, workerId, attempts)),
+    isCancelRequested: (jobId) => system(() => isJobCancelRequested(handle.db, jobId)),
+    heartbeatWorker: (input) => system(() => heartbeatWorker(handle.db, input)),
+    // Everything below reads or writes tenant-owned rows and is called by the
+    // worker inside withWorkspace (reclaim follow-up resolves the run first).
+    finalize: (input) => finalizeUnit(handle.db, input),
+    getRun: (runId) => getRunJobContext(handle.db, runId),
+    getBilling: (runId) => getRunBillingContext(handle.db, runId),
+    enqueueUnit: (params) => enqueueUnit(handle.db, params),
+    enqueuePlan: (input) => enqueuePipelinePlan(handle.db, input),
+    notifyJobDead: (input) => notifyJobDead(handle.db, input),
+    notifyRunTerminal: (runId) => notifyRunTerminal(handle.db, runId),
   };
 }

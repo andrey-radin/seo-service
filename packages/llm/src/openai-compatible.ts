@@ -1,5 +1,9 @@
 import { toJSONSchema, type ZodType } from "zod";
-import { type LlmBudget, estimateTokens } from "./budget";
+import {
+  type LlmBudgetGuard,
+  type LlmBudgetReservation,
+  estimateTokens,
+} from "./budget";
 import {
   LlmError,
   type LlmCompletion,
@@ -40,7 +44,7 @@ export interface OpenAiCompatibleConfig {
   sessionId?: string;
   /** Провайдер принимает response_format json_schema (structured output). */
   supportsJsonSchema?: boolean;
-  budget?: LlmBudget;
+  budget?: LlmBudgetGuard;
   maxRetries?: number;
 }
 
@@ -78,11 +82,63 @@ function asText(content: unknown): string {
   return content == null ? "" : String(content);
 }
 
+function invalidUsage(detail: string): never {
+  throw new LlmError("provider_unavailable", `LLM provider returned invalid token usage: ${detail}`, {
+    retryable: false,
+  });
+}
+
+function readTokenCount(value: unknown, field: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+    invalidUsage(`${field} must be a finite non-negative integer`);
+  }
+  return value;
+}
+
 function parseUsage(body: ChatCompletionBody, fallbackPrompt: number, text: string): LlmUsage {
-  const promptTokens = Number(body.usage?.prompt_tokens ?? fallbackPrompt) || 0;
-  const completionTokens = Number(body.usage?.completion_tokens ?? estimateTokens(text)) || 0;
-  const totalTokens = Number(body.usage?.total_tokens ?? promptTokens + completionTokens) || 0;
+  const reportedPrompt = readTokenCount(body.usage?.prompt_tokens, "prompt_tokens");
+  const reportedCompletion = readTokenCount(body.usage?.completion_tokens, "completion_tokens");
+  const reportedTotal = readTokenCount(body.usage?.total_tokens, "total_tokens");
+  let promptTokens = reportedPrompt ?? fallbackPrompt;
+  let completionTokens = reportedCompletion ?? estimateTokens(text);
+
+  if (reportedTotal !== undefined) {
+    if (reportedPrompt === undefined && reportedCompletion === undefined) {
+      if (reportedTotal !== 0) invalidUsage("total_tokens cannot be split without prompt/completion usage");
+      promptTokens = 0;
+      completionTokens = 0;
+    } else if (reportedPrompt !== undefined && reportedCompletion === undefined) {
+      completionTokens = reportedTotal - promptTokens;
+    } else if (reportedPrompt === undefined && reportedCompletion !== undefined) {
+      promptTokens = reportedTotal - completionTokens;
+    } else {
+      if (promptTokens + completionTokens > reportedTotal) {
+        invalidUsage("prompt_tokens + completion_tokens exceeds total_tokens");
+      }
+      // total_tokens is the billed upper bound; some compatible providers omit
+      // part of completion usage (for example reasoning tokens) from that field.
+      completionTokens = reportedTotal - promptTokens;
+    }
+  }
+
+  const totalTokens = reportedTotal ?? promptTokens + completionTokens;
+  if (
+    !Number.isFinite(promptTokens) || !Number.isInteger(promptTokens) || promptTokens < 0 ||
+    !Number.isFinite(completionTokens) || !Number.isInteger(completionTokens) || completionTokens < 0 ||
+    !Number.isFinite(totalTokens) || !Number.isInteger(totalTokens) || totalTokens < 0
+  ) {
+    invalidUsage("derived token counts are inconsistent");
+  }
   return { promptTokens, completionTokens, totalTokens };
+}
+
+function hasNonZeroReportedUsage(body: ChatCompletionBody): boolean {
+  const usage = body.usage;
+  // Chat Completions includes cached input tokens in prompt_tokens; the budget
+  // contract prices the reported prompt/completion totals.
+  return !!usage && [usage.prompt_tokens, usage.completion_tokens, usage.total_tokens]
+    .some((value) => Number(value) > 0);
 }
 
 async function readErrorBody(response: FetchResponseLike): Promise<string> {
@@ -123,11 +179,74 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
   const userAgent = config.userAgent ?? "seo-service/1.0";
   const fetchImpl: FetchLike =
     config.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  if (config.budget?.reserve) {
+    if (!config.budget.settle || !config.budget.refund) {
+      throw new Error("A reserving LLM budget must implement settle() and refund()");
+    }
+  } else if (config.budget && !config.budget.recordUsage) {
+    throw new Error("An LLM budget must implement recordUsage() or reserve/settle/refund()");
+  }
 
   async function postOnce(
     body: Record<string, unknown>,
     options: LlmCompletionOptions | undefined,
+    taskKind?: string,
   ): Promise<LlmCompletion> {
+    const budget = config.budget;
+    const model = String(body.model ?? config.model);
+    const maxTokens = Number(body.max_tokens ?? 4096);
+    const messages = body.messages as Array<{ content?: unknown }>;
+    const promptTokens = messages.reduce((sum, message) => sum + estimateTokens(asText(message.content)), 0);
+    // A fresh reservation per HTTP attempt prevents retries and concurrent
+    // workers from sharing the same remaining budget.
+    let reservation: LlmBudgetReservation | null = null;
+    if (budget?.reserve) {
+      try {
+        reservation = await budget.reserve({ model, promptTokens, maxOutputTokens: maxTokens, taskKind });
+      } catch (error) {
+        if (error instanceof LlmError && error.code === "budget_exceeded") throw error;
+        // A durable reserve may have committed before its response was lost.
+        // An unknown outcome must not trigger a second reservation attempt.
+        throw new LlmError(
+          "provider_unavailable",
+          `LLM budget reservation failed: ${error instanceof Error ? error.message : String(error)}`,
+          { retryable: false },
+        );
+      }
+    }
+    let accountingStarted = false;
+    let accountingFailed = false;
+    let usageValidationFailed = false;
+    let responseError: LlmError | null = null;
+    const accountUsage = async (usage: LlmUsage): Promise<number> => {
+      if (reservation) {
+        if (!budget?.settle) {
+          throw new LlmError("provider_unavailable", "LLM budget settlement is unavailable", {
+            retryable: false,
+          });
+        }
+        // Once settlement starts its outcome may be ambiguous (for example, a
+        // committed transaction with a lost response). Do not refund or retry
+        // the provider call; the store remains responsible for reconciliation.
+        accountingStarted = true;
+        try {
+          return await budget.settle(reservation, usage);
+        } catch (error) {
+          accountingFailed = true;
+          throw error;
+        }
+      }
+      if (budget?.recordUsage) {
+        accountingStarted = true;
+        try {
+          return await budget.recordUsage(usage.promptTokens, usage.completionTokens);
+        } catch (error) {
+          accountingFailed = true;
+          throw error;
+        }
+      }
+      return 0;
+    };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? timeoutMs);
     const sessionId = options?.sessionId ?? config.sessionId;
@@ -149,20 +268,29 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
       const parsed = (await response.json()) as ChatCompletionBody;
       const choice = parsed.choices?.[0];
       const text = asText(choice?.message?.content);
+      let usage: LlmUsage;
+      try {
+        usage = parseUsage(parsed, promptTokens, text);
+      } catch (error) {
+        usageValidationFailed = true;
+        throw error;
+      }
       if (!text) {
         const finishReason = choice?.finish_reason ?? null;
-        throw new LlmError(
+        responseError = new LlmError(
           "provider_unavailable",
           finishReason === "length"
             ? "LLM returned empty content (finish_reason=length): reasoning model consumed max_tokens; raise maxTokens"
             : "LLM returned empty content",
           { retryable: false },
         );
+        // HTTP 200 can still be billable when no usable text was returned.
+        // Estimates are not evidence of payment for a failed attempt, so only
+        // explicit non-zero provider usage is settled before raising the error.
+        if (hasNonZeroReportedUsage(parsed)) await accountUsage(usage);
+        throw responseError;
       }
-      const usage = parseUsage(parsed, 0, text);
-      const costUsd = config.budget
-        ? config.budget.recordUsage(usage.promptTokens, usage.completionTokens)
-        : 0;
+      const costUsd = await accountUsage(usage);
       return {
         text,
         model: parsed.model ?? String(body.model ?? config.model),
@@ -171,6 +299,31 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
         finishReason: choice?.finish_reason ?? null,
       };
     } catch (error) {
+      // Invalid usage after HTTP 200 may still correspond to a paid request.
+      // Keep the reservation for reconciliation instead of refunding it.
+      if (reservation && !accountingStarted && !usageValidationFailed) {
+        try {
+          if (!budget?.refund) throw new Error("LLM budget refund is unavailable");
+          await budget.refund(
+            reservation,
+            `llm_attempt_failed:${error instanceof LlmError ? error.code : "provider_unavailable"}`,
+          );
+        } catch (refundError) {
+          throw new LlmError(
+            "provider_unavailable",
+            `LLM budget refund failed: ${refundError instanceof Error ? refundError.message : String(refundError)}`,
+            { retryable: false },
+          );
+        }
+      }
+      if (accountingFailed) {
+        const action = reservation ? "settlement" : "usage accounting";
+        throw new LlmError(
+          "provider_unavailable",
+          `LLM budget ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
+          { retryable: false },
+        );
+      }
       if (error instanceof LlmError) throw error;
       const aborted = (error as { name?: string })?.name === "AbortError";
       if (aborted) {
@@ -192,12 +345,13 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
     messages: readonly LlmMessage[],
     options: LlmCompletionOptions = {},
     extraBody: Record<string, unknown> = {},
+    taskKind?: string,
   ): Promise<LlmCompletion> {
     const model = options.model ?? config.model;
     const maxTokens = options.maxTokens ?? 4096;
     if (config.budget) {
       const promptTokens = messages.reduce((sum, message) => sum + estimateTokens(message.content), 0);
-      config.budget.assertCanSpend(promptTokens, maxTokens);
+      await config.budget.assertCanSpend(promptTokens, maxTokens);
     }
     const body: Record<string, unknown> = {
       model,
@@ -211,7 +365,7 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
     let lastError: LlmError | null = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        return await postOnce(body, options);
+        return await postOnce(body, options, taskKind);
       } catch (error) {
         const llmError =
           error instanceof LlmError
@@ -258,7 +412,7 @@ export function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): 
           },
         };
       }
-      const completion = await complete(messages, options, extraBody);
+      const completion = await complete(messages, options, extraBody, input.taskKind);
       let candidate: unknown;
       try {
         candidate = JSON.parse(stripJsonFences(completion.text));

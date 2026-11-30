@@ -1,0 +1,128 @@
+const SCENARIO_WRAPPER_IDS = new Set([
+  "quick_audit",
+  "full_diagnostics",
+  "monitoring",
+  "neuro_monitoring",
+  "seo_tags_by_query",
+  "content_produce",
+  "content_release",
+]);
+
+/** Действия, которые принадлежат проекту и не должны быть карточками каталога. */
+const PROJECT_CONTEXT_IDS = new Set([
+  "topvisor_import",
+  "list_import",
+  "traffic_sync",
+  "project_export",
+  "project_delete",
+  "url_groups",
+  "project_events",
+  "region_binding",
+  "project_chat",
+  "content_plan",
+  "content_refresh",
+  "growth_advice",
+]);
+
+/** Служебные операции: доступны по прямому URL/API, но не нужны маркетологу. */
+const SERVICE_IDS = new Set([
+  "embedding_build",
+  "extra_audit_categories",
+  "parser_canary",
+]);
+
+const GROUP_DEFINITIONS = [
+  {
+    id: "semantics",
+    title: "Семантика и позиции",
+    description: "Сбор фраз, кластеризация, поисковая выдача, конкуренты и индексация.",
+    ids: [
+      "wordstat_collect",
+      "suggest_collect",
+      "webmaster_queries",
+      "serp_position_check",
+      "serp_top",
+      "competitors_discovery",
+      "index_check",
+      "index_submit",
+      "cannibalization",
+      "competitor_semantics",
+    ],
+  },
+  {
+    id: "audit",
+    title: "Аудит сайта",
+    description: "Структура, технические ошибки, sitemap, скорость, доступность и зеркала.",
+    ids: [
+      "site_structure",
+      "tech_checks",
+      "sitemap_audit",
+      "ai_bot_access",
+      "bulk_site_analysis",
+      "mirrors_subdomains",
+      "psi_bulk",
+    ],
+  },
+  {
+    id: "content",
+    title: "Контент и оптимизация",
+    description: "Теги, тексты, структура материалов, метатеги, темы и качество страниц.",
+    ids: [
+      "seo_tags",
+      "seo_article",
+      "geo_materials",
+      "seo_metatags",
+      "seo_topics",
+    ],
+  },
+  {
+    id: "data",
+    title: "Данные и генераторы",
+    description: "Работа со списками, KPI и технические файлы сайта.",
+    ids: ["generators"],
+  },
+] as const;
+
+export interface ToolCatalogGroup<T> {
+  id: string;
+  title: string;
+  description: string;
+  tools: T[];
+}
+
+export function buildToolCatalog<T extends { id: string }>(tools: readonly T[]): {
+  groups: ToolCatalogGroup<T>[];
+  advanced: T[];
+  contextual: T[];
+  hidden: T[];
+} {
+  const grouped = new Map<string, T>();
+  for (const group of GROUP_DEFINITIONS) {
+    for (const id of group.ids) {
+      const tool = tools.find((item) => item.id === id);
+      if (tool) grouped.set(id, tool);
+    }
+  }
+
+  const groups = GROUP_DEFINITIONS.map((group) => ({
+    id: group.id,
+    title: group.title,
+    description: group.description,
+    tools: tools.filter((tool) => group.ids.includes(tool.id as never)),
+  })).filter((group) => group.tools.length > 0);
+
+  const advanced: T[] = [];
+  const contextual: T[] = [];
+  const hidden: T[] = [];
+  for (const tool of tools) {
+    if (SCENARIO_WRAPPER_IDS.has(tool.id) || SERVICE_IDS.has(tool.id)) {
+      hidden.push(tool);
+    } else if (PROJECT_CONTEXT_IDS.has(tool.id)) {
+      contextual.push(tool);
+    } else if (!grouped.has(tool.id)) {
+      advanced.push(tool);
+    }
+  }
+
+  return { groups, advanced, contextual, hidden };
+}

@@ -1,0 +1,155 @@
+    «» · SEO 2026 -
+
+ SEO-- () -- 95
+
+
+   « ».  
+--    .
+           ,    +  .  , 
+          ,        SEO-.
+         : kb/gaid-seo-zavod.md , kb/seo-audit-primer.md , kb/seo-rekomendacii-
+         gaid.md , kb/seo-mikrorazmetka.md + SEO-  SecondBrain ( (
+         ) Off-page_-_ , SEO-__`).  (, 
+         ).    «  20 »:  -- 95.
+
+1.  (11)
+
+ 1. -   (   152-).
+ 2. GA4    +   .
+ 3.   404 +    /.
+ 4. M2 -: sitemap + HTML- + PageSpeed/CWV   URL,  
+
+     .
+ 5. M3 :    5    -10/30 (GSC, . ).
+ 6. IndexNow: -   +    (/Bing; Google IndexNow 
+
+     ).    / URL --   , 
+      .
+ 7. HTML-  ( /karta-sayta )   .
+
+ 8.  IndexNow   . «  Google»  API 
+
+     : Indexing API --  JobPosting  BroadcastEvent  VideoObject .  Google
+           GSC (  URL  ) -- ,  
+     .
+ 9. GSC OAuth  Production ( refresh-   7 ).
+10. robots.txt: Disallow / .
+11. Sitemap  noindex/ .
+
+2. Canonical   (2)
+
+ 1. Self-canonical   --    (///).
+ 2.   URL ( ?from= , ?utm_* )  canonical    + noindex +
+
+     Disallow +  sitemap,  .
+
+3.   - (4)
+
+ 1.   Soft (Hard --   ).
+ 2.    Wordstat  .
+ 3.  LSI-    .
+ 4. M1:   GSC/. 30         
+
+     .
+4.   (7)
+
+ 1. 2­3   -10 (+G)    .
+ 2.     ().
+ 3.    +15%.
+ 4. /      -- .
+ 5.    -- .   .
+ 6. H1/title:      +  ,   .
+ 7.  --     .
+
+5.  (4)
+
+ 1. Title --    60;    .
+ 2. Description --  ~250 .
+ 3.     .
+ 4. H1 =     .
+
+6. 
+
+  ,   - « ». Schema --      
+
+ ;     .   ,
+   ,     .   --
+     .
+  : Organization · WebSite (+SearchAction) · Article/BlogPosting/NewsArticle ·
+BreadcrumbList · Person (    ).  ,     :
+ImageObject · WebPage · CollectionPage · ItemList · VideoObject · HowTo · Product · Review ·
+SoftwareApplication · Service · Event · Course · QAPage. FAQPage --    
+ -;      (Google   
+).    :  (Rich Results Test + .)  dateModified
+ (   ).
+
+7. E-E-A-T   (10)
+
+ 1.  (byline). 2.  . 3.  . 4. ,  
+     (  --  ///
+     ;   --  ,  ,
+         ). 5.  --  ,     :
+     ,     ;       
+       .
+
+ 2.  FAQ --      . 7.   --  .
+ 3.    « ». 9.      
+
+    . 10. CTA-  <div> ,  h3/h4 (   ).
+8.   (2)
+
+ 1. M5: -«» (  ). 2. M5:     .
+
+9. Off-page /  (14)
+
+  · -     · 7­10 / 3  ·
+ .// ·  15­20% · 30­40 / ·   ·   
+  ·   ·     ·   
+   ·   (1- ) ·  PBN//«1000  500» ·   
+2­3   .
+
+10.  (5)
+
+ 1.    3­4  (). 2. «: {}» + dateModified . 3. 
+    . 4.    . 5.  «» (M8): +++, 
+     .
+
+11.  (1)
+
+ 1. M6:      --   .
+
+12.   (,  ) +   (8)
+
+  --  ,  ;    ,   --
+  (// ): 1. -  . 2. >5 / (
+). 3.  . 4. . 5. .   (/
+): 6. URL    + . 7. AI-    (YMYL). 8.
+    .
+
+13.  /  (6)
+
+ 1.   08:30 (  3­5 ). 2.   (). 3. M2
+    . 4. M3  . 5. M4    . 6. M7  .
+
+                     
+                     11
+                     2
+                     4
+  Canonical/
+  
+          
+          7
+          4
+          21
+E-E-A-T/  10
+          2
+Off-page  14
+          5
+          1
+  +       8
+/         6
+          95
+
+- (  95      / SEO-,  
+) --  seo-gap-analiz.md .
+

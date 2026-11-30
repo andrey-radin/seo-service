@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { listAuditLog } from "@seo/db";
-import { getDb } from "@/lib/db";
+import { getDb, withSystem } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -16,15 +16,13 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const db = getDb();
   const url = new URL(request.url);
   const action = url.searchParams.get("action") ?? undefined;
   const limitRaw = Number(url.searchParams.get("limit") ?? 100);
-
-  const entries = await listAuditLog(db, {
+  const entries = await withSystem(() => listAuditLog(getDb(), {
     limit: Number.isFinite(limitRaw) ? limitRaw : 100,
     action,
-  });
+  }));
 
   return NextResponse.json({
     entries: entries.map((entry) => ({

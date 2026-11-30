@@ -1,4 +1,4 @@
-import { metrikaDaily, psiCheck, webmasterIndexing, webmasterLinks, type FetchLike } from "@seo/integrations";
+import { metrikaDaily, metrikaGoals, psiCheck, webmasterIndexing, webmasterLinks, type FetchLike } from "@seo/integrations";
 import { JobError, safeIntegrationResult, type IntegrationResult } from "@seo/shared";
 import type { DomainStore } from "./store";
 import type { JobContext, JobHandler, HandlerResult } from "./types";
@@ -39,6 +39,7 @@ export interface TrafficSyncReport {
   status: "ok" | "unavailable";
   periodDays: number;
   sources: { gsc: boolean; webmaster: boolean };
+  goals: { totalVisits: number; byGoal: Record<string, number> } | null;
   notes: string[];
 }
 
@@ -69,6 +70,7 @@ async function trafficSyncReport(
   const fmt = (date: Date) => date.toISOString().slice(0, 10);
 
   let saved = 0;
+  let goals: TrafficSyncReport["goals"] = null;
   if (metrika && projectId) {
     const result = await metrikaDaily({
       token: env.METRIKA_OAUTH_TOKEN ?? "",
@@ -88,6 +90,34 @@ async function trafficSyncReport(
         })),
       );
       notes.push(`Метрика: получено и сохранено дней ${saved}`);
+      const goalResult = await metrikaGoals({
+        token: env.METRIKA_OAUTH_TOKEN ?? "",
+        counterId: env.METRIKA_COUNTER_ID ?? "",
+        startDate: fmt(start),
+        endDate: fmt(end),
+        ...(fetchImpl ? { fetchImpl } : {}),
+      });
+      if (goalResult.ok && goalResult.data && typeof goalResult.data === "object") {
+        const rows = (goalResult.data as { goals?: unknown }).goals;
+        if (Array.isArray(rows)) {
+          const byGoal: Record<string, number> = {};
+          let totalVisits = 0;
+          for (const row of rows) {
+            if (!row || typeof row !== "object") continue;
+            const name = typeof (row as { goalName?: unknown }).goalName === "string"
+              ? (row as { goalName: string }).goalName
+              : "Цель";
+            const visits = (row as { visits?: unknown }).visits;
+            if (typeof visits !== "number" || !Number.isFinite(visits) || visits < 0) continue;
+            byGoal[name] = (byGoal[name] ?? 0) + visits;
+            totalVisits += visits;
+          }
+          goals = { totalVisits, byGoal };
+          notes.push(`Метрика: целей ${Object.keys(byGoal).length}, визитов по целям ${totalVisits}`);
+        }
+      } else {
+        notes.push(`Цели Метрики недоступны: ${goalResult.error ?? "нет данных"}`);
+      }
     } else {
       notes.push(`Метрика недоступна: ${result.error ?? "нет данных"}`);
     }
@@ -105,6 +135,7 @@ async function trafficSyncReport(
     status: saved > 0 ? "ok" : "unavailable",
     periodDays,
     sources: { gsc, webmaster },
+    goals,
     notes,
   };
 }

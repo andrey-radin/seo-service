@@ -5,6 +5,7 @@ import { createMemoryStore, createTestContext } from "./test-support";
 import {
   DISCOVERY_LIMITS,
   aggregateCompetitors,
+  analyzeCompetitorContentGaps,
   classifySiteType,
   createCompetitorDiscoveryHandler,
   jaccard,
@@ -379,5 +380,58 @@ describe("createCompetitorDiscoveryHandler", () => {
       payload: payload({ projectId }),
     });
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
+  });
+});
+
+describe("analyzeCompetitorContentGaps", () => {
+  it("uses only human-confirmed tracked domains for confirmed gaps", () => {
+    const report = analyzeCompetitorContentGaps([
+      { query: "seo audit", organic: organic([
+        ["https://example.com/audit", 20],
+        ["https://comp-a.test/audit", 1],
+        ["https://one-hit.test/audit", 2],
+      ]) },
+      { query: "seo services", organic: organic([
+        ["https://example.com/services", 1],
+        ["https://comp-a.test/services", 2],
+      ]) },
+      { query: "seo pricing", organic: organic([
+        ["https://comp-a.test/pricing", 4],
+      ]) },
+    ], "example.com", ["comp-a.test"]);
+
+    expect(report.confirmed.map((gap) => gap.query)).toEqual(["seo audit", "seo pricing"]);
+    expect(report.confirmed[0]).toMatchObject({
+      competitorDomains: ["comp-a.test"],
+      bestPosition: 1,
+      confidence: 0.9,
+      recommendedAction: "Создать или обновить страницу под запрос",
+    });
+    expect(report.confirmed[1]).toMatchObject({ bestPosition: 4, confidence: 0.75 });
+    expect(report.candidates).toEqual([]);
+  });
+
+  it("keeps untracked domains as candidates and never auto-confirms them", () => {
+    const report = analyzeCompetitorContentGaps([
+      { query: "новый запрос", organic: organic([["https://comp-b.test/new", 3]]) },
+    ], "example.com", []);
+
+    expect(report.confirmed).toEqual([]);
+    expect(report.candidates).toEqual([
+      expect.objectContaining({
+        query: "новый запрос",
+        competitorDomains: ["comp-b.test"],
+        confidence: 0.5,
+      }),
+    ]);
+    expect(report.notes.join(" ")).toContain("tracked");
+  });
+
+  it("returns an honest empty result for empty SERP data", () => {
+    expect(analyzeCompetitorContentGaps([], "example.com", ["comp-a.test"])).toEqual({
+      confirmed: [],
+      candidates: [],
+      notes: [],
+    });
   });
 });

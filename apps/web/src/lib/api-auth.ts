@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import {
   apiKeyHasScope,
   resolveApiKeyActor,
+  resolveApiKeyWorkspace,
   touchApiKeyLastUsed,
   type ApiKeyActor,
 } from "@seo/db";
-import { getDb } from "./db";
+import { getDb, withSystem, withWorkspace } from "./db";
 import {
   RATE_LIMIT_PRUNE_THRESHOLD,
   consumeRateLimit,
@@ -84,8 +85,10 @@ export async function authenticateApiRequest(
     };
   }
 
-  const db = getDb();
-  const actor = await resolveApiKeyActor(db, token);
+  const workspaceId = await withSystem(() => resolveApiKeyWorkspace(getDb(), token));
+  const actor = workspaceId
+    ? await withWorkspace(workspaceId, () => resolveApiKeyActor(getDb(), token))
+    : null;
   if (!actor) {
     return {
       ok: false,
@@ -128,7 +131,7 @@ export async function authenticateApiRequest(
   }
 
   // Побочный эффект для аудита; на ответ не влияет.
-  await touchApiKeyLastUsed(db, actor.keyId);
+  await withWorkspace(actor.workspaceId, () => touchApiKeyLastUsed(getDb(), actor.keyId));
 
   return { ok: true, actor, headers };
 }

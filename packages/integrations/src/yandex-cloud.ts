@@ -24,6 +24,7 @@ import { apiJson, type FetchLike } from "./http";
 
 const WEBMASTER_URL = "https://api.webmaster.yandex.net/v4";
 const METRIKA_URL = "https://api-metrika.yandex.net/stat/v1/data";
+const METRIKA_MANAGEMENT_URL = "https://api-metrika.yandex.net/management/v1";
 const WORDSTAT_URL = "https://search-api.cloud.yandex.net/v2/wordstat/phrases";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -112,8 +113,10 @@ export async function webmasterIndexing(input: WebmasterIndexingInput): Promise<
 
   const dateTo = new Date().toISOString().slice(0, 10);
   const dateFrom = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const url = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/indexing/history?date_from=${dateFrom}&date_to=${dateTo}`;
-  const response = await apiJson<{ history?: Array<{ date?: unknown; searchable_pages_count?: unknown; excluded_pages_count?: unknown }> }>(
+  // API v4: /indexing/history отдаёт HTTP-статусы робота, а число страниц в поиске —
+  // /search-urls/in-search/history; исключённые страницы там не сообщаются — null.
+  const url = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/search-urls/in-search/history?date_from=${dateFrom}&date_to=${dateTo}`;
+  const response = await apiJson<{ history?: Array<{ date?: unknown; value?: unknown }> }>(
     input.fetchImpl,
     url,
     { headers: auth("OAuth", input.token) },
@@ -123,8 +126,8 @@ export async function webmasterIndexing(input: WebmasterIndexingInput): Promise<
   const points: WebmasterPoint[] = (response.json?.history ?? [])
     .map((point) => ({
       date: String(point?.date ?? "").slice(0, 10),
-      searchablePages: num(point?.searchable_pages_count) ?? 0,
-      excludedPages: num(point?.excluded_pages_count) ?? 0,
+      searchablePages: num(point?.value) ?? 0,
+      excludedPages: null,
     }))
     .filter((point) => point.date)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -347,7 +350,7 @@ export async function metrikaTrafficSources(input: MetrikaSourcesInput): Promise
   const params = new URLSearchParams({
     ids: input.counterId,
     metrics: "ym:s:visits,ym:s:users,ym:s:pageviews",
-    dimensions: "ym:s:sources",
+    dimensions: "ym:s:trafficSource",
     date1: input.startDate,
     date2: input.endDate,
     accuracy: "full",
@@ -394,34 +397,54 @@ export async function metrikaGoals(input: MetrikaGoalsInput): Promise<Integratio
   const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
   if (invalidDate) return fail("metrika", summary, invalidDate);
 
-  const params = new URLSearchParams({
-    ids: input.counterId,
-    metrics: "ym:s:goalVisits,ym:s:goalConversionRate",
-    dimensions: "ym:s:goalID",
-    date1: input.startDate,
-    date2: input.endDate,
-    accuracy: "full",
-    sort: "-ym:s:goalVisits",
-    limit: "50",
-  });
-  const response = await apiJson<{ data?: MetrikaRow[] }>(
+  const definitionsResponse = await apiJson<{ goals?: Array<{ id?: unknown; name?: unknown }> }>(
     input.fetchImpl,
-    `${METRIKA_URL}?${params.toString()}`,
+    `${METRIKA_MANAGEMENT_URL}/counter/${encodeURIComponent(input.counterId)}/goals`,
     { headers: auth("OAuth", input.token) },
   );
-  if (!response.ok) return fail("metrika", summary, response.error);
+  if (!definitionsResponse.ok) return fail("metrika", summary, definitionsResponse.error);
+  const definitions = (definitionsResponse.json.goals ?? [])
+    .map((goal) => ({ id: String(goal.id ?? ""), name: String(goal.name ?? "Цель без названия") }))
+    .filter((goal) => /^\d+$/.test(goal.id))
+    .slice(0, 50);
+  if (definitions.length === 0) {
+    return safeIntegrationResult({
+      ok: true,
+      kind: "metrika",
+      summary: `${summary}: целей нет`,
+      data: { counterId: input.counterId, startDate: input.startDate, endDate: input.endDate, goals: [] },
+    });
+  }
 
-  const rows = Array.isArray(response.json?.data) ? response.json.data : [];
-  const goals: MetrikaGoalRow[] = rows.map((row) => {
-    const dims = (Array.isArray(row.dimensions) ? row.dimensions : []) as MetrikaDimension[];
-    const mets = Array.isArray(row.metrics) ? row.metrics : [];
-    return {
-      goalId: String(dims[0]?.id ?? dims[0] ?? "неизвестно"),
-      goalName: String(dims[0]?.name ?? dims[0] ?? "неизвестно"),
-      visits: num(mets[0]) ?? 0,
-      conversionRate: round(num(mets[1]) ?? 0, 2),
-    };
-  });
+  const goals: MetrikaGoalRow[] = [];
+  for (let offset = 0; offset < definitions.length; offset += 10) {
+    const batch = definitions.slice(offset, offset + 10);
+    const params = new URLSearchParams({
+      ids: input.counterId,
+      metrics: batch.flatMap((goal) => [
+        `ym:s:goal${goal.id}visits`,
+        `ym:s:goal${goal.id}conversionRate`,
+      ]).join(","),
+      date1: input.startDate,
+      date2: input.endDate,
+      accuracy: "full",
+    });
+    const response = await apiJson<{ totals?: unknown; data?: MetrikaRow[] }>(
+      input.fetchImpl,
+      `${METRIKA_URL}?${params.toString()}`,
+      { headers: auth("OAuth", input.token) },
+    );
+    if (!response.ok) return fail("metrika", summary, response.error);
+
+    const totals = metrikaTotals(response.json);
+    goals.push(...batch.map((goal, index) => ({
+      goalId: goal.id,
+      goalName: goal.name,
+      visits: num(totals[index * 2]) ?? 0,
+      conversionRate: round(num(totals[index * 2 + 1]) ?? 0, 2),
+    })));
+  }
+  goals.sort((left, right) => right.visits - left.visits || left.goalId.localeCompare(right.goalId));
 
   return safeIntegrationResult({
     ok: true,

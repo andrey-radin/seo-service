@@ -3,12 +3,12 @@
  * Запуск: pnpm --filter @seo/llm smoke
  * Секреты не печатаются: только модель, латентность и usage.
  */
-import { defaultDotEnvPaths, loadDotEnv, parseEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv, parseEnv } from "@seo/shared";
 import { z } from "zod";
 import { createLlmProvider } from "../src/config";
 
 async function main(): Promise<void> {
-  loadDotEnv(defaultDotEnvPaths());
+  loadRuntimeDotEnv(defaultDotEnvPaths());
   const env = parseEnv();
   if (!env.LLM_BASE_URL) {
     throw new Error("LLM_BASE_URL не задан в окружении/.env");

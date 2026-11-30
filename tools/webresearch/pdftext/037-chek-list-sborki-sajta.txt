@@ -1,0 +1,150 @@
+    «» · SEO 2026 -
+
+-   --
+    Claude/Codex
+
+   « ».  
+--    .
+               « »: «    
+        -,   -- ,       , 
+        ».  --        ,
+        ,      SEO-,   « ».
+            1.6 ().  --   B2C-.
+
+0.  
+
+        1­8.  -- ,  .
+      --  «  //».  --   .
+       5 ()  6 (SEO-)   --  .
+
+1.    (must-have)
+
+    [ ]  --     , - (  ),  
+     .
+    [ ] - =   (  );      .
+    [ ]   -- H1,   + «»,  (), ,  FAQ,
+    « »,  , CTA-.
+    [ ]   ( /author/... ) -- , ,  ,  ( E-E-A-T).
+    [ ] «  /  » -- , ,   ().
+    [ ]  --  ,  ( /).
+    [ ] - (.  5):  ,    .
+    [ ] 404- --   ,  «» 404.
+    [ ] Sitemap-   (HTML-) -- .   .
+    [ ] /-          404/
+    .
+
+2.    (   )
+
+    [ ]  :   (16px+),  ,  
+     (~700px).
+    [ ]   (2­3  + ),  , .  «-».
+    [ ]  : , , ,  --   .
+    [ ] /  ,  alt;  /.
+    [ ] : ,   , «»,    --  .
+    [ ]  «»      (lorem ipsum, « »).
+    [ ] /  --  ,    WCAG AA.
+3.     (  )
+
+    [ ]    --  CTA (- /   /   ) 
+       .
+    [ ]     : -  /   
+    (/ ).
+    [ ]      ( , « »),  
+    .
+    [ ] -:  ,  ,    ; / -- 
+    .
+    [ ]   (  CTA,  ) --    ( 5/SEO).
+    [ ] /           (
+      1- ).
+    [ ]   /     (. 5).
+
+4.   
+
+    [ ] Mobile-first:     (, , ,   ).
+    [ ] Core Web Vitals  : LCP < 2.5, CLS < 0.1, INP < 200.  -- 
+    (webp, , lazy).
+    [ ]  layout shift (   /).
+    [ ]     (font-display),  CSS -- /.
+    [ ] HTTPS + HTTPHTTPS .
+
+5. :     ( )
+
+    [ ]   (152-) --  ,   .
+    [ ]     --       (, 
+      );     .
+    [ ]  / --   /;    --  .
+    [ ] Cookie-,   /.
+    [ ]   (/CPA-):   «. <>,
+    N, erid: ...» + erid  .    .
+    [ ]    ; /  .
+
+6. SEO-  ()
+
+    [ ] Title --    ,     ( «
+     60» ).
+    [ ] Meta description -- ,  ~250 .
+    [ ] H1 --  ,      ;  H1H2H3  .
+    [ ] Self-canonical    (///) --   
+     .
+    [ ]  URL ( ?utm_* , ?from=  ..) -- canonical    + noindex, 
+    sitemap.
+    [ ]  --  ,   ( [a-z0-9-] ),  /Uppercase.
+    [ ] sitemap.xml -- ,  noindex/ ; robots.txt --  /
+    ,  .
+    [ ] CTA- --  <div> ,   <h2>/<h3> (   ).
+    [ ]  :  «» (    ).
+    [ ]   -- - ( /blog/page/2 ),  « »  
+     :       .    3
+      .
+    [ ] Alt     -- ,  ,   H1  
+        .
+    [ ]    ,    ( solnechnye-paneli-
+    montazh.webp ),  IMG_2841.jpg / 1.png .
+    [ ] Open Graph    : og:title , og:description , og:image ( URL,
+    1200×630), og:url , og:type , twitter:card .  --     .
+    [ ] RSS- ( /rss.xml ),   <head>  <link rel="alternate"> -- 
+     .
+    [ ]   (BreadcrumbList)  /.
+
+7.  (Schema.org) --  
+
+    [ ] Organization --   (, , , ).
+    [ ] WebSite --   (+ SearchAction  ).
+    [ ] Article / BlogPosting --   (headline, description, image, author, publisher, datePublished,
+    dateModified -- , mainEntityOfPage).
+    [ ] BreadcrumbList --  .
+    [ ] Person --   (name, image, url, sameAs).
+    [ ] FAQPage --       -. 
+      : Google    .
+    [ ] ItemList / CollectionPage --  /.
+    [ ] : Google Rich Results Test +  . --  .
+
+8. E-E-A-T-  
+
+    [ ]      ( -).
+    [ ]   + «: {}» () + dateModified ( ).
+    [ ]  FAQ  ,  .
+    [ ] « » --    (  ),  3  10  
+    .
+    [ ]        ( YMYL -- , 
+    ).
+    [ ]  «»    -- 2­5   ,     . 
+      ,  ;      .
+    [ ]   :   ( )   «» 
+     .
+    [ ] :       --   .  
+       ()  .   --  .
+    [ ]    ,    
+     --    .        
+      .
+
+9.   ( «»)
+
+    [ ] , , , , ,  --   200.
+    [ ] robots.txt  sitemap.xml    .
+    [ ]      ; Rich Results Test .
+    [ ]    .
+    [ ] :   ,  , / .
+    [ ]  /;  ;  .
+    [ ]   -:   /   / .
+

@@ -201,10 +201,10 @@ export function createMetatagsHandler(
       if (options.resolveModel && taskModel === null) {
         const report: MetaTagEditReport = {
           ...base,
-          reason: "ни одна модель LLM не проходит политику workspace",
+          reason: "нет доступной включённой модели LLM",
         };
         await store.updateRunManifest(job.runId, { metatags: report });
-        log.warn("metatags generation blocked by llm policy");
+        log.warn("metatags generation has no available llm model");
         return { completeness: 0 };
       }
       const model = taskModel ?? modelFromEnv(ctx.env);

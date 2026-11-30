@@ -340,6 +340,7 @@ export interface TrafficDailyRow {
   channel: string;
   sessions: number;
   users: number;
+  goals: Record<string, number>;
 }
 
 export interface TrafficDailyQuery {
@@ -368,6 +369,7 @@ export async function listTrafficDaily(
       channel: trafficDaily.channel,
       sessions: trafficDaily.sessions,
       users: trafficDaily.users,
+      goals: trafficDaily.goals,
     })
     .from(trafficDaily)
     .where(and(...filters))

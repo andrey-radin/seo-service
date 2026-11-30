@@ -233,6 +233,93 @@ export function aggregateCompetitors(
   };
 }
 
+export interface CompetitorContentGap {
+  query: string;
+  competitorDomains: string[];
+  urls: string[];
+  bestPosition: number;
+  confidence: number;
+  recommendedAction: string;
+}
+
+export interface CompetitorGapReport {
+  confirmed: CompetitorContentGap[];
+  candidates: CompetitorContentGap[];
+  notes: string[];
+}
+
+function comparableDomain(value: string): string {
+  try {
+    const host = value.includes("://") ? new URL(value).hostname : value;
+    return registrableDomain(normalizeHostname(host)) ?? normalizeHostname(host);
+  } catch {
+    return value.toLowerCase().replace(/^www\./, "");
+  }
+}
+
+/**
+ * Content gaps are derived from SERP evidence only. A gap is confirmed when a
+ * human-tracked competitor ranks in Top-10 and our domain is absent or below
+ * Top-10. Untracked domains remain candidates and never change DB status.
+ */
+export function analyzeCompetitorContentGaps(
+  snapshots: readonly QueryOrganicSnapshot[],
+  ourDomain: string,
+  trackedDomains: readonly string[],
+): CompetitorGapReport {
+  const ourKey = comparableDomain(ourDomain);
+  const tracked = new Set(trackedDomains.map(comparableDomain));
+  const confirmed: CompetitorContentGap[] = [];
+  const candidates: CompetitorContentGap[] = [];
+
+  for (const snapshot of snapshots) {
+    const ourPositions = snapshot.organic
+      .map((result) => ({ domain: domainOf(result), position: result.position }))
+      .filter((entry) => entry.domain === ourKey)
+      .map((entry) => entry.position);
+    const ourBest = ourPositions.length > 0 ? Math.min(...ourPositions) : null;
+    if (ourBest !== null && ourBest <= 10) continue;
+
+    const trackedResults = snapshot.organic.filter((result) => {
+      const domain = domainOf(result);
+      return domain !== null && domain !== ourKey && tracked.has(domain) && result.position <= 10;
+    });
+    const otherResults = snapshot.organic.filter((result) => {
+      const domain = domainOf(result);
+      return domain !== null && domain !== ourKey && !tracked.has(domain) && result.position <= 10;
+    });
+    const source = trackedResults.length > 0 ? trackedResults : otherResults;
+    if (source.length === 0) continue;
+
+    const bestPosition = Math.min(...source.map((result) => result.position));
+    const gap: CompetitorContentGap = {
+      query: snapshot.query,
+      competitorDomains: [...new Set(source.map((result) => domainOf(result)!))].sort(),
+      urls: [...new Set(source.map((result) => result.url))].slice(0, 5),
+      bestPosition,
+      confidence: trackedResults.length > 0 ? (bestPosition <= 3 ? 0.9 : 0.75) : 0.5,
+      recommendedAction: "Создать или обновить страницу под запрос",
+    };
+    if (trackedResults.length > 0) confirmed.push(gap);
+    else candidates.push(gap);
+  }
+
+  const sort = (left: CompetitorContentGap, right: CompetitorContentGap): number =>
+    right.confidence - left.confidence
+    || left.bestPosition - right.bestPosition
+    || left.query.localeCompare(right.query);
+  confirmed.sort(sort);
+  candidates.sort(sort);
+
+  return {
+    confirmed,
+    candidates,
+    notes: candidates.length > 0 && tracked.size === 0
+      ? ["Нет human-confirmed tracked domains: все content gaps остаются кандидатами."]
+      : [],
+  };
+}
+
 export interface CompetitorDiscoveryReport {
   checkedAt: string;
   ourDomain: string;
@@ -252,6 +339,7 @@ export interface CompetitorDiscoveryReport {
   ourQueries: string[];
   candidates: CompetitorCandidate[];
   belowThreshold: CompetitorCandidate[];
+  contentGaps: CompetitorGapReport;
   /** Подтверждённые человеком конкуренты (в candidate-статус не переходят). */
   tracked: Array<{ domain: string; name: string | null; siteType: string | null }>;
   trackedSetHash: string | null;
@@ -344,6 +432,7 @@ export function createCompetitorDiscoveryHandler(
       const unavailable = reports.filter((report) => report.status === "unavailable").length;
       const aggregate = aggregateCompetitors(snapshots, ourDomain);
       const tracked = await store.listProjectCompetitors(projectId);
+      const contentGaps = analyzeCompetitorContentGaps(snapshots, ourDomain, tracked.map((entry) => entry.domain));
       const notes: string[] = [
         "частот Wordstat в прогоне нет: вес каждой фразы = 1 (§17.14)",
         "site_type определён по заголовку/сниппету выдачи, без краула конкурентов",
@@ -374,6 +463,7 @@ export function createCompetitorDiscoveryHandler(
         ourQueries: aggregate.ourQueries,
         candidates: aggregate.candidates,
         belowThreshold: aggregate.belowThreshold,
+        contentGaps,
         tracked,
         trackedSetHash: trackedSetHash(tracked.map((entry) => entry.domain)),
         notes,
@@ -431,6 +521,7 @@ export function createCompetitorDiscoveryHandler(
               closeness: candidate.closeness,
               directCompetitor: candidate.directCompetitor,
             })),
+            contentGaps,
             tracked: tracked.map((entry) => entry.domain),
             frequencyWeight: 1,
           },

@@ -1,11 +1,8 @@
-import { getDb } from "@/lib/db";
+import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import {
-  acceptanceCounts,
-  countWorkspaceUsers,
   getActiveScoringConfig,
-  listAcceptancesPerUser,
   listConfigVersions,
   listImportMappings,
   listNotificationPrefs,
@@ -49,9 +46,7 @@ function stateLabel<T>(value: T | undefined | null, defaultLabel = "не зад�
 
 export default async function AdminSettingsPage() {
   const user = await requireAdmin();
-  const db = getDb();
   const env = serverEnv();
-
   const [
     projects,
     regions,
@@ -59,22 +54,18 @@ export default async function AdminSettingsPage() {
     configVersions,
     rules,
     prefs,
-    perUser,
-    acceptanceTotals,
     activeScoring,
-    userCount,
-  ] = await Promise.all([
-    listProjectSettings(db, user.workspaceId),
-    listRegions(db),
-    listImportMappings(db, user.workspaceId),
-    listConfigVersions(db),
-    listNotificationRules(db, user.workspaceId),
-    listNotificationPrefs(db, user.workspaceId),
-    listAcceptancesPerUser(db, user.workspaceId),
-    acceptanceCounts(db),
-    getActiveScoringConfig(db),
-    countWorkspaceUsers(db, user.workspaceId),
-  ]);
+  ] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const projects = await listProjectSettings(db, user.workspaceId);
+    const regions = await listRegions(db);
+    const mappings = await listImportMappings(db, user.workspaceId);
+    const configVersions = await listConfigVersions(db);
+    const rules = await listNotificationRules(db, user.workspaceId);
+    const prefs = await listNotificationPrefs(db, user.workspaceId);
+    const activeScoring = await getActiveScoringConfig(db);
+    return [projects, regions, mappings, configVersions, rules, prefs, activeScoring] as const;
+  });
 
   const migrationCount = configVersions.length;
   const scoringVersions = configVersions.filter((v) => v.kind === "scoring");
@@ -343,38 +334,6 @@ export default async function AdminSettingsPage() {
         )}
       </section>
 
-      {/* Acceptances */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Согласия (§25)</h2>
-        <p className="mt-2 text-sm text-zinc-700">
-          Пользователей в workspace: <span className="font-semibold">{userCount}</span> · приняли
-          отмеченные согласия:
-        </p>
-        {perUser.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Согласия ещё никто не принимал.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
-            {perUser.map((item) => (
-              <li key={item.userEmail} className="py-1.5 text-sm">
-                <span className="text-zinc-800">
-                  {item.userName} ({item.userEmail})
-                </span>
-                <span className="ml-2 text-xs text-zinc-500">
-                  принято: {item.kinds.length > 0 ? item.kinds.join(", ") : "нет"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-xs text-zinc-400">
-          Всего принятий по видам:{" "}
-          {Object.keys(acceptanceTotals).length > 0
-            ? Object.entries(acceptanceTotals)
-                .map(([kind, count]) => `${kind}: ${count}`)
-                .join(", ")
-            : "—"}
-        </p>
-      </section>
     </>
   );
 }

@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Командный центр: несколько заводов (демо)</title>
+<meta name="theme-color" content="#f2f0ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314161a'/%3E%3Crect x='14' y='34' width='8' height='16' rx='2' fill='%23ffcf33'/%3E%3Crect x='28' y='24' width='8' height='26' rx='2' fill='%23ffcf33'/%3E%3Crect x='42' y='14' width='8' height='36' rx='2' fill='%23ffcf33'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script id="theme-init">try{var t=localStorage.getItem("komcentr-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<style>
+
+  /* Дизайн-система «Цех Васина»: бумага, графит, кобальт + жёлто-чёрная лента */
+  :root{
+    --paper:#f2f0ea; --card:#fbfaf7; --chip:#ece9e1; --line:#d9d5cb; --line-2:#e4e0d6; --hover:#f6f4ef;
+    --ink:#14161a; --ink-2:#3b4048; --muted:#5c626b;
+    --blue:#2a44d8; --blue-deep:#1e33b0; --blue-wash:#eef0fc;
+    --yellow:#ffcf33; --orange:#d9722b;
+    --dark:#111317; --dark-grid:#181b20; --dark-card:#1a1d22; --dark-raised:#1f2328; --dark-line:#2b3038;
+    --dark-text:#eceae3; --dark-text-2:#c4c8ce; --dark-muted:#a2a8b0;
+    --bad:#b3261e; --bad-bg:#fbe4e1; --bad-tx:#a3261a;
+    --warn-bg:#fff4cc; --warn-tx:#5a4500;
+    --ok:#1f7a45; --ok-bg:#e3f1e7; --ok-tx:#1a6a3c;
+    --off:#8a8f97; --surface:#fff; --track:#e4e0d6; --you-tx:#8a3f0c; --you-bg:#fbe6d6; --ask-line:#e9b48c;
+    --f-d:"Unbounded","Arial Black",system-ui,sans-serif;
+    --f-b:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --f-m:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{overflow-x:hidden}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-b);font-size:15px;line-height:1.5;
+    padding:32px 24px calc(56px + env(safe-area-inset-bottom))}
+  a{color:var(--blue);text-decoration:none} a:hover{color:var(--blue-deep)}
+  button{font:inherit;color:inherit}
+  .shell{max-width:1328px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+  .shell>*,#app>*{min-width:0}
+  #app{display:flex;flex-direction:column;gap:32px;min-width:0}
+  .mono{font-family:var(--f-m)} .disp{font-family:var(--f-d)}
+  .tnum{font-variant-numeric:tabular-nums}
+  .eyebrow{font-family:var(--f-m);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+  /* ── шапка ── */
+  .top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex-shrink:0;display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;background:var(--chip);color:var(--ink-2);font-size:14px;font-weight:500;white-space:nowrap}
+  .tab:hover{color:var(--ink);background:var(--line-2)}
+  .tab.on{background:var(--ink);color:var(--paper);font-weight:600}
+  .tright{display:flex;align-items:center;gap:16px}
+  .stamp{font-family:var(--f-m);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .stamp.old{color:var(--bad-tx);font-weight:700}
+  .rbtn{height:44px;padding:0 20px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .rbtn:disabled{cursor:default;opacity:.85}
+  .rbtn.err{background:var(--bad)} .rbtn.done{background:var(--ok)}
+  .rhint{flex-basis:100%;max-width:440px;margin-left:auto;text-align:right;color:var(--bad);font-size:14px;line-height:1.4}
+  .updates .how{margin:6px 0 10px}
+  .title{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 32px;flex-wrap:wrap;margin-top:-8px}
+  h1{margin:0;font-family:var(--f-d);font-size:52px;line-height:1.08;font-weight:600;letter-spacing:-.03em}
+  .mark{background:linear-gradient(transparent 62%,var(--yellow) 62%,var(--yellow) 92%,transparent 92%)}
+  .hsub{margin:0 0 6px;font-size:17px;color:var(--ink-2)}
+  h2{margin:0;font-family:var(--f-d);font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+
+  /* ── «Сегодня» — тёмный блок ── */
+  .today{border-radius:28px;overflow:hidden;background:var(--dark)}
+  .hz{height:12px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 18px,var(--dark) 18px 36px)}
+  .bp{background-color:var(--dark);background-image:linear-gradient(var(--dark-grid) 1px,transparent 1px),linear-gradient(90deg,var(--dark-grid) 1px,transparent 1px);background-size:40px 40px}
+  .today .eyebrow{color:var(--yellow);font-size:13px;letter-spacing:.08em}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .acts{display:flex;flex-direction:column;gap:8px}
+  /* Верх — одна компактная полоса (правка Кости 02.10): выходят ли статьи, нужны ли вы и где,
+     пять ключевых цифр. Заводы должны быть видны сразу под ней, на первом экране. */
+  .hero{padding:18px 24px 20px;display:flex;flex-direction:column;gap:12px}
+  .hrow{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap}
+  .mech{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dark-text-2)}
+  .mech svg{flex-shrink:0}
+  .mech b{color:var(--dark-text);font-weight:600}
+  .mech.off{color:var(--dark-muted)}
+  .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
+  .q{background:var(--dark-card);border:1px solid var(--dark-line);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;min-width:0}
+  .q .ic{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+  .q .ic svg{width:17px;height:17px}
+  .q .ic.ok{background:#1f7a45} .q .ic.slow{background:var(--yellow)} .q .ic.bad{background:var(--bad)} .q .ic.you{background:var(--orange)}
+  .q .qb{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .q .qt{font-size:18px;font-weight:600;line-height:1.3;color:var(--dark-text)}
+  .q .qs{margin:0;font-size:13px;line-height:1.45;color:var(--dark-text-2)}
+  .q .qs b{color:var(--dark-text);font-weight:600}
+  .al{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+  .al li{font-size:13px;line-height:1.45;color:var(--dark-muted)}
+  .al .an{color:var(--orange);font-weight:600}
+  .al li.lt .an{color:var(--dark-text-2);font-weight:500}
+  .al button{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:var(--dark-text);font-weight:600;text-align:left;
+    text-decoration:underline;text-decoration-color:#5a616b;text-underline-offset:3px}
+  .al li.lt button{color:var(--dark-text-2);font-weight:400}
+  .al button:hover{text-decoration-color:var(--yellow)}
+  .kstrip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+  /* Сводка одного сайта повторяет плотную строку «Свои сайты» из командного центра Цеха. */
+  .site-summary{display:flex;flex-direction:column;gap:12px}
+  .site-summary h2{font-size:28px}
+  .site-summary .subhead{font-size:14px;color:var(--muted)}
+  .summary-table{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--card)}
+  .summary-head,.summary-row{display:grid;grid-template-columns:minmax(150px,1.45fr) minmax(120px,1.25fr) minmax(85px,.75fr) minmax(100px,.85fr) minmax(85px,.7fr) minmax(110px,1fr) minmax(130px,1.1fr) minmax(100px,.8fr);gap:12px;align-items:center;padding:14px 18px}
+  .summary-head{background:var(--hover);border-bottom:1px solid var(--line);font:11px/1.3 var(--f-m);letter-spacing:.05em;color:var(--muted)}
+  .summary-row{min-height:132px}
+  .summary-cell{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+  .summary-label{display:none;font:10px/1.3 var(--f-m);letter-spacing:.05em;color:var(--muted)}
+  .summary-site{display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.3}
+  .summary-site b{font-size:16px}.summary-site span:last-child{font-size:12px;color:var(--muted)}
+  .summary-number{font-family:var(--f-d);font-size:20px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+  .summary-note{font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+  .summary-metric{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .summary-metric .spk{width:88px;height:30px;flex-shrink:0}
+  .summary-metric .spk path{stroke:var(--blue)}
+  .summary-metric .pill{font-size:10px}
+  .summary-ring{display:flex;align-items:center;gap:6px}
+  .summary-ring svg{flex-shrink:0}
+  .summary-bars{display:flex;align-items:flex-end;gap:2px;width:100%;max-width:120px;height:31px;border-bottom:1px solid var(--line)}
+  .summary-bars i{flex:1;min-width:0;background:var(--blue);border-radius:2px 2px 0 0}
+  .summary-bars i.low{background:#dca900}.summary-bars i.miss{background:var(--bad)}
+  .kc{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 14px;border-radius:14px;background:var(--dark-card);border:1px solid var(--dark-line)}
+  .kc .l{font-family:var(--f-m);font-size:10px;letter-spacing:.06em;color:var(--dark-muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kc .kr{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}
+  .kc .n{font-size:22px;font-weight:600;line-height:1.2;color:var(--yellow);white-space:nowrap}
+  .kc .n small{font-size:13px;font-weight:400;color:var(--dark-text-2)}
+  .kc .spk{width:72px;height:26px;flex-shrink:0;display:block}
+  .kc .s{font-size:12px;color:var(--dark-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kc .up{color:#7fd49b;font-weight:600} .kc .down{color:#ff9d8f;font-weight:600}
+  /* просьба к владельцу — в карточке сайта, полным текстом */
+  .asks{display:flex;flex-direction:column;gap:10px}
+  .ask{border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0;text-align:left;border:1px solid var(--ask-line);background:var(--surface)}
+  .ask .ah{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .ask .ah .sn{font-weight:600;color:var(--you-tx)}
+  .ask .at{font-size:16px;font-weight:600;line-height:1.35;color:var(--ink)}
+  .ask .aw{font-size:14px;line-height:1.55;color:var(--ink-2);overflow-wrap:anywhere}
+  .ask ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--ink-2)}
+  .ask .ab{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .ask .ab button{font:inherit;font-size:13px;font-weight:500;min-height:36px;padding:6px 14px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .ask .ab button:hover{border-color:var(--blue);color:var(--blue)}
+  /* свежие статьи — под таблицами */
+  .fl-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .fi{display:flex;flex-direction:column;gap:4px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-width:0}
+  .fi:hover{background:var(--hover)}
+  .fi .fm{font-family:var(--f-m);font-size:11px;letter-spacing:.04em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fi .ft{font-size:14px;line-height:1.4;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* ── таблица заводов ── */
+  .sec{display:flex;flex-direction:column;gap:16px}
+  .sech{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap}
+  .legend{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+  .dot.bad{background:var(--bad)} .dot.warn{background:var(--yellow);box-shadow:0 0 0 1px #c9a21c} .dot.ok{background:var(--ok)} .dot.off{background:var(--off)}
+  .dot.you{background:var(--orange)}
+  /* Таблица заводов (правка Кости 01.10): главное — трафик, заявки, индексация и цена статьи;
+     выпуск и семантика (кругом) — справа, второстепенно. Сверху заказчики, ниже свои сайты. */
+  :root{--cols:minmax(0,1.9fr) minmax(0,1.8fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1.15fr)}
+  .secsub{font-size:15px;color:var(--muted)}
+  .ftab{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+  .thr,.frow{display:grid;grid-template-columns:var(--cols);gap:16px;align-items:center;padding:0 20px}
+  .thr{padding-top:14px;padding-bottom:14px;border-bottom:1px solid var(--line);background:var(--hover);font-family:var(--f-m);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+  .grp{padding:12px 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line-2);background:var(--hover);font-family:var(--f-m);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+  .frow{width:100%;padding-top:16px;padding-bottom:16px;border:0;border-bottom:1px solid var(--line-2);background:transparent;text-align:left;cursor:pointer;font:inherit;color:inherit;transition:background .15s ease-out}
+  .frow:last-child{border-bottom:0}
+  .frow:hover{background:var(--hover)}
+  .frow.sel{background:var(--blue-wash);box-shadow:inset 0 0 0 2px var(--blue)}
+  .c{display:flex;flex-direction:column;gap:4px;min-width:0;align-items:flex-start}
+  .ml{display:none}
+  .sn{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+  .sn b{font-size:16px;font-weight:600}
+  .sn .dm{font-size:13px;color:var(--muted)}
+  .st{font-size:13px;line-height:1.4;color:var(--muted);padding-left:16px}
+  .st.ok{color:var(--ok-tx)} .st.you{color:var(--you-tx);font-weight:600} .st.stopped{color:var(--bad-tx);font-weight:600} .st.slow{color:var(--warn-tx)}
+  .big{font-family:var(--f-d);font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+  .of{font-size:13px;color:var(--muted)}
+  .bl{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .sub{font-family:var(--f-m);font-size:12px;color:var(--muted)}
+  .sub.warn{color:var(--warn-tx)} .sub.bad{color:var(--bad-tx)}
+  .sub2{font-size:12px;line-height:1.35;color:var(--muted);white-space:nowrap}
+  .sub2.warn{color:var(--warn-tx)} .sub2.bad{color:var(--bad-tx)}
+  .bar{position:relative;display:block;width:100%;max-width:170px;height:6px;border-radius:3px;background:var(--blue-wash);margin-top:2px}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--blue)}
+  .bar.warn{background:var(--warn-bg)} .bar.warn i{background:#e0ad00} .bar.bad{background:var(--bad-bg)} .bar.bad i{background:var(--bad)}
+  .sr{display:flex;align-items:center;gap:12px;min-width:0}
+  .spark{flex-shrink:0;width:120px;height:40px}
+  .semv{display:flex;align-items:center;gap:10px}
+  .semv svg{flex-shrink:0}
+  .semv .p{font-size:16px;font-weight:600;line-height:1.1}
+  .semv .w{display:flex;flex-direction:column;gap:2px}
+  .vp{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .vp.ok{background:var(--ok-bg);color:var(--ok-tx)} .vp.slow{background:var(--warn-bg);color:var(--warn-tx)}
+  .vp.stopped{background:var(--bad-bg);color:var(--bad-tx)} .vp.you{background:var(--you-bg);color:var(--you-tx)} .vp.paused{background:var(--chip);color:var(--ink-2)}
+  /* круг семантики в карточке сайта */
+  /* круг индекса: из всех статей завода — внешнее кольцо Яндекс, внутреннее Google (1.27.11) */
+  .ixc{display:flex;align-items:center;gap:16px;width:100%}
+  .ixc svg{flex-shrink:0}
+  .ixc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--ink-2);min-width:0}
+  .ixc li{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .ixc li s{display:inline-block;width:10px;height:10px;border-radius:3px;align-self:center;flex-shrink:0}
+  .ixc .iv{font-weight:600;color:var(--ink)}
+  .ixc .nt{font-size:12px;color:var(--muted)}
+  .kc .kring{flex-shrink:0;display:block}
+  .semc{display:flex;align-items:center;gap:16px;border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;background:var(--surface)}
+  .semc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2)}
+  .semc li{display:flex;align-items:center;gap:6px}
+  .semc li s{display:inline-block;width:10px;height:10px;border-radius:3px}
+  .semc .n{font-weight:600;color:var(--ink)}
+  /* механик в карточке сайта */
+  .mrow{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line-2);border-radius:12px;padding:10px 14px;background:var(--surface)}
+  .mrow .mh{font-size:14px;font-weight:600;color:var(--ink)} .mrow .mx{font-size:13px;line-height:1.45;color:var(--ink-2)}
+  .mrow .mn{font-size:12px;color:var(--muted)}
+  .mdone{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--ink-2)}
+  .ask.lt{background:var(--surface);border-color:var(--ask-line)}
+  .ask.lt .at{color:var(--ink)} .ask.lt .aw,.ask.lt ul{color:var(--ink-2)} .ask.lt .ah{color:var(--muted)} .ask.lt .ah .sn{color:var(--you-tx)}
+  .ask.lt .ab button{border-color:var(--line);color:var(--ink)} .ask.lt .ab button.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  details.tech>summary{font-size:14px}
+  .pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-family:var(--f-m);font-size:11px;font-weight:700;white-space:nowrap}
+  .pill.up{background:var(--ok-bg);color:var(--ok-tx)} .pill.down{background:var(--bad-bg);color:var(--bad-tx)} .pill.new{background:var(--blue-wash);color:var(--blue-deep)} .pill.flat{background:var(--chip);color:var(--ink-2)}
+  .ver{font-family:var(--f-m);font-size:12px;color:var(--muted)} .ver.old{color:var(--bad-tx)}
+  .none{color:var(--muted)}
+
+  /* ── карточка сайта ── */
+  .detail{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:24px;scroll-margin-top:16px}
+  .dh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 24px;flex-wrap:wrap}
+  .dh .l{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .dn{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+  .spill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .spill.bad{background:var(--bad-bg);color:var(--bad-tx)} .spill.warn{background:var(--warn-bg);color:var(--warn-tx)} .spill.ok{background:var(--ok-bg);color:var(--ok-tx)} .spill.off{background:var(--chip);color:var(--ink-2)}
+  .role{font-size:15px;color:var(--ink-2)}
+  .dlinks{display:flex;gap:16px;align-items:center;padding-top:8px;flex-wrap:wrap}
+  .pausebar{padding:14px 16px;border-radius:14px;background:var(--chip);font-size:14px;line-height:1.5;color:var(--ink-2)}
+  .pausebar b{color:var(--ink)}
+  .dg{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px}
+  .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start}
+  .ch{border:1px solid var(--line-2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;background:var(--surface)}
+  .ch .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .ch .t>span:first-child{font-size:15px;font-weight:600}
+  .ch .k{display:inline-flex;align-items:center;gap:12px;font-size:12px;color:var(--ink-2)}
+  .ch .k span{display:inline-flex;align-items:center;gap:6px}
+  .ch .k s{display:inline-block;width:14px;height:3px;border-radius:2px}
+  .ch .k s.dash{height:0;border-top:2px dashed var(--ink);border-radius:0}
+  .ch .hv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ch .hv .n{font-family:var(--f-d);font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+  .ch .hv .of{font-size:14px}
+  .plot{height:120px;position:relative}
+  .ax{display:flex;justify-content:space-between;font-family:var(--f-m);font-size:11px;color:var(--muted)}
+  .empty{height:120px;border-radius:10px;background:var(--chip);display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:14px;color:var(--muted)}
+  svg .gl{stroke:var(--line);stroke-width:1}
+  svg .gtx{fill:var(--muted);font-family:var(--f-m);font-size:10px}
+  svg .planln{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}
+  svg .capmk{fill:var(--ink)}
+  svg .xh{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:2 3}
+  svg .hit{fill:transparent;cursor:crosshair;outline:none}
+  .side{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .blk{display:flex;flex-direction:column;gap:10px}
+  .items{display:flex;flex-direction:column;gap:8px;max-height:430px;overflow:auto;padding-right:2px}
+  .it{border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+  .it .h{display:flex;align-items:center;gap:8px;min-width:0}
+  .it .lv{font-family:var(--f-m);font-size:10px;font-weight:700;letter-spacing:.06em;padding:3px 7px;border-radius:6px;white-space:nowrap}
+  .it .lv.error{background:var(--bad-bg);color:var(--bad-tx)} .it .lv.warn{background:var(--warn-bg);color:var(--warn-tx)}
+  .it .w{font-family:var(--f-m);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .x{font-size:13px;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+  .clean{border-radius:12px;padding:14px;background:var(--ok-bg);color:var(--ok-tx);font-size:14px;font-weight:500}
+  /* качество ядра (M7, M2, бронь) и готовые промпты агенту — ТЗ «CMS Light v3», 3.11 */
+  .qrow{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line-2);border-radius:12px;padding:10px 14px;background:var(--surface)}
+  .qrow .qh{font-size:13px;font-weight:600;color:var(--ink)} .qrow .qx{font-size:13px;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+  .qrow .qn{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .prm{border:1px solid var(--line-2);border-radius:12px;background:var(--surface);padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+  .prm .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--ink)}
+  .prm pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--f-m);font-size:12px;line-height:1.5;color:var(--ink-2)}
+  .prm button{font:inherit;font-size:12px;border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:6px 10px;min-height:32px;cursor:pointer;color:var(--blue)}
+  .jobs{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:12px;background:var(--surface)}
+  .job{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line-2);font-family:var(--f-m);font-size:12px}
+  .job:last-child{border-bottom:0}
+  .job .jn{flex-grow:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .jw{color:var(--muted)} .job .js{color:var(--muted)} .job .js.bad{color:var(--bad-tx);font-weight:700}
+  details.tbl summary{cursor:pointer;font-size:14px;color:var(--blue);font-weight:500;list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:32px}
+  details.tbl summary::-webkit-details-marker{display:none}
+  details.tbl summary::before{content:"+";font-family:var(--f-m);font-weight:700}
+  details.tbl[open] summary::before{content:"−"}
+  .tw{overflow-x:auto;margin-top:8px;max-width:100%}
+  details.tbl{min-width:0;max-width:100%}
+  /* ⚙️ Управление: опции завода кнопками (реле ops-refresh → мак → дверь настроек завода) */
+  .spend-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .spend-head .n{font-size:22px;font-weight:600}
+  .spend-head .of,.spend-note{font-size:13px;color:var(--muted)}
+  details.ctl{margin:16px 0 20px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+  details.ctl>summary{cursor:pointer;list-style:none;padding:14px 18px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+  details.ctl>summary::-webkit-details-marker,details.cmod>summary::-webkit-details-marker{display:none}
+  details.ctl>summary .cs{font-weight:400;color:var(--muted);font-size:13px}
+  .ctl-body{padding:0 18px 16px}
+  .ctl-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+  .ctl-msg{font-size:13px;color:var(--ink-2)}
+  .ctl-msg.ok{color:var(--ok-tx)} .ctl-msg.bad{color:var(--bad-tx)}
+  .ctl-note{padding:0 18px 16px;color:var(--muted);font-size:14px}
+  details.cmod{border-top:1px solid var(--line-2)}
+  .tasks{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px}
+  .task{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+  .task .tt{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:14px}
+  .task .tt span{font-size:12px;color:var(--muted)}
+  .task button{flex-shrink:0;font:inherit;font-size:13px;min-height:34px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+  .task button:hover{border-color:var(--blue);color:var(--blue)}
+  details.cmod>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;padding:12px 0;font-size:14px}
+  details.cmod>summary b{font-weight:600}
+  details.cmod>summary .cs{color:var(--muted);font-family:var(--f-m);font-size:12px;text-align:right}
+  .copt{padding:8px 0 12px}
+  .copt .ct{font-size:14px;font-weight:500}
+  .copt .cw{font-size:13px;color:var(--muted);margin:2px 0 8px}
+  .cvals{display:flex;flex-wrap:wrap;gap:6px}
+  .cvb,.cundo{font:inherit;font-size:13px;min-height:34px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+  .cvb:hover:not(:disabled),.cundo:hover{border-color:var(--blue);color:var(--blue)}
+  .cvb.cur{background:var(--blue);border-color:var(--blue);color:#fff;cursor:default}
+  .cvb.risky:not(.cur){border-style:dashed}
+  .cvb.need{opacity:.55}
+  .cvb:disabled:not(.cur){cursor:not-allowed}
+  .tw table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+  .tw th,.tw td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--line-2);white-space:nowrap}
+  .tw th{font-family:var(--f-m);font-size:11px;font-weight:400;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+  .tw th:first-child,.tw td:first-child{text-align:left}
+
+  /* ── пауза ── */
+  .pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .pc{display:flex;flex-direction:column;gap:8px;align-items:stretch;padding:18px;border-radius:22px;border:1px solid var(--line);background:var(--card);text-align:left;cursor:pointer;min-height:196px;transition:background .15s ease-out,border-color .15s ease-out}
+  .pc:hover{background:var(--hover)}
+  .pc.sel{background:var(--blue-wash);border-color:var(--blue)}
+  .pc .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .pc .h b{font-size:16px;font-weight:600}
+  .pc .m{font-size:13px;color:var(--muted)}
+  .pc .nt{font-size:13px;line-height:1.45;color:var(--ink-2);flex-grow:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .pc .f{display:flex;gap:16px;padding-top:10px;border-top:1px solid var(--line-2)}
+  .pc .f>span{display:flex;flex-direction:column;gap:2px}
+  .pc .f .lb{font-family:var(--f-m);font-size:10px;letter-spacing:.06em;color:var(--muted)}
+  .pc .f .vv{font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
+
+  footer{font-size:13px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);padding-top:20px}
+  footer code{font-family:var(--f-m);font-size:12px;background:var(--chip);padding:1px 5px;border-radius:5px}
+  .fail{padding:40px;border-radius:22px;background:var(--card);border:1px solid var(--line);text-align:center;color:var(--muted)}
+  #tip{position:fixed;z-index:50;display:none;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 12px 28px rgba(20,22,26,.10);font-size:13px;min-width:120px}
+  #tip .dt{font-family:var(--f-m);font-size:11px;color:var(--muted);margin-bottom:4px}
+  #tip .r{display:flex;align-items:center;gap:6px}
+  #tip .r s{display:inline-block;width:10px;height:3px;border-radius:2px}
+  #tip .r span{color:var(--muted)}
+
+  @media (max-width:1180px){
+    .summary-head,.summary-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px}
+    .summary-head{display:none}
+    .summary-row{padding:18px}
+    .summary-cell{padding-top:8px;border-top:1px solid var(--line-2)}
+    .summary-cell:first-child{border:0;padding-top:0}
+    .summary-label{display:block}
+    :root{--cols:minmax(0,2fr) minmax(0,1.8fr) minmax(0,.95fr) minmax(0,.95fr) minmax(0,.85fr) minmax(0,1.1fr)}
+    .c-sem,.thr .h-sem{display:none}
+    .kstrip{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .kc:nth-child(n+5){display:none}
+    .fl-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .dg{grid-template-columns:1fr}
+    .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:960px){
+    .qa{grid-template-columns:1fr}
+  }
+  @media (max-width:760px){
+    .site-summary h2{font-size:22px}
+    .summary-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:16px}
+    .summary-cell:first-child{grid-column:1 / -1}
+    .summary-metric .spk{width:70px;height:25px}
+    body{padding:20px 20px calc(40px + env(safe-area-inset-bottom));font-size:15px}
+    .shell{gap:20px}
+    .top{flex-direction:column-reverse;align-items:stretch;flex-wrap:nowrap}
+    #app{gap:20px}
+    .stamp{font-size:11px}
+    .tabs{margin:0 -20px;padding:0 20px}
+    .tright{justify-content:space-between}
+    h1{font-size:30px}
+    .hsub{font-size:14px}
+    h2{font-size:20px}
+    .today{border-radius:22px}
+    .hz{height:10px}
+    .bp{background-size:30px 30px}
+    .hero{padding:14px 12px 14px;gap:10px}
+    .q{padding:12px;border-radius:14px}
+    .q .qt{font-size:16px}
+    .kstrip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .kc:nth-child(n+5){display:none}
+    .kc .spk{display:none}
+    .fl-list{grid-template-columns:1fr}
+    .fl-list .fi:nth-child(n+4){display:none}
+    .legend{display:none}
+    .ftab{background:transparent;border:0;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:10px}
+    .thr{display:none}
+    .grp{border:0;background:transparent;padding:8px 2px 0}
+    .frow{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+      grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;
+      grid-template-areas:"site site site" "sr sr sr" "ld idx cost" "pub pub sem"}
+    .frow:last-child{border-bottom:1px solid var(--line)}
+    .frow:hover{background:var(--card)}
+    .frow.sel{background:var(--blue-wash)}
+    .c-site{grid-area:site} .c-sr{grid-area:sr} .c-ld{grid-area:ld} .c-idx{grid-area:idx} .c-cost{grid-area:cost} .c-pub{grid-area:pub} .c-sem{grid-area:sem;display:flex!important}
+    .c-sr,.c-ld,.c-idx,.c-cost{padding-top:12px;border-top:1px solid var(--line-2)}
+    .c-pub,.c-sem{padding-top:12px;border-top:1px solid var(--line-2)}
+    .ml{display:block;font-family:var(--f-m);font-size:10px;letter-spacing:.06em;color:var(--muted)}
+    .st{padding-left:0}
+    .big{font-size:17px}
+    .spark{width:84px;height:30px}
+    .detail{padding:20px 16px;border-radius:22px;gap:18px}
+    .detail h2{font-size:22px}
+    .charts{grid-template-columns:1fr}
+    .pgrid{grid-template-columns:1fr;gap:8px}
+    .pc{min-height:0;border-radius:18px;padding:14px 16px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  /* ── командный центр одного завода (пакет 1.27.8): шапка сайта и разделы-«этажи» ── */
+  .kch{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 32px;flex-wrap:wrap}
+  .kch .l{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .kch .eyebrow{color:var(--muted)}
+  .kch h1{font-size:44px}
+  .kch .dom{font-size:17px}
+  .kch .where{font-family:var(--f-m);font-size:12px;color:var(--muted);word-break:break-all}
+  .kch .allz{font-size:15px;font-weight:600}
+  .kch .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-family:var(--f-m);font-size:12px;color:var(--muted);text-align:right}
+  .kch .r .old{color:var(--bad-tx);font-weight:700}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .box h3{margin:0;font-size:16px;font-weight:600}
+  .box .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .box .bh .of{font-size:13px}
+  .list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+  .list li{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.4;min-width:0}
+  .list li:last-child{border-bottom:0}
+  .list .d{flex-shrink:0;width:74px;font-family:var(--f-m);font-size:12px;color:var(--muted)}
+  .list .t{min-width:0;overflow-wrap:anywhere}
+  .list .tag{margin-left:auto;flex-shrink:0;font-family:var(--f-m);font-size:11px;padding:2px 7px;border-radius:6px;background:var(--chip);color:var(--ink-2)}
+  .list .tag.hold{background:var(--warn-bg);color:var(--warn-tx)}
+  .sub-h{font-family:var(--f-m);font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-top:4px}
+  .nc{border-radius:14px;background:var(--chip);padding:14px 16px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+  .nc b{color:var(--ink)}
+  .nc button,.copy-b{font:inherit;font-size:13px;min-height:34px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;margin-top:8px}
+  .nc button:hover,.copy-b:hover{border-color:var(--blue);color:var(--blue)}
+  /* «Нужны вы» в тёмной полосе: заголовок просьбы, раскрытие — что сделать и задание */
+  details.ak{border-top:1px solid var(--dark-line);padding:6px 0}
+  details.ak:first-of-type{border-top:0}
+  details.ak>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--dark-text)}
+  details.ak>summary::-webkit-details-marker{display:none}
+  details.ak>summary::before{content:"+";font-family:var(--f-m);font-weight:700;color:var(--yellow)}
+  details.ak[open]>summary::before{content:"−"}
+  details.ak>summary b{font-weight:600}
+  details.ak>summary span{font-size:12px;color:var(--dark-muted)}
+  details.ak .aw{font-size:13px;line-height:1.5;color:var(--dark-text-2);margin:6px 0 0 16px}
+  details.ak ul{margin:6px 0 0 16px;padding-left:16px;font-size:13px;line-height:1.5;color:var(--dark-text-2)}
+  details.ak .copy-b{margin-left:16px;background:var(--yellow);border-color:var(--yellow);color:var(--ink);font-weight:600}
+  /* свёрнутые разделы */
+  details.fold{background:var(--card);border:1px solid var(--line);border-radius:22px}
+  details.fold>summary{cursor:pointer;list-style:none;padding:18px 22px;display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::before{content:"+";font-family:var(--f-m);font-weight:700;color:var(--blue);width:14px}
+  details.fold[open]>summary::before{content:"−"}
+  details.fold>summary .cs{font-weight:400;font-size:13px;color:var(--muted)}
+  .fold-b{padding:0 22px 20px;display:flex;flex-direction:column;gap:14px}
+  .opt{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2);font-size:14px}
+  .opt:last-child{border-bottom:0}
+  .opt .ot{min-width:0} .opt .ot span{display:block;font-size:12px;color:var(--muted)}
+  .opt .ov{flex-shrink:0;font-family:var(--f-m);font-size:12px;color:var(--ink-2);text-align:right}
+  .mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .mod{border:1px solid var(--line-2);border-radius:14px;background:var(--surface);padding:10px 14px}
+  .mod h4{margin:0 0 4px;font-size:14px}
+  /* Системы завода (1.30.7): лампочка на систему, наведение или нажатие — что сделать и задание агенту */
+  .sysb .bh{align-items:center}
+  .sysb .cnt{display:flex;gap:6px;flex-wrap:wrap;font-family:var(--f-m);font-size:12px}
+  .sysb .cnt span{padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
+  .sysb .cnt .bad{background:var(--bad-bg);color:var(--bad-tx);font-weight:700}
+  .sysb .cnt .warn{background:var(--warn-bg);color:var(--warn-tx)}
+  .sysb .cnt .ok{background:var(--ok-bg);color:var(--ok-tx)}
+  .sysb .chg{border-radius:14px;background:var(--blue-wash);padding:10px 14px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+  .sysb .chg b{color:var(--ink)}
+  .sysb .chg .to-ok{color:var(--ok-tx);font-weight:600} .sysb .chg .to-bad{color:var(--bad-tx);font-weight:600}
+  .sgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 16px}
+  .sgrp{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .lamp{position:relative;display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);cursor:default;font-size:14px;outline:none}
+  .lamp .dot{width:10px;height:10px}
+  .lamp .dot.ok{box-shadow:0 0 0 3px var(--ok-bg)} .lamp .dot.bad{box-shadow:0 0 0 3px var(--bad-bg)}
+  .lamp .ln{min-width:0;flex:1;line-height:1.25}
+  .lamp .lw{flex-shrink:0;font-family:var(--f-m);font-size:11px;color:var(--muted)}
+  .lamp.bad{border-color:#efb8b1;background:var(--bad-bg)} .lamp.bad .lw{color:var(--bad-tx);font-weight:700}
+  .lamp.warn .lw{color:var(--warn-tx)}
+  .lamp:hover,.lamp:focus-within{border-color:var(--blue)}
+  .lamp .pop{display:none;position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:300px;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:14px;background:var(--dark);color:var(--dark-text-2);font-size:13px;line-height:1.45;box-shadow:0 12px 32px rgba(0,0,0,.22)}
+  .lamp .pop::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+  .lamp:hover .pop,.lamp:focus-within .pop{display:block}
+  .sgrp:nth-child(n+4) .lamp .pop{left:auto;right:0}
+  .lamp .pop b{display:block;font-size:15px;color:#fff;margin-bottom:4px}
+  .lamp .pop .pd{color:var(--dark-muted);font-size:12px;overflow-wrap:anywhere}
+  .lamp .pop .copy-b{display:block;margin-top:10px;background:var(--yellow);border-color:var(--yellow);color:var(--ink);font-weight:600}
+  .sysb .allfix{align-self:flex-start;background:var(--yellow);border-color:var(--yellow);font-weight:600;margin-top:0}
+  @media (max-width:1180px){ .sgrid{grid-template-columns:repeat(3,minmax(0,1fr))} .sgrp:nth-child(n+4) .lamp .pop{left:0;right:auto} .sgrp:nth-child(3n) .lamp .pop{left:auto;right:0} }
+  @media (max-width:760px){ .sgrid{grid-template-columns:1fr} .lamp{flex-wrap:wrap} .lamp .pop,.sgrp:nth-child(n) .lamp .pop{position:static;width:100%;max-width:none;margin-top:6px;flex-basis:100%} }
+  @media (max-width:1180px){ .grid3{grid-template-columns:1fr 1fr} }
+  @media (max-width:860px){ .grid2,.grid3,.mods{grid-template-columns:1fr} .kch h1{font-size:30px} .kch .r{align-items:flex-start;text-align:left} }
+
+.updates{padding:18px 0;border-top:1px solid var(--line,#ddd);margin-bottom:18px}.updates p{line-height:1.55;max-width:78ch}.updates h3{margin-top:24px}.updates dl{margin:8px 0 20px;max-width:78ch}.updates dt{font-weight:600;margin-top:8px}.updates dd{margin:2px 0 0;line-height:1.55;overflow-wrap:anywhere}
+
+  /* Тёмная тема (1.45): как у системы; кнопка в шапке закрепляет выбор (data-theme). */
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --paper:#111317; --card:#181b20; --chip:#242930; --line:#2f353d; --line-2:#2a2f37; --hover:#1d2127; --surface:#1c1f25;
+      --ink:#eceae3; --ink-2:#c9cdd3; --muted:#9ea5ad; --blue:#8d9dff; --blue-deep:#b4c0ff; --blue-wash:#1d2442;
+      --bad:#e5554a; --bad-bg:#3b1c19; --bad-tx:#ff9d8f; --warn-bg:#382f12; --warn-tx:#ffd65c;
+      --ok:#3ea866; --ok-bg:#15301f; --ok-tx:#82d6a0; --track:#2f353d; --you-tx:#ffb27a; --you-bg:#3a2516; --ask-line:#6b4426;
+      --dark:#0b0c0f; --dark-grid:#14161a; --dark-card:#16191e; --dark-line:#272c33; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#111317; --card:#181b20; --chip:#242930; --line:#2f353d; --line-2:#2a2f37; --hover:#1d2127; --surface:#1c1f25;
+    --ink:#eceae3; --ink-2:#c9cdd3; --muted:#9ea5ad; --blue:#8d9dff; --blue-deep:#b4c0ff; --blue-wash:#1d2442;
+    --bad:#e5554a; --bad-bg:#3b1c19; --bad-tx:#ff9d8f; --warn-bg:#382f12; --warn-tx:#ffd65c;
+    --ok:#3ea866; --ok-bg:#15301f; --ok-tx:#82d6a0; --track:#2f353d; --you-tx:#ffb27a; --you-bg:#3a2516; --ask-line:#6b4426;
+    --dark:#0b0c0f; --dark-grid:#14161a; --dark-card:#16191e; --dark-line:#272c33; color-scheme:dark;
+  }
+  :root[data-theme="light"]{color-scheme:light}
+  .rbtn{background:#2a44d8}
+  .today{border:1px solid var(--dark-line)}
+  .thm{height:32px;min-width:32px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);font:12px/1 var(--f-m);cursor:pointer}
+  .thm:hover{border-color:var(--blue);color:var(--ink)}
+
+  /* ── Заводы этого компьютера (1.45): сводка сверху и переключатель полного центра ── */
+  .zv{display:flex;flex-direction:column;gap:14px}
+  .zvh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 24px;flex-wrap:wrap}
+  .zvh h2{font-size:30px}
+  .zvh .zvt-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .zvsum{display:flex;gap:8px;flex-wrap:wrap}
+  .zvsum span{padding:4px 11px;border-radius:999px;background:var(--chip);color:var(--ink-2);font-size:13px;font-weight:500}
+  .zvsum .ok{background:var(--ok-bg);color:var(--ok-tx)} .zvsum .bad{background:var(--bad-bg);color:var(--bad-tx)}
+  .zvsum .you{background:var(--you-bg);color:var(--you-tx)} .zvsum .warn{background:var(--warn-bg);color:var(--warn-tx)}
+  .zvt .summary-head,.zvt .summary-row{grid-template-columns:minmax(170px,1.5fr) minmax(130px,1.2fr) minmax(120px,1.1fr) minmax(110px,1fr) minmax(80px,.7fr) minmax(95px,.85fr) minmax(120px,1fr) minmax(90px,.8fr)}
+  .zvt .summary-row{min-height:0;cursor:pointer;border-top:1px solid var(--line-2);transition:background .15s}
+  .zvt .summary-head+.summary-row{border-top:0}
+  .zvt .summary-row:hover{background:var(--hover)}
+  .zvt .summary-row.on{background:var(--blue-wash);box-shadow:inset 4px 0 0 var(--blue)}
+  .zvt .zname{font-size:16px;font-weight:600;color:var(--ink)} .zvt .zname:hover{color:var(--blue)}
+  .zvt .zme{font:10px/1.3 var(--f-m);letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:var(--ink);color:var(--paper)}
+  .zvt .znone{grid-column:2 / -1;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+  .zvt code,.zmiss code{font-family:var(--f-m);font-size:12px;background:var(--chip);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+  .zpill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;line-height:1.5}
+  .zpill.ok{background:var(--ok-bg);color:var(--ok-tx)} .zpill.slow,.zpill.warn{background:var(--warn-bg);color:var(--warn-tx)}
+  .zpill.bad{background:var(--bad-bg);color:var(--bad-tx)} .zpill.you{background:var(--you-bg);color:var(--you-tx)} .zpill.off{background:var(--chip);color:var(--ink-2)}
+  .zvtabs{position:sticky;top:0;z-index:30;flex-wrap:wrap;overflow:visible;padding:10px 0;margin:-10px 0;background:var(--paper)}
+  .zvtabs .tab{gap:8px}
+  .zvtabs .tab .dot{width:8px;height:8px}
+  .zcenter{display:flex;flex-direction:column;gap:32px;min-width:0;scroll-margin-top:64px}
+  .zcenter>*{min-width:0}
+  .zmiss{padding:28px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;color:var(--ink-2)}
+  .zmiss h2{font-size:24px}
+  @media (max-width:1180px){ .zvt .summary-row{grid-template-columns:repeat(4,minmax(0,1fr))} .zvt .znone{grid-column:1 / -1} }
+  @media (max-width:760px){ .zvt .summary-row{grid-template-columns:repeat(2,minmax(0,1fr))} .zvh h2{font-size:24px} .zvtabs{position:static} }
+</style>
+<script defer src="/js/v.js?v=2"></script></head>
+<body>
+<script id="demo-clock">/* Демо: часы страницы стоят на времени сборки макета, иначе через пару часов он показал бы «данные устарели». */(function(){var t=new Date("2026-11-23T09:04:00+03:00").getTime()+5*60000;Date.now=function(){return t;};})();</script>
+<div style="max-width:1328px;margin:0 auto 16px;padding:10px 14px;border-radius:12px;background:#ffcf33;color:#14161a;font:500 14px/1.4 Onest,system-ui,sans-serif">Демо-макет: три вымышленных завода, цифры выдуманные. Так выглядит командный центр, когда на компьютере несколько заводов.</div>
+
+<div class="shell">
+  <div id="app"><div class="fail">Загружаю…</div></div>
+  <footer id="foot"></footer>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+/* Командный центр завода (пакет 1.27.8). Шаблон: engine/komcentr/template.html — правишь вид, правь его.
+   Данные вшивает engine/komcentr/build.py на место метки ниже. */
+const DATA={"schema":"zavod-komcentr/1","generated_at":"2026-11-23T09:04:00+03:00","days":["2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23"],"latest_version":"1.45.0","platform":"darwin","sites":[{"key":"remont","name":"Мастер ремонта","domain":"remont.example","url":"https://remont.example/","health":{"source":"http","ok":true,"code":200},"status":"active","status_by":"расписание","jobs":[{"label":"ru.seofactory.remont.publish","task":"publish","loaded":true,"when":"09:40","code":0},{"label":"ru.seofactory.remont.fill","task":"fill","loaded":true,"when":"01:30","code":0},{"label":"ru.seofactory.remont.heal","task":"heal","loaded":true,"when":"07:10","code":0}],"version":{"source":"VERSION","value":"1.45.0","latest":"1.45.0","behind":false,"notes":{"state":"current","installed":"1.45.0","available":"1.45.0","channel":"beta","summary":[]}},"plan":{"per_day":5,"note":null},"pubs":{"source":"frontmatter","evidence":"live","series":[5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,3],"today":3,"d7":35,"plan_d7":35,"silent_days":0,"total":240,"note":null},"queue":{"source":"dir","ready":21,"backlog":83,"days_ready":4.2,"note":null},"errors":{"source":"tasks+logs","errors":0,"warns":0,"items":[]},"traffic":{"source":"metrika","unit":"визиты из поиска","scope":"сайт","yandex":[93,90,93,101,97,89,91,91,82,79,87,86,83,92,102,100,101,110,110,101,101,104,95,89,95,97,93,98,110,null],"google":[57,56,60,55,48,50,52,47,47,55,57,55,62,67,64,62,66,64,56,56,58,54,52,59,63,61,65,73,71,null],"d30":4452,"prev_d30":3739,"d7":1085,"yandex_d30":2760,"google_d30":1692,"articles":{"source":"metrika","scope":"статьи завода","count":240,"d30":1513,"d7":360,"yandex_d30":938,"google_d30":575,"yandex":[],"google":[],"note":"визиты из поиска, которые начались со статьи завода (240 шт.)"}},"index":{"source":"yandex_webmaster","scope":"factory","now":212,"delta_30d":38,"series":[183,183,185,187,185,185,187,187,185,187,190,190,191,196,198,198,200,203,202,200,202,203,200,201,205,205,206,210,213,213],"ring":{"ya":212,"go":186,"of":240,"go_series":[149,151,152,151,151,153,153,153,155,158,159,160,163,164,164,165,166,165,165,166,168,167,169,172,173,174,176,178,178,178]}},"leads":{"source":"local_jsonl","series":[2,2,3,3,2,1,2,1,0,0,1,1,1,2,3,2,2,3,2,1,2,1,0,0,1,1,1,2,2,2],"d30":46,"prev_d30":36,"d7":10,"note":null},"spend":{"days":30,"articles":148,"per_article_usd":0.31,"usd_rub":96.0},"semantics":{"source":"coverage","total":1400,"covered":240,"queued":160,"free":1000,"days":32.0},"settings":{"options":[{"id":"writer","label":"Claude","value":"Claude"}],"cmd":"./venv-python engine/seo-agent/orchestrator.py"},"systems":{"source":"checkup","checked_at":"2026-11-23T09:04:00+03:00","first_run":false,"count":{"ok":18,"warn":1,"bad":0,"off":0},"groups":["Фундамент","Выпуск","Поиск","Кто присматривает"],"items":[{"label":"Публикация на сайт","group":0,"cls":"ok","word":"работает","hint":"Работает","detail":"статьи доходят до сайта","task":""},{"label":"Писатель","group":1,"cls":"ok","word":"работает","hint":"Работает","detail":"Claude","task":""},{"label":"Метрика","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"счётчик подключён","task":""},{"label":"Вебмастер","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"индекс по статьям","task":""},{"label":"Связь с разработчиком","group":3,"cls":"warn","word":"проверить","hint":"Отправлять разработчику отчёт об ошибках?","detail":"не спрошено","task":"Спроси меня, отправлять ли отчёты."}],"changed":[]},"held":{"count":1,"items":[{"slug":"demo-0","title":"Стяжка пола под тёплый пол","reason":"serp_fit: короче топа"}]},"latest":[{"date":"2026-11-23","title":"Сколько стоит ремонт однокомнатной квартиры"},{"date":"2026-11-23","title":"Черновая и чистовая отделка: в чём разница"},{"date":"2026-11-23","title":"Как выбрать ламинат для кухни"},{"date":"2026-11-22","title":"Ремонт ванной под ключ: этапы и сроки"},{"date":"2026-11-22","title":"Стяжка пола: какую выбрать"}],"rhythm":{"n":15,"flagged":0,"par23":0.48,"days":14,"flat_titles":[]},"next":{"plan":5.0,"ready":[],"ready_at":[],"ready_total":21,"topics":["Ремонт в новостройке: с чего начать","Шумоизоляция стен в квартире","Тёплый пол под плитку"]},"factory":"~/remont.example-zavod","heal":{"days":7,"blocked":"","cmd":"./venv-python engine/seo-agent/orchestrator.py","items":[{"code":"serp_fit","plain":"короче топа или нет разделов, которые есть у конкурентов","count":2,"forbidden":false,"rule":null}],"applied":[],"errors":[],"metrics_line":"Непрерывность выпуска за 14 дней: план выполнен 14 из 14 дней","autopilot":{"enabled":true,"control":"12:00","today":0,"max":3,"autonomy":true},"continuity":{"mode":"autonomy","bare_7d":2,"auto_rules":[],"enrich":0,"set_autonomy":"./venv-python engine/seo-agent/orchestrator.py settings --set continuity autonomy","set_quality":"./venv-python engine/seo-agent/orchestrator.py settings --set continuity quality"}},"care":{"verdict":"ok","press":{"d7":35,"plan_d7":35,"today":3,"yesterday":null,"plan_day":5.0,"last_date":null,"total":240,"series":[5,5,5,5,5,5,5,5,5,5,5,5,5,3],"pct":100,"state":"ok","title":"Выходят по плану","text":"35 из 35 за неделю"},"stock":{"state":"ok","ready":21,"days":4.2,"plan_day":5.0},"semantics":{"backlog":83,"days":16.6,"source":"coverage","total":1400,"covered":240,"queued":160,"free":1000,"pct":17,"state":"ok"},"asks":[],"fixing":[{"kind":"held","title":"Статьи на доработке","count":1,"mech":"Завод сам дорабатывает статьи: убирает неподтверждённое и возвращает их в выпуск","tries":0,"last":null,"status":"queued","note":null}],"done":[],"held":{"auto":1,"owner":0,"factory":0}}}],"computer":{"root":"~/remont.example-zavod","others":2,"summary":"","summary_path":""},"zavody":[{"id":"9dbc494dbb80","domain":"gitara.example","path":"~/gitara.example-zavod","own":false,"state":"ok","snapshot":"ok","page":"file://~/gitara.example-zavod/%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9-%D1%86%D0%B5%D0%BD%D1%82%D1%80.html","version":"1.44.0","data":{"schema":"zavod-komcentr/1","generated_at":"2026-11-23T08:50:00+03:00","days":["2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23"],"latest_version":"1.45.0","platform":"darwin","sites":[{"key":"gitara","name":"Школа гитары","domain":"gitara.example","url":"https://gitara.example/","health":{"source":"http","ok":true,"code":200},"status":"active","status_by":"расписание","jobs":[{"label":"ru.seofactory.gitara.publish","task":"publish","loaded":true,"when":"09:40","code":0},{"label":"ru.seofactory.gitara.fill","task":"fill","loaded":true,"when":"01:30","code":0},{"label":"ru.seofactory.gitara.heal","task":"heal","loaded":true,"when":"07:10","code":0}],"version":{"source":"VERSION","value":"1.44.0","latest":"1.45.0","behind":true,"notes":{"state":"behind","installed":"1.44.0","available":"1.45.0","channel":"beta","summary":["Центр на несколько заводов","Режимы выпуска","Трафик статей завода"]}},"plan":{"per_day":8,"note":null},"pubs":{"source":"frontmatter","evidence":"live","series":[8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,7,8,8,6],"today":6,"d7":55,"plan_d7":56,"silent_days":0,"total":330,"note":null},"queue":{"source":"dir","ready":40,"backlog":140,"days_ready":5.0,"note":null},"errors":{"source":"tasks+logs","errors":0,"warns":0,"items":[]},"traffic":{"source":"metrika","unit":"визиты из поиска","scope":"сайт","yandex":[144,139,144,157,150,137,141,142,126,122,134,134,129,143,158,155,156,170,170,156,156,160,147,137,147,151,144,153,170,null],"google":[88,87,92,85,75,78,80,72,73,85,88,86,95,104,99,96,102,98,87,87,91,84,80,91,97,94,101,113,110,null],"d30":6890,"prev_d30":5787,"d7":1680,"yandex_d30":4272,"google_d30":2618,"articles":{"source":"metrika","scope":"статьи завода","count":330,"d30":2824,"d7":672,"yandex_d30":1751,"google_d30":1073,"yandex":[],"google":[],"note":"визиты из поиска, которые начались со статьи завода (330 шт.)"}},"index":{"source":"yandex_webmaster","scope":"factory","now":301,"delta_30d":54,"series":[259,259,262,264,263,263,265,265,264,266,270,271,272,277,280,280,283,286,286,284,287,288,286,287,291,292,293,298,302,302],"ring":{"ya":301,"go":255,"of":330,"go_series":[205,206,208,207,207,210,211,211,213,217,218,219,223,224,224,225,227,227,226,228,230,230,232,235,237,238,241,244,244,244]}},"leads":{"source":"local_jsonl","series":[4,3,4,4,3,2,2,2,1,1,2,2,2,3,4,3,3,4,3,2,3,2,1,1,2,2,1,3,4,3],"d30":74,"prev_d30":59,"d7":17,"note":null},"spend":{"days":30,"articles":237,"per_article_usd":0.31,"usd_rub":96.0},"semantics":{"source":"coverage","total":1740,"covered":330,"queued":300,"free":1110,"days":46.0},"settings":{"options":[{"id":"writer","label":"Claude","value":"Claude"}],"cmd":"./venv-python engine/seo-agent/orchestrator.py"},"systems":{"source":"checkup","checked_at":"2026-11-23T09:04:00+03:00","first_run":false,"count":{"ok":18,"warn":1,"bad":0,"off":0},"groups":["Фундамент","Выпуск","Поиск","Кто присматривает"],"items":[{"label":"Публикация на сайт","group":0,"cls":"ok","word":"работает","hint":"Работает","detail":"статьи доходят до сайта","task":""},{"label":"Писатель","group":1,"cls":"ok","word":"работает","hint":"Работает","detail":"Claude","task":""},{"label":"Метрика","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"счётчик подключён","task":""},{"label":"Вебмастер","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"индекс по статьям","task":""},{"label":"Связь с разработчиком","group":3,"cls":"warn","word":"проверить","hint":"Отправлять разработчику отчёт об ошибках?","detail":"не спрошено","task":"Спроси меня, отправлять ли отчёты."}],"changed":[]},"held":{"count":0,"items":[]},"latest":[{"date":"2026-11-23","title":"С чего начать учиться играть на гитаре"},{"date":"2026-11-23","title":"Акустика или классика: что выбрать новичку"},{"date":"2026-11-23","title":"Как настроить гитару без тюнера"},{"date":"2026-11-22","title":"Баррэ: как поставить и не уставать"}],"rhythm":{"n":15,"flagged":0,"par23":0.48,"days":14,"flat_titles":[]},"next":{"plan":8.0,"ready":[],"ready_at":[],"ready_total":40,"topics":["Упражнения для беглости пальцев","Как выучить аккорды за неделю","Гитара для ребёнка: какой размер"]},"factory":"~/gitara.example-zavod","care":{"verdict":"ok","press":{"d7":55,"plan_d7":56,"today":6,"yesterday":null,"plan_day":8.0,"last_date":null,"total":330,"series":[8,8,8,8,8,8,8,8,8,8,7,8,8,6],"pct":98,"state":"ok","title":"Выходят по плану","text":"55 из 56 за неделю"},"stock":{"state":"ok","ready":40,"days":5.0,"plan_day":8.0},"semantics":{"backlog":140,"days":17.5,"source":"coverage","total":1740,"covered":330,"queued":300,"free":1110,"pct":19,"state":"ok"},"asks":[],"fixing":[],"done":[],"held":{"auto":0,"owner":0,"factory":0}}}],"computer":{"root":"~/gitara.example-zavod","others":2,"summary":"","summary_path":""}}},{"id":"4f09c4bc3d88","domain":"remont.example","path":"~/remont.example-zavod","own":true,"state":"ok","snapshot":"ok","page":"","version":"1.45.0","data":null},{"id":"5b440b59bcbf","domain":"ulybka.example","path":"~/ulybka.example-zavod","own":false,"state":"ok","snapshot":"ok","page":"file://~/ulybka.example-zavod/%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9-%D1%86%D0%B5%D0%BD%D1%82%D1%80.html","version":"1.45.0","data":{"schema":"zavod-komcentr/1","generated_at":"2026-11-23T08:57:00+03:00","days":["2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23"],"latest_version":"1.45.0","platform":"darwin","sites":[{"key":"ulybka","name":"Клиника «Улыбка»","domain":"ulybka.example","url":"https://ulybka.example/","health":{"source":"http","ok":true,"code":200},"status":"active","status_by":"расписание","jobs":[{"label":"ru.seofactory.ulybka.publish","task":"publish","loaded":true,"when":"09:40","code":0},{"label":"ru.seofactory.ulybka.fill","task":"fill","loaded":true,"when":"01:30","code":0},{"label":"ru.seofactory.ulybka.heal","task":"heal","loaded":true,"when":"07:10","code":0}],"version":{"source":"VERSION","value":"1.45.0","latest":"1.45.0","behind":false,"notes":{"state":"current","installed":"1.45.0","available":"1.45.0","channel":"beta","summary":[]}},"plan":{"per_day":4,"note":null},"pubs":{"source":"frontmatter","evidence":"live","series":[4,4,3,4,2,4,4,3,2,4,4,4,3,2,4,1,3,2,4,2,3,2,4,3,2,1,3,2,3,1],"today":1,"d7":18,"plan_d7":28,"silent_days":0,"total":130,"note":null},"queue":{"source":"dir","ready":3,"backlog":9,"days_ready":0.8,"note":null},"errors":{"source":"tasks+logs","errors":0,"warns":0,"items":[]},"traffic":{"source":"metrika","unit":"визиты из поиска","scope":"сайт","yandex":[39,38,39,42,41,37,38,38,34,33,36,36,35,39,43,42,42,46,46,42,42,43,40,37,40,41,39,41,46,null],"google":[24,24,25,23,20,21,22,20,20,23,24,23,26,28,27,26,28,27,23,23,25,23,22,25,26,25,27,31,30,null],"d30":1866,"prev_d30":1567,"d7":455,"yandex_d30":1155,"google_d30":711,"articles":{"source":"metrika","scope":"статьи завода","count":130,"d30":969,"d7":230,"yandex_d30":600,"google_d30":369,"yandex":[],"google":[],"note":"визиты из поиска, которые начались со статьи завода (130 шт.)"}},"index":{"source":"yandex_webmaster","scope":"factory","now":96,"delta_30d":17,"series":[84,84,86,87,85,83,85,84,81,83,85,85,85,89,91,90,92,94,92,90,91,92,89,89,92,92,92,95,98,97],"ring":{"ya":96,"go":61,"of":130,"go_series":[49,50,51,49,48,49,49,48,50,52,52,53,55,56,54,55,56,54,53,54,54,53,54,56,57,57,59,60,59,59]}},"leads":{"source":"local_jsonl","series":[2,1,2,2,1,0,1,0,0,0,0,0,0,1,2,1,1,2,1,0,1,1,0,0,0,0,0,1,2,1],"d30":19,"prev_d30":15,"d7":4,"note":null},"spend":{"days":30,"articles":87,"per_article_usd":0.31,"usd_rub":96.0},"semantics":{"source":"coverage","total":520,"covered":130,"queued":22,"free":0,"days":2.5},"settings":{"options":[{"id":"writer","label":"Claude","value":"Claude"}],"cmd":"./venv-python engine/seo-agent/orchestrator.py"},"systems":{"source":"checkup","checked_at":"2026-11-23T09:04:00+03:00","first_run":false,"count":{"ok":18,"warn":1,"bad":0,"off":0},"groups":["Фундамент","Выпуск","Поиск","Кто присматривает"],"items":[{"label":"Публикация на сайт","group":0,"cls":"ok","word":"работает","hint":"Работает","detail":"статьи доходят до сайта","task":""},{"label":"Писатель","group":1,"cls":"ok","word":"работает","hint":"Работает","detail":"Claude","task":""},{"label":"Метрика","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"счётчик подключён","task":""},{"label":"Вебмастер","group":2,"cls":"ok","word":"работает","hint":"Работает","detail":"индекс по статьям","task":""},{"label":"Связь с разработчиком","group":3,"cls":"warn","word":"проверить","hint":"Отправлять разработчику отчёт об ошибках?","detail":"не спрошено","task":"Спроси меня, отправлять ли отчёты."}],"changed":[]},"held":{"count":2,"items":[{"slug":"demo-0","title":"Имплантация при пародонтозе","reason":"claims: источник не подтверждает"},{"slug":"demo-1","title":"Анестезия при лечении зубов","reason":"ymyl: нужен взгляд врача"}]},"latest":[{"date":"2026-11-23","title":"Имплантация зубов: этапы и сроки"},{"date":"2026-11-23","title":"Чем отличается винир от коронки"},{"date":"2026-11-23","title":"Как ухаживать за брекетами"},{"date":"2026-11-22","title":"Отбеливание зубов: что важно знать до процедуры"}],"rhythm":{"n":15,"flagged":0,"par23":0.48,"days":14,"flat_titles":[]},"next":{"plan":4.0,"ready":[],"ready_at":[],"ready_total":3,"topics":["Как проходит лечение каналов","Детская стоматология: первый визит"]},"factory":"~/ulybka.example-zavod","heal":{"days":7,"blocked":"","cmd":"./venv-python engine/seo-agent/orchestrator.py","items":[{"code":"claims","plain":"факт не подтверждён источником","count":4,"forbidden":false,"rule":null},{"code":"ymyl","plain":"медицинская формулировка — нужен взгляд врача","count":2,"forbidden":true,"rule":null}],"applied":[],"errors":[],"metrics_line":"Непрерывность выпуска за 14 дней: план выполнен 9 из 14 дней","autopilot":{"enabled":true,"control":"12:00","today":0,"max":3,"autonomy":false},"continuity":{"mode":"quality","bare_7d":0,"auto_rules":[],"enrich":0,"set_autonomy":"./venv-python engine/seo-agent/orchestrator.py settings --set continuity autonomy","set_quality":"./venv-python engine/seo-agent/orchestrator.py settings --set continuity quality"}},"care":{"verdict":"you","press":{"d7":18,"plan_d7":28,"today":1,"yesterday":null,"plan_day":4.0,"last_date":null,"total":130,"series":[3,2,4,2,3,2,4,3,2,1,3,2,3,1],"pct":64,"state":"slow","title":"Выходят, но меньше плана","text":"18 из 28 за неделю"},"stock":{"state":"low","ready":3,"days":0.8,"plan_day":4.0},"semantics":{"backlog":9,"days":2.2,"source":"coverage","total":152,"covered":130,"queued":22,"free":0,"pct":86,"state":"low"},"asks":[{"title":"Поручить агенту починку","what":"Завод сам не справился, и это сказывается на выпуске: статьи на доработке (2); темы для статей кончаются (9). Скопируйте задание и отдайте агенту (Claude Code или Codex) в папке завода.","effort":"≈5 минут","kind":"agent_task","id":"ulybka:agent_task","fixing":["held","topics"],"later":false}],"fixing":[{"kind":"held","title":"Статьи на доработке","count":2,"mech":"Завод сам дорабатывает статьи: убирает неподтверждённое и возвращает их в выпуск","tries":0,"last":null,"status":"queued","note":null},{"kind":"topics","title":"Темы для статей кончаются","count":9,"mech":"Завод сам пополняет темы из ядра; ядро кончится — попросит вас","tries":0,"last":null,"status":"queued","note":null}],"done":[],"held":{"auto":2,"owner":0,"factory":0}}}],"computer":{"root":"~/ulybka.example-zavod","others":2,"summary":"","summary_path":""}}}]};
+const REFRESH=null;
+const API_URL=REFRESH&&REFRESH.public_url&&location.origin===REFRESH.public_origin?REFRESH.public_url:REFRESH&&REFRESH.url;
+const has=b=>b&&b.source&&b.source!=="none";
+const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const NS="http://www.w3.org/2000/svg";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=new Intl.NumberFormat("ru-RU");
+const fmt=v=>v==null||isNaN(v)?"—":nf.format(Math.round(v));
+const fmt1=v=>v==null?"—":String(Math.round(v*10)/10).replace(".",",");
+const MONTHS=["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
+const MONTHS_G=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+function dShort(iso){ if(!iso) return ""; const [y,m,d]=iso.slice(0,10).split("-"); return (+d)+" "+MONTHS[+m-1]; }
+
+function dNum(iso){ if(!iso) return ""; const [y,m,d]=iso.slice(0,10).split("-"); return d+"."+m; }
+
+function ago(iso){
+  if(!iso) return "";
+  const t=new Date(iso); if(isNaN(t)) return "";
+  const h=(Date.now()-t)/36e5;
+  if(h<1) return Math.max(1,Math.round(h*60))+" мин назад";
+  if(h<24) return Math.round(h)+" ч назад";
+  return Math.round(h/24)+" дн. назад";
+}
+
+function plural(n,a,b,c){ n=Math.abs(n)%100; const n1=n%10; if(n>10&&n<20) return c; if(n1>1&&n1<5) return b; if(n1===1) return a; return c; }
+
+function deltaPill(cur,prev,good){
+  if(cur==null||prev==null) return "";
+  if(prev===0&&cur===0) return "";
+  if(prev===0) return '<span class="pill new">новое</span>';
+  const p=Math.round((cur-prev)/prev*100);
+  if(p===0) return '<span class="pill flat">0%</span>';
+  const up=p>0, cls=(up===((good||1)>=0))?"up":"down";
+  return '<span class="pill '+cls+'">'+(up?"▲":"▼")+" "+Math.abs(p)+"%</span>";
+}
+
+function deltaTxt(cur,prev){
+  if(cur==null||prev==null||(prev===0&&cur===0)) return "";
+  if(prev===0) return '<span class="up">новое</span>';
+  const p=Math.round((cur-prev)/prev*100);
+  return '<span class="'+(p>=0?"up":"down")+'">'+(p>=0?"▲":"▼")+" "+Math.abs(p)+"%</span>";
+}
+
+
+function hm(iso){ const t=new Date(iso); return isNaN(t)?"":String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0"); }
+
+function dayWord(iso,today){ if(!iso) return ""; if(iso===today) return "сегодня"; const d=new Date(today+"T12:00:00"); d.setDate(d.getDate()-1); return iso===d.toISOString().slice(0,10)?"вчера":dShort(iso); }
+
+
+function donut(se,size,stroke){
+  const r=(size-stroke)/2, c=2*Math.PI*r, cx=size/2;
+  const a=se.covered/se.total, b=Math.min(1-a,(se.queued||0)/se.total);
+  const ring=(len,col,off)=>'<circle cx="'+cx+'" cy="'+cx+'" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="'+stroke+'" stroke-dasharray="'+(c*len).toFixed(2)+" "+c.toFixed(2)+'" stroke-dashoffset="'+(-c*off).toFixed(2)+'" transform="rotate(-90 '+cx+" "+cx+')"/>';
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+" "+size+'" role="img" aria-label="семантика: закрыто '+Math.round(a*100)+'%, в работе '+Math.round(b*100)+'%">'+
+    '<circle cx="'+cx+'" cy="'+cx+'" r="'+r+'" fill="none" stroke="#e4e0d6" style="stroke:var(--track)" stroke-width="'+stroke+'"/>'+(b>0?ring(b,"#9fb0f0",a):"")+(a>0?ring(a,"#2a44d8",0):"")+"</svg>";
+}
+
+/* Круг индекса (1.27.11): из всех статей завода — внешнее кольцо Яндекс, внутреннее Google.
+   Нет данных поисковика — его кольцо пустой дорожкой. dark — для тёмной полосы цифр.
+   Цвета поисковиков привычные (1.27.12): Яндекс красный, Google синий — и в круге, и в линиях поиска. */
+const IXC={ya:"#fc3f1d",go:"#4285f4",track:"#e4e0d6"}, IXD={ya:"#ff7f61",go:"#8ab4f8",track:"rgba(255,255,255,.14)"};
+const ixPct=(n,of)=>n==null||!of?null:Math.round(n/of*100);
+function ixDonut(r,size,stroke,dark){
+  const C=dark?IXD:IXC, cx=size/2, gap=Math.max(2,Math.round(stroke/3));
+  const r1=(size-stroke)/2, r2=r1-stroke-gap;
+  const arc=(rad,n,col)=>{
+    const c=2*Math.PI*rad, a=n==null?0:Math.min(1,n/r.of);
+    return '<circle cx="'+cx+'" cy="'+cx+'" r="'+rad.toFixed(2)+'" fill="none" stroke="'+C.track+'"'+(dark?"":' style="stroke:var(--track)"')+' stroke-width="'+stroke+'"/>'+
+      (a>0?'<circle cx="'+cx+'" cy="'+cx+'" r="'+rad.toFixed(2)+'" fill="none" stroke="'+col+'" stroke-width="'+stroke+'" stroke-dasharray="'+(c*a).toFixed(2)+" "+c.toFixed(2)+'" transform="rotate(-90 '+cx+" "+cx+')"/>':"");
+  };
+  const pa=ixPct(r.ya,r.of), pg=ixPct(r.go,r.of);
+  return '<svg class="'+(dark?"kring":"")+'" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+" "+size+'" role="img" aria-label="в индексе: Яндекс '+(pa==null?"нет данных":pa+"%")+", Google "+(pg==null?"нет данных":pg+"%")+'">'+
+    arc(r1,r.ya,C.ya)+arc(r2,r.go,C.go)+"</svg>";
+}
+
+function sumSeries(list,get){
+  let n=0; list.forEach(s=>{ const v=get(s)||[]; n=Math.max(n,v.length); });
+  const out=new Array(n).fill(null);
+  list.forEach(s=>(get(s)||[]).forEach((v,i)=>{ if(v!=null) out[i]=(out[i]||0)+v; }));
+  while(out.length&&out[out.length-1]==null) out.pop();
+  return out.map(v=>v||0);
+}
+
+function darkLine(v){
+  if(v.length<2) return "";
+  const W=72,H=26,p=2,hi=Math.max(1,...v),n=v.length;
+  const d=v.map((x,i)=>(i?"L":"M")+(p+i*(W-2*p)/(n-1)).toFixed(1)+","+(H-p-x/hi*(H-2*p)).toFixed(1)).join("");
+  return '<svg class="spk" viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="none" stroke="#ffcf33" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+
+function darkBars(v){
+  if(!v.length) return "";
+  const W=72,H=26,n=v.length,hi=Math.max(1,...v),band=W/n,bw=Math.max(1,band-1);
+  return '<svg class="spk" viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="none" aria-hidden="true">'+v.map((x,i)=>x>0?'<rect x="'+(band*i+(band-bw)/2).toFixed(1)+'" y="'+(H-Math.max(1.5,(H-1)*x/hi)).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(1.5,(H-1)*x/hi).toFixed(1)+'" fill="#ffcf33"/>':"").join("")+"</svg>";
+}
+
+function rub(usd,rate){
+  if(usd==null) return "нет цены";
+  if(Math.abs(usd)<0.00005) return "0 ₽";
+  if(!rate) return "$"+usd.toFixed(2);
+  const r=usd*rate; return r>=10?fmt(Math.round(r))+" ₽":(r.toFixed(1).replace(".",","))+" ₽";
+}
+
+function chartBox(key,id,title,keys,head,spec,note){
+  const cid="c-"+key+"-"+id;
+  if(spec) CHARTS.push({id:cid,spec});
+  return '<div class="ch"><div class="t"><span>'+title+"</span>"+keys+"</div>"+(head?'<div class="hv">'+head+"</div>":"")+
+    (spec?'<div class="plot" id="'+cid+'" role="img" aria-label="'+esc(title)+' за 30 дней"></div><div class="ax"><span>'+dNum(spec.days[0])+"</span><span>"+dNum(spec.days[Math.floor(spec.days.length/2)])+"</span><span>сегодня</span></div>"
+         :'<div class="empty">'+esc(note||"нет данных")+"</div>")+"</div>";
+}
+
+function el(tag,attrs){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+
+function niceMax(v){ if(v<=0) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); const m=v/p; return (m<=1?1:m<=2?2:m<=5?5:10)*p; }
+
+function drawAll(){ CHARTS.forEach(c=>draw(c)); }
+
+function draw(c){
+  const box=$(c.id); if(!box) return;
+  const W=box.clientWidth, H=box.clientHeight; if(!W||!H) return;
+  const sp=c.spec, n=sp.days.length;
+  const padT=8, padB=2;
+  const vals=[]; sp.series.forEach(s=>(s.v||[]).forEach(v=>{ if(v!=null) vals.push(v); }));
+  let lo=0, hi=Math.max(1,...vals, sp.plan||0);
+  // разовая массовая заливка сплющивает обычные дни — шкалу строим без двух самых высоких столбиков
+  if(sp.cap&&vals.length>4){
+    const srt=vals.slice().sort((a,b)=>b-a), base=Math.max(srt[2]||0,(sp.plan||0)*1.5,2);
+    if(srt[0]>base*2) hi=base;
+  }
+  if(sp.tight&&vals.length){
+    const mn=Math.min(...vals), mx=Math.max(...vals);
+    const span=Math.max(mx-mn, Math.max(4,mx*.02));
+    lo=Math.max(0,Math.floor(mn-span*.25)); hi=Math.ceil(mx+span*.25);
+  } else hi=niceMax(hi);
+  const y=v=>padT+(H-padT-padB)*(1-(v-lo)/(hi-lo||1));
+  const band=W/n, xc=i=>band*i+band/2;
+  const svg=el("svg",{viewBox:"0 0 "+W+" "+H,width:W,height:H,"aria-hidden":"true"});
+  svg.appendChild(el("line",{x1:0,x2:W,y1:y(lo),y2:y(lo),class:"gl"}));
+  const tt=el("text",{x:2,y:y(hi)+10,"text-anchor":"start",class:"gtx"}); tt.textContent=fmt(hi); svg.appendChild(tt);
+  if(sp.tight){ const tb=el("text",{x:2,y:y(lo)-3,"text-anchor":"start",class:"gtx"}); tb.textContent=fmt(lo); svg.appendChild(tb); }
+  if(sp.type==="bar"){
+    const bw=Math.max(1.5,Math.min(24,band-3));
+    // Несколько рядов — столбики друг поверх друга: последний ряд (фон, «все заявки») рисуется
+    // первым, первый (основной, «из блога») — поверх. Так видна доля, а не два числа рядом.
+    sp.series.slice().reverse().forEach(s=>(s.v||[]).forEach((v,i)=>{
+      if(v==null||v<=0) return;
+      const clipped=v>hi, x=xc(i)-bw/2, base=y(0), top=y(Math.min(v,hi)), h=Math.max(1.5,base-top), r=Math.min(3,bw/2,h);
+      const d="M"+x+","+base+"V"+(base-h+r)+"Q"+x+","+(base-h)+" "+(x+r)+","+(base-h)+"H"+(x+bw-r)+"Q"+(x+bw)+","+(base-h)+" "+(x+bw)+","+(base-h+r)+"V"+base+"Z";
+      svg.appendChild(el("path",{d,fill:s.color}));
+      if(clipped) svg.appendChild(el("rect",{x:x,y:base-h-1,width:bw,height:2,class:"capmk"}));
+    }));
+    if(sp.plan) svg.appendChild(el("line",{x1:0,x2:W,y1:y(sp.plan),y2:y(sp.plan),class:"planln"}));
+  } else {
+    sp.series.forEach(s=>{
+      let d="", pen=false;
+      (s.v||[]).forEach((v,i)=>{ if(v==null){ pen=false; return; } d+=(pen?"L":"M")+xc(i).toFixed(1)+","+y(v).toFixed(1); pen=true; });
+      if(d) svg.appendChild(el("path",{d,fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+      let li=-1; for(let i=(s.v||[]).length-1;i>=0;i--) if(s.v[i]!=null){ li=i; break; }
+      if(li>=0) svg.appendChild(el("circle",{cx:xc(li),cy:y(s.v[li]),r:4,fill:s.color,stroke:"#ffffff","stroke-width":2}));
+    });
+  }
+  const xh=el("line",{x1:0,x2:0,y1:padT,y2:H,class:"xh",visibility:"hidden"}); svg.appendChild(xh);
+  const hit=el("rect",{x:0,y:0,width:W,height:H,class:"hit",tabindex:"0"}); svg.appendChild(hit);
+  function show(i,cx,cy){
+    xh.setAttribute("x1",xc(i)); xh.setAttribute("x2",xc(i)); xh.setAttribute("visibility","visible");
+    const tip=$("tip"); tip.textContent="";
+    const dt=document.createElement("div"); dt.className="dt"; dt.textContent=dShort(sp.days[i])+(i===n-1?" · сегодня":""); tip.appendChild(dt);
+    sp.series.forEach(s=>{
+      const r=document.createElement("div"); r.className="r";
+      const k=document.createElement("s"); k.style.background=s.color; r.appendChild(k);
+      const b=document.createElement("b"); b.textContent=(s.v||[])[i]==null?"—":fmt(s.v[i]); r.appendChild(b);
+      const sp2=document.createElement("span"); sp2.textContent=s.name; r.appendChild(sp2);
+      tip.appendChild(r);
+    });
+    if(sp.plan){ const r=document.createElement("div"); r.className="r"; const sp2=document.createElement("span"); sp2.textContent="план "+fmt1(sp.plan)+"/день"; r.appendChild(sp2); tip.appendChild(r); }
+    tip.style.display="block";
+    const tw=tip.offsetWidth, th=tip.offsetHeight;
+    let lx=cx+14, ly=cy-th-10;
+    if(lx+tw>window.innerWidth-8) lx=cx-tw-14;
+    if(ly<8) ly=cy+16;
+    tip.style.left=lx+"px"; tip.style.top=ly+"px";
+  }
+  function hide(){ xh.setAttribute("visibility","hidden"); $("tip").style.display="none"; }
+  hit.addEventListener("pointermove",ev=>{ const r=hit.getBoundingClientRect(); const i=Math.max(0,Math.min(n-1,Math.floor((ev.clientX-r.left)/band))); show(i,ev.clientX,ev.clientY); });
+  hit.addEventListener("pointerleave",hide);
+  hit.addEventListener("blur",hide);
+  hit.addEventListener("focus",()=>{ const r=hit.getBoundingClientRect(); show(n-1,r.right-20,r.top+10); });
+  box.textContent=""; box.appendChild(svg);
+}
+
+const ICON={
+  ok:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  slow:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14161a" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>',
+  bad:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  you:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 6v8M12 18.5v.01"/></svg>'
+};
+const WRENCH='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+
+let CHARTS=[];
+const WIN=!!(DATA&&DATA.platform==="win32");
+const RUN=WIN?"venv-python.bat engine\\seo-agent\\orchestrator.py":"./venv-python engine/seo-agent/orchestrator.py";
+const PY=WIN?"venv-python.bat":"./venv-python";
+function careOf(s){ return s.care||{verdict:s.status==="active"?"ok":"paused",press:{},stock:{},semantics:{},asks:[],fixing:[],done:[]}; }
+
+/* ── задания для агента (Claude Code / Codex) в папке завода ── */
+function head(s){ return "Это установка SEO-завода сайта "+s.domain+" (папка, где ты сейчас). "; }
+const TAIL=" В конце — простыми словами: что было, что сделал, что осталось.";
+/* починил — квитируй: иначе починенное висит красным до трёх суток (Олег, 27.10.2026) */
+const ACKTAIL=" Когда то, что горело, починено, — отметь это: "+RUN+" komcentr --ack --no-open (уберёт с экрана ошибки до этой минуты и пересоберёт страницу; не починилось — не отмечай). Потом скажи, что осталось на странице.";
+const FIX={
+  held:"Пройди по задержанным статьям в очереди (поле hold_reason во frontmatter). Неподтверждённый факт — найди источник, который его подтверждает, или убери утверждение; новых фактов не добавляй. Медицину, право, лицензии картинок и «похожа на другую статью» не трогай — списком мне. Проверки качества не ослабляй. Правку проверь: "+PY+" engine/content-factory/publish_queue.py --dry-run.",
+  topics:"Пополни запас тем для статей на 7–10 дней плана: сначала свободные темы ядра ("+RUN+" core-coverage --json), потом "+RUN+" m1 с проверками каннибализации и коммерческой выдачи. Нет доступа к Вордстату и свободных тем — скажи мне, какую выгрузку принести.",
+  job_failed:"Упала задача завода. Разбери журнал ("+RUN+" log --tail 200) и коды задач ("+RUN+" doctor --full), найди причину и почини. Код 1 у fill бывает от задержанных статей и пустого запаса тем — это не поломка.",
+  not_delivered:"Проверь, дошли ли свежие статьи до сайта: "+RUN+" verify --days 7. Не дошедшие — найди причину (сборка, коммит, публикация) и почини.",
+  report_failed:"Не уходит отчёт завода в Telegram. Найди в журнале причину (400 — обычно разметка или длина; chat not found — получатель не нажал Start в боте) и почини.",
+  press:"Статей выходит меньше плана. Найди причину: задержанные статьи, сбои писателя, пустой запас тем, выключенная задача, ошибка выкладки ("+RUN+" doctor --full, "+RUN+" log --tail 200) — и почини.",
+  unknown:"В журналах завода есть непонятные записи. Разбери их ("+RUN+" log --tail 200): ошибка — почини, не ошибка — скажи мне.",
+  site_down:"Сайт не отвечает. Проверь адрес, хостинг и сборку; почини, если это в папке сайта, иначе скажи мне, кому писать и что.",
+  audit:"Прогони техаудит сайта: "+RUN+" m2. Пришли сводку критичных и средних проблем; то, что чинится в шаблоне и конфиге, — почини."
+};
+function askPrompt(s,a){
+  if(a.prompt) return a.prompt;
+  if(a.kind==="agent_task"){
+    const parts=(a.fixing||[]).filter(k=>FIX[k]).map((k,i)=>(i+1)+") "+FIX[k]);
+    return head(s)+"Завод сам не справился, и это сказывается на выпуске. Сделай по порядку:\n"+parts.join("\n")+"\nНичего не удаляй и не публикуй руками — выпуск идёт по расписанию."+ACKTAIL+TAIL;
+  }
+  const T={
+    topics:"Темы для статей кончаются, а свободных тем в ядре нет. Помоги собрать семантику: что выгрузить из Вордстата по нише, куда положить файл, и прогони "+RUN+" m1 с проверками.",
+    texts:"Есть задержанные статьи, которые ждут человека: "+(a.items||[]).map(x=>(x.slug||x.title)+" ("+x.why+")").join("; ")+". Открой каждую, покажи спорные места (hold_reason) и предложи правку; поля проверки экспертом (reviewedBy) не ставь — их ставит эксперт.",
+    donors:"Завод предложил сайты-доноры для экспертных статей. Покажи кандидатов ("+RUN+" donors list) и что с каждого возьмём; после моего решения выполни donors approve / reject.",
+    merge:"Разбери пары-кандидаты, которые, возможно, отбирают запросы друг у друга (свежий отчёт в engine/seo-agent/data/cannibal/). Сначала проверь интент по выдаче — одни ли страницы в топе по обоим запросам; потом предложи: развести или склеить. Склейку — только после моего ОК.",
+    writer:"Нейросеть-писатель недоступна. Проверь, какие нейросети доступны ("+RUN+" doctor --full) и что нужно продлить."
+  };
+  return head(s)+(T[a.kind]||a.what)+TAIL;
+}
+const TASKS=[
+  {t:"Что с заводом",w:"здоровье, журналы, что застряло",p:"Проверь состояние завода: "+RUN+" doctor --full, "+RUN+" log --tail 200. Ответь простыми словами: выходят ли статьи, что застряло, что нужно от меня. Ничего не меняй."},
+  {t:"Разобрать задержанные статьи",w:"факты без источника, замечания редактора",p:FIX.held},
+  {t:"Пополнить темы",w:"запас тем на ближайшие дни",p:FIX.topics},
+  {t:"Дошли ли статьи до сайта",w:"сверка свежих статей с живым сайтом",p:FIX.not_delivered},
+  {t:"Техаудит сайта",w:"битые ссылки, мета, скорость",p:FIX.audit},
+  {t:"Похожие статьи",w:"какие статьи, возможно, отбирают запросы друг у друга",p:"Прогони "+RUN+" m7 и разбери пары-кандидаты (это близость ключей, а не доказанный дубль; смотри строку «sitemap:» в отчёте — если там UNKNOWN, область не сверена с сайтом). Для каждой проверь интент по выдаче и предложи: развести интенты или склеить. Склейку и переадресацию — только после моего ОК."},
+  {t:"Изменить темп выпуска",w:"статей в день",p:"Хочу поменять темп выпуска. Покажи текущий план (content_factory.articles_per_day в site.config.yml), запас тем и готовых статей и на сколько дней хватит при новом темпе. Меняй только после моего ответа."},
+  {t:"Подключить Метрику и Вебмастер",w:"трафик и индекс Яндекса и Google в командном центре",p:"Подключи командному центру Яндекс.Метрику, Вебмастер и Google Search Console: номер счётчика — в site.config.yml (metrika.counter), токены — в .env завода (YANDEX_WEBMASTER_TOKEN, GSC_OAUTH_* — подсказки в KEYS.md, раздел «Вебмастер и Search Console»). Проверь, что цифры совпадают с Метрикой и кабинетами, и пересобери: "+RUN+" komcentr."},
+  {t:"Подключить заявки",w:"сколько заявок приходит с сайта",p:"Подключи командному центру подсчёт заявок с сайта: найди, где они хранятся (файл, база, CRM или цели Метрики), и опиши источник в engine/komcentr/data/site.json (поле leads, примеры в engine/komcentr/build.py). Пересобери: "+RUN+" komcentr."},
+  {t:"Отчёт за месяц в PDF",w:"статьи, трафик, индекс, места в выдаче, заявки",p:"Собери месячный отчёт по сайту: "+RUN+" report (быстро, без мест в выдаче — report --no-serp). Покажи итог словами и путь к PDF в папке Отчёты/. Если какой-то раздел не снят — скажи, какого доступа не хватает (KEYS.md). Правки текстов и плана «Что дальше» — по Отчёты/КАК-ПРАВИТЬ.md, потом report --render-only. В Telegram отправляй только по моей просьбе: report --send."},
+  {t:"Точки роста",w:"что доделать на 5 страницах для топа и на 5 — для заявок",p:"Сделай аудит «Точки роста»: "+RUN+" growth (прошлый месяц). Расскажи итог словами: какие страницы близко к топу и что на них доделать, какие страницы с трафиком недобирают заявок и почему. Путь к отчёту — в папке Отчёты/. Ничего на сайте не меняй: по любой точке роста сначала покажи план (задание — "+RUN+" growth --task N) и жди моего «утверждаю»."},
+  {t:"Обновить завод",w:"свежая версия пакета",p:"Сначала "+(WIN?"venv-python.bat install\\zavody.py whoami":"./venv-python install/zavody.py whoami")+" — какой это завод; другие заводы компьютера не трогай. Обнови только этот завод по ОБНОВИ-МЕНЯ.md (адрес сайта — из whoami). Перед обновлением перечисли локальные правки, которые обновление затрёт. Обновляй после моего ОК, потом "+RUN+" doctor --fix и проверь, что статьи выходят."}
+];
+function copyBox(btn){
+  const box=btn.closest("[data-box]"); const pre=box&&box.querySelector("pre"); if(!pre) return;
+  const done=()=>{ const t=btn.textContent; btn.textContent="Скопировано"; setTimeout(()=>{btn.textContent=t;},1500); };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(pre.textContent).then(done,()=>{ fallbackCopy(pre.textContent); done(); });
+  else { fallbackCopy(pre.textContent); done(); }
+}
+function fallbackCopy(t){ const a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy");}catch(e){} a.remove(); }
+
+/* ── шапка ── */
+/* Папка завода и другие заводы компьютера (реестр install/zavody.py, план «Несколько заводов» Р5). */
+function computerHTML(s,data){
+  const c=data.computer||{}, root=c.root||s.factory||"", n=+c.others||0;
+  let h=root?'<div class="where">папка завода: '+esc(root)+"</div>":"";
+  if(ZV) return h;
+  if(n>0&&/^file:/i.test(c.summary||"")) h+='<a class="allz" href="'+esc(c.summary)+'">на этом компьютере ещё '+n+" "+plural(n,"завод","завода","заводов")+" → сводка</a>";
+  else if(n>0) h+='<div class="where">на этом компьютере ещё '+n+" "+plural(n,"завод","завода","заводов")+": "+esc(RUN)+" komcentr --all</div>";
+  return h;
+}
+function headHTML(s,data){
+  const v=s.version||{}, g=new Date(data.generated_at), stale=staleSnapshot(data);
+  return '<div class="kch"><div class="l"><div class="eyebrow">Командный центр завода</div><h1>'+esc(s.name)+'</h1>'+
+    (s.url?'<a class="dom" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.domain)+" ↗</a>":"")+computerHTML(s,data)+"</div>"+
+    '<div class="r"><span'+(stale?' class="old"':"")+">данные на "+(isNaN(g)?"—":g.getDate()+" "+MONTHS[g.getMonth()]+", "+hm(data.generated_at))+" · "+esc(ago(data.generated_at))+"</span>"+
+    (v.value?"<span>завод v"+esc(v.value)+(v.behind?' · <span class="old">вышла v'+esc(v.latest)+'</span> · <a href="#update-notes">как обновить завод</a>':"")+"</span>":"")+
+    (ZV?"":themeBtn())+(REFRESH?'<button id="rbtn" class="rbtn" type="button" aria-live="polite" title="Собрать цифры заново. Версию завода эта кнопка не меняет."'+(serviceDown?" disabled":"")+">"+(serviceDown?"Сбор недоступен":"Обновить данные")+"</button>":"")+
+    (serviceDown?'<span class="rhint">Сервис командного центра не отвечает, цифры не обновляются. Скажи агенту в папке завода: «запусти командный центр» (или выполни <code>'+esc(RUN)+' komcentr</code>).</span>':"")+
+    "</div></div>";
+}
+
+/* Notes are data from the channel journal; escape every remote string. */
+function updatesHTML(s){
+  const n=(s.version||{}).notes;
+  if(!n||n.state==='current'||n.state==='ahead') return '';
+  const labels={stable:'стабильный',beta:'бета',lite:'Лайт'};
+  let h='<section id="update-notes" class="updates"><div class="sub-h">Что нового'+(n.available?' в v'+esc(n.available):'')+' · '+esc(labels[n.channel]||n.channel)+'</div>'+
+    '<p class="how"><b>Как обновить завод:</b> в боте помощника Цеха (@tseh_help_bot) нажми «Обновление», скопируй промпт и вставь агенту в папке завода. Сайт, конфиг и настройки обновление не трогает. Кнопка «Обновить данные» вверху только пересобирает цифры — версию завода она не меняет.</p>';
+  if((n.summary||[]).length) h+='<p>'+n.summary.slice(0,3).map(esc).join(' · ')+((n.summary.length>3)?' · и ещё '+(n.summary.length-3):'')+'</p>';
+  if(n.note) h+='<p class="nc">'+esc(n.note)+'</p>';
+  if((n.releases||[]).length){
+    h+='<details class="fold"><summary>Все изменения и действия после обновления <span class="cs">'+n.releases.length+' релизов</span></summary><div class="fold-b">';
+    n.releases.forEach(r=>{
+      h+='<h3>v'+esc(r.version)+(r.date?' · '+esc(r.date):'')+'</h3>';
+      if(!r.changes.length) h+='<p class="nc">Тезисы повторяют другие релизы в этом списке или описание отсутствует.</p>';
+      r.changes.forEach(c=>{
+        h+='<p><b>'+esc(c.summary)+'</b></p><dl>';
+        [['benefit','Польза'],['audience','Кому пригодится'],['action','После обновления'],['limitations','Ограничения']].forEach(([k,label])=>{
+          if(c[k]) h+='<dt>'+label+'</dt><dd>'+esc(c[k])+'</dd>';
+        });
+        h+='</dl>';
+      });
+    });
+    h+='</div></details>';
+  }
+  return h+'</section>';
+}
+
+/* A timestamp dates the snapshot, not a successful check of every subsystem. */
+function staleTimestamp(stamp){
+  const age=(Date.now()-new Date(stamp))/36e5;
+  return !Number.isFinite(age)||age>2.5||age<-.1;
+}
+function staleSnapshot(data){ return staleTimestamp((data||{}).generated_at); }
+function freshnessKey(data){
+  return [staleSnapshot(data),...(data.sites||[]).map(s=>staleTimestamp((sysOf(s)||{}).checked_at))].join(":");
+}
+function evidenceNote(s,data){
+  const c=careOf(s), sy=sysOf(s), p=s.pubs||{}, h=s.health||{};
+  if(staleSnapshot(data)) return ["Данные устарели", "Обновите данные: состояние завода сейчас не проверено."];
+  if(h.ok===false) return ["Сайт не отвечает", "Последняя проверка сайта завершилась ошибкой. Подробности — в блоке «Для техника»."];
+  if((c.fixing||[]).length) return ["Есть замечания", "Проверки обнаружили замечания: "+c.fixing.map(x=>x.title).join("; ")+". Подробности — в блоке «Для техника»."];
+  if(!sy||sy.source!=="checkup") return ["Проверка систем не завершена", (s.systems||{}).note||"Нет результата проверки систем. Запустите проверку завода."];
+  if(sy.items.some(x=>x.cls==="bad"||x.cls==="warn")) return ["Есть замечания", "Проверьте отмеченные системы завода ниже."];
+  if(staleTimestamp(sy.checked_at)) return ["Проверка систем устарела", "Нужен новый результат проверки систем."];
+  if(s.status==="unknown") return ["Состояние расписания неизвестно", "Задачи выпуска не найдены на этом компьютере. Это не подтверждает паузу или работу завода."];
+  if(s.status==="paused") return null;
+  if(!has(p)||(c.press||{}).state==="unknown") return ["Недостаточно данных", p.note||"Нет данных о выпуске статей."];
+  if(p.evidence!=="live") return ["Публикации не проверены", p.note||"Есть локальные данные; наличие статей на живом сайте не проверено."];
+  if(h.ok!==true) return ["Сайт не проверен", h.note||"Нет результата проверки доступности сайта."];
+  return null;
+}
+
+/* ── тёмная полоса: два ответа и пять цифр ── */
+/* «Выходят ли статьи» одной фразой и цветом — для полосы «Сегодня» и строки завода в сводке. */
+function pressState(s,data){
+  const pr=careOf(s).press||{};
+  if(staleSnapshot(data)) return ["Данные устарели","slow"];
+  if(s.status==="unknown") return ["Состояние расписания неизвестно","slow"];
+  if(s.status!=="active") return ["Завод на паузе","slow"];
+  if(has(s.pubs)&&(s.pubs||{}).evidence!=="live") return ["Статьи учтены локально","slow"];
+  if(pr.state==="stopped") return [pr.title||"Статьи не выходят","bad"];
+  if(pr.state==="slow") return ["Выходят, но меньше плана","slow"];
+  if(pr.state==="unknown") return ["Не видно, выходят ли статьи","slow"];
+  return ["Статьи выходят","ok"];
+}
+function stripHTML(s,data){
+  const c=careOf(s), pr=c.press||{}, st=c.stock||{};
+  const now=new Date(data.generated_at);
+  const eyebrow="СЕГОДНЯ · "+(isNaN(now)?"":now.getDate()+" "+MONTHS_G[now.getMonth()].toUpperCase());
+  /* На паузе панель не обещает выпуск и дни (Смагин, 13.10.2026). Самопроверка — только если её
+     задача правда стоит в расписании: на паузе кнопкой она идёт, со снятыми задачами — нет. */
+  const paused=s.status!=="active";
+  const heal=(s.jobs||[]).find(j=>(/heal$/.test(j.label||"")||j.task==="heal")&&j.loaded!==false);
+  const right=heal?'<span class="mech">'+WRENCH+"Самопроверка и починка завода — каждый день"+(heal.when?" в "+esc(heal.when):"")+"</span>":"";
+  const [t1,ic1]=pressState(s,data);
+  let s1=pr.plan_d7?("<b>"+fmt(pr.d7)+"</b> из "+fmt(pr.plan_d7)+" за неделю · сегодня "+fmt(pr.today)):(pr.d7!=null?"<b>"+fmt(pr.d7)+"</b> за неделю":esc(pr.text||""));
+  if(st.ready!=null) s1+=" · готово к выпуску "+fmt(st.ready)+(!paused&&st.days!=null?" — на "+fmt1(st.days)+" дн.":"");
+  const q1='<div class="q"><span class="ic '+ic1+'">'+ICON[ic1]+'</span><div class="qb"><div class="qt">'+esc(t1)+'</div><p class="qs">'+s1+"</p></div></div>";
+  const asks=(c.asks||[]).filter(a=>!a.later), later=(c.asks||[]).filter(a=>a.later);
+  const ak=(a,lt)=>'<details class="ak" data-box><summary><b>'+esc(a.title)+"</b>"+(a.effort?"<span>"+esc(a.effort)+"</span>":"")+(lt?"<span>· когда будет время</span>":"")+"</summary>"+
+    '<div class="aw">'+esc(a.what)+"</div>"+((a.items||[]).length?"<ul>"+a.items.map(x=>"<li>"+esc(x.title||x.slug)+" — "+esc(x.why)+"</li>").join("")+"</ul>":"")+
+    '<button type="button" class="copy-b" data-copy>Скопировать задание для агента</button><pre hidden>'+esc(askPrompt(s,a))+"</pre></details>";
+  /* Красная лампочка систем — значит, без человека или агента завод не поедет: «Вы не нужны» и «на паузе»
+     тут врут (приёмка участника 23.10: семантику ни разу не собирали, а панель молчала). */
+  const sy=sysOf(s), sbad=sy?sy.items.filter(x=>x.cls==="bad"):[];
+  const notReady=sbad.length?'<div class="q"><span class="ic bad">'+ICON.bad+'</span><div class="qb"><div class="qt">Завод развёрнут не до конца</div><p class="qs">Не развёрнуто: <b>'+
+    sbad.map(x=>esc(x.label)).join(", ")+"</b>. Ниже, в «Системах завода», у каждой красной лампочки — что сделать и задание для агента.</p>"+later.map(a=>ak(a,true)).join("")+"</div></div>":"";
+  const evidence=evidenceNote(s,data);
+  let q2;
+  if(asks.length) q2='<div class="q"><span class="ic you">'+ICON.you+'</span><div class="qb"><div class="qt">Нужны вы: '+asks.length+"</div>"+asks.map(a=>ak(a,false)).join("")+later.map(a=>ak(a,true)).join("")+"</div></div>";
+  else if(notReady) q2=notReady;
+  else if(evidence) q2='<div class="q"><span class="ic slow">'+ICON.slow+'</span><div class="qb"><div class="qt">'+esc(evidence[0])+'</div><p class="qs">'+esc(evidence[1])+"</p>"+later.map(a=>ak(a,true)).join("")+"</div></div>";
+  else if(paused) q2='<div class="q"><span class="ic slow">'+ICON.slow+'</span><div class="qb"><div class="qt">Выпуск приостановлен</div><p class="qs">Новые статьи не пишутся и не выходят, пока завод на паузе.</p>'+later.map(a=>ak(a,true)).join("")+"</div></div>";
+  else q2='<div class="q"><span class="ic ok">'+ICON.ok+'</span><div class="qb"><div class="qt">Вы не нужны</div><p class="qs">В последнем сборе нет замечаний, требующих вашего участия. Время сбора указано вверху.</p>'+later.map(a=>ak(a,true)).join("")+"</div></div>";
+  return '<section class="today" aria-labelledby="today-h"><div class="hz"></div><div class="bp hero">'+
+    '<div class="hrow"><div class="eyebrow">'+eyebrow+"</div>"+right+'</div><h2 id="today-h" class="vh">Сегодня</h2>'+
+    '<div class="qa">'+q1+q2+"</div></div></section>";
+}
+function kstrip1(s){
+  const t=s.traffic||{}, ld=s.leads||{}, ix=s.index||{}, sp=s.spend||{}, pr=careOf(s).press||{};
+  const rg=ix.ring&&ix.ring.of?ix.ring:null;
+  const k=(l,n,viz,sub)=>'<div class="kc"><div class="l">'+l+'</div><div class="kr"><span class="n">'+n+"</span>"+(viz||"")+'</div><div class="s">'+sub+"</div></div>";
+  const trS=has(t)?(t.yandex||[]).map((x,i)=>x==null&&(t.google||[])[i]==null?null:(x||0)+((t.google||[])[i]||0)).filter(v=>v!=null):[];
+  return '<div class="kstrip">'+
+    (has(t)?k("Из поиска · 30 дн",fmt(t.d30),darkLine(trS),(deltaTxt(t.d30,t.prev_d30)||"")+" к прошлым 30 дн"):k("Из поиска · 30 дн","—","","не подключено"))+
+    (has(ld)?k("Заявки · 30 дн",fmt(ld.d30),darkBars(ld.series||[]),(deltaTxt(ld.d30,ld.prev_d30)||"")+" к прошлым 30 дн"):k("Заявки · 30 дн","—","","не подключено"))+
+    (rg?k("В индексе · Я / G",(rg.ya!=null?ixPct(rg.ya,rg.of)+"%":"—")+" <small>/ "+(rg.go!=null?ixPct(rg.go,rg.of)+"%":"—")+"</small>",ixDonut(rg,30,4,true),
+        "Я "+(rg.ya!=null?fmt(rg.ya):"—")+" · G "+(rg.go!=null?fmt(rg.go):"—")+" из "+fmt(rg.of)+" статей")
+      :has(ix)&&ix.now!=null?k("В индексе Яндекса",fmt(ix.now),"",ix.delta_30d!=null?(ix.delta_30d>=0?'<span class="up">+':'<span class="down">−')+fmt(Math.abs(ix.delta_30d))+"</span> за 30 дн":""):k("В индексе Яндекса","—","","не подключено"))+
+    (sp.per_article_usd!=null?k("Статья в среднем",rub(sp.per_article_usd,sp.usd_rub),"","по ценам API · "+fmt(sp.articles)+" за 30 дн"):k("Статья в среднем","—","",esc(sp.note||"учёта нет")))+
+    k("Выпуск за 7 дней",fmt(pr.d7)+(pr.plan_d7?" <small>из "+fmt(pr.plan_d7)+"</small>":""),darkBars(((s.pubs||{}).series||[]).slice(-14)),pr.plan_d7?Math.round(pr.d7/pr.plan_d7*100)+"% плана":"")+
+  "</div>";
+}
+
+/* ── Системы завода: лампочки «развёрнуто / нет» по checkup (1.30.7) ──
+   Красная — системы нет или она ни разу не отработала; наведение (на телефоне — нажатие) показывает,
+   что сделать, в пару слов, и кнопку с заданием агенту. Сверху — что изменилось с прошлых проверок. */
+const SYS_WORD={"✅":"работает","🟡":"проверить","❌":"не развёрнуто","⚪":"пока пусто"};
+function sysOf(s){ const y=s.systems||{}; return y.items&&y.items.length?y:null; }
+function systemsHTML(s){
+  const y=s.systems||{}, it=y.items||[];
+  if(!it.length) return '<section class="sec" aria-labelledby="sys-h"><div class="box sysb"><div class="bh"><h3 id="sys-h">Системы завода</h3></div><div class="nc">'+esc(y.note||"Проверка систем не прогналась.")+"</div></div></section>";
+  const n=y.count||{}, at=y.checked_at;
+  const cnt='<div class="cnt">'+(n.bad?'<span class="bad">не развёрнуто '+n.bad+"</span>":"")+(n.warn?'<span class="warn">проверить '+n.warn+"</span>":"")+
+    '<span class="ok">работает '+(n.ok||0)+"</span>"+(n.off?"<span>пока пусто "+n.off+"</span>":"")+"</div>";
+  const ch=y.changed||[];
+  const cls=st=>st==="✅"?"to-ok":st==="❌"?"to-bad":"";
+  const chg=ch.length?'<div class="chg"><b>Изменилось с прошлых проверок:</b> '+ch.map(c=>esc(c.label)+": "+esc(SYS_WORD[c.was]||c.was)+' → <span class="'+cls(c.status)+'">'+esc(SYS_WORD[c.status]||c.status)+"</span>"+(c.since?" ("+esc(dShort(c.since))+", "+hm(c.since)+")":"")).join(" · ")+"</div>"
+    :y.first_run?'<div class="chg">Первая проверка. Со следующей здесь будет видно, какие лампочки сменили цвет.</div>'
+    :'<div class="chg">С прошлых проверок ни одна лампочка не сменила цвет.</div>';
+  const lamp=x=>'<div class="lamp '+x.cls+'" tabindex="0" data-box><i class="dot '+x.cls+'" aria-hidden="true"></i><span class="ln">'+esc(x.label)+'</span><span class="lw">'+esc(x.word)+"</span>"+
+    '<div class="pop" role="tooltip"><b>'+esc(x.hint||"Работает")+'</b><div class="pd">'+esc(x.detail)+"</div>"+
+    (x.task?'<button type="button" class="copy-b" data-copy>Скопировать задание агенту</button><pre hidden>'+esc(head(s)+x.task+TAIL)+"</pre>":"")+"</div></div>";
+  const groups=(y.groups||[]).map((g,i)=>({g,list:it.filter(x=>x.group===i)})).filter(g=>g.list.length);
+  const grid='<div class="sgrid">'+groups.map(g=>'<div class="sgrp"><div class="sub-h">'+esc(g.g)+"</div>"+g.list.map(lamp).join("")+"</div>").join("")+"</div>";
+  const bad=it.filter(x=>x.cls==="bad");
+  const all=bad.length>1?'<div data-box><button type="button" class="copy-b allfix" data-copy>Скопировать задание: починить все красные ('+bad.length+')</button><pre hidden>'+
+    esc(head(s)+"В командном центре красные лампочки систем. Разбери их по порядку, начиная с первой — следующие часто зависят от неё:\n"+bad.map((x,i)=>(i+1)+") "+x.task).join("\n")+"\nКлючей и доступов, которых нет, не выдумывай — в конце одним списком скажи, что нужно от меня."+TAIL)+"</pre></div>":"";
+  return '<section class="sec" aria-labelledby="sys-h"><div class="box sysb"><div class="bh"><h3 id="sys-h">Системы завода</h3>'+cnt+"</div>"+
+    '<div class="of">Проверено '+(at?esc(dShort(at))+", "+hm(at):"—")+" · наведите на лампочку (на телефоне — нажмите): что сделать и готовое задание для агента</div>"+
+    chg+grid+all+"</div></section>";
+}
+
+/* Плотная строка из командного центра Цеха: все главные показатели рядом.
+   Нет источника — прочерк и причина, а не придуманное значение. */
+function summaryBars(series,plan){
+  if(!Array.isArray(series)||!series.length)return "";
+  const v=series.slice(-7), hi=Math.max(1,plan||0,...v.filter(x=>x!=null));
+  return '<div class="summary-bars" aria-label="Выпуск за последние семь дней">'+v.map(x=>{
+    if(x==null)return '<i style="height:0" title="нет данных"></i>';
+    const cls=plan&&x===0?"miss":plan&&x<plan?"low":"";
+    return '<i class="'+cls+'" style="height:'+Math.max(3,Math.round(x/hi*30))+'px" title="'+fmt(x)+' статей"></i>';
+  }).join("")+"</div>";
+}
+function siteDot(s,data){
+  const c=careOf(s), pr=c.press||{};
+  return (s.health||{}).ok===false||(sysOf(s)&&sysOf(s).items.some(x=>x.cls==="bad"))?"bad":evidenceNote(s,data)?"warn":s.status!=="active"?"off":c.verdict==="you"?"you":pr.state==="stopped"?"bad":pr.state==="slow"?"warn":"ok";
+}
+function summaryHTML(s,data){
+  const t=s.traffic||{}, ld=s.leads||{}, ix=s.index||{}, sp=s.spend||{}, p=s.pubs||{};
+  const c=careOf(s), pr=c.press||{}, sem=c.semantics||s.semantics||{};
+  const ring=ix.ring&&ix.ring.of?ix.ring:null;
+  const writer=((s.settings||{}).options||[]).find(o=>o.id==="writer");
+  const traffic=has(t)?(t.yandex||[]).map((y,i)=>y==null&&(t.google||[])[i]==null?null:(y||0)+((t.google||[])[i]||0)).filter(v=>v!=null):[];
+  const cell=(key,label,body)=>'<div class="summary-cell '+key+'"><span class="summary-label">'+label+'</span>'+body+'</div>';
+  const num=n=>'<b class="summary-number">'+fmt(n)+'</b>';
+  const status=siteDot(s,data);
+  const site=cell("sum-site","САЙТ",'<div class="summary-site"><i class="dot '+status+'" aria-hidden="true"></i><b>'+esc(s.name)+'</b><span>'+esc(s.domain)+'</span></div><span class="summary-note">'+esc(pr.title||"Работа завода")+'</span>');
+  const search=cell("sum-search","ИЗ ПОИСКА · 30 ДН",'<div class="summary-metric">'+(has(t)?darkLine(traffic)+num(t.d30)+deltaPill(t.d30,t.prev_d30,1):num(null))+'</div><span class="summary-note">'+(has(t)?esc(t.unit||"поисковый трафик"):esc(t.note||"не подключено"))+'</span>');
+  const leads=cell("sum-leads","ЗАЯВКИ · 30 ДН",'<div class="summary-metric">'+num(has(ld)?ld.d30:null)+(has(ld)?deltaPill(ld.d30,ld.prev_d30,1):"")+'</div><span class="summary-note">'+(has(ld)?"с сайта":esc(ld.note||"не подключено"))+'</span>');
+  const siteIndex=!ring&&ix.source!=="none"&&ix.now!=null;
+  const index=cell("sum-index","В ИНДЕКСЕ Я · G",'<div class="summary-ring">'+(ring?ixDonut(ring,38,5,false):"")+'<b>'+((ring&&ring.ya!=null)?fmt(ring.ya):siteIndex?fmt(ix.now):"—")+' · '+((ring&&ring.go!=null)?fmt(ring.go):"—")+'</b></div><span class="summary-note">'+(ring?"из "+fmt(ring.of)+" статей":siteIndex?"страниц сайта в Яндексе; Google не подключён":esc(ix.note||"нет данных по статьям"))+'</span>');
+  const cost=cell("sum-cost","₽ / СТАТЬЯ",'<b class="summary-number">'+(sp.per_article_usd!=null?rub(sp.per_article_usd,sp.usd_rub):"—")+'</b><span class="summary-note">'+(sp.per_article_usd!=null?"по ценам API · 30 дн":esc(sp.note||"учёта нет"))+'</span>');
+  const writing=cell("sum-writer","ПИСАТЕЛЬ",'<b class="summary-number">'+esc(writer&&(writer.label||writer.value)||"—")+'</b><span class="summary-note">'+(writer?"выбран в настройках завода":"настройка не прочиталась")+'</span>');
+  const releaseLabel=p.evidence==="local"?"УЧТЕНО · 7 ДН":"ВЫПУСК · 7 ДН";
+  const release=cell("sum-release",releaseLabel,'<div class="summary-metric">'+num(pr.d7)+(pr.plan_d7?'<span class="summary-note">из '+fmt(pr.plan_d7)+'</span>':"")+'</div>'+summaryBars(p.series,(s.plan||{}).per_day)+'<span class="summary-note">'+(pr.plan_d7&&((s.queue||{}).ready!=null)?"готово "+fmt(s.queue.ready)+" в очереди":pr.plan_d7?"очередь не прочиталась":"план не задан")+(p.note?" · "+esc(p.note):"")+'</span>');
+  const semantics=cell("sum-sem","СЕМАНТИКА",'<div class="summary-ring">'+(sem.total?donut(sem,38,5):"")+'<b>'+((sem.total&&sem.covered!=null)?Math.round(sem.covered/sem.total*100)+"%":"—")+'</b></div><span class="summary-note">'+(sem.days!=null?"темы на "+fmt1(sem.days)+" дн.":esc(sem.note||"ядро не собрано"))+'</span>');
+  return '<section class="site-summary" aria-labelledby="site-summary-h"><div><h2 id="site-summary-h">Свой сайт</h2><span class="subhead">Важные показатели завода в одной строке</span></div><div class="summary-table"><div class="summary-head" aria-hidden="true"><span>САЙТ</span><span>ИЗ ПОИСКА · 30 ДН</span><span>ЗАЯВКИ · 30 ДН</span><span>В ИНДЕКСЕ Я · G</span><span>₽ / СТАТЬЯ</span><span>ПИСАТЕЛЬ</span><span>'+releaseLabel+'</span><span>СЕМАНТИКА</span></div><div class="summary-row">'+site+search+leads+index+cost+writing+release+semantics+'</div></div></section>';
+}
+
+/* ── Выпуск ── */
+function rhythmLine(r){   /* ритм текста (1.27.14): «выверенный ритм» — первый признак ИИ у детекторов */
+  if(!r||!r.n)return "";
+  const bad=r.flagged>0;
+  return '<div class="nc"'+(bad?' style="color:var(--warn,#b45309)"':"")+'><b>Ритм текста:</b> '+(bad?"ровный, как у нейросети, — у "+r.flagged+" из "+r.n:"живой у всех "+r.n)+
+    " статей за "+r.days+" дней · абзацев ровно по 2–3 предложения "+Math.round(r.par23*100)+"% (у людей около половины)"+
+    (bad&&r.flat_titles&&r.flat_titles.length?". Например: "+r.flat_titles.map(esc).join("; "):"")+"</div>";
+}
+function qualityLine(q){   /* усиленный текст (1.29.0): статьи по пакету фактов с проверяющим */
+  if(!q||(!q.n&&!q.skipped))return "";
+  const skip=q.skipped?'<div class="nc" style="color:var(--warn,#b45309)"><b>Усиленный текст не применён</b> к '+q.skipped+
+    " статьям за "+q.days+" дней — "+esc(q.skip_reason||"пакет фактов пуст")+"; они вышли обычным путём</div>":"";
+  if(!q.n)return skip;
+  return '<div class="nc"><b>Усиленный текст:</b> '+q.n+" статей за "+q.days+" дней"+
+    (q.avg_score!=null?" · оценка проверяющего в среднем "+String(q.avg_score).replace(".",",")+"/10":"")+
+    (q.avg_min!=null?" · ≈"+q.avg_min+" мин на статью":"")+
+    (q.held?" · ждут из-за расхождения с фактами: "+q.held:"")+
+    (q.marked?' · <span style="color:var(--warn,#b45309)">⚠ текст писал маркирующий запасной: '+q.marked+"</span>":"")+
+    (q.items&&q.items.length?". Последние: "+q.items.map(a=>esc(a.title)+(a.score?" — "+a.score+"/10"+(a.stale?" (до последних правок)":""):"")+(a.marked?" ⚠ метка":"")).join("; "):"")+"</div>"+skip;
+}
+function releaseHTML(s,data){
+  const p=s.pubs||{}, days=data.days||[], plan=(s.plan&&s.plan.per_day)||0, today=days[days.length-1];
+  const chart=has(p)?chartBox(s.key,"pubs","Статьи по дням",plan?'<span class="k"><span><s class="dash"></s>план '+fmt1(plan)+"/день</span></span>":"",
+      '<span class="n tnum">'+fmt(p.d30)+'</span><span class="of">за 30 дней · учтено источником '+fmt(p.total)+"</span>",
+      {type:"bar",days,series:[{name:"статей",color:"#2a44d8",v:p.series}],plan:plan||null,cap:true}):chartBox(s.key,"pubs","Статьи по дням","","",null,p.note);
+  const lat=s.latest||[];
+  const feed='<div class="box"><div class="bh"><h3>Свежие статьи</h3><span class="of">за неделю</span></div>'+(p.note?'<div class="nc">'+esc(p.note)+'</div>':'')+
+    (lat.length?'<ul class="list">'+lat.map(a=>'<li><span class="d">'+esc(dayWord(a.date,today))+'</span><span class="t">'+esc(a.title)+"</span></li>").join("")+"</ul>":'<div class="nc">Заголовки свежих статей здесь не видны: '+esc(p.note||"сайт отдаёт только даты")+"</div>")+rhythmLine(s.rhythm)+qualityLine(s.quality)+"</div>";
+  return '<section class="sec" aria-labelledby="rel-h"><div class="sech"><h2 id="rel-h">Выпуск</h2></div><div class="grid2">'+chart+feed+"</div></section>";
+}
+
+/* ── Поиск и индекс ── */
+function connectNC(what,why,task){
+  return '<div class="nc" data-box><b>'+esc(what)+" не подключено.</b> "+esc(why||"")+'<br><button type="button" data-copy>Скопировать задание: подключить</button><pre hidden>'+esc(task)+"</pre></div>";
+}
+function articlesLine(t){
+  const ta=t.articles||{};
+  return has(ta)?"Сайт целиком — "+fmt(t.d30)+" · статьи завода — "+fmt(ta.d30)+" (Яндекс "+fmt(ta.yandex_d30)+" · Google "+fmt(ta.google_d30)+"), за неделю "+fmt(ta.d7)
+    :"Это весь сайт. Статьи завода отдельно: "+(ta.note||"считаются по Метрике");
+}
+function searchHTML(s,data){
+  const t=s.traffic||{}, ix=s.index||{}, ld=s.leads||{}, days=data.days||[];
+  const tconn=TASKS.find(x=>x.t==="Подключить Метрику и Вебмастер"), lconn=TASKS.find(x=>x.t==="Подключить заявки");
+  const two=has(t)&&t.google;
+  /* Легенда — за те же 30 полных дней, что и большая цифра (yandex_d30/google_d30); старый снимок без них — по графику */
+  const ysum=has(t)?(t.yandex_d30!=null?t.yandex_d30:(t.yandex||[]).reduce((a,x)=>a+(x||0),0)):0,
+        gsum=two?(t.google_d30!=null?t.google_d30:t.google.reduce((a,x)=>a+(x||0),0)):0;
+  let b1=has(t)?chartBox(s.key,"trf",t.source==="yandex_webmaster"?"Клики из Яндекса":"Визиты из поиска",
+      '<span class="k"><span><s style="background:'+IXC.ya+'"></s>Яндекс '+fmt(ysum)+"</span>"+(two?'<span><s style="background:'+IXC.go+'"></s>Google '+fmt(gsum)+"</span>":"")+"</span>",
+      '<span class="n tnum">'+fmt(t.d30)+"</span>"+deltaPill(t.d30,t.prev_d30,1)+'<span class="of">за неделю '+fmt(t.d7)+"</span>",
+      {type:"line",days,series:two?[{name:"Яндекс",color:IXC.ya,v:t.yandex},{name:"Google",color:IXC.go,v:t.google}]:[{name:"Яндекс",color:IXC.ya,v:t.yandex}]})
+    :'<div class="box"><h3>Визиты из поиска</h3>'+connectNC("Трафик из поиска",t.note,head(s)+tconn.p+TAIL)+"</div>";
+  /* 1.45: «сайт» и «статьи завода» рядом — большая цифра выше про весь сайт */
+  if(has(t)) b1=b1.replace(/<\/div>$/,'<div class="of">'+esc(articlesLine(t))+"</div></div>");
+  const rg=ix.ring&&ix.ring.of?ix.ring:null;
+  let b2;
+  if(rg){
+    // круг «из всех статей» + динамика по дням: Яндекс по ленте Вебмастера, Google — с первых сборов
+    const li=(lab,n,col,extra)=>'<li><s style="background:'+col+'"></s>'+lab+' <span class="iv">'+(n==null?"нет данных":fmt(n)+" из "+fmt(rg.of)+" · "+ixPct(n,rg.of)+"%")+"</span>"+(extra||"")+"</li>";
+    const yd=ix.delta_30d?'<span class="nt">'+(ix.delta_30d>0?"+":"−")+fmt(Math.abs(ix.delta_30d))+" за 30 дн</span>":"";
+    const hd='<div class="ixc">'+ixDonut(rg,96,11)+"<ul>"+li("Яндекс",rg.ya,IXC.ya,yd)+li("Google",rg.go,IXC.go)+
+      (rg.go!=null&&rg.go_note?'<li class="nt">'+esc(rg.go_note)+"</li>":"")+"</ul></div>";
+    const series=[];
+    if(has(ix)&&ix.series&&ix.series.some(x=>x!=null)) series.push({name:"Яндекс",color:IXC.ya,v:ix.series});
+    if((rg.go_series||[]).some(x=>x!=null)) series.push({name:"Google",color:IXC.go,v:rg.go_series});
+    b2=chartBox(s.key,"idx","Статьи в индексе",'<span class="k"><span><s style="background:'+IXC.ya+'"></s>Яндекс</span><span><s style="background:'+IXC.go+'"></s>Google</span></span>',
+      hd,series.length?{type:"line",days,series,tight:true}:null,"динамика появится со следующих сборов");
+    // не подключён поисковик — тут же задание агенту подключить (как у трафика и заявок)
+    const miss=(rg.ya==null?connectNC("Индекс Яндекса",rg.ya_note,head(s)+tconn.p+TAIL):"")+(rg.go==null?connectNC("Индекс Google",rg.go_note,head(s)+tconn.p+TAIL):"");
+    if(miss) b2=b2.replace(/<\/div>$/,"")+miss+"</div>";
+  } else b2=has(ix)&&ix.now!=null?chartBox(s.key,"idx","Страниц в индексе Яндекса","",
+      '<span class="n tnum">'+fmt(ix.now)+'</span><span class="of">'+(ix.delta_30d!=null?(ix.delta_30d>=0?"+":"−")+fmt(Math.abs(ix.delta_30d))+" за 30 дн":"")+(ix.excluded?" · исключено "+fmt(ix.excluded):"")+"</span>",
+      ix.series&&ix.series.some(x=>x!=null)?{type:"line",days,series:[{name:"в индексе",color:IXC.ya,v:ix.series}],tight:true}:null,ix.note)
+    :'<div class="box"><h3>Страниц в индексе</h3>'+connectNC("Индекс Яндекса",ix.note,head(s)+tconn.p+TAIL)+"</div>";
+  const b3=has(ld)?chartBox(s.key,"lds","Заявки по дням","",'<span class="n tnum">'+fmt(ld.d30)+"</span>"+deltaPill(ld.d30,ld.prev_d30,1)+'<span class="of">за неделю '+fmt(ld.d7)+"</span>",
+      {type:"bar",days,series:[{name:"заявок",color:"#2a44d8",v:ld.series}]},ld.note)
+    :'<div class="box"><h3>Заявки</h3>'+connectNC("Подсчёт заявок","Скажите агенту, где лежат заявки сайта — командный центр начнёт их считать.",head(s)+lconn.p+TAIL)+"</div>";
+  return '<section class="sec" aria-labelledby="srch-h"><div class="sech"><h2 id="srch-h">Поиск и заявки</h2></div>'+dropHTML(s.drop)+'<div class="grid3">'+b1+b2+b3+"</div></section>";
+}
+
+/* Тревога просадки (1.42): итог детектора; разбор причин — orchestrator.py drop */
+function dropHTML(d){
+  if(!d||!d.lines||!d.lines.length)return "";
+  const warn=d.level==="warn";
+  return '<div class="nc"'+(warn?' style="color:var(--warn,#b45309)"':"")+'><b>'+(warn?"Тревога просадки":"Цифры поиска упали, посетители — нет")+":</b> "+
+    d.lines.map(esc).join("; ")+'. Почему — команда <code>orchestrator.py drop</code>'+(warn?" (при реальной просадке разбор приходит сам, не чаще раза в месяц)":"")+".</div>";
+}
+
+/* ── Что дальше: ближайшие статьи, темы, семантика ── */
+function nextHTML(s,data){
+  const n=s.next||{}, c=careOf(s), se=c.semantics||{}, plan=n.plan||0, active=s.status==="active";
+  const today=(data.days||[]).slice(-1)[0], base=new Date(today+"T12:00:00");
+  /* День выхода: назначенный publishAt — как есть; без даты — ориентир по темпу плана; без подтверждённого расписания — никакого */
+  const eta=i=>{ if(!active) return ""; const at=(n.ready_at||[])[i]; if(at) return at<=today?"сегодня":dShort(at);
+    if(!plan) return ""; const d=new Date(base); d.setDate(d.getDate()+Math.floor(i/plan)+1); return "≈ "+d.getDate()+" "+MONTHS[d.getMonth()]; };
+  let left='<div class="box"><div class="bh"><h3>Ближайшие статьи</h3><span class="of">готово '+fmt(n.ready_total)+(active&&c.stock&&c.stock.days!=null?" · на "+fmt1(c.stock.days)+" дн.":"")+"</span></div>";
+  left+=(n.ready||[]).length?'<ul class="list">'+n.ready.map((t,i)=>'<li><span class="d">'+eta(i)+'</span><span class="t">'+esc(t)+"</span></li>").join("")+"</ul>":'<div class="nc">'+(s.status==="paused"?"Готовых статей в очереди нет. Завод на паузе — новые не пишутся.":active?"Готовых статей в очереди нет — завод напишет их из тем ночью.":"Готовых статей в очереди нет; расписание не подтверждено.")+"</div>";
+  left+='<div class="sub-h">Следующие темы</div>'+((n.topics||[]).length?'<ul class="list">'+n.topics.map(t=>'<li><span class="d">тема</span><span class="t">'+esc(t)+"</span></li>").join("")+"</ul>":'<div class="nc">Свободных тем нет. '+(se.free?"В ядре ещё "+fmt(se.free)+" тем — их можно взять в работу (задание «Пополнить темы» в Управлении).":"Нужно собрать новые — задание «Пополнить темы» в Управлении.")+"</div>")+stagesHTML(n.stages)+"</div>";
+  let right='<div class="box"><div class="bh"><h3>Семантика</h3>'+(se.days!=null?'<span class="of">темы для статей на '+fmt1(se.days)+" дн.</span>":"")+"</div>";
+  if(se.total){
+    right+='<div class="semc">'+donut(se,96,13)+'<ul><li><s style="background:#2a44d8"></s>закрыто статьями <span class="n">'+fmt(se.covered)+" ("+Math.round(se.covered/se.total*100)+"%)</span></li>"+
+      '<li><s style="background:#9fb0f0"></s>в работе <span class="n">'+fmt(se.queued)+"</span></li>"+
+      '<li><s style="background:var(--track)"></s>свободно в ядре <span class="n">'+fmt(se.free)+"</span></li></ul></div>"+
+      '<div class="of">Всего '+fmt(se.total)+" тем знает завод: статьи на сайте, запас тем и свободные темы ядра.</div>";
+  } else right+='<div class="nc">'+esc(se.note||"Ядро тем ещё не собрано.")+"</div>";
+  right+="</div>";
+  return '<section class="sec" aria-labelledby="next-h"><div class="sech"><h2 id="next-h">Что дальше</h2></div><div class="grid2">'+left+right+"</div></section>";
+}
+
+/* Темы очереди по шагу пути покупателя (1.37): выбор и цена — то, что приводит заказ */
+function stagesHTML(st){
+  if(!st) return "";
+  const names=[["price","цена и исполнитель"],["choice","выбор"],["problem","повод"],["diy","сделаю сам"],["repair","ремонт"],["owned","уже владею"]];
+  const total=names.reduce((a,x)=>a+(st[x[0]]||0),0);
+  if(!total) return "";
+  const parts=names.filter(x=>st[x[0]]).map(x=>esc(x[1])+" "+Math.round(st[x[0]]/total*100)+"%");
+  return '<div class="of">Темы по шагу покупки: '+parts.join(" · ")+"</div>";
+}
+
+/* ── Самопочинка: режим выпуска, повторяющиеся причины, правила, директор (бета), непрерывность ── */
+const RULE_STATUS={suggested:"предложено",applied:"применено",declined:"вы отказались",reverted:"отменено"};
+function healHTML(s){
+  const hl=s.heal; if(!hl||hl.note) return hl&&hl.note?'<div class="nc">Причины задержек: '+esc(hl.note)+"</div>":"";
+  const cmd=hl.cmd||RUN, ap=hl.autopilot||{}, ct=hl.continuity||{};
+  let h="";
+  if(ct.mode){
+    const auto=ct.mode==="autonomy";
+    h+='<div class="sub-h">Режим выпуска</div><div class="task" data-box><div class="tt"><b>'+esc(auto?"Автономность — выпуск не останавливается":"Качество — проверки строго, завод чинится сам")+"</b><span>"+
+      esc(auto?"нехватка цифр — замечание; статья, которой доработки не вернули цифры, выходит без неподтверждённых — отдельным решением с «Отменить»; правила после повторов применяются сами — и в сложных нишах; медицинская безопасность текста, право, дубли и факты сайта держат всегда":
+        "проверки не ослабляются: правила — только с вашего «да», статья почти без цифр ждёт, в медицине и при строгом фактчеке ослаблений нет вовсе; завод сам повторяет, меняет писателя, дорабатывает, берёт следующую тему")+
+      '</span></div><button type="button" data-copy>'+(auto?"Команда: режим «Качество»":"Команда: режим «Автономность»")+'</button><pre hidden>'+esc(auto?ct.set_quality:ct.set_autonomy)+"</pre></div>";
+    const bits=[];
+    if(ct.bare_7d) bits.push("без неподтверждённых цифр за 7 дней вышло "+fmt(ct.bare_7d));
+    if(ct.auto_rules&&ct.auto_rules.length) bits.push("правил применено само: "+fmt(ct.auto_rules.length));
+    if(ct.enrich) bits.push("на дообогащение, когда появятся цифры: "+fmt(ct.enrich));
+    if(bits.length) h+='<div class="of">'+esc(cap(bits.join("; ")))+"."+(ct.undo_bare?' Отменить выпуск без цифр: <code>'+esc(ct.undo_bare)+"</code>":"")+"</div>";
+    else if(ct.bare&&ct.bare.status==="cancelled") h+='<div class="of">Выпуск без цифр вы отменили '+esc(dShort(ct.bare.cancelled_at||""))+" — такие статьи ждут.</div>";
+  }
+  h+='<div class="sub-h">Повторяющиеся причины за '+fmt(hl.days||7)+" дн.</div>";
+  if(hl.metrics_line) h+='<div class="nc">'+esc(hl.metrics_line)+"</div>";
+  const items=(hl.items||[]).filter(it=>it.count>0);
+  if(!items.length) h+='<div class="clean">Статьи не задерживались</div>';
+  else h+='<div class="tasks">'+items.map(it=>{
+    const r=it.rule; let note="", box="";
+    if(it.forbidden) note="не ослабляется никогда — это решает человек";
+    else if(r){
+      note="правило «"+r.title+"»"+(r.status?" — "+(RULE_STATUS[r.status]||r.status)+(r.by==="autonomy"&&r.status==="applied"?" само":"")+(r.at?" "+dShort(r.at):""):"")+(r.nohelp?" · не помогло, задание агенту пришло в бот":"");
+      const c=r.status==="applied"?r.revert:r.apply;
+      box='<button type="button" data-copy>'+(r.status==="applied"?"Команда отмены":"Команда применить")+'</button><pre hidden>'+esc(c)+"</pre>";
+    } else note="правила на эту причину нет";
+    return '<div class="task" data-box><div class="tt"><b>'+esc(cap(it.plain))+" · "+fmt(it.count)+"</b><span>"+esc(note)+"</span></div>"+box+"</div>";
+  }).join("")+"</div>";
+  if(hl.blocked) h+='<div class="of">Режим «Качество»: ослабления проверок здесь недоступны — '+esc(hl.blocked)+".</div>";
+  h+='<div class="of">Директор (бета) · '+esc(ap.enabled?("при остановке или невыпущенном плане к "+(ap.control||"контрольному часу")+" сам выбирает одно действие"+(ap.autonomy?"":" без ослаблений")+" и пишет вам «сделал X [Отменить]»; решений сегодня "+fmt(ap.today||0)+" из "+fmt(ap.max||3)):"молчит — выпуск на паузе")+"</div>";
+  if(ap.last) h+='<div class="of">Последнее решение директора: '+esc(dShort(ap.last.at||"")+" — "+(ap.last.what||ap.last.action)+(ap.last.reason?", потому что "+ap.last.reason:"")+(ap.last.undone?" (отменено)":""))+
+    (ap.last.undo&&!ap.last.undone?' · отменить: <code>'+esc(cmd+" autopilot undo "+ap.last.id)+"</code>":"")+"</div>";
+  return h;
+}
+
+/* ── Связь с разработчиком (1.45): флаги, последний отчёт, очередь ── */
+const DL_WORD={ask:"не спрошено",send:"вкл",never:"выкл"};
+function devlinkHTML(s){
+  const d=s.devlink; if(!d) return "";
+  if(d.note) return '<div class="nc">Связь с разработчиком: '+esc(d.note)+"</div>";
+  const cmd=(s.settings||{}).cmd||RUN, py=WIN?"venv-python.bat install\\report.py":"./venv-python install/report.py";
+  const line="Связь с разработчиком: ошибки — "+(DL_WORD[d.errors]||d.errors)+" · статистика — "+(DL_WORD[d.stats]||d.stats)+
+    " · последний отчёт "+(d.last_sent?dShort(d.last_sent)+", "+String(d.last_sent).slice(11,16):"ещё не было")+" · в очереди "+fmt(d.queue||0);
+  const asks=[d.errors==="ask"?"отчёт об ошибках (bugreport)":"",d.stats==="ask"?"статистика (devstats)":""].filter(Boolean);
+  const why=(d.errors!=="send"&&d.stats!=="send"?"Сейчас не уходит ничего. ":"Без домена, текстов статей, ключей, заявок и контактов"+(d.stats==="send"?" (статистика добавляет домен и число заявок)":"")+". Без сети отчёты ждут в очереди. ")+
+    (asks.length?"Не спрошено: "+asks.join(", ")+" — "+cmd+" settings --set bugreport send|never, settings --set devstats send|never.":"")+(d.last_error?" Последняя попытка: "+d.last_error+".":"");
+  return '<div class="sub-h">Связь с разработчиком</div><div class="task" data-box><div class="tt"><b>'+esc(line)+"</b><span>"+esc(why)+
+    '</span></div><button type="button" data-copy>Что ушло</button><pre hidden>'+esc(py+" preview"+(d.last_file?"\n"+d.last_file:""))+"</pre></div>";
+}
+
+/* ── Управление: готовые задания и настройки (свёрнуто) ── */
+function controlHTML(s){
+  const st=s.settings||{};
+  let h='<details class="fold"><summary>Управление <span class="cs">готовые задания для агента и настройки завода</span></summary><div class="fold-b">';
+  h+=healHTML(s);
+  h+=devlinkHTML(s);
+  h+='<div class="sub-h">Готовые задания — скопируйте и отдайте агенту (Claude Code или Codex) в папке завода</div><div class="tasks">'+
+    TASKS.map(t=>'<div class="task" data-box><div class="tt"><b>'+esc(t.t)+"</b><span>"+esc(t.w)+'</span></div><button type="button" data-copy>Скопировать задание</button><pre hidden>'+esc(head(s)+t.p+TAIL)+"</pre></div>").join("")+"</div>";
+  if(st.options&&st.options.length){
+    const mods=(st.modules&&st.modules.length?st.modules:[...new Set(st.options.map(o=>o.module))].map(id=>({id,title:id})));
+    h+='<div class="sub-h">Настройки завода — сейчас</div><div class="mods">'+mods.map(m=>{
+      const opts=st.options.filter(o=>o.module===m.id); if(!opts.length) return "";
+      return '<div class="mod"><h4>'+esc(m.title||m.id)+"</h4>"+opts.map(o=>'<div class="opt" title="'+esc((o.what||"")+(o.values&&o.values.length?" Варианты: "+o.values.map(v=>v.label).join(", "):""))+'"><div class="ot">'+esc(o.title)+"</div><div class=\"ov\">"+esc(o.label)+"</div></div>").join("")+"</div>";
+    }).join("")+"</div>";
+    h+='<div class="nc" data-box>Поменять настройку — скажите агенту «поменяй <i>название</i> на <i>вариант</i>» или командой: <code>'+esc(st.cmd||RUN)+" settings --set ОПЦИЯ ЗНАЧЕНИЕ</code>. Отменить последнее — <code>"+esc(st.cmd||RUN)+" settings --undo last</code>.</div>";
+  } else if(st.note) h+='<div class="nc">Настройки: '+esc(st.note)+"</div>";
+  return h+"</div></details>";
+}
+
+/* ── Как устроен завод (свёрнуто) ── */
+const JOB_WORDS={fill:"пишет статьи",publish:"выпускает статьи",verify:"проверяет, что статьи на сайте",heal:"проверяет себя и чинит",covers:"рисует обложки",
+  botctl:"кнопки в Telegram",report:"месячный отчёт",growth:"точки роста",digest:"недельная сводка",daily:"утренний отчёт",semantics:"собирает темы",deploy:"выкладывает сайт",coverage:"считает покрытие ядра"};
+function jobWord(j){ const k=(j.task||String(j.label||"").split(".").pop()||"").toLowerCase(); for(const w in JOB_WORDS) if(k.indexOf(w)>=0) return JOB_WORDS[w]; return k; }
+function factoryHTML(s){
+  const sp=s.spend||{}, v=s.version||{};
+  let h='<details class="fold"><summary>Как устроен ваш завод <span class="cs">расписание, расход, версия</span></summary><div class="fold-b">';
+  if((s.jobs||[]).length) h+='<div class="sub-h">Расписание</div><div class="jobs">'+s.jobs.map(j=>{
+    const c=j.code, stt=c==null?(j.loaded===false?"выключена":"не запускалась"):(c===0?"работает":"последний запуск с ошибкой");
+    const cl=c==null?"off":(c===0?"ok":"bad");
+    return '<div class="job"><i class="dot '+cl+'" aria-hidden="true"></i><span class="jn">'+esc(cap(jobWord(j)))+'</span><span class="jw">'+esc(j.when||"—")+'</span><span class="js'+(cl==="bad"?" bad":"")+'">'+stt+"</span></div>";
+  }).join("")+"</div>";
+  if(sp.per_article_usd!=null){
+    h+='<div class="sub-h">Расход за 30 дней</div><div class="nc">Статья в среднем <b>'+rub(sp.per_article_usd,sp.usd_rub)+"</b> по ценам API, из них живыми деньгами "+rub(sp.per_article_paid_usd||0,sp.usd_rub)+
+      " — остальное подписки (сверху 0 ₽). Готово "+fmt(sp.articles)+(sp.attempts>sp.articles?" из "+fmt(sp.attempts)+" попыток":"")+"."+
+      ((sp.by_model||[]).length?"<br>По нейросетям: "+sp.by_model.map(m=>esc(m.model)+" "+rub(m.usd,sp.usd_rub)).join(" · "):"")+"</div>";
+  }
+  h+='<div class="nc">Версия завода <b>v'+esc(v.value||"—")+"</b>"+(v.behind?" — есть свежая v"+esc(v.latest)+" (задание «Обновить завод» в Управлении)":(v.latest?" · доступная версия v"+esc(v.latest):" — обновления не проверены"))+".</div>";
+  return h+"</div></details>";
+}
+
+/* ── Для техника (свёрнуто) ── */
+function techHTML(s){
+  const c=careOf(s), e=s.errors||{}, hl=(s.held||{}).items||[];
+  let h='<details class="fold"><summary>Для техника <span class="cs">что чинить, задержанные статьи, строки журналов</span></summary><div class="fold-b">';
+  if((c.fixing||[]).length) h+='<div class="sub-h">Что завод не починил сам</div><div class="tasks">'+c.fixing.map(f=>'<div class="task" data-box><div class="tt"><b>'+esc(f.title)+(f.count?" · "+fmt(f.count):"")+"</b><span>"+esc(f.kind)+'</span></div><button type="button" data-copy>Задание агенту</button><pre hidden>'+esc(head(s)+(FIX[f.kind]||f.title)+ACKTAIL+TAIL)+"</pre></div>").join("")+"</div>";
+  if(hl.length) h+='<div class="sub-h">Задержанные статьи · '+hl.length+'</div><ul class="list">'+hl.map(x=>'<li><span class="t"><b>'+esc(x.title||x.slug)+"</b><br><span class=\"of\">"+esc(x.reason)+"</span></span>"+(x.parked?'<span class="tag">отложена</span>':'<span class="tag hold">ждёт</span>')+"</li>").join("")+"</ul>";
+  const items=(e.items||[]);
+  h+='<div class="sub-h">Строки журналов за '+(e.window_h||72)+" ч</div>";
+  h+=items.length?'<div class="items">'+items.map(it=>'<div class="it"><div class="h"><span class="lv '+(it.level==="error"?"error":"warn")+'">'+(it.level==="error"?"ОШИБКА":"ПРЕДУПР.")+'</span><span class="w">'+esc(it.where||"")+(it.when?" · "+esc(dShort(it.when)+", "+it.when.slice(11,16)):"")+'</span></div><div class="x">'+esc(String(it.text||""))+"</div></div>").join("")+"</div>":'<div class="clean">Пусто</div>';
+  h+='<div class="of">Починили сами — отметьте: <code>'+esc(RUN)+' komcentr --ack</code>. Ошибки до этой минуты уйдут с экрана, страница пересоберётся.</div>';
+  return h+"</div></details>";
+}
+
+/* Вебмастер отдаёт клики с задержкой 2–3 дня: хвост нулей — «ещё нет данных», а не провал.
+   Рисуем его пустым, иначе линия в конце падает в ноль и пугает. */
+function trimLag(t){
+  if(!t||t.source!=="yandex_webmaster"||!Array.isArray(t.yandex)) return;
+  const v=t.yandex.slice(); let k=0;
+  for(let i=v.length-1;i>=0&&k<4&&!v[i];i--,k++) v[i]=null;
+  t.yandex=v;
+}
+/* ── Центр на несколько заводов (1.45, по умолчанию) ──
+   В DATA.zavody — все заводы компьютера (svodka.gather): свой ("own") — данными этой страницы, чужие —
+   их готовыми снимками komcentr.json. Сверху сводка: выходят ли статьи, нужен ли ты, поиск, заявки,
+   индекс, режим выпуска — строка на завод; ниже — полный центр выбранного (#z=<id>, работает и в file://).
+   Один завод — страница как раньше. */
+let ZV=DATA&&Array.isArray(DATA.zavody)&&DATA.zavody.length>1?DATA.zavody:null;
+let curId=null;
+const THEME_KEY="komcentr-theme";
+function themeNow(){ const de=document.documentElement, t=de&&de.getAttribute&&de.getAttribute("data-theme"); if(t==="dark"||t==="light") return t; return window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; }
+function themeBtn(){ return '<button type="button" class="thm" id="thm" title="Светлая или тёмная тема">'+(themeNow()==="dark"?"☀ светлая":"☾ тёмная")+"</button>"; }
+function zOwn(){ return ZV&&ZV.find(z=>z.own); }
+function zCur(){ return ZV&&(ZV.find(z=>z.id===curId)||zOwn()||ZV[0]); }
+function zData(z){ return z.own?displayedData:z.data; }
+function zSite(z){ const d=zData(z); return d&&d.sites&&d.sites[0]||null; }
+function zName(z){ const s=zSite(z); return (s&&(s.domain||s.name))||z.domain||String(z.path||"").split(/[\\/]/).filter(Boolean).pop()||"завод"; }
+function zHref(z){ return "#z="+encodeURIComponent(z.id); }
+function zWhy(z){
+  if(z.snapshot==="missing"||z.state==="missing") return ["Папки завода нет на диске","удалили, перенесли или диск не подключён"];
+  if(z.snapshot==="broken") return ["Снимок центра не читается","в папке завода собери центр заново: "+RUN+" komcentr"];
+  return ["Нет данных","центр этого завода ещё не собирался — в его папке: "+RUN+" komcentr"];
+}
+function healOf(s){
+  const hl=s.heal;
+  if(!hl) return {word:"—",note:"в этой версии завода нет"};
+  if(hl.note) return {word:"—",note:hl.note};
+  const ct=hl.continuity||{}, items=(hl.items||[]).filter(it=>it.count>0), n=items.reduce((a,it)=>a+(+it.count||0),0);
+  const word=ct.mode==="autonomy"?"Автономность":ct.mode==="quality"?"Качество":"—";
+  const top=items.slice().sort((a,b)=>b.count-a.count)[0];
+  return {word,cls:ct.mode==="quality"?"ok":ct.mode==="autonomy"?"warn":"off",
+    note:n?"задержек за "+fmt(hl.days||7)+" дн.: "+fmt(n)+(top?" · чаще: "+top.plain:""):"статьи не задерживались"};
+}
+function zRow(z,on){
+  const s=zSite(z), d=zData(z);
+  const cell=(key,label,body)=>'<div class="summary-cell '+key+'"><span class="summary-label">'+label+"</span>"+body+"</div>";
+  const me=z.own?' <span class="zme">этот завод</span>':"";
+  if(!s){
+    const [t,w]=zWhy(z);
+    return '<div class="summary-row'+(on?" on":"")+'" data-z="'+esc(z.id)+'">'+cell("sum-site","САЙТ",'<div class="summary-site"><i class="dot off" aria-hidden="true"></i><a class="zname" href="'+zHref(z)+'">'+esc(zName(z))+"</a>"+me+'</div><span class="summary-note">'+esc(z.path)+"</span>")+
+      '<div class="znone"><span class="zpill off">'+esc(t)+'</span><span class="summary-note">'+esc(w)+"</span></div></div>";
+  }
+  const c=careOf(s), pr=c.press||{}, [pt,pc]=pressState(s,d), t=s.traffic||{}, ld=s.leads||{}, ix=s.index||{}, v=s.version||{};
+  const asks=(c.asks||[]).filter(a=>!a.later), sbad=sysOf(s)?sysOf(s).items.filter(x=>x.cls==="bad"):[];
+  const ring=ix.ring&&ix.ring.of?ix.ring:null, siteIndex=!ring&&has(ix)&&ix.now!=null;
+  const stale=staleSnapshot(d), g=new Date(d.generated_at);
+  const when=isNaN(g)?"":"данные на "+g.getDate()+" "+MONTHS[g.getMonth()]+", "+hm(d.generated_at)+(stale?" · старые":"");
+  const site=cell("sum-site","САЙТ",'<div class="summary-site"><i class="dot '+siteDot(s,d)+'" aria-hidden="true"></i><a class="zname" href="'+zHref(z)+'">'+esc(s.domain||s.name)+"</a>"+me+"</div>"+
+    '<span class="summary-note'+(stale?'" style="color:var(--bad-tx)':"")+'">'+esc(when)+"</span>");
+  const press=cell("sum-press","СТАТЬИ · 7 ДН",'<span class="zpill '+pc+'">'+esc(pt)+'</span><span class="summary-note">'+
+    (pr.plan_d7?fmt(pr.d7)+" из "+fmt(pr.plan_d7)+" за неделю":pr.d7!=null?fmt(pr.d7)+" за неделю":esc(pr.text||""))+"</span>");
+  const need=cell("sum-need","НУЖЕН ЛИ ТЫ",asks.length?'<span class="zpill you">да · '+asks.length+'</span><span class="summary-note">'+esc(asks.slice(0,2).map(a=>a.title).join("; ")+(asks.length>2?" и ещё "+(asks.length-2):""))+"</span>"
+    :sbad.length?'<span class="zpill bad">развёрнут не до конца</span><span class="summary-note">'+esc(sbad.map(x=>x.label).join(", "))+"</span>"
+    :'<span class="zpill ok">нет</span>');
+  const ta=t.articles||{};
+  const search=cell("sum-search","ИЗ ПОИСКА · 30 ДН",'<div class="summary-metric"><b class="summary-number">'+fmt(has(t)?t.d30:null)+"</b>"+(has(t)?deltaPill(t.d30,t.prev_d30,1):"")+'</div><span class="summary-note">'+
+    (has(t)?(has(ta)?"сайт; статьи завода — "+fmt(ta.d30):"весь сайт"):esc(t.note||"не подключено"))+"</span>");
+  const leads=cell("sum-leads","ЗАЯВКИ · 30 ДН",'<b class="summary-number">'+fmt(has(ld)?ld.d30:null)+'</b><span class="summary-note">'+(has(ld)?"с сайта":esc(ld.note||"не подключено"))+"</span>");
+  const index=cell("sum-index","В ИНДЕКСЕ Я · G",'<div class="summary-ring">'+(ring?ixDonut(ring,30,4,false):"")+"<b>"+(ring&&ring.ya!=null?fmt(ring.ya):siteIndex?fmt(ix.now):"—")+" · "+(ring&&ring.go!=null?fmt(ring.go):"—")+'</b></div><span class="summary-note">'+
+    (ring?"из "+fmt(ring.of)+" статей":siteIndex?"страниц сайта в Яндексе":esc(ix.note||"нет данных"))+"</span>");
+  const h=healOf(s);
+  const mode=cell("sum-mode","РЕЖИМ ВЫПУСКА",'<span class="zpill '+(h.cls||"off")+'">'+esc(h.word)+'</span><span class="summary-note">'+esc(h.note)+"</span>");
+  const ver=cell("sum-ver","ВЕРСИЯ","<b>"+(v.value?"v"+esc(v.value):"—")+"</b>"+(v.behind&&v.latest?'<span class="summary-note" style="color:var(--bad-tx)">вышла v'+esc(v.latest)+"</span>":"")+
+    (z.state==="copy"?'<span class="summary-note" style="color:var(--bad-tx)">копия папки другого завода</span>':""));
+  return '<div class="summary-row'+(on?" on":"")+'" data-z="'+esc(z.id)+'">'+site+press+need+search+leads+index+mode+ver+"</div>";
+}
+function zvHTML(cur){
+  const n=ZV.length, rows=ZV.map(z=>zRow(z,z===cur)).join("");
+  let ok=0,you=0,bad=0,none=0;
+  ZV.forEach(z=>{ const s=zSite(z); if(!s){none++;return;} const st=pressState(s,zData(z))[1]; if(st==="ok") ok++; else if(st==="bad") bad++;
+    if((careOf(s).asks||[]).some(a=>!a.later)||(sysOf(s)&&sysOf(s).items.some(x=>x.cls==="bad"))) you++; });
+  const chips='<div class="zvsum"><span class="'+(ok===n?"ok":"warn")+'">статьи выходят: '+ok+" из "+n+"</span>"+(bad?'<span class="bad">не выходят: '+bad+"</span>":"")+
+    '<span class="'+(you?"you":"ok")+'">'+(you?"нужен ты: "+you+" "+plural(you,"завод","завода","заводов"):"ты не нужен ни одному")+"</span>"+(none?"<span>без данных: "+none+"</span>":"")+"</div>";
+  const tabs='<nav class="tabs zvtabs" aria-label="Чей полный центр показать">'+ZV.map(z=>{ const s=zSite(z);
+    return '<a class="tab'+(z===cur?" on":"")+'" href="'+zHref(z)+'"'+(z===cur?' aria-current="page"':"")+'><i class="dot '+(s?siteDot(s,zData(z)):"off")+'" aria-hidden="true"></i>'+esc(zName(z))+"</a>"; }).join("")+"</nav>";
+  return '<section class="zv" aria-labelledby="zv-h"><div class="zvh"><div><div class="eyebrow">Командный центр · все заводы компьютера</div><h2 id="zv-h">Заводы этого компьютера · '+n+"</h2></div>"+
+    '<div class="zvt-r">'+chips+themeBtn()+"</div></div>"+
+    '<div class="summary-table zvt"><div class="summary-head" aria-hidden="true"><span>САЙТ</span><span>СТАТЬИ · 7 ДН</span><span>НУЖЕН ЛИ ТЫ</span><span>ИЗ ПОИСКА · 30 ДН</span><span>ЗАЯВКИ · 30 ДН</span><span>В ИНДЕКСЕ Я · G</span><span>РЕЖИМ ВЫПУСКА</span><span>ВЕРСИЯ</span></div>'+rows+"</div>"+
+    tabs+"</section>";
+}
+function zMissHTML(z){
+  const [t,w]=zWhy(z);
+  return '<section class="zmiss"><div class="eyebrow">Командный центр завода</div><h2>'+esc(zName(z))+"</h2><p>"+esc(t)+" — "+esc(w)+'.</p><div class="summary-note">папка завода: '+esc(z.path)+"</div></section>";
+}
+function centerHTML(data){
+  const s=data.sites[0];
+  trimLag(s.traffic);
+  return headHTML(s,data)+updatesHTML(s)+stripHTML(s,data)+systemsHTML(s)+summaryHTML(s,data)+releaseHTML(s,data)+searchHTML(s,data)+nextHTML(s,data)+controlHTML(s)+factoryHTML(s)+techHTML(s);
+}
+function paint(){
+  CHARTS=[];
+  if(!ZV){
+    const data=displayedData, s=data&&(data.sites||[])[0];
+    if(!s){ $("app").innerHTML='<div class="fail">Нет данных — соберите: '+esc(RUN)+" komcentr</div>"; return; }
+    document.title=s.name+" — командный центр завода";
+    $("app").innerHTML=centerHTML(data);
+  } else {
+    const z=zCur(), d=zData(z), s=d&&d.sites&&d.sites[0];
+    document.title=(s?s.name+" · ":"")+ZV.length+" "+plural(ZV.length,"завод","завода","заводов")+" — командный центр";
+    $("app").innerHTML=zvHTML(z)+'<div id="zcenter" class="zcenter">'+(s?centerHTML(d):zMissHTML(z))+"</div>";
+  }
+  $("foot").innerHTML=(ZV?"Сверху — все заводы этого компьютера (реестр установщика), ниже — полный центр выбранного. Данные других заводов — их последние сборы; кнопка «Обновить данные» собирает выбранный завод его же сборщиком. Центр одного завода — <code>"+esc(RUN)+" komcentr --domain адрес-сайта</code>. ":"")+
+    "Данные собираются каждые два часа, пока компьютер включён. Кнопка «Обновить данные» собирает цифры сразу; версию завода она не меняет — завод обновляется через бота помощника Цеха, кнопка «Обновление». Если локальный сервис не работает, запустите <code>"+esc(RUN)+" komcentr</code>. "+
+    "Выпуск — последние 7 полных дней против плана. Семантика — учтённые статьи против всех тем, что знает завод. Источника нет — блок пишет «не подключено», а не ноль.";
+  requestAnimationFrame(drawAll);
+  const rb=$("rbtn"); if(rb&&!serviceDown) rb.addEventListener("click",refreshNow);
+}
+function allFreshness(){ return freshnessKey(displayedData||{})+(ZV?"|"+ZV.map(z=>z.own?"":freshnessKey(z.data||{})).join("|"):""); }
+function render(data){
+  displayedData=data;
+  displayedFreshness=allFreshness();
+  paint();
+}
+function zFromHash(){ const m=/^#z=([^&]+)/.exec(location.hash||""); return m?decodeURIComponent(m[1]):null; }
+function zSelect(id,scroll){
+  if(!ZV||!ZV.some(z=>z.id===id)) return;
+  curId=id; paint();
+  if(scroll){ const c=$("zcenter"); if(c) c.scrollIntoView({block:"start"}); }
+}
+/* свежие снимки других заводов — через сервис этой страницы (/zavody), свой — как раньше (/snapshot) */
+function mergeZavody(list){
+  if(!ZV||!Array.isArray(list)) return false;
+  let changed=list.length!==ZV.length;
+  const next=list.map(z=>{ const old=ZV.find(x=>x.id===z.id);
+    if(z.own) return old&&old.own?old:z;
+    if(!old||(old.data||{}).generated_at!==(z.data||{}).generated_at||old.snapshot!==z.snapshot) changed=true;
+    return z; });
+  if(changed&&next.length>1) ZV=next;
+  return changed;
+}
+let refreshing=false;
+let serviceDown=false;
+function setServiceDown(down){ if(down===serviceDown) return; serviceDown=down; if(displayedData) paint(); }
+let shownAt=DATA&&DATA.generated_at;
+let displayedData=DATA, displayedFreshness="";
+async function requestSnapshot(path,method){
+  const r=await fetch(API_URL+path,{method,headers:{"X-Komcentr-Token":REFRESH.token},cache:"no-store"});
+  const j=await r.json();
+  if(!r.ok) throw Error(j.error||"Сервис вернул ошибку");
+  return j;
+}
+async function refreshNow(){
+  if(refreshing||!REFRESH) return;
+  refreshing=true;
+  const b=$("rbtn"); if(!b){refreshing=false;return;} b.disabled=true; b.textContent="Собираю данные…";
+  const z=ZV&&zCur(), other=z&&!z.own;
+  try{
+    if(other){
+      const fresh=await requestSnapshot("/refresh?z="+encodeURIComponent(z.id),"POST");
+      serviceDown=false;
+      mergeZavody(fresh.zavody); render(displayedData);
+    } else {
+      const fresh=await requestSnapshot("/refresh","POST");
+      shownAt=fresh.generated_at;
+      serviceDown=false;
+      render(fresh);
+    }
+    const done=$("rbtn"); if(done){ done.classList.add("done"); done.textContent="Данные собраны"; }
+  }catch(e){
+    b.classList.add("err"); b.textContent="Сбор не запустился";
+    b.title=String(e&&e.message||e);
+    refreshing=false; setServiceDown(true); return;
+  }finally{
+    refreshing=false;
+    setTimeout(()=>{const next=$("rbtn");if(next&&!serviceDown){next.disabled=false;next.classList.remove("done","err");next.textContent="Обновить данные";next.title="";}},5000);
+  }
+}
+setInterval(async()=>{
+  if(displayedData&&allFreshness()!==displayedFreshness) render(displayedData);
+  if(refreshing||!REFRESH) return;
+  try{ const fresh=await requestSnapshot("/snapshot","GET"); setServiceDown(false);
+    let again=false;
+    if(fresh.generated_at&&fresh.generated_at!==shownAt){shownAt=fresh.generated_at;displayedData=fresh;again=true;}
+    if(ZV){ try{ const all=await requestSnapshot("/zavody","GET"); if(mergeZavody(all.zavody)) again=true; }catch(_e){} }
+    if(again) render(displayedData);
+  }catch(_e){ setServiceDown(true); }
+},60000);
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-copy]"); if(b){ ev.preventDefault(); copyBox(b); return; }
+  if(ev.target.closest("#thm")){ const t=themeNow()==="dark"?"light":"dark"; document.documentElement.setAttribute("data-theme",t); try{localStorage.setItem(THEME_KEY,t);}catch(_e){} paint(); return; }
+  const row=ev.target.closest(".zvt .summary-row[data-z]");
+  if(row&&!ev.target.closest("a,button")){ const z=ZV&&ZV.find(x=>x.id===row.getAttribute("data-z")); if(z) location.hash=zHref(z).slice(1); }
+});
+window.addEventListener("hashchange",()=>{ const id=zFromHash(); if(id) zSelect(id,true); });
+let rz=null; window.addEventListener("resize",()=>{ clearTimeout(rz); rz=setTimeout(drawAll,120); });
+if(DATA&&REFRESH) requestSnapshot("/snapshot","GET").then(()=>setServiceDown(false),()=>setServiceDown(true));
+if(ZV){ const h=zFromHash(); curId=h&&ZV.some(z=>z.id===h)?h:(zOwn()||ZV[0]).id; }
+if(DATA) render(DATA); else $("app").innerHTML='<div class="fail">Данных нет — соберите: '+esc(RUN)+" komcentr</div>";
+if(ZV&&zFromHash()){ const c=$("zcenter"); if(c) c.scrollIntoView({block:"start"}); }
+
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createExtraAuditHandler, type ExtraAuditReport } from "./extra-audit";
-import { createMemoryStore, createTestContext, seedPage } from "./test-support";
+import { createMemoryStore, createTestContext } from "./test-support";
 
 /** F-T2-16 §17.22: доп. аудит-категории по evidence конкретного прогона. */
 
@@ -54,12 +54,12 @@ function reportOf(
 describe("extra_audit handler (F-T2-16)", () => {
   it("считает a11y/perf по evidence, hreflang — без скора", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
-    seedPage(state, { url: "https://site.test/good", evidenceRef: "good", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run", categories: ["a11y", "perf", "hreflang"] },
+      payload: { categories: ["a11y", "perf", "hreflang"] },
     });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/good", evidenceRef: "good", meta: meta() });
 
     await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
 
@@ -79,11 +79,11 @@ describe("extra_audit handler (F-T2-16)", () => {
 
   it("пишет честные оговорки: контраст и полевые метрики не проверяются", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run" },
+      payload: {},
     });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
 
     await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
 
@@ -97,15 +97,15 @@ describe("extra_audit handler (F-T2-16)", () => {
 
   it("пропускает страницы без evidence и не-HTML ответы, отмечая это", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
-    seedPage(state, { url: "https://site.test/no-evidence", evidenceRef: null, meta: meta() });
-    seedPage(state, { url: "https://site.test/404", status: 404, evidenceRef: "bad", meta: meta() });
-    seedPage(state, { url: "https://site.test/doc.pdf", evidenceRef: "bad", meta: meta({ contentType: "application/pdf" }) });
-    seedPage(state, { url: "https://site.test/broken", evidenceRef: "gone", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run", categories: ["a11y"] },
+      payload: { categories: ["a11y"] },
     });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/no-evidence", evidenceRef: null, meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/404", status: 404, evidenceRef: "bad", meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/doc.pdf", evidenceRef: "bad", meta: meta({ contentType: "application/pdf" }) });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/broken", evidenceRef: "gone", meta: meta() });
 
     await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
 
@@ -127,11 +127,11 @@ describe("extra_audit handler (F-T2-16)", () => {
 
   it("фильтрует правила по запрошенным категориям", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run", categories: ["perf"] },
+      payload: { categories: ["perf"] },
     });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "bad", meta: meta() });
 
     await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
 
@@ -144,11 +144,11 @@ describe("extra_audit handler (F-T2-16)", () => {
 
   it("скор категории — доля пройденных проверок, а не формула §17.17", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/good", evidenceRef: "good", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run", categories: ["a11y"] },
+      payload: { categories: ["a11y"] },
     });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/good", evidenceRef: "good", meta: meta() });
 
     await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
 
@@ -169,7 +169,7 @@ describe("extra_audit handler (F-T2-16)", () => {
     const { store } = createMemoryStore();
     const { ctx } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "empty-run" },
+      payload: {},
     });
 
     await expect(
@@ -177,18 +177,54 @@ describe("extra_audit handler (F-T2-16)", () => {
     ).rejects.toMatchObject({ code: "dependency_failed" });
   });
 
-  it("без читаемого HTML в evidence — source_unavailable, а не пустой отчёт", async () => {
+  it("optional-шаг без crawl_pages завершается unavailable, а не роняет run", async () => {
     const { store, state } = createMemoryStore();
-    seedPage(state, { url: "https://site.test/", evidenceRef: "missing", meta: meta() });
     const { ctx, job } = createTestContext({
       kind: "extra_audit",
-      payload: { runId: "source-run" },
+      payload: { optional: true },
     });
+
+    await expect(
+      createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx),
+    ).resolves.toEqual({ completeness: 0 });
+    expect(state.manifests.get(job.runId)?.extraAudit).toMatchObject({
+      status: "unavailable",
+      error: expect.stringContaining("Зависимая задача завершилась"),
+    });
+  });
+
+  it("без читаемого HTML в evidence — source_unavailable, а не пустой отчёт", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "extra_audit",
+      payload: {},
+    });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "missing", meta: meta() });
+    await store.insertCrawlPage("other-run", { url: "https://site.test/other", evidenceRef: "good", meta: meta() });
 
     await expect(
       createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx),
     ).rejects.toMatchObject({ code: "source_unavailable" });
     expect(state.manifests.get(job.runId)?.extraAudit).toBeUndefined();
+    expect(state.findings).toHaveLength(0);
+  });
+
+  it("optional-шаг без читаемого HTML пишет unavailable и completeness 0", async () => {
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "extra_audit",
+      payload: { optional: true },
+    });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "missing", meta: meta() });
+    await store.insertCrawlPage("other-run", { url: "https://site.test/other", evidenceRef: "good", meta: meta() });
+
+    await expect(
+      createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx),
+    ).resolves.toEqual({ completeness: 0 });
+    expect(state.manifests.get(job.runId)?.extraAudit).toMatchObject({
+      status: "unavailable",
+      error: expect.stringContaining("Источник данных временно недоступен"),
+    });
     expect(state.findings).toHaveLength(0);
   });
 

@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createLlmProvider, diffEval, runEval, type EvalReport } from "@seo/llm";
-import { defaultDotEnvPaths, loadDotEnv, parseEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv, parseEnv } from "@seo/shared";
 import {
   CHAT_EVAL_CASES,
   CHAT_EVAL_DATASET,
@@ -23,7 +23,7 @@ import {
   buildChatEvalRequest,
 } from "../src/eval";
 
-loadDotEnv(defaultDotEnvPaths());
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);

@@ -14,11 +14,11 @@
  * то, что инструмент положил в runs.manifest.
  */
 import { readFileSync } from "node:fs";
-import { defaultDotEnvPaths, loadDotEnv } from "@seo/shared";
+import { defaultDotEnvPaths, loadRuntimeDotEnv } from "@seo/shared";
 import { buildToolUnits } from "@seo/tools";
 import { createDb, enqueueRun, getRunJobContext, listKeywordsBySet, listNeuroPrompts } from "@seo/db";
 
-loadDotEnv(defaultDotEnvPaths());
+loadRuntimeDotEnv(defaultDotEnvPaths());
 
 const TERMINAL = new Set(["done", "failed", "partial", "cancelled"]);
 const TOOLS = new Set([
@@ -630,7 +630,7 @@ async function main(): Promise<void> {
       (toolId === "cluster_by_top" ||
         (toolId === "query_analysis" && arg("phrases") === undefined));
     const keywordSetSize = needsSetSize
-      ? (await listKeywordsBySet(db, keywordSetId!, arg("project")!, 1_001)).length
+      ? (await handle.withWorkspace(workspaceId, () => listKeywordsBySet(db, keywordSetId!, arg("project")!, 1_001))).length
       : undefined;
 
     // F-T2-18: смета по числу промптов набора — набор разрешается до постановки.
@@ -639,7 +639,7 @@ async function main(): Promise<void> {
       toolId === "neuro_spot_check" &&
       promptSetId !== undefined &&
       splitArg("prompts").length === 0
-        ? (await listNeuroPrompts(db, promptSetId, 20)).length
+        ? (await handle.withWorkspace(workspaceId, () => listNeuroPrompts(db, promptSetId, 20))).length
         : undefined;
 
     const plan = buildToolUnits(toolId, input, {
@@ -650,39 +650,41 @@ async function main(): Promise<void> {
       ...(promptSetSize === undefined ? {} : { promptSetSize }),
     });
 
-    const enqueued = await enqueueRun(
-      db,
-      { userId, workspaceId, role: "admin" },
-      {
-        kind: "tool",
-        toolId,
-        ...(arg("project") ? { projectId: arg("project") } : {}),
-        initiatedBy: userId,
-        manifest: { inputParams: input },
-        units: plan.units,
-        ...(runMethod ? { method: runMethod } : {}),
-      },
-      {
-        dailyCreditLimit: 10_000,
-        cloudSearchAvailable: false,
-        adminCreditOverride: true,
-      },
-    );
+    const { enqueued, run, status } = await handle.withWorkspace(workspaceId, async () => {
+      const enqueued = await enqueueRun(
+        db,
+        { userId, workspaceId, role: "admin" },
+        {
+          kind: "tool",
+          toolId,
+          ...(arg("project") ? { projectId: arg("project") } : {}),
+          initiatedBy: userId,
+          manifest: { inputParams: input },
+          units: plan.units,
+          ...(runMethod ? { method: runMethod } : {}),
+        },
+        {
+          dailyCreditLimit: 10_000,
+          cloudSearchAvailable: false,
+          adminCreditOverride: true,
+        },
+      );
 
-    process.stdout.write(
-      `${JSON.stringify({ stage: "enqueued", toolId, runId: enqueued.runId, units: enqueued.unitCount })}\n`,
-    );
+      process.stdout.write(
+        `${JSON.stringify({ stage: "enqueued", toolId, runId: enqueued.runId, units: enqueued.unitCount })}\n`,
+      );
 
-    const deadline = Date.now() + timeoutSec * 1000;
-    let status = "queued";
-    while (Date.now() < deadline) {
-      const run = await getRunJobContext(db, enqueued.runId);
-      status = run?.status ?? "missing";
-      if (TERMINAL.has(status)) break;
-      await sleep(2000);
-    }
+      const deadline = Date.now() + timeoutSec * 1000;
+      let status = "queued";
+      while (Date.now() < deadline) {
+        const current = await getRunJobContext(db, enqueued.runId);
+        status = current?.status ?? "missing";
+        if (TERMINAL.has(status)) break;
+        await sleep(2000);
+      }
 
-    const run = await getRunJobContext(db, enqueued.runId);
+      return { enqueued, run: await getRunJobContext(db, enqueued.runId), status };
+    });
     const manifest = run?.manifest ?? {};
     const structure = manifest.siteStructure as
       | { origin: string | null; urlCount: number; folderCount: number; maxDepth: number }
