@@ -343,6 +343,10 @@ PostgreSQL connection. `Promise.all` допустим только между н
   реальные PostgreSQL-сценарии: cross-workspace claim при FORCE RLS, recursive dependency
   CTE, run-first `SKIP LOCKED`, reclaim dead/unsettled jobs и concurrent cancel/retry без
   двойного списания. Mocked tests эти гарантии не доказывают.
+- Репозиторий публичный: все секреты (OAuth-токены, client secret, `MASTER_KEY`,
+  API-ключи, `BETTER_AUTH_SECRET`) хранятся только в локальном `.env`, который
+  игнорируется Git; в `.env.example` — пустые значения. Локальные git-хуки
+  `ai-repo-safety` (pre-commit/pre-push) и CI-gitleaks блокируют случайный коммит.
 - Пролив секретов (gitleaks): немедленно ротировать ключ, добавить в REDACTED/историю;
   см. политику безопасности.
 - SPOF ПК: бэкапы/escrow обязательны, UPS рекомендован (§23.9).
