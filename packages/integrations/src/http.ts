@@ -1,8 +1,7 @@
 /**
  * Общий HTTP-слой внешних интеграций.
  *
- * Порты донорского lib/integrations.ts (seo-center, SHA 459da797..),
- * секции apiJson/fail/readBody — строгий TS. См. THIRD_PARTY_NOTICES.md.
+ * Секции apiJson/fail/readBody — строгий TS.
  *
  * Все outbound-запросы идут через fetchImpl (инъекция для тестов и SSRF-контроля);
  * при отсутствии — используется глобальный fetch. Никаких платных/левых данных.

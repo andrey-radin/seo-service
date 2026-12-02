@@ -2,7 +2,6 @@
 name: adresa-stranits
 description: "Пункт «Адреса страниц» (1.1) технического SEO аудита сайтов в формате «SEO-center». Использовать, когда пользователь просит провести аудит пункта про адреса страниц, ЧПУ URL, технические URL, слеши, www-редирект, или подготовить соответствующий раздел в итоговом .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/adresa-stranits/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

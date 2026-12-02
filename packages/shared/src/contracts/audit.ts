@@ -2,8 +2,7 @@ import { z } from "zod";
 
 /**
  * Контракт результата SEO-аудита (audit.json) по методике «SEO-center».
- * Источник — донорский .opencode/rules/audit-rules.md (seo-center, SHA 459da797..):
- * схема points[].issues[] с severity high|medium|low. См. THIRD_PARTY_NOTICES.md.
+ * Схема points[].issues[] с severity high|medium|low.
  */
 
 export const auditSeveritySchema = z.enum(["high", "medium", "low"]);

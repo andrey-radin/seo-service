@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/seo-articles/scripts/read_topic_file.py; see THIRD_PARTY_NOTICES.md
 """Читает файл ТЗ/тем и печатает его текст в stdout.
 
 Поддерживает: .odt, .docx, .xlsx, .xls, .txt, .md, .csv, .tsv.

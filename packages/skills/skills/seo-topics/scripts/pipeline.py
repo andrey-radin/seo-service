@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/seo-topics/scripts/pipeline.py; see THIRD_PARTY_NOTICES.md
 """pipeline.py — механическая часть навыка seo-topics одним вызовом.
 
 Устраняет десятки мелких шагов модели: собирает финальные артефакты из уже

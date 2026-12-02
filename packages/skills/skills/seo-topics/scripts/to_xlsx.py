@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/seo-topics/scripts/to_xlsx.py; see THIRD_PARTY_NOTICES.md
 """to_xlsx.py — конвертация итоговой CSV-таблицы тем в XLSX.
 
 Использование:

@@ -1,6 +1,5 @@
 /**
- * Доступ и нормализация имён. Порт донорского lib/security.ts (seo-center,
- * SHA 459da797..), части hasGlobalAccess/sanitizeOwnerName. См. THIRD_PARTY_NOTICES.md.
+ * Доступ и нормализация имён. Части hasGlobalAccess/sanitizeOwnerName.
  *
  * Роли монорепо: admin/user (см. packages/db schema users.role). Роль "it"
  * донора в монорепо не используется; hasGlobalAccess принимает admin как глобальный.

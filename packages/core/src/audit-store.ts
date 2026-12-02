@@ -1,11 +1,11 @@
 /**
  * Машиночитаемый результат аудита, история прогонов, проблемы, настройки, позиции.
  *
- * Порт донорского lib/audit-store.ts (seo-center, SHA 459da797..) в strict TS:
+ * Хранилище аудита в strict TS:
  * - raw-входы (то, что реально пишет модель) типизированы как unknown и нормализуются;
  * - персистентность — через writeJsonAtomic (@seo/shared/fs), формат донора сохранён;
  * - sitemapCoverage — опционально (unknown), без any.
- * См. THIRD_PARTY_NOTICES.md.
+ *
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

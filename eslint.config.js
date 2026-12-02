@@ -12,7 +12,7 @@ export default tseslint.config(
       "packages/db/migrations/**",
       "packages/core/rules-manifest.json",
       // Портированные навыки донора (seo-center): markdown-методики и чужие
-      // утилиты (py/js/mjs) вне нашего typecheck/lint. См. THIRD_PARTY_NOTICES.md.
+      // утилиты (py/js/mjs) вне нашего typecheck/lint.
       "packages/skills/skills/**",
     ],
   },

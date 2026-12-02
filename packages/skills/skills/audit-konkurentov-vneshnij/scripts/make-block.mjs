@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov-vneshnij/scripts/make-block.mjs; see THIRD_PARTY_NOTICES.md
 // JSON -> HTML-таблица для вставки в Google Sheets.
 // Перенос строки внутри ячейки (\n в JSON) сохраняется как перенос в ячейке (<br>).
 //

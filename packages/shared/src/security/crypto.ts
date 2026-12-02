@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 
 /**
- * AES-256-GCM at-rest (ТЗ §8). Порт auth/crypto.ts:37-52 (AutoSEO).
+ * AES-256-GCM at-rest.
  * Master-key: файл вне БД/git, формат 32 байта base64, версия в env.
  */
 

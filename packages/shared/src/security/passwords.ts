@@ -2,8 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 /**
  * Автономное хэширование паролей (scrypt) и константное сравнение.
- * Порт донорского lib/security.ts (seo-center, SHA 459da797..), части
- * hashPassword/verifyPassword/constantTimeEqual. См. THIRD_PARTY_NOTICES.md.
+ * hashPassword/verifyPassword/constantTimeEqual.
  *
  * Используется как фолбэк/утилита; основной путь аутентификации — better-auth.
  * Не логировать пароли и хэши.

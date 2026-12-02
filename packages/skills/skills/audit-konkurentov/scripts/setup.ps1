@@ -1,4 +1,3 @@
-# ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov/scripts/setup.ps1; see THIRD_PARTY_NOTICES.md
 # Установка зависимостей навыка audit-konkurentov (Windows)
 $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $PSScriptRoot

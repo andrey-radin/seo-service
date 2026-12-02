@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/ishodyashchie-ssylki/scripts/outlink_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
 Пункт 2.5 «Исходящие ссылки» (технический SEO-аудит, методология «SEO-center»).

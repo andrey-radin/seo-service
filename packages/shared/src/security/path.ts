@@ -3,8 +3,8 @@ import { relative, resolve, sep } from "node:path";
 
 /**
  * Защита от path-traversal: возвращает канонический путь rel внутри root или null.
- * Порт донорского lib/security.ts (seo-center, SHA 459da797..), часть safePath.
- * См. THIRD_PARTY_NOTICES.md.
+ *
+ *
  *
  * Candidate должен существовать и не быть симлинком вне root (realpath-сверка).
  */

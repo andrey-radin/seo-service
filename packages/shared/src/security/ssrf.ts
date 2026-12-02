@@ -1,5 +1,5 @@
 /**
- * SSRF-защита для ВСЕХ outbound-запросов (ТЗ §8):
+ * SSRF-защита для ВСЕХ outbound-запросов :
  * блок private/LAN/link-local/metadata, DNS-pinning, повторная проверка каждого redirect.
  */
 import { isIP } from "node:net";

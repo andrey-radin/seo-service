@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/snippety/scripts/serp_capture.mjs; see THIRD_PARTY_NOTICES.md
 /**
  * Пункт 3.1 «Сниппеты» — захват выдачи по запросу «site:<домен>» в Яндексе и Google.
  *

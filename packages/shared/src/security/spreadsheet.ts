@@ -1,5 +1,5 @@
 /**
- * Formula-injection защита для XLSX/CSV (ТЗ §8, §28.19).
+ * Formula-injection защита для XLSX/CSV .
  * XLSX-экспорт: только inline-строки/числа. CSV: UTF-8 с BOM.
  */
 

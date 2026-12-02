@@ -2,7 +2,6 @@
 name: geo-aeo-audit
 description: "Пункт 5.1 «GEO/AEO аудит» технического SEO аудита сайтов — готовность сайта к ИИ-поисковикам (Generative/Answer Engine Optimization): доступность для ИИ-краулеров (GPTBot, Google-Extended, ClaudeBot, PerplexityBot и др.) в robots.txt, наличие и корректность llms.txt, структурированные данные (JSON-LD/Microdata: Article, Organization, BreadcrumbList, FAQPage, Product), OpenGraph-теги, работа по https, читаемые URL и rel=canonical. Использовать, когда пользователь просит проверить сайт под ИИ-поиск, GEO/AEO оптимизацию, llms.txt, доступ ИИ-краулерам, и оформить раздел 5.1 в итоговом .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/geo-aeo-audit/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

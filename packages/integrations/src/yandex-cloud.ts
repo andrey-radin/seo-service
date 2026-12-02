@@ -1,7 +1,7 @@
 /**
  * Яндекс-интеграции: Вебмастер (v4), Метрика (v1), Wordstat (Search API v2).
- * Порт донорского lib/integrations.ts (seo-center, SHA 459da797..):
- * функции webmaster*, metrika*, wordstatFrequency. См. THIRD_PARTY_NOTICES.md.
+ *
+ * функции webmaster*, metrika*, wordstatFrequency.
  *
  * Токены/ключи передаются в заголовках, никогда не попадают в тело/логи.
  * Ключ для Wordstat: Authorization: Api-Key + x-folder-id (Yandex Cloud).

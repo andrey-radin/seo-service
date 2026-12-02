@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov-vneshnij/scripts/paste-blocks.mjs; see THIRD_PARTY_NOTICES.md
 // Вставка HTML-блоков (сделанных make-block.mjs) в Google Sheets через CDP.
 // Требует запущенного Chrome с профилем пользователя (см. browser-session.sh).
 //

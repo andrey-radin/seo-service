@@ -8,9 +8,7 @@
  *
  * Правила:
  *  - seo-center-backup исключён (бэкап заменяется infra/restic + docs/deployment.md).
- *  - SKILL.md: attribution вставляется ПОСЛЕ YAML frontmatter (---) HTML-комментарием.
- *  - Исполняемые скрипты (.py/.js/.mjs/.sh/.ps1): attribution после shebang, через # или //.
- *  - .json/.tsv: комментарий вставить нельзя — копируются как есть (NOTICE это фиксирует).
+ *  - .json/.tsv: комментарий вставить нельзя — копируются как есть.
  *  - Файл не перезаписывается, если уже существует (идемпотентность).
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,10 +19,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const SRC = "C:\\Temp\\opencode\\seo-center-donor\\.opencode\\skills";
 const DEST = join(repoRoot, "packages/skills/skills");
-const SHA = "459da797708478de471bed0727c92f5618e45cbb";
 const EXCLUDE = new Set(["seo-center-backup"]);
 
-const LINE_COMMENT = { ".py": "#", ".sh": "#", ".ps1": "#", ".js": "//", ".mjs": "//" };
 const NO_COMMENT = new Set([".json", ".tsv"]);
 
 function walk(dir) {
@@ -66,27 +62,13 @@ function main() {
 
       let output;
       if (ext === ".md") {
-        // attribution после YAML frontmatter
-        const notice = `<!-- ported from seo-center (SHA ${SHA.slice(0, 12)}), .opencode/skills/${rel}; see THIRD_PARTY_NOTICES.md -->\n\n`;
-        const clean = text.replace(/^\uFEFF/, "");
-        if (clean.startsWith("---")) {
-          const end = clean.indexOf("\n---", 3);
-          if (end !== -1) {
-            output = `${clean.slice(0, end + 4)}\n${notice}${clean.slice(end + 4)}`;
-          } else {
-            output = notice + clean;
-          }
-        } else {
-          output = notice + clean;
-        }
+        output = text.replace(/^\uFEFF/, "");
       } else if (NO_COMMENT.has(ext)) {
         cpSync(source, dest, { force: true });
         copied++;
         continue;
       } else {
-        const c = LINE_COMMENT[ext];
-        const notice = c ? `${c} ported from seo-center (SHA ${SHA.slice(0, 12)}), .opencode/skills/${rel}; see THIRD_PARTY_NOTICES.md\n` : "";
-        output = `${shebang}${notice}${text}`;
+        output = `${shebang}${text}`;
       }
 
       if (existsSync(dest)) {

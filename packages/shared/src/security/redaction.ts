@@ -1,5 +1,5 @@
 /**
- * Redaction (ТЗ §8): Cookie/Set-Cookie/Authorization/токены/query-секреты
+ * Redaction : Cookie/Set-Cookie/Authorization/токены/query-секреты
  * вычищаются из evidence и логов ДО сохранения.
  */
 

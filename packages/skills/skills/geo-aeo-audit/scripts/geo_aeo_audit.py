@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/geo-aeo-audit/scripts/geo_aeo_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
 Пункт 5.1 «GEO/AEO аудит» — готовность сайта к ИИ-поисковикам

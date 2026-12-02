@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/seo-articles/scripts/html_to_docx.py; see THIRD_PARTY_NOTICES.md
 """Конвертирует HTML тела материала в DOCX (python-docx).
 
 Поддерживает: h1/h2/h3/h4, p, ul/ol/li, strong/b, em/i, mark (жёлтая подсветка),

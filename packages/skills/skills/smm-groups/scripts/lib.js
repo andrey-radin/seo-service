@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/smm-groups/scripts/lib.js; see THIRD_PARTY_NOTICES.md
 "use strict"
 
 // Общие утилиты для сбора данных по группам ВКонтакте / Telegram / MAX.

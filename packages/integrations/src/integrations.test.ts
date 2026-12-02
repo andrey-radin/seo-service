@@ -5,8 +5,7 @@ import { wordstatFrequency, webmasterDaily, webmasterHosts, webmasterIndexing, w
 import type { FetchResponse, FetchLike } from "./http";
 
 /**
- * Юнит-тесты интеграций на мок-fetch (без сети). Поведение — порт донорского
- * tests/integrations.test.mjs (seo-center, SHA 459da797..).
+ * Юнит-тесты интеграций на мок-fetch (без сети).
  */
 
 function jsonResponse(body: unknown, status = 200): FetchResponse {

@@ -2,7 +2,6 @@
 name: skorost-zagruzki
 description: "Пункт 4.1 «Скорость загрузки страниц» технического SEO аудита в формате «SEO-center». Использовать, когда нужно прогнать все страницы сайта через Google PageSpeed и оформить раздел 4.1: XLSX-таблицу (Десктоп/Мобильные: Оценка, LCP, TBT, FCP, SI, TTI, CLS) и .docx с подводкой, проблемами и рекомендациями простым языком."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/skorost-zagruzki/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

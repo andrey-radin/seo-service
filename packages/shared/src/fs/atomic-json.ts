@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 
 /**
  * Атомарная запись JSON в файл через temp-файл + rename (0600).
- * Порт донорского lib/json-store.ts (seo-center, SHA 459da797..). См. THIRD_PARTY_NOTICES.md.
+ *
  *
  * Используется для evidence/reports, где важна консистентность при падении.
  */

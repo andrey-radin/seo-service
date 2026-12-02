@@ -2,7 +2,6 @@
 name: mikrorazmetka
 description: "Аудит микроразметки Schema.org и OpenGraph сайта. Обходит сайт, находит все существующие типы разметки, проверяет обязательные поля и синтаксис, выявляет ошибки, а также подбирает отсутствующие применимые типы и оформляет результат в XLSX по структуре справочника Schema.org. Use when the user says «микроразметка», «аудит микроразметки», «schema.org», «OpenGraph», «og-теги», «разметка сайта», «structured data», «microdata», «JSON-LD», «проверь разметку», «микроразметка сайта»."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/mikrorazmetka/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

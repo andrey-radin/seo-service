@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/smm-groups/scripts/build_xlsx.py; see THIRD_PARTY_NOTICES.md
 """Сборка итогового XLSX по постам из JSON, собранного collect.js.
 
 Колонки и их порядок берутся из fields.json.

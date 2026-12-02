@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov/scripts/fetch-sheet.mjs; see THIRD_PARTY_NOTICES.md
 // Выгрузка и разбор вкладки Google Sheets-таблицы (аудит конкурентов).
 // Использование:
 //   node fetch-sheet.mjs "<url|id>" ["Название вкладки"] [--out <dir>]

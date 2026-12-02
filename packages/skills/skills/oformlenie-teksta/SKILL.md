@@ -2,7 +2,6 @@
 name: oformlenie-teksta
 description: "Пункт 2.2 «Оформление текста» технического SEO аудита в формате «SEO-center». Использовать, когда нужно проверить структуру заголовков H1–H6 на всех страницах сайта (единственный H1, вложенность без пропусков, дубли, длина), выгрузить H1–H6 в общую таблицу по контенту и оформить раздел 2.2 в .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/oformlenie-teksta/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

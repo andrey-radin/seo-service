@@ -2,7 +2,6 @@
 name: wordstat
 description: Сбор данных Wordstat (динамика по месяцам) через Playwright. Запрашивает список запросов, логин Яндекс, период, регион и устройства, затем выгружает число запросов по месяцам в CSV. Use when the user says "wordstat", "вордстат", "динамика wordstat", "собери wordstat", "выгрузи wordstat", "запросы по месяцам", or asks to collect Wordstat trend data.
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/wordstat/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

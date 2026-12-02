@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/smm-groups/scripts/collect-max.js; see THIRD_PARTY_NOTICES.md
 "use strict"
 
 // Сбор постов из каналов MAX (max.ru). MAX — новая платформа, публичная

@@ -2,7 +2,6 @@
 name: indeksatsiya-sayta
 description: "Пункт «Индексация сайта» (1.4) технического SEO аудита сайтов в формате «SEO-center»: Robots.txt (1.4.1), Sitemap (1.4.2), llms.txt (1.4.3). Использовать, когда пользователь просит проверить индексацию сайта, robots.txt, sitemap.xml, llms.txt, найти ошибки синтаксиса/дубли/неполноту и оформить раздел 1.4 в итоговом .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/indeksatsiya-sayta/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

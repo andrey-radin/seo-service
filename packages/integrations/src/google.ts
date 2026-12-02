@@ -1,7 +1,7 @@
 /**
  * Google-интеграции: PageSpeed Insights (PSI), Search Console (GSC).
- * Порт донорского lib/integrations.ts (seo-center, SHA 459da797..),
- * функции psiCheck/gscSites/gscQueries. См. THIRD_PARTY_NOTICES.md.
+ *
+ * функции psiCheck/gscSites/gscQueries.
  *
  * Данные типизированы контрактами `@seo/shared/contracts/integrations` (Zod).
  * Персональные данные не хранятся; URL не логируются в деталях ошибок.

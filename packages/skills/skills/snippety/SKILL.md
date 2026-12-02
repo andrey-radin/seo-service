@@ -2,7 +2,6 @@
 name: snippety
 description: "Пункт 3.1 «Сниппеты» технического SEO аудита в формате «SEO-center». Использовать, когда нужно проверить поисковую выдачу по запросу «site:<домен>» в Яндексе и Google, проанализировать сниппеты, сделать скриншоты проблемных результатов и оформить раздел 3.1 в .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/snippety/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

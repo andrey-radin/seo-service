@@ -10,9 +10,7 @@ import {
   jsonLdTemplate,
 } from "./generators";
 
-/**
- * Порт донорских tests/generators.test.mjs (seo-center, SHA 459da797..).
- */
+
 
 describe("buildRobots", () => {
   it("дефолт: User-agent * + обязательный Disallow: /*?", () => {

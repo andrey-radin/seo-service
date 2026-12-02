@@ -2,7 +2,6 @@
 name: zagolovki-otklikov-servera
 description: "Пункт «Заголовки откликов сервера» (1.3) технического SEO аудита сайтов в формате «SEO-center». Использовать, когда пользователь просит проверить коды отклика сервера (response codes) внутренних ссылок/перелинковки, найти страницы с откликом не 200 (404, 401, 302, 5xx) и оформить таблицу «URL — URL на странице — Отклик — Рекомендация» в итоговом .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/zagolovki-otklikov-servera/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

@@ -2,7 +2,6 @@
 name: ishodyashchie-ssylki
 description: "Пункт 2.5 «Исходящие ссылки» технического SEO аудита в формате «SEO-center». Использовать, когда нужно проверить внешние ссылки на сайте, классифицировать их (свои ресурсы, счётчики, виджеты/ссылочные «облака», соцсети, прочие), определить, какие нужно закрывать от индексации (nofollow/sponsored), и оформить раздел 2.5 в .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/ishodyashchie-ssylki/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

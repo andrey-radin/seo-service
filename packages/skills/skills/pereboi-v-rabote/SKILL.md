@@ -2,7 +2,6 @@
 name: pereboi-v-rabote
 description: "Пункт 4.2 «Перебои в работе сайта» технического SEO аудита в формате «SEO-center». Проверяет доступность сайта с точек мониторинга по России (Ping-Admin; при отсутствии данных — Check-Host по узлам РФ), формирует ссылку на итоговый тест и отчёт .docx с выводом: проблем нет / проблемы и как исправить."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/pereboi-v-rabote/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

@@ -85,5 +85,4 @@ docs/             архитектура, развёртывание, интег
 
 ## Лицензия
 
-См. [LICENSE](LICENSE). Использованный сторонний код и лицензии —
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+См. [LICENSE](LICENSE).

@@ -2,7 +2,6 @@
 name: seo-metatags-extract
 description: SEO-выгрузка (извлечение) метатегов с сайта в таблицу. Обходит сайт по sitemap.xml или краулит по внутренним ссылкам, вытаскивает с каждой страницы title, description и заголовки H1-H6, собирает всё в таблицу (CSV/XLSX) и сохраняет в папку проекта. Use when the user says "выгрузи метатеги", "вытащи title description h1", "собери метатеги с сайта", "пройдись по сайту", "seo-метатеги", "выгрузка метатегов", "извлеки title description h1-h6", "extract meta tags", or asks to collect title/description/H1-H6 into a table.
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/seo-metatags-extract/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

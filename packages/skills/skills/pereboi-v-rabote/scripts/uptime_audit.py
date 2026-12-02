@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ported from seo-center (SHA 459da7977084), .opencode/skills/pereboi-v-rabote/scripts/uptime_audit.py; see THIRD_PARTY_NOTICES.md
 # -*- coding: utf-8 -*-
 """
 Пункт 4.2 «Перебои в работе сайта» (технический SEO-аудит, методология «SEO-center»).

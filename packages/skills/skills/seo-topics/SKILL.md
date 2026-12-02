@@ -2,7 +2,6 @@
 name: seo-topics
 description: SEO-генерация тем для статей по URL сайта: анализ sitemap, бренд-контекст (кэш с перепроверкой раз в месяц), существующие статьи, семантическое ядро, частотность Wordstat (Россия), проверка уникальности и учёт тем из прошлых запусков. Итоговая таблица в XLSX + CSV. Use when the user says "темы", "генерация тем", "seo-topics", "топики", "контент-план", "темы для статей", "topics for articles", or asks to generate article topics for a website.
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/seo-topics/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

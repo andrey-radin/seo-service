@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov/scripts/make-docx.mjs; see THIRD_PARTY_NOTICES.md
 // Генератор записки по аудиту конкурентов (.docx) из content.json
 // Использование: node make-docx.mjs content.json output.docx
 import {

@@ -2,7 +2,6 @@
 name: seo-metatags
 description: SEO-составление метатегов (title и description) по семантическому ядру. Принимает URL сайта и файл семантического ядра (.xlsx/.csv), автоматически собирает со всех страниц сайта текущие title и description (из sitemap.xml или перелинковки), определяет целевые страницы по семядру, составляет оптимизированные title (с разделителем | и названием компании) и description (с точкой на конце), сохраняет итоговую таблицу в XLSX + CSV. Use when the user says "метатеги", "meta", "title description", "составь метатеги", "по семантическому ядру", "seo-metatags", "оптимизация метатегов", or asks to compose/revise SEO meta tags for website pages.
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/seo-metatags/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

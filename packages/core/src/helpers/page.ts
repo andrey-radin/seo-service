@@ -3,7 +3,7 @@ import type { ExtraFacts } from "./extra-audit";
 
 /**
  * Извлечение фактов страницы (детерминированно, без сети).
- * Порт идей Krawlify parse.ts:40-133 / page_checks.py (см. NOTICE при копировании).
+ *
  */
 
 export interface PageLink {

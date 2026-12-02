@@ -1,4 +1,3 @@
-// ported from seo-center (SHA 459da7977084), .opencode/skills/smm-groups/scripts/collect.js; see THIRD_PARTY_NOTICES.md
 "use strict"
 
 // Оркестратор сбора по группам ВКонтакте / Telegram / MAX.

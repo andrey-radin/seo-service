@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# ported from seo-center (SHA 459da7977084), .opencode/skills/audit-konkurentov-vneshnij/scripts/browser-session.sh; see THIRD_PARTY_NOTICES.md
 # Поднимает отдельный Chrome с копией профиля пользователя под Xvfb и CDP-портом.
 # Профиль пользователя нужен, чтобы использовать уже выполненные входы
 # (Google Таблицы, pr-cy, соцсети, каталоги).

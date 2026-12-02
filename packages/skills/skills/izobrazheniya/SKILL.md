@@ -2,7 +2,6 @@
 name: izobrazheniya
 description: "Пункт 2.4 «Изображения» технического SEO аудита в формате «SEO-center». Использовать, когда нужно проверить все изображения на сайте: вес, сжатие, формат, реальные и отображаемые размеры, alt/title, width/height, lazy-loading; выгрузить их в общую таблицу по контенту и оформить раздел 2.4 в .docx с рекомендациями для поисковиков и для скорости загрузки."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/izobrazheniya/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

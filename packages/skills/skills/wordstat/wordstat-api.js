@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// ported from seo-center (SHA 459da7977084), .opencode/skills/wordstat/wordstat-api.js; see THIRD_PARTY_NOTICES.md
 /*
  * wordstat-api.js — сбор данных Wordstat через внутренний JSON API Яндекса
  * (POST https://wordstat.yandex.ru/wordstat/api/getGraph) без постоянного окна

@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 /**
- * Контракты внешних интеграций (§10, §11). Порт донорского
- * lib/integrations.ts (seo-center, SHA 459da797..), см. THIRD_PARTY_NOTICES.md.
+ * Контракты внешних интеграций 
  * Виды закрыты: psi | gsc | webmaster | metrika | wordstat (соответствует
  * CREDENTIAL_PROVIDERS в contracts/common.ts).
  */

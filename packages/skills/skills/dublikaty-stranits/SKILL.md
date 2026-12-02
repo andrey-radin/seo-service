@@ -2,7 +2,6 @@
 name: dublikaty-stranits
 description: "Пункт «Дубликаты страниц» (1.2) технического SEO аудита сайтов в формате «SEO-center». Использовать, когда пользователь просит найти дубликаты страниц (одинаковый контент по разным URL с кодом 200), составить таблицу «Исходная страница — Дубликат» и оформить раздел в итоговом .docx."
 ---
-<!-- ported from seo-center (SHA 459da7977084), .opencode/skills/dublikaty-stranits/SKILL.md; see THIRD_PARTY_NOTICES.md -->
 
 
 

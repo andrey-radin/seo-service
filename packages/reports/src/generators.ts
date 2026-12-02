@@ -1,10 +1,10 @@
 /**
  * Генераторы технических SEO-файлов: robots.txt, sitemap.xml, JSON-LD.
  *
- * Порт донорского lib/generators.ts (seo-center, SHA 459da797..).
+ *
  * Методика центра: в robots обязателен Disallow: /*?, микроразметка — только типы
  * из справочника, даты ISO 8601, у контента @id/headline/text.
- * См. THIRD_PARTY_NOTICES.md.
+ *
  */
 
 export interface RobotsInput {
