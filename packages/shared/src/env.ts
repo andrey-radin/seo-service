@@ -96,6 +96,17 @@ export const envSchema = z.object({
   CRAWL_MAX_BYTES: positiveInt.default(2 * 1024 * 1024),
   CONCURRENCY_SERP_PER_ENGINE: positiveInt.default(1),
   CONCURRENCY_NEURO_PER_ENGINE: positiveInt.default(1),
+  /**
+   * GAP-02 / §11.1: browser-метод SERP (Playwright, бесплатно, с капчей).
+   * По умолчанию выключен: без Chrome/Edge на машине включение даст падение
+   * каждой serp-джобы, а capability-флаг обязан честно отражать реальность.
+   */
+  SERP_BROWSER_ENABLED: z
+    .enum(["0", "1", "true", "false"])
+    .default("false")
+    .transform((value) => value === "1" || value === "true"),
+  /** Пауза между браузерными запросами выдачи, мс (защита от бана). */
+  SERP_PACING_MS: positiveInt.default(3_000),
   BROWSER_SESSIONS_MAX: positiveInt.default(3),
   /** Явное подтверждение шифрования тома под браузер-профили (§28.42). */
   BROWSER_VOLUME_ENCRYPTED: z
@@ -112,6 +123,14 @@ export const envSchema = z.object({
   YANDEX_CLOUD_WORDSTAT_API_KEY: z.string().optional(),
   YANDEX_CLOUD_WORDSTAT_FOLDER_ID: z.string().optional(),
   GOOGLE_PSI_API_KEY: z.string().optional(),
+  /**
+   * LanguageTool (F-T3-05): база API проверки орфографии и стиля.
+   * По умолчанию публичный `https://api.languagetool.org/v2`; если он недоступен
+   * из сети оператора, поднимают self-hosted экземпляр и указывают его адрес.
+   */
+  LANGUAGETOOL_BASE_URL: z.string().optional(),
+  /** Ключ премиум-аккаунта LanguageTool (self-hosted не требует). */
+  LANGUAGETOOL_API_KEY: z.string().optional(),
   /** F-T2-05: OAuth-токены индексации (пока без OAuth-flow, §10.9). */
   GSC_ACCESS_TOKEN: z.string().optional(),
   GSC_SITE_URL: z.string().optional(),
@@ -194,4 +213,13 @@ export function hasCloudSearchKey(env: Env): boolean {
 
 export function hasCloudWordstatKey(env: Env): boolean {
   return Boolean(env.YANDEX_CLOUD_WORDSTAT_API_KEY && env.YANDEX_CLOUD_WORDSTAT_FOLDER_ID);
+}
+
+/**
+ * GAP-02: доступен ли SERP через браузер (browser-lane + Playwright на машине).
+ * Используется при постановке run как `browserSerpAvailable`, чтобы Google и
+ * method=browser честно падали в `no_method_available`, а не в пустую выдачу.
+ */
+export function hasBrowserSerp(env: Env): boolean {
+  return env.SERP_BROWSER_ENABLED;
 }

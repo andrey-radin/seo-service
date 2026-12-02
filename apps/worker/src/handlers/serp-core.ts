@@ -13,9 +13,11 @@ import {
   type SerpOrganicResult,
   type SerpOutcome,
   type SerpRequest,
+  type BrowserSerpTransportOptions,
 } from "@seo/serp";
 import type { CloudSerpOptions } from "@seo/serp";
 import type { fetchPage } from "@seo/crawler";
+import type { SerpTransport } from "../browser/serp-transport";
 import type { DomainStore } from "./store";
 import type { JobContext } from "./types";
 
@@ -65,6 +67,17 @@ export interface SerpHandlerOptions {
   cloud?: CloudSerpOptions;
   /** Фикстуры для тестов/e2e (в обычном запуске отсутствуют). */
   fixtures?: SerpFixtureMap;
+  /**
+   * Браузерный транспорт для browser-метода SERP (GAP-02).
+   * В воркере создаётся через Playwright и инъектируется сюда.
+   */
+  browserTransport?: BrowserSerpTransportOptions["transport"];
+  /**
+   * Фабрика Playwright-транспорта (§11.1). Вызывается один раз на джобу в
+   * browser-lane при включённом SERP_BROWSER_ENABLED; тесты/e2e подменяют её,
+   * чтобы не поднимать браузер.
+   */
+  createSerpTransport?: () => Promise<SerpTransport>;
   /**
    * Принудительный метод сбора. Нужен kind-ам, которые всегда идут в
    * service-lane (`query_analysis`): у них `job.method` не разрешается, а SERP
@@ -257,6 +270,7 @@ export async function collectSerpTarget(
     method: options.method ?? methodOf(ctx.job),
     ...(options.cloud ? { cloud: options.cloud } : {}),
     ...(options.fixtures ? { fixtures: options.fixtures } : {}),
+    ...(options.browserTransport ? { browserTransport: options.browserTransport } : {}),
   });
 
   const ttl = options.cacheTtlMs ?? SERP_LIMITS.cacheTtlMs;

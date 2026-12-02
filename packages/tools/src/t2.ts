@@ -802,13 +802,62 @@ export const spellerCheck = defineTool({
   },
 });
 
+/**
+ * F-T3-05 `languagetool_check`: орфография, грамматика и стиль через LanguageTool.
+ * В отличие от `speller_check` (Яндекс.Спеллер, только опечатки) даёт тип проблемы,
+ * правило и стилистические подсказки; работает с публичным API или self-hosted
+ * экземпляром (`LANGUAGETOOL_BASE_URL`), поэтому остаётся доступным там, где
+ * публичный API блокируется сетью оператора.
+ */
+export const languageToolCheck = defineTool({
+  id: "languagetool_check",
+  specId: "F-T3-05",
+  tier: "T2",
+  titleRu: "Орфография и стиль (LanguageTool)",
+  descriptionRu:
+    "LanguageTool по страницам сайта (из списка URL или краула): опечатки, грамматика, " +
+    "пунктуация и стилевые подсказки с типом проблемы и вариантами замены.",
+  schema: z.object({
+    projectId: uuidSchema.optional(),
+    urls: urlsSchema(50).optional(),
+    /** Взять страницы из краула текущего run, если urls не задан. */
+    fromCrawl: z.boolean().default(true),
+    crawlLimit: limitSchema(1, 50).default(10),
+    lang: z.string().min(2).max(16).default("ru"),
+  }),
+  buildUnits(input, ctx) {
+    const explicit = input.urls ?? [];
+    if (explicit.length === 0 && !input.fromCrawl) {
+      throw new ToolInputError("languagetool_check", [
+        "Задайте urls или fromCrawl=true (взять страницы из краула)",
+      ]);
+    }
+    return [
+      {
+        kind: "languagetool_check",
+        payload: {
+          projectId: input.projectId ?? ctx.projectId,
+          urls: explicit,
+          fromCrawl: input.fromCrawl,
+          crawlLimit: input.crawlLimit,
+          lang: input.lang,
+        },
+        laneContext: {},
+        costEstimate: creditsFor(
+          "languagetool.page",
+          explicit.length > 0 ? explicit.length : input.crawlLimit,
+        ),
+      },
+    ];
+  },
+});
+
 export const aiBotLogs = defineTool({
   id: "ai_bot_logs",
-  specId: "F-T2-25",
-  tier: "T2",
+  specId: "F-T2-25",  tier: "T2",
   titleRu: "Активность AI-ботов (анализ логов)",
   descriptionRu:
-    "Патч v3.8.1 §5: парсинг логов веб-сервера (.log/.gz) — реальная частота сканирования сайта ИИ-ботами (GPTBot, ClaudeBot, PerplexityBot и др.). 0 кредитов: локальная обработка.",
+    "Парсинг логов веб-сервера (.log/.gz) — реальная частота сканирования сайта ИИ-ботами (GPTBot, ClaudeBot, PerplexityBot и др.). 0 кредитов: локальная обработка.",
   schema: z.object({
     projectId: uuidSchema,
     /** Только ID загруженного файла проекта; серверный путь не принимается. */
@@ -854,5 +903,6 @@ export const T2_TOOLS = [
   seoTagsByQuery,
   psiBulk,
   spellerCheck,
+  languageToolCheck,
   aiBotLogs,
 ] as const;

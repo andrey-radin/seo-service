@@ -5,6 +5,7 @@ import {
   importMappings,
   notificationPrefs,
   notificationRules,
+  projectIntegrations,
   projects,
   regions,
   users,
@@ -67,6 +68,33 @@ export async function listProjectSettings(
 /** Каталог регионов (engine/code/name), где есть записи. */
 export async function listRegions(db: Database) {
   return db.select().from(regions).orderBy(regions.engine, regions.code);
+}
+
+export interface ProjectRegionInfo {
+  wordstatRegion: string | null;
+  settingsRegions: string[];
+}
+
+/** GAP-04: привязка региона проекта — куки-регион Wordstat + настройки. */
+export async function getProjectRegion(
+  db: Database,
+  projectId: string,
+): Promise<ProjectRegionInfo | null> {
+  const rows = await db
+    .select({
+      settings: projects.settings,
+      wordstatRegion: projectIntegrations.wordstatRegion,
+    })
+    .from(projects)
+    .leftJoin(projectIntegrations, eq(projectIntegrations.projectId, projects.id))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    wordstatRegion: row.wordstatRegion ?? null,
+    settingsRegions: row.settings?.region ?? [],
+  };
 }
 
 export interface ImportMappingView {

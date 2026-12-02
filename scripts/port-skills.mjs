@@ -7,7 +7,7 @@
  * Пин: 459da797708478de471bed0727c92f5618e45cbb
  *
  * Правила:
- *  - seo-center-backup исключён (бэкап заменяется infra/restic + docs/operations.md).
+ *  - seo-center-backup исключён (бэкап заменяется infra/restic + docs/deployment.md).
  *  - SKILL.md: attribution вставляется ПОСЛЕ YAML frontmatter (---) HTML-комментарием.
  *  - Исполняемые скрипты (.py/.js/.mjs/.sh/.ps1): attribution после shebang, через # или //.
  *  - .json/.tsv: комментарий вставить нельзя — копируются как есть (NOTICE это фиксирует).

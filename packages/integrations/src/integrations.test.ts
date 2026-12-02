@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { psiCheck } from "./google";
 import { gscSites, gscQueries } from "./google";
-import { wordstatFrequency, webmasterHosts, webmasterIndexing, webmasterLinks, metrikaGoals, metrikaSummary, metrikaTrafficSources } from "./yandex-cloud";
+import { wordstatFrequency, webmasterDaily, webmasterHosts, webmasterIndexing, webmasterLinks, webmasterQueries, webmasterRegions, metrikaGoals, metrikaSummary, metrikaTrafficSources } from "./yandex-cloud";
 import type { FetchResponse, FetchLike } from "./http";
 
 /**
@@ -141,6 +141,37 @@ describe("webmasterHosts", () => {
   });
 });
 
+describe("webmasterQueries", () => {
+  it("популярные запросы: query_indicator повторяется, парсинг и сортировка", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(String(url));
+      if (String(url).endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({ count: 1, queries: [{ query_id: "q1", query_text: "перепелиное яйцо", indicators: { TOTAL_SHOWS: 100, TOTAL_CLICKS: 5, AVG_SHOW_POSITION: 3, AVG_CLICK_POSITION: 2 } }] });
+    };
+    const result = await webmasterQueries({ token: "t", hostId: "https:example.ru:443", startDate: "2026-11-01", endDate: "2026-11-28", limit: 10, fetchImpl });
+    expect(result.ok).toBe(true);
+    const url = calls.find((u) => u.includes("/search-queries/popular")) ?? "";
+    expect(url).toContain("order_by=TOTAL_SHOWS");
+    expect(url.match(/query_indicator=/g)?.length).toBe(4);
+    const data = result.data as { queries: Array<{ query: string; impressions: number; clicks: number; ctr: number }> };
+    expect(data.queries[0]).toMatchObject({ query: "перепелиное яйцо", impressions: 100, clicks: 5, ctr: 0.05 });
+  });
+});
+
+describe("webmasterDaily", () => {
+  it("all/history → дневные показы/клики/позиция, CTR считается", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (String(url).endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({ indicators: { TOTAL_SHOWS: [{ date: "2026-11-28T00:00:00.000+03:00", value: 100 }], TOTAL_CLICKS: [{ date: "2026-11-28T00:00:00.000+03:00", value: 5 }], AVG_SHOW_POSITION: [{ date: "2026-11-28T00:00:00.000+03:00", value: 3 }] } });
+    };
+    const result = await webmasterDaily({ token: "t", hostId: "https:example.ru:443", startDate: "2026-11-01", endDate: "2026-11-28", fetchImpl });
+    expect(result.ok).toBe(true);
+    const data = result.data as { rows: Array<{ date: string; impressions: number; clicks: number; ctr: number | null; avgPosition: number | null }> };
+    expect(data.rows[0]).toEqual({ date: "2026-11-28", impressions: 100, clicks: 5, ctr: 0.05, avgPosition: 3 });
+  });
+});
+
 describe("webmasterIndexing", () => {
   it("читает историю страниц в поиске из search-urls/in-search/history", async () => {
     const calls: string[] = [];
@@ -216,6 +247,56 @@ describe("webmasterLinks", () => {
     const result = await webmasterLinks({ token: "t", hostId: "https:example.test:443", fetchImpl });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("403");
+  });
+});
+
+describe("webmasterRegions", () => {
+  it("справочник регионов хоста: /pro/regions, парсинг id/name", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url);
+      if (url.endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({
+        regions: [
+          { id: 213, name: "Москва и область" },
+          { id: 1, name: "Санкт-Петербург и область" },
+        ],
+      });
+    };
+    const result = await webmasterRegions({ token: "t", hostId: "https:example.test:443", fetchImpl });
+    expect(result.ok).toBe(true);
+    const regionsCall = calls.find((u) => u.includes("/pro/regions"));
+    expect(regionsCall).toBeTruthy();
+    const data = result.data as { regions: Array<{ id: number; name: string }> };
+    expect(data.regions).toEqual([
+      { id: 213, name: "Москва и область" },
+      { id: 1, name: "Санкт-Петербург и область" },
+    ]);
+  });
+
+  it("403 LIMITS_EXCEEDED (нет PRO) — отказ с пометкой PRO", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return {
+        ok: false,
+        status: 403,
+        text: async () => "",
+        json: async () => ({ code: "LIMITS_EXCEEDED", message: "PRO feature limits exceeded" }),
+      };
+    };
+    const result = await webmasterRegions({ token: "t", hostId: "https:example.test:443", fetchImpl });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("PRO");
+  });
+
+  it("пустой список регионов — ok с пустым массивом", async () => {
+    const fetchImpl: FetchLike = async (url) => {
+      if (url.endsWith("/user/")) return jsonResponse({ user_id: 42 });
+      return jsonResponse({ regions: [] });
+    };
+    const result = await webmasterRegions({ token: "t", hostId: "https:example.test:443", fetchImpl });
+    expect(result.ok).toBe(true);
+    expect((result.data as { regions: unknown[] }).regions).toEqual([]);
   });
 });
 

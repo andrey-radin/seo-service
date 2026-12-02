@@ -1,4 +1,5 @@
-import type { Engine } from "@seo/shared";
+import type { Engine, MasterKey } from "@seo/shared";
+import { getProjectCredentialSecret, getProjectIntegration, type ProjectCredentialProvider, type ProjectIntegrationBinding } from "@seo/db";
 import {
   appendRunManifestItem,
   clearCrawlResults,
@@ -24,6 +25,7 @@ import {
   getDictionary,
   getLatestCrawlGraph,
   getProjectDomain,
+  getProjectRegion,
   getScore,
   insertCrawlLinks,
   insertCrawlPage,
@@ -73,6 +75,7 @@ import {
   saveQueryMetrics,
   saveWordstatFrequencies,
   saveTrafficDaily,
+  saveWebmasterDaily,
   saveSerpCache,
   saveSerpPositions,
   saveSubdomains,
@@ -216,6 +219,10 @@ export interface DomainStore {
   ): Promise<WorkspaceSerpCacheRow | null>;
   /** Workspace проекта (для cross-project cache). */
   getProjectWorkspaceId(projectId: string): Promise<string | null>;
+  /** Per-project credential; optional для in-memory stores. */
+  getProjectYandexToken?(workspaceId: string, projectId: string, provider: ProjectCredentialProvider, key: MasterKey): Promise<string | null>;
+  /** Per-project integration binding. */
+  getProjectIntegration?(workspaceId: string, projectId: string): Promise<ProjectIntegrationBinding | null>;
   /** §11.7: сохранить выгрузку выдачи. */
   saveSerpCache(record: SerpCacheRecord): Promise<string>;
   /** §11.6: точечные позиции SERP → positions (TopVisor не перезаписывается). */
@@ -224,6 +231,8 @@ export interface DomainStore {
   listTrackedKeywords(projectId: string, limit?: number): Promise<TrackedKeywordRow[]>;
   /** Домен проекта (для сравнения «наших» URL в SERP). */
   getProjectDomain(projectId: string): Promise<string | null>;
+  /** GAP-04: регион привязки проекта (куки-регион Wordstat + настройки). */
+  getProjectRegion(projectId: string): Promise<{ wordstatRegion: string | null; settingsRegions: string[] } | null>;
   /** §F-T2-04: позиции конкурентов из discovery. */
   saveDiscoveryPositions(input: SaveDiscoveryPositionsInput): Promise<{ setId: string; saved: number }>;
   /** §F-T2-04: кандидаты в конкуренты (status не повышается автоматически). */
@@ -251,6 +260,8 @@ export interface DomainStore {
     sessions: number;
     users: number;
   }[]): Promise<number>;
+  /** F-T1-07: upsert дневных поисковых срезов Вебмастера. */
+  saveWebmasterDaily(rows: readonly { projectId: string; date: string; impressions: number; clicks: number; ctr?: number | null; avgPosition?: number | null; indexedPages?: number | null; crawlErrors?: Record<string, unknown> }[]): Promise<number>;
   /** F-T2-17 §17.4: дневные показы Вебмастера за окно. */
   listWebmasterDaily(
     projectId: string,
@@ -451,10 +462,16 @@ export function createDbDomainStore(db: Database): DomainStore {
     findWorkspaceSerpCache: (workspaceId, lookup, maxAgeMs, now, excludeProjectId) =>
       findWorkspaceSerpCache(db, workspaceId, lookup, maxAgeMs, now, excludeProjectId),
     getProjectWorkspaceId: (projectId) => getProjectWorkspaceId(db, projectId),
+    getProjectYandexToken: async (workspaceId, projectId, provider, key) => {
+      const saved = await getProjectCredentialSecret(db, key, workspaceId, projectId, provider);
+      return saved?.token ?? null;
+    },
+    getProjectIntegration: (workspaceId, projectId) => getProjectIntegration(db, workspaceId, projectId),
     saveSerpCache: (record) => saveSerpCache(db, record),
     saveSerpPositions: (input) => saveSerpPositions(db, input),
     listTrackedKeywords: (projectId, limit) => listTrackedKeywords(db, projectId, limit),
     getProjectDomain: (projectId) => getProjectDomain(db, projectId),
+    getProjectRegion: (projectId) => getProjectRegion(db, projectId),
     saveDiscoveryPositions: (input) => saveDiscoveryPositions(db, input),
     upsertCompetitorCandidates: (records) => upsertCompetitorCandidates(db, records),
     listProjectCompetitors: (projectId) => listProjectCompetitors(db, projectId),
@@ -485,6 +502,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     saveAiChecks: (records) => saveAiChecks(db, records),
     listTrafficDaily: (projectId, query) => listTrafficDaily(db, projectId, query),
     saveTrafficDaily: (rows) => saveTrafficDaily(db, rows),
+    saveWebmasterDaily: (rows) => saveWebmasterDaily(db, rows),
     listWebmasterDaily: (projectId, query) => listWebmasterDaily(db, projectId, query),
     listDomainFacts: (domains) => listDomainFacts(db, domains),
     saveFilterChecks: (records) => saveFilterChecks(db, records),

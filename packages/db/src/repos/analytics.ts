@@ -376,6 +376,39 @@ export async function listTrafficDaily(
     .orderBy(trafficDaily.date);
 }
 
+/** F-T1-07: upsert дневных поисковых срезов Вебмастера по (project_id,date). */
+export interface WebmasterDailyRecord {
+  projectId: string;
+  date: string;
+  impressions: number;
+  clicks: number;
+  ctr?: number | null;
+  avgPosition?: number | null;
+  indexedPages?: number | null;
+  crawlErrors?: Record<string, unknown>;
+}
+
+export async function saveWebmasterDaily(db: Database, rows: readonly WebmasterDailyRecord[]): Promise<number> {
+  if (rows.length === 0) return 0;
+  for (let offset = 0; offset < rows.length; offset += 500) {
+    const chunk = rows.slice(offset, offset + 500);
+    await db.insert(webmasterDaily).values(chunk.map((row) => ({
+      projectId: row.projectId,
+      date: row.date,
+      impressions: row.impressions,
+      clicks: row.clicks,
+      ctr: row.ctr ?? null,
+      avgPosition: row.avgPosition ?? null,
+      indexedPages: row.indexedPages ?? null,
+      crawlErrors: row.crawlErrors ?? {},
+    }))).onConflictDoUpdate({
+      target: [webmasterDaily.projectId, webmasterDaily.date],
+      set: { impressions: sql`excluded.impressions`, clicks: sql`excluded.clicks`, ctr: sql`excluded.ctr`, avgPosition: sql`excluded.avg_position`, indexedPages: sql`excluded.indexed_pages`, crawlErrors: sql`excluded.crawl_errors` },
+    });
+  }
+  return rows.length;
+}
+
 /** F-T2-17 §17.4: дневные показы Вебмастера за окно. */
 export interface WebmasterDailyRow {
   date: string;

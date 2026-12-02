@@ -19,7 +19,7 @@ import {
   type PipelinePlan,
   type ToolBuildContext,
 } from "@seo/tools";
-import { hasCloudSearchKey, hasCloudWordstatKey, type UnitSpecInput } from "@seo/shared";
+import { hasBrowserSerp, hasCloudSearchKey, hasCloudWordstatKey, type UnitSpecInput } from "@seo/shared";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
@@ -142,8 +142,8 @@ export async function POST(request: Request) {
         dailyCreditLimit: await dailyCreditLimitFor(db, user.id),
         cloudSearchAvailable: hasCloudSearchKey(env),
         cloudWordstatAvailable: hasCloudWordstatKey(env),
-        // Browser SERP provider пока возвращает engine_unavailable: не обещаем fallback.
-        browserSerpAvailable: false,
+        // GAP-02: browser SERP доступен, когда включён capability-флаг (Chrome на машине владельца).
+        browserSerpAvailable: hasBrowserSerp(env),
         adminCreditOverride: user.role === "admin",
       },
     );

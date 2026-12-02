@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import ProjectForm from "@/components/project-form";
 import ProjectManagementActions from "@/components/project-management-actions";
+import ProjectIntegrationsPanel from "@/components/project-integrations-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,6 @@ export default async function ProjectSettingsPage({
         <h3 className="text-base font-medium text-zinc-600">Интеграции и технические файлы</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <ActionLink href={toolHref("traffic_sync")} title="Трафик и цели" description="Синхронизировать Метрику/GSC для KPI." />
-          <ActionLink href={toolHref("region_binding")} title="Региональная привязка" description="Проверить регион сайта в Яндекс Вебмастере." />
           <ActionLink href={toolHref("generators")} title="Генераторы" description="robots.txt, sitemap.xml, JSON-LD и UTM." />
           <ActionLink href={toolHref("embedding_build")} title="Обновить поиск по проекту" description="Перестроить векторные подписи для чата." />
         </div>
@@ -83,6 +83,7 @@ export default async function ProjectSettingsPage({
       <section className="mt-5 rounded-lg border border-zinc-200 bg-white p-4">
         <h3 className="text-base font-medium text-zinc-600">Экспорт и удаление</h3>
         <div className="mt-3">
+          <ProjectIntegrationsPanel projectId={projectId} />
           <ProjectManagementActions projectId={projectId} domain={project.domain} />
         </div>
       </section>

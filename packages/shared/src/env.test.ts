@@ -138,3 +138,27 @@ describe("parseEnv: LLM-адаптер A", () => {
     ).toThrow(/BETTER_AUTH_SECRET/);
   });
 });
+
+describe("parseEnv: browser-метод SERP (GAP-02)", () => {
+  it("по умолчанию выключен — без Chrome на машине включать нельзя", () => {
+    const env = parseEnv({
+      DATABASE_URL: "postgres://seo:seo@127.0.0.1:5432/seo_service",
+    } as NodeJS.ProcessEnv);
+    expect(env.SERP_BROWSER_ENABLED).toBe(false);
+    expect(env.SERP_PACING_MS).toBe(3_000);
+  });
+
+  it("принимает 1/true и свой pacing", () => {
+    for (const flag of ["1", "true"]) {
+      expect(parseEnv({
+        DATABASE_URL: "postgres://seo:seo@127.0.0.1:5432/seo_service",
+        SERP_BROWSER_ENABLED: flag,
+        SERP_PACING_MS: "1500",
+      } as NodeJS.ProcessEnv).SERP_BROWSER_ENABLED).toBe(true);
+    }
+    expect(parseEnv({
+      DATABASE_URL: "postgres://seo:seo@127.0.0.1:5432/seo_service",
+      SERP_BROWSER_ENABLED: "0",
+    } as NodeJS.ProcessEnv).SERP_BROWSER_ENABLED).toBe(false);
+  });
+});

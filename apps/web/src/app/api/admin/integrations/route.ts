@@ -2,13 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import {
+  createSession,
   credentials,
   listSessions,
   markSessionStatus,
+  SessionConflictError,
+  SessionLimitError,
+  SessionValidationError,
   writeAuditLog,
 } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { serverEnv } from "@/lib/server-env";
 import { clientIpFromHeader } from "@/lib/client-ip";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +33,13 @@ const bodySchema = z.discriminatedUnion("action", [
     sessionId: z.string().uuid(),
     status: z.enum(["active", "expired", "captcha", "login_required", "unknown"]),
     lastError: z.string().max(2000).optional(),
+  }),
+  z.object({
+    action: z.literal("session.create"),
+    purpose: z.enum(["wordstat", "serp", "neuro", "render"]),
+    engine: z.string().trim().max(60).optional().nullable(),
+    projectId: z.string().uuid().optional().nullable(),
+    profilePath: z.string().trim().min(1).max(500),
   }),
 ]);
 
@@ -110,8 +122,51 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIpFromHeader(request);
+  const env = serverEnv();
 
   try {
+    if (parsed.data.action === "session.create") {
+      const { purpose, engine, projectId, profilePath } = parsed.data;
+      const created = await withWorkspace(user.workspaceId, async () => {
+        const db = getDb();
+        const session = await createSession(db, {
+          purpose,
+          engine: engine ?? null,
+          projectId: projectId ?? null,
+          profilePath,
+          // Флаг о томе берём из окружения, а не из формы: админ не может
+          // «разрешить» хранение профиля на нешифрованном диске (§13.2).
+          volumeEncrypted: env.BROWSER_VOLUME_ENCRYPTED,
+          maxSessions: env.BROWSER_SESSIONS_MAX,
+        });
+        await writeAuditLog(db, {
+          userId: user.id,
+          action: "admin.session.create",
+          target: `browser_session:${session.id}`,
+          ip,
+          meta: {
+            purpose: session.purpose,
+            engine: session.engine,
+            projectId: session.projectId,
+          },
+        });
+        return session;
+      });
+      return NextResponse.json({
+        ok: true,
+        session: {
+          id: created.id,
+          purpose: created.purpose,
+          engine: created.engine,
+          projectId: created.projectId,
+          status: created.status,
+          profilePath: created.profilePath,
+          volumeEncrypted: created.volumeEncrypted,
+          createdAt: created.createdAt.toISOString(),
+        },
+      });
+    }
+
     const { sessionId, status, lastError } = parsed.data;
     await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
@@ -126,6 +181,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof SessionValidationError) {
+      return NextResponse.json({ error: "invalid", detail: error.message }, { status: 400 });
+    }
+    if (error instanceof SessionConflictError || error instanceof SessionLimitError) {
+      return NextResponse.json({ error: "conflict", detail: error.message }, { status: 409 });
+    }
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: "internal", detail: message }, { status: 500 });
   }

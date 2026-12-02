@@ -68,6 +68,8 @@ export interface SerpFeatures {
   quickAnswer: boolean;
   alice: boolean;
   aiOverview: boolean;
+  /** Google AI Mode (новое, декабрь 2026). */
+  aiMode: boolean;
   knowledgePanel: boolean;
   /** Блоки, которые парсер увидел, но не классифицировал. */
   other: string[];
@@ -110,6 +112,7 @@ export function emptyFeatures(): SerpFeatures {
     quickAnswer: false,
     alice: false,
     aiOverview: false,
+    aiMode: false,
     knowledgePanel: false,
     other: [],
   };
@@ -157,6 +160,7 @@ export function normalizeFeatures(raw: unknown): SerpFeatures {
     quickAnswer: asFlag(record.quickAnswer),
     alice: asFlag(record.alice),
     aiOverview: asFlag(record.aiOverview),
+    aiMode: asFlag(record.aiMode),
     knowledgePanel: asFlag(record.knowledgePanel),
     other: asStringArray(record.other),
   };
@@ -398,11 +402,122 @@ export function parseGoogleSerpHtml(html: string): ParsedSerp {
   features.maps = /maps\.google\.|google\.[a-z.]+\/maps/i.test(html);
   features.news = /news\.google\.|data-attrid="news/i.test(html);
   features.video = (html.match(/youtube\.com\/watch/g) ?? []).length;
-  features.aiOverview = /AI Overview|data-attrid="AIOverview/i.test(html);
+  // AI-фичи выдачи: маркеры документированы,
+  // парсер фикстурный — универсальности к любой вёрстке не гарантируем.
+  features.aiOverview = /AI Overview|data-attrid="AIOverview|ai-overview/i.test(html);
+  features.aiMode = /data-attrid="AIMode|ai-mode|AI Mode/i.test(html);
   features.knowledgePanel = /class="[^"]*kp-|data-attrid="kc:/i.test(html);
   features.quickAnswer = /class="[^"]*featured|data-attrid="wa:/i.test(html);
 
   return { organic, features };
+}
+
+// ---------------------------------------------------------------------------
+// GAP-02: Яндекс HTML-выдача (browser-метод) + сборка URL
+// ---------------------------------------------------------------------------
+
+/**
+ * Яндекс заворачивает кликабельную ссылку органики в `/clck/jsredir?...&url=<encoded>`.
+ * Разворачиваем в целевой URL; прямой href отдаём как есть. Не-http(s) → null.
+ */
+function yandexOrganicHref(href: string): string | null {
+  let decoded = href.replace(/&amp;/g, "&");
+  if (decoded.startsWith("//")) decoded = "https:" + decoded;
+  if (!/^https?:\/\//i.test(decoded)) return null;
+  try {
+    const url = new URL(decoded);
+    if (/\/clck\//i.test(url.pathname)) {
+      const target = url.searchParams.get("url") ?? url.searchParams.get("u");
+      if (target) return target;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Разбирает сохранённую HTML-выдачу Яндекса (browser-метод, не JSON API).
+ * Фикстурный детерминированный парсер: органика — только `organic-serp-item__title-link`,
+ * реклама (`ad-view`) и фичи (карты/новости/маркет) уходят в `serp_features`,
+ * а не в `organic`. Устойчивость к любой вёрстке не гарантируется.
+ */
+export function parseYandexSerpHtml(html: string): ParsedSerp {
+  const organic: SerpOrganicResult[] = [];
+  const seen = new Set<string>();
+  const features = emptyFeatures();
+
+  const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let anchor: RegExpExecArray | null;
+  while ((anchor = anchorPattern.exec(html)) !== null) {
+    const attrs = anchor[1] ?? "";
+    const classMatch = /class="([^"]*)"/i.exec(attrs);
+    if (!/organic-serp-item__title-link/i.test(classMatch?.[1] ?? "")) continue;
+    const hrefMatch = /href="([^"]*)"/i.exec(attrs);
+    const target = yandexOrganicHref(hrefMatch?.[1] ?? "");
+    if (!target || seen.has(target)) continue;
+    const title = stripTags(anchor[2] ?? "");
+    if (!title) continue;
+
+    const tail = html.slice(anchor.index + anchor[0].length, anchor.index + anchor[0].length + 600);
+    const snippetMatch = /class="[^"]*text-textitter[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(tail);
+    const snippet = snippetMatch ? stripTags(snippetMatch[1] ?? "") : null;
+
+    let host = "";
+    let domain: string | null = null;
+    try {
+      host = normalizeHostname(new URL(target).hostname);
+      domain = registrableDomain(host);
+    } catch {
+      continue;
+    }
+    seen.add(target);
+    organic.push({
+      position: organic.length + 1,
+      url: target,
+      host,
+      domain,
+      title,
+      snippet: snippet && snippet.length > 0 ? snippet : null,
+      highlights: [],
+    });
+  }
+
+  features.ads = (html.match(/class="[^"]*\bad-view\b|serp-item_ad\b|organicType="ad"/gi) ?? []).length;
+  features.maps = /map-places-serp-view|yandex\.[a-z.]+\/maps/i.test(html);
+  features.news = /news-serp-item|news\.yandex\./i.test(html);
+  features.market = /market-serp-item|market\.yandex\./i.test(html);
+  features.video = (html.match(/video-serializer|kinopoisk\.ru|youtube\.com\/watch/gi) ?? []).length;
+  features.quickAnswer = /serp-card__answer|smart-answer/i.test(html);
+  features.knowledgePanel = /knowledge-panel|serp-layout__right-side/i.test(html);
+  // Нейро-ответ Яндекса (AI-блок выдачи): документированные маркеры разметки
+  // organic-type="organicAIAnswer" и классы нейро-карточек (ai-serp-visibility).
+  features.aiOverview = /organicAIAnswer|serp-card_neuro-answer|serp-card__ai-answer/i.test(html);
+
+  return { organic, features };
+}
+
+/**
+ * URL страницы выдачи для browser-запроса (§11.1). Регион Яндекса — числовой
+ * `lr`; нечисленный регион не подставляем (не гадаем). Google — только browser,
+ * `gl`/`hl` ru, `num` по глубине.
+ */
+export function buildSerpUrl(request: SerpRequest): string {
+  if (request.engine === "google") {
+    const url = new URL("https://www.google.com/search");
+    url.searchParams.set("q", request.query);
+    url.searchParams.set("gl", "ru");
+    url.searchParams.set("hl", "ru");
+    url.searchParams.set("num", String(Math.min(100, Math.max(10, request.depth))));
+    url.searchParams.set("nfpr", "1");
+    return url.toString();
+  }
+  const url = new URL("https://yandex.ru/search/");
+  url.searchParams.set("text", request.query);
+  if (/^\d+$/.test(request.region)) url.searchParams.set("lr", request.region);
+  url.searchParams.set("noreclid", "1");
+  url.searchParams.set("family", "no");
+  return url.toString();
 }
 
 // ---------------------------------------------------------------------------
@@ -511,18 +626,64 @@ export function createCloudSerpProvider(options: CloudSerpOptions = {}): SerpPro
   };
 }
 
-/** Playwright-сбор ещё не реализован: отказ честный, без имитации. */
-export function createBrowserSerpProvider(): SerpProvider {
+export interface BrowserSerpTransportOptions {
+  /** Браузерный транспорт воркера: URL выдачи → HTML страницы. */
+  transport: (url: string, request: SerpRequest) => Promise<string>;
+}
+
+const CAPTCHA_MARKERS = /showCaptcha|Символы с картинки|unusual traffic|\/sorry\/|captcha-image|подтвердите, что запросы отправляли вы/i;
+const LOGIN_MARKERS = /passport\.yandex|accounts\.google|login\.yandex/i;
+
+/** Есть ли в HTML маркеры страницы выдачи (отличить пустой ТОП от «не выдача»). */
+function looksLikeSerpHtml(engine: SerpEngine, html: string): boolean {
+  if (engine === "google") {
+    return /class="[^"]*\bg\b|role="web"|searchform|id="search"|data-async-context/i.test(html);
+  }
+  return /organic-serp-item|serp-layout|search-form|serp-header/i.test(html);
+}
+
+/**
+ * Browser-метод SERP (§11.1, F5b): Playwright-транспорт воркера отдаёт HTML
+ * выдачи, парсер считает organic/features. Без транспорта — честный
+ * `engine_unavailable`. Капча и login-стена — отказ без имитации (§28):
+ * solve-сервисы и обход капчи запрещены.
+ */
+export function createBrowserSerpProvider(options?: BrowserSerpTransportOptions): SerpProvider {
+  const providerId = "browser";
   return {
-    id: "browser",
+    id: providerId,
     method: "browser",
-    async fetch() {
-      return failure(
-        "browser",
-        "browser",
-        "engine_unavailable",
-        "SERP через браузер (Playwright) ещё не реализован",
-      );
+    async fetch(request) {
+      if (!options?.transport) {
+        return failure(
+          providerId,
+          "browser",
+          "engine_unavailable",
+          "SERP через браузер не настроен: нет Playwright-транспорта (SERP_BROWSER_ENABLED=false)",
+        );
+      }
+      const url = buildSerpUrl(request);
+      let html: string;
+      try {
+        html = await options.transport(url, request);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return failure(providerId, "browser", "source_unavailable", `browser transport: ${message}`);
+      }
+      if (!html || html.trim().length === 0) {
+        return failure(providerId, "browser", "source_unavailable", "браузер вернул пустой HTML");
+      }
+      if (CAPTCHA_MARKERS.test(html)) {
+        return failure(providerId, "browser", "captcha", "выдача закрыта капчей — автоматический сбор остановлен (§28)");
+      }
+      if (LOGIN_MARKERS.test(html)) {
+        return failure(providerId, "browser", "source_unavailable", "login_required: выдача требует входа в аккаунт");
+      }
+      const parsed = request.engine === "google" ? parseGoogleSerpHtml(html) : parseYandexSerpHtml(html);
+      if (parsed.organic.length === 0 && !looksLikeSerpHtml(request.engine, html)) {
+        return failure(providerId, "browser", "invalid_response", "HTML не похож на страницу выдачи (парсер не нашёл результатов)");
+      }
+      return success(providerId, "browser", parsed, request.depth);
     },
   };
 }
@@ -598,12 +759,16 @@ export interface SelectSerpProviderInput {
   /** Разрешённый метод джобы (cloud|browser), null — не разрешён. */
   method: SerpCacheMethod | null;
   cloud?: CloudSerpOptions;
+  /** Фикстуры для тестов/e2e (в обычном запуске отсутствуют). */
   fixtures?: SerpFixtureMap;
+  /** Браузерный транспорт для browser-метода (GAP-02). */
+  browserTransport?: BrowserSerpTransportOptions["transport"];
 }
 
 /**
  * Выбор провайдера. Фикстуры имеют приоритет только если они явно переданы
  * (тесты/e2e через SERP_FIXTURE_FILE); в обычном запуске их нет.
+ * При `browser` передаётся transport или честный `engine_unavailable`.
  */
 export function selectSerpProvider(input: SelectSerpProviderInput): SerpProviderSelection {
   if (input.fixtures) {
@@ -618,7 +783,12 @@ export function selectSerpProvider(input: SelectSerpProviderInput): SerpProvider
   if (input.method === "cloud") {
     return { provider: createCloudSerpProvider(input.cloud), fixture: false };
   }
-  return { provider: createBrowserSerpProvider(), fixture: false };
+  return {
+    provider: createBrowserSerpProvider(
+      input.browserTransport ? { transport: input.browserTransport } : undefined,
+    ),
+    fixture: false,
+  };
 }
 
 /** Загрузка фикстур из JSON-файла (e2e/тесты); ошибки формата — явные. */

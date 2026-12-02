@@ -63,6 +63,11 @@ export function IntegrationsAdminPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [purpose, setPurpose] = useState("serp");
+  const [engine, setEngine] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [profilePath, setProfilePath] = useState("");
+  const [creating, setCreating] = useState(false);
 
   async function updateSessionStatus(
     session: BrowserSessionView,
@@ -88,6 +93,43 @@ export function IntegrationsAdminPanel({
       setError("Сетевая ошибка.");
     } finally {
       setPending(null);
+    }
+  }
+
+  async function createSession(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    setCreating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/admin/integrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "session.create",
+          purpose,
+          engine: purpose === "neuro" ? engine : null,
+          projectId: projectId.trim() === "" ? null : projectId.trim(),
+          profilePath: profilePath.trim(),
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        detail?: string;
+      };
+      if (!response.ok) {
+        setError(data.detail ?? data.error ?? "Не удалось создать сессию.");
+        return;
+      }
+      setNotice("Браузерная сессия создана (статус «неизвестно» до первого прогона).");
+      setProfilePath("");
+      setEngine("");
+      setProjectId("");
+      router.refresh();
+    } catch {
+      setError("Сетевая ошибка.");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -156,9 +198,73 @@ export function IntegrationsAdminPanel({
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
         <h2 className="text-base font-medium text-zinc-500">Браузерные сессии</h2>
+
+        <form
+          onSubmit={(event) => void createSession(event)}
+          className="mt-3 grid gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 sm:grid-cols-2"
+        >
+          <label className="text-xs text-zinc-600">
+            Назначение
+            <select
+              value={purpose}
+              onChange={(event) => setPurpose(event.target.value)}
+              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 text-sm"
+            >
+              <option value="serp">serp — выдача</option>
+              <option value="wordstat">wordstat — Вордстат</option>
+              <option value="neuro">neuro — нейро-сессия</option>
+              <option value="render">render — рендер JS</option>
+            </select>
+          </label>
+          {purpose === "neuro" && (
+            <label className="text-xs text-zinc-600">
+              Движок (обязателен для neuro)
+              <input
+                value={engine}
+                onChange={(event) => setEngine(event.target.value)}
+                placeholder="chrome"
+                required
+                className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+              />
+            </label>
+          )}
+          <label className="text-xs text-zinc-600">
+            Проект (uuid, необязательно — session уровня workspace)
+            <input
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+            />
+          </label>
+          <label className="text-xs text-zinc-600 sm:col-span-2">
+            Путь к профилю браузера (на шифрованном томе)
+            <input
+              value={profilePath}
+              onChange={(event) => setProfilePath(event.target.value)}
+              placeholder="D:/browser-profiles/serp"
+              required
+              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+            />
+          </label>
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={creating}
+              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50"
+            >
+              {creating ? "Создание…" : "Создать сессию"}
+            </button>
+            <p className="mt-1 text-xs text-zinc-400">
+              Новая сессия получает статус «неизвестно»: активным её делает только
+              живой прогон. Флаг шифрования тома берётся из окружения.
+            </p>
+          </div>
+        </form>
+
         {initialSessions.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            Браузерных сессий нет. Сессии создаются только через Admin UI.
+          <p className="mt-1 text-xs text-zinc-500">
+            Сессии создаются формой выше (§13.2: создание и обновление статуса — только через Admin UI).
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100">

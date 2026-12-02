@@ -27,6 +27,7 @@ const REPORT_LABELS: Record<string, string> = {
   geo_materials: "GEO-материалы",
   topics: "Темы для статей",
   project_export: "Экспорт проекта",
+  webmaster_queries: "Запросы Вебмастер",
 };
 
 function runTitle(toolId: string | null): string {

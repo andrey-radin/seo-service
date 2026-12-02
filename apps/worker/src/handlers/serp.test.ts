@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { JobError } from "@seo/shared";
 import type { SerpFixtureMap } from "@seo/serp";
+import type { SerpTransport } from "../browser/serp-transport";
 import { createMemoryStore, createTestContext } from "./test-support";
 import { createSerpHandler, type SerpUnitReport } from "./serp";
 
@@ -388,5 +389,183 @@ describe("JobError detail", () => {
     });
     const error = await handler.handle(ctx).catch((value: JobError) => value);
     expect(error).toMatchObject({ code: "source_unavailable" });
+  });
+});
+
+// --- GAP-02: browser-lane (Playwright-транспорт, капча, pacing) ---
+
+/** Сохранённая выдача Яндекса: наш домен на 2-й organic-позиции. */
+const browserSerpHtml = `
+<html><body><div class="serp-layout">
+  <div class="organic-serp-item"><a class="organic-serp-item__title-link" href="https://other.test/1">Чужой</a></div>
+  <div class="organic-serp-item"><a class="organic-serp-item__title-link" href="https://www.example.com/page">Наш сайт</a><div class="text-textitter">Сниппет наш</div></div>
+  <div class="organic-serp-item"><a class="organic-serp-item__title-link" href="https://third.test/x">Третий</a></div>
+</div></body></html>
+`;
+
+function fakeTransport(html: string | (() => Promise<string>), log?: { closed: number; urls: string[] }): SerpTransport {
+  return {
+    async fetchHtml(url: string) {
+      log?.urls.push(url);
+      return typeof html === "function" ? html() : html;
+    },
+    async close() {
+      if (log) log.closed += 1;
+    },
+  };
+}
+
+describe("browser-lane (GAP-02)", () => {
+  const browserEnv = { SERP_BROWSER_ENABLED: "true", SERP_PACING_MS: "1" };
+
+  it("без capability-флага — engine_unavailable, транспорт не создаётся", async () => {
+    const { store } = createMemoryStore();
+    let created = 0;
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () => {
+        created += 1;
+        return fakeTransport(browserSerpHtml);
+      },
+    });
+    const { ctx } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      payload: positionPayload(),
+    });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "engine_unavailable" });
+    expect(created).toBe(0);
+  });
+
+  it("флаг + транспорт: позиции пишутся, method=browser, транспорт закрыт", async () => {
+    const { store, state } = createMemoryStore();
+    const log = { closed: 0, urls: [] as string[] };
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () => fakeTransport(browserSerpHtml, log),
+    });
+    const { ctx, job } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      env: browserEnv,
+      payload: positionPayload(),
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = serpItems(state, job.runId)[0];
+    if (!report) throw new Error("unreachable");
+    expect(report.method).toBe("browser");
+    expect(report.provider).toBe("browser");
+    expect(report.status).toBe("found");
+    expect(report.organicPosition).toBe(2);
+    expect(report.organic).toHaveLength(3);
+
+    // Кэш и позиции помечены browser-методом.
+    expect(state.serpCache[0]?.method).toBe("browser");
+    expect(state.serpPositions[0]?.organicPosition).toBe(2);
+    // URL построен под Яндекса с lr региона.
+    expect(log.urls[0]).toContain("yandex.ru/search/");
+    expect(log.urls[0]).toContain("lr=213");
+    expect(log.closed).toBe(1);
+  });
+
+  it("Google в browser-lane идёт через google-парсер", async () => {
+    const { store, state } = createMemoryStore();
+    const googleHtml = '<a href="/url?q=https://example.com/page&amp;sa=U"><h3>Наш</h3></a>';
+    const log = { closed: 0, urls: [] as string[] };
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () => fakeTransport(googleHtml, log),
+    });
+    const { ctx, job } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      env: browserEnv,
+      payload: positionPayload({ engine: "google" }),
+    });
+
+    await handler.handle(ctx);
+    const report = serpItems(state, job.runId)[0];
+    expect(report?.status).toBe("found");
+    expect(report?.organicPosition).toBe(1);
+    expect(log.urls[0]).toContain("google.com/search");
+  });
+
+  it("капча → captcha_timeout, транспорт закрыт, позиций нет", async () => {
+    const { store, state } = createMemoryStore();
+    const log = { closed: 0, urls: [] as string[] };
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () =>
+        fakeTransport('<html><body><form action="/showCaptcha">Введите символы с картинки</form></body></html>', log),
+    });
+    const { ctx } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      env: browserEnv,
+      payload: positionPayload(),
+    });
+
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "captcha_timeout" });
+    expect(log.closed).toBe(1);
+    expect(state.serpPositions).toHaveLength(0);
+  });
+
+  it("login-стена → source_unavailable без имитации", async () => {
+    const { store } = createMemoryStore();
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () =>
+        fakeTransport('<html><body><a href="https://passport.yandex.ru/author">Войдите</a></body></html>'),
+    });
+    const { ctx } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      env: browserEnv,
+      payload: positionPayload(),
+    });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "source_unavailable" });
+  });
+
+  it("ошибка транспорта не роняет хендлер и закрывает браузер", async () => {
+    const { store } = createMemoryStore();
+    const log = { closed: 0, urls: [] as string[] };
+    const handler = createSerpHandler(store, {
+      createSerpTransport: async () =>
+        fakeTransport(async () => {
+          throw new Error("net::ERR_TIMED_OUT");
+        }, log),
+    });
+    const { ctx } = createTestContext({
+      kind: "serp_position_check",
+      lane: "browser",
+      method: "browser",
+      env: browserEnv,
+      payload: positionPayload(),
+    });
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "source_unavailable" });
+    expect(log.closed).toBe(1);
+  });
+
+  it("service-lane не создаёт браузерный транспорт", async () => {
+    const { store } = createMemoryStore();
+    let created = 0;
+    const handler = createSerpHandler(store, {
+      fixtures,
+      createSerpTransport: async () => {
+        created += 1;
+        return fakeTransport(browserSerpHtml);
+      },
+    });
+    const { ctx } = createTestContext({
+      kind: "serp_position_check",
+      method: "cloud",
+      env: browserEnv,
+      payload: positionPayload(),
+    });
+    await handler.handle(ctx);
+    expect(created).toBe(0);
   });
 });

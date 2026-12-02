@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import type { Database } from "../client";
+import { NotFoundError } from "./access";
 import {
   competitorCandidates,
   competitorPositions,
@@ -737,4 +738,80 @@ export async function saveCompetitorSnapshot(
   const row = rows[0];
   if (!row) throw new Error("competitor_snapshots: вставка не вернула строку");
   return row.id;
+}
+
+export interface SerpAiCoverage {
+  /** Сколько уникальных запросов проверено в окне. */
+  queriesChecked: number;
+  /** Из них хотя бы с одной AI-фичей (AI Overview / AI Mode / Алиса). */
+  queriesWithAi: number;
+  /** Доля `[0;1]`; `null`, когда данных нет (пустой кэш ≠ 0%). */
+  share: number | null;
+  byFeature: { aiOverview: number; aiMode: number; alice: number };
+}
+
+/**
+ * AI-видимость проекта: какая доля запросов отдаёт выдачу с AI-блоками (§ ai-serp-visibility).
+ *
+ * Считается по кэшу SERP: на уникальную связку `(engine, query, region, device)` берётся
+ * последняя выдача окна, поэтому перевалка одного и того же запроса не завышает знаменатель.
+ * `project_id` — биндинг (привязка к проекту), запрос всегда в границах проекта.
+ */
+export async function getSerpAiCoverage(
+  db: Database,
+  workspaceId: string,
+  projectId: string,
+  opts?: { days?: number },
+): Promise<SerpAiCoverage> {
+  const owner = await getProjectWorkspaceId(db, projectId);
+  if (!owner || owner !== workspaceId) {
+    throw new NotFoundError(`Проект не найден: ${projectId}`);
+  }
+
+  const days = opts?.days ?? 30;
+  const since = new Date(Date.now() - days * 86_400_000);
+  const flag = (name: string) => sql`coalesce((serp_features ->> ${name})::boolean, false)`;
+  const result = await db.execute(sql`
+    WITH latest AS (
+      SELECT DISTINCT ON (engine, query, region, device) serp_features
+      FROM serp_cache
+      WHERE project_id = ${projectId} AND fetched_at >= ${since}
+      ORDER BY engine, query, region, device, fetched_at DESC
+    )
+    SELECT
+      count(*)::int AS queries_checked,
+      count(*) FILTER (
+        WHERE ${flag("aiOverview")} OR ${flag("aiMode")} OR ${flag("alice")}
+      )::int AS queries_with_ai,
+      count(*) FILTER (WHERE ${flag("aiOverview")})::int AS ai_overview,
+      count(*) FILTER (WHERE ${flag("aiMode")})::int AS ai_mode,
+      count(*) FILTER (WHERE ${flag("alice")})::int AS alice
+    FROM latest
+  `);
+  const row = (result.rows as Array<Record<string, unknown>>)[0];
+  const queriesChecked = readCount(row?.queries_checked);
+  const queriesWithAi = readCount(row?.queries_with_ai);
+  return {
+    queriesChecked,
+    queriesWithAi,
+    // Пустой кэш — это «нет данных», а не «AI не показывается» (§28: без симуляции).
+    share:
+      queriesChecked > 0 ? Math.round((queriesWithAi / queriesChecked) * 1000) / 1000 : null,
+    byFeature: {
+      aiOverview: readCount(row?.ai_overview),
+      aiMode: readCount(row?.ai_mode),
+      alice: readCount(row?.alice),
+    },
+  };
+}
+
+function readCount(value: unknown): number {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseInt(value, 10);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
 }

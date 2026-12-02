@@ -48,6 +48,7 @@ export const JOB_KINDS = [
   "integration_sync",
   "psi_bulk",
   "speller_check",
+  "languagetool_check",
   "ai_bot_logs",
   "token_refresh",
   "wordstat_collect",

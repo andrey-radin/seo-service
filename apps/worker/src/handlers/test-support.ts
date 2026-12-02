@@ -111,6 +111,8 @@ export interface MemoryStoreState {
   projectEvents: Array<{ projectId: string; date: string; title: string; kind: string }>;
   /** Домены проектов (для tracked_keywords). */
   projectDomains: Map<string, string>;
+  /** GAP-04: регион проекта (wordstat-регион привязки + регионы настроек). */
+  projectRegions: Map<string, { wordstatRegion: string | null; settingsRegions: string[] }>;
   /** §F-T2-04: позиции конкурентов из discovery. */
   competitorPositions: Array<{ projectId: string; setId: string } & Record<string, unknown>>;
   /** §F-T2-04: кандидаты в конкуренты. */
@@ -218,6 +220,7 @@ export function createMemoryStore(
     urlGroups: [],
     projectEvents: [],
     projectDomains: new Map(),
+    projectRegions: new Map(),
     competitorPositions: [],
     competitorCandidates: [],
     projectCompetitors: new Map(),
@@ -603,6 +606,9 @@ export function createMemoryStore(
     async getProjectDomain(projectId: string) {
       return state.projectDomains.get(projectId) ?? null;
     },
+    async getProjectRegion(projectId: string) {
+      return state.projectRegions.get(projectId) ?? null;
+    },
     async saveDiscoveryPositions(input: SaveDiscoveryPositionsInput) {
       const setId = randomUUID();
       for (const record of input.records) {
@@ -715,6 +721,15 @@ export function createMemoryStore(
         const entry = { ...row, channel: row.channel ?? "all" } as never;
         if (index >= 0) state.trafficDaily[index] = entry;
         else state.trafficDaily.push(entry);
+      }
+      return rows.length;
+    },
+    async saveWebmasterDaily(rows) {
+      for (const row of rows) {
+        const index = state.webmasterDaily.findIndex((item) => item.projectId === row.projectId && item.date === row.date);
+        const entry = row as never;
+        if (index >= 0) state.webmasterDaily[index] = entry;
+        else state.webmasterDaily.push(entry);
       }
       return rows.length;
     },

@@ -208,6 +208,9 @@ importers:
       '@seo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@seo/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@seo/llm':
         specifier: workspace:*
         version: link:../../packages/llm

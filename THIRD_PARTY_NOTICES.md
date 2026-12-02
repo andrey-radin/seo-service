@@ -36,7 +36,7 @@ Unlicense, CC0-1.0, BlueOak-1.0.0, Python-2.0, Artistic-2.0). Запрещены
 Не копировать из seo-center (по §0/§28 и решению):
 - `.opencode/lib/pages.ts` (серверный рендер HTML-панели донора; в монорепо заменяется `apps/web`);
 - `.opencode/plugin/seo-ui.ts` (UI-монолит);
-- `.opencode/skills/seo-center-backup/` (весь навык бэкапа донора — заменяется нами на `infra/restic`/`backup.sh` + `docs/operations.md`; auth-ключи, OmniRoute и systemd-сервисы донора в монорепо не используются);
+- `.opencode/skills/seo-center-backup/` (весь навык бэкапа донора — заменяется нами на `infra/restic`/`backup.sh` + `docs/deployment.md`; auth-ключи, OmniRoute и systemd-сервисы донора в монорепо не используются);
 - `.opencode/tools/seo_collect/site_collect.py` (полный коллектор под конкретный стек; берутся только
   паттерны queue_lease/circuit_breaker/http_cache/usage_ledger как референс, не код);
 - любые секреты/ключи из `.opencode` и `opencode.json` донора.

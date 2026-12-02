@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   contentScheduleSnapshotSchema,
   frozenPipelinePlanSchema,
+  hasBrowserSerp,
   hasCloudSearchKey,
   hasCloudWordstatKey,
   scheduleKindSchema,
@@ -998,7 +999,7 @@ export async function scheduleEnqueueDeps(
     dailyCreditLimit: dailyCreditLimit ?? DEFAULT_DAILY_CREDIT_LIMIT,
     cloudSearchAvailable: hasCloudSearchKey(env),
     cloudWordstatAvailable: hasCloudWordstatKey(env),
-    browserSerpAvailable: false,
+    browserSerpAvailable: hasBrowserSerp(env),
     adminCreditOverride: actor.role === "admin",
     chunkSizeOverride: env.JOB_INSERT_CHUNK_SIZE,
   };

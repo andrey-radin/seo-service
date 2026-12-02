@@ -5,6 +5,7 @@ export * from "./analytics";
 export * from "./api-keys";
 export * from "./audit";
 export * from "./credits";
+export * from "./credentials";
 export * from "./clusters";
 export * from "./crawl";
 export * from "./dictionaries";

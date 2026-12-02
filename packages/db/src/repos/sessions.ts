@@ -1,8 +1,47 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Engine } from "@seo/shared";
-import { resolveNeuroSession } from "@seo/shared";
+import {
+  BROWSER_SESSION_PURPOSES,
+  resolveNeuroSession,
+} from "@seo/shared";
 import type { Database } from "../client";
 import { browserSessions } from "../schema/index";
+
+/** Допустимые цели браузерных сессий (из @seo/shared). */
+const VALID_PURPOSES: readonly string[] = BROWSER_SESSION_PURPOSES;
+
+/** Ошибка невалидных аргументов createSession. */
+export class SessionValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionValidationError";
+  }
+}
+
+/** Ошибка превышения лимита сессий (BROWSER_SESSIONS_MAX). */
+export class SessionLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionLimitError";
+  }
+}
+
+/** Ошибка конфликта уникальности (purpose+engine+projectId). */
+export class SessionConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionConflictError";
+  }
+}
+
+export interface CreateBrowserSessionInput {
+  purpose: string;
+  engine?: string | null;
+  projectId?: string | null;
+  profilePath: string;
+  volumeEncrypted: boolean;
+  maxSessions: number;
+}
 
 /**
  * Браузерные сессии (§13.2): резолв без fallback project→workspace,
@@ -106,4 +145,83 @@ export async function listNeuroSessions(
     .from(browserSessions)
     .where(and(eq(browserSessions.purpose, "neuro"), scopeFilter))
     .orderBy(browserSessions.engine);
+}
+
+/**
+ * Создание браузерной сессии из Admin UI (§13.2, §25).
+ *
+ * Правила совпадают с DB-check: `purpose='neuro'` требует `engine`,
+ * `wordstat`/`serp`/`render` — запрещают его. Уникальность
+ * (purpose, engine, projectId) проверяется до вставки, лимит общего числа
+ * сессий — `BROWSER_SESSIONS_MAX` из env. Статус новой сессии — `unknown`:
+ * активным его делает только живой прогон, а не админская галочка.
+ */
+export async function createSession(
+  db: Database,
+  input: CreateBrowserSessionInput,
+): Promise<BrowserSessionRow> {
+  const purpose = input.purpose;
+  if (!VALID_PURPOSES.includes(purpose)) {
+    throw new SessionValidationError(`Недопустимый purpose: ${String(purpose)}`);
+  }
+
+  const engine =
+    typeof input.engine === "string" && input.engine.trim() !== "" ? input.engine.trim() : null;
+
+  if (purpose === "neuro" && engine === null) {
+    throw new SessionValidationError("Для purpose='neuro' обязателен движок (engine)");
+  }
+  if (purpose !== "neuro" && engine !== null) {
+    throw new SessionValidationError(`Для purpose='${purpose}' движок не задаётся`);
+  }
+
+  const profilePath = input.profilePath.trim();
+  if (profilePath === "") {
+    throw new SessionValidationError("Необходимо указать путь к профилю браузера");
+  }
+
+  const maxSessions = Math.max(0, Math.floor(input.maxSessions));
+  const existing = await db
+    .select({ id: browserSessions.id })
+    .from(browserSessions)
+    .limit(maxSessions + 1);
+  if (existing.length >= maxSessions) {
+    throw new SessionLimitError(
+      `Достигнут лимит браузерных сессий (${maxSessions}). Удалите или отключите неиспользуемые.`,
+    );
+  }
+
+  const projectId = input.projectId ?? null;
+  const conflictFilter = and(
+    eq(browserSessions.purpose, purpose),
+    engine === null ? isNull(browserSessions.engine) : eq(browserSessions.engine, engine),
+    projectId === null ? isNull(browserSessions.projectId) : eq(browserSessions.projectId, projectId),
+  );
+  const [conflict] = await db
+    .select({ id: browserSessions.id })
+    .from(browserSessions)
+    .where(conflictFilter)
+    .limit(1);
+  if (conflict) {
+    throw new SessionConflictError(
+      "Сессия с такой целью, движком и проектом уже существует",
+    );
+  }
+
+  const [row] = await db
+    .insert(browserSessions)
+    .values({
+      purpose: purpose as BrowserSessionRow["purpose"],
+      engine,
+      projectId,
+      profilePath,
+      status: "unknown",
+      volumeEncrypted: input.volumeEncrypted,
+      createdAt: new Date(),
+    })
+    .returning();
+  if (!row) {
+    throw new Error("Не удалось создать браузерную сессию");
+  }
+  return row;
 }

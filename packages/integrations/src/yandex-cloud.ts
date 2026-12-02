@@ -146,6 +146,144 @@ export async function webmasterIndexing(input: WebmasterIndexingInput): Promise<
   });
 }
 
+// --- Поисковые запросы Вебмастера (F-T1-07 / GAP-01) ---
+
+export type WebmasterSortBy = "impressions" | "clicks" | "ctr" | "position";
+
+export interface WebmasterQueryRow {
+  queryId: string;
+  query: string;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  avgShowPosition: number;
+  avgClickPosition: number;
+}
+
+export interface WebmasterQueriesInput {
+  token: string;
+  hostId: string;
+  startDate: string;
+  endDate: string;
+  limit?: number;
+  sortBy?: WebmasterSortBy;
+  fetchImpl?: FetchLike;
+}
+
+function webmasterIndicator(row: unknown, key: string): number {
+  const indicators = (row as { indicators?: Record<string, unknown> })?.indicators ?? {};
+  return num(indicators[key]) ?? 0;
+}
+
+function webmasterOrderBy(sortBy: WebmasterSortBy | undefined): string {
+  return sortBy === "clicks" ? "TOTAL_CLICKS" : "TOTAL_SHOWS";
+}
+
+export function sortWebmasterQueries(rows: readonly WebmasterQueryRow[], sortBy: WebmasterSortBy): WebmasterQueryRow[] {
+  const key = (r: WebmasterQueryRow): number => sortBy === "impressions" ? r.impressions : sortBy === "clicks" ? r.clicks : sortBy === "ctr" ? r.ctr : r.avgShowPosition;
+  return [...rows].sort((a, b) => key(b) - key(a) || a.query.localeCompare(b.query));
+}
+
+/** GET /search-queries/popular с пагинацией; до `limit` строк, без выдумок. */
+export async function webmasterQueries(input: WebmasterQueriesInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Вебмастер: поисковые запросы ${input.hostId}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("webmaster", summary, invalidDate);
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const total = typeof input.limit === "number" && input.limit > 0 ? Math.min(10_000, Math.trunc(input.limit)) : 1000;
+  const pageSize = 500;
+  const sortBy = input.sortBy ?? "impressions";
+  const rows: WebmasterQueryRow[] = [];
+  const base = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/search-queries/popular`;
+
+  for (let offset = 0; offset < total && offset < 3000; offset += pageSize) {
+    const params = new URLSearchParams({
+      order_by: webmasterOrderBy(sortBy),
+      device_type_indicator: "ALL",
+      date_from: input.startDate,
+      date_to: input.endDate,
+      offset: String(offset),
+      limit: String(Math.min(pageSize, total - offset)),
+    });
+    for (const indicator of ["TOTAL_SHOWS", "TOTAL_CLICKS", "AVG_SHOW_POSITION", "AVG_CLICK_POSITION"]) params.append("query_indicator", indicator);
+    const response = await apiJson<{ queries?: unknown[]; count?: unknown }>(input.fetchImpl, `${base}?${params.toString()}`, { headers: auth("OAuth", input.token) });
+    if (!response.ok) return fail("webmaster", summary, response.error);
+    const batch = (response.json?.queries ?? [])
+      .map((row) => {
+        const impressions = webmasterIndicator(row, "TOTAL_SHOWS");
+        const clicks = webmasterIndicator(row, "TOTAL_CLICKS");
+        return {
+          queryId: String((row as { query_id?: unknown })?.query_id ?? ""),
+          query: String((row as { query_text?: unknown })?.query_text ?? ""),
+          impressions,
+          clicks,
+          ctr: impressions > 0 ? round(clicks / impressions, 4) : 0,
+          avgShowPosition: round(webmasterIndicator(row, "AVG_SHOW_POSITION"), 2),
+          avgClickPosition: round(webmasterIndicator(row, "AVG_CLICK_POSITION"), 2),
+        };
+      })
+      .filter((row) => row.query);
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    if (rows.length >= total) break;
+  }
+
+  const sorted = sortWebmasterQueries(rows, sortBy).slice(0, total);
+  return safeIntegrationResult({ ok: true, kind: "webmaster", summary: `${summary}: ${sorted.length}`, data: { queries: sorted } });
+}
+
+export interface WebmasterDailyQueryInput {
+  token: string;
+  hostId: string;
+  startDate: string;
+  endDate: string;
+  fetchImpl?: FetchLike;
+}
+
+export interface WebmasterDailyRow {
+  date: string;
+  impressions: number;
+  clicks: number;
+  ctr: number | null;
+  avgPosition: number | null;
+}
+
+/** GET /search-queries/all/history; дневные показы/клики/позиция без выдумок. */
+export async function webmasterDaily(input: WebmasterDailyQueryInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Вебмастер: дневные поисковые срезы ${input.hostId}`;
+  const invalidDate = dateError(input.startDate) ?? dateError(input.endDate);
+  if (invalidDate) return fail("webmaster", summary, invalidDate);
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const params = new URLSearchParams({ device_type_indicator: "ALL", date_from: input.startDate, date_to: input.endDate });
+  for (const indicator of ["TOTAL_SHOWS", "TOTAL_CLICKS", "AVG_SHOW_POSITION"]) params.append("query_indicator", indicator);
+  const url = `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/search-queries/all/history?${params.toString()}`;
+  const response = await apiJson<{ indicators?: Record<string, Array<{ date?: unknown; value?: unknown }>> }>(input.fetchImpl, url, { headers: auth("OAuth", input.token) });
+  if (!response.ok) return fail("webmaster", summary, response.error);
+
+  const byDate = new Map<string, WebmasterDailyRow>();
+  const ind = response.json?.indicators ?? {};
+  const merge = (key: string, apply: (row: WebmasterDailyRow, value: number) => void): void => {
+    for (const point of ind[key] ?? []) {
+      const date = String(point?.date ?? "").slice(0, 10);
+      const value = num(point?.value);
+      if (!date || value === null) continue;
+      const row = byDate.get(date) ?? { date, impressions: 0, clicks: 0, ctr: null, avgPosition: null };
+      apply(row, value);
+      byDate.set(date, row);
+    }
+  };
+  merge("TOTAL_SHOWS", (row, v) => { row.impressions = v; });
+  merge("TOTAL_CLICKS", (row, v) => { row.clicks = v; });
+  merge("AVG_SHOW_POSITION", (row, v) => { row.avgPosition = round(v, 2); });
+
+  const rows = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({ ...row, ctr: row.impressions > 0 ? round(row.clicks / row.impressions, 4) : null }));
+  return safeIntegrationResult({ ok: true, kind: "webmaster", summary: `${summary}: ${rows.length}`, data: { rows } });
+}
+
 // --- Внешние ссылки (Вебмастер, links/incoming) ---
 
 export interface WebmasterLinksInput {
@@ -214,6 +352,51 @@ export async function webmasterLinks(input: WebmasterLinksInput): Promise<Integr
     kind: "webmaster",
     summary: `Яндекс.Вебмастер ${input.hostId}: ${links.length} внешних ссылок${count !== null ? ` (всего ${count})` : ""}`,
     data: { hostId: input.hostId, offset, total: count, links },
+  });
+}
+
+// --- GAP-04: справочник регионов хоста ---
+
+export interface WebmasterRegionsInput {
+  token: string;
+  hostId: string;
+  fetchImpl?: FetchLike;
+}
+
+/**
+ * GET /v4/user/{user-id}/hosts/{host-id}/pro/regions — регионы, по которым для
+ * хоста доступна выгрузка данных. Это ближайший к «region binding» сигнал в
+ * API v4: `/regions/` отсутствует (404), а в `GET /hosts/{host-id}` поля
+ * региона нет. Эндпоинт PRO: без расширенного доступа отвечает 403
+ * LIMITS_EXCEEDED — это честный отказ, а не пустой список.
+ */
+export async function webmasterRegions(input: WebmasterRegionsInput): Promise<IntegrationResult> {
+  const summary = `Яндекс.Вебмастер ${input.hostId}: справочник регионов`;
+  const user = await webmasterUserId(input.fetchImpl, input.token);
+  if (!user.ok) return fail("webmaster", summary, user.error);
+
+  const response = await apiJson<{ regions?: Array<{ id?: unknown; name?: unknown }> }>(
+    input.fetchImpl,
+    `${WEBMASTER_URL}/user/${user.userId}/hosts/${encodeURIComponent(input.hostId)}/pro/regions`,
+    { headers: { ...auth("OAuth", input.token), Accept: "application/json" } },
+  );
+  if (!response.ok) {
+    // apiJson кладёт тело ответа в error; PRO-отказ различим по коду/403.
+    if (/LIMITS_EXCEEDED/i.test(response.error) || /\bHTTP 403\b/.test(response.error)) {
+      return fail("webmaster", summary, "PRO-доступ к справочнику регионов недоступен (LIMITS_EXCEEDED)");
+    }
+    return fail("webmaster", summary, response.error);
+  }
+
+  const regions = (response.json?.regions ?? [])
+    .map((region) => ({ id: num(region?.id) ?? 0, name: String(region?.name ?? "") }))
+    .filter((region) => region.id > 0 && region.name.length > 0);
+
+  return safeIntegrationResult({
+    ok: true,
+    kind: "webmaster",
+    summary: `Яндекс.Вебмастер ${input.hostId}: регионов ${regions.length}`,
+    data: { regions },
   });
 }
 

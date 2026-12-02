@@ -12,6 +12,7 @@
   "dependencies": {
     "@seo/core": "workspace:*",
     "@seo/db": "workspace:*",
+    "@seo/integrations": "workspace:*",
     "@seo/llm": "workspace:*",
     "@seo/shared": "workspace:*",
     "@seo/tools": "workspace:*",

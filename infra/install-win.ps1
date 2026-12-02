@@ -47,7 +47,7 @@ if (-not (Test-Path $EnvFile)) {
 if (-not $SkipServices) {
   # --- Таски: нативные службы предпочтительнее PM2 в спец. сессии ---
   # PostgreSQL и Caddy — ставим как службы (WinSW/NSSM ниже для node-сервисов).
-  Write-Host "==> PostgreSQL и Caddy: установите вручную как службы Windows (см. docs/operations.md)."
+  Write-Host "==> PostgreSQL и Caddy: установите вручную как службы Windows (см. docs/deployment.md)."
   Write-Host "    Этап служб пропущен: используйте -SkipServices$false после ручной установки PG/Caddy." -ForegroundColor Yellow
 }
 
