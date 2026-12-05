@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation";
-import { NotFoundError, assertProjectAccess, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
+import { NotFoundError, assertProjectAccess, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
 import { diffAuditSnapshots } from "@seo/core";
+import MonitoringCharts from "@/components/monitoring-charts";
 import MonitoringSchedules from "@/components/monitoring-schedules";
+import NeuroPromptSets from "@/components/neuro-prompt-sets";
 import { contentScheduleView } from "@/lib/content-dto";
+import { loadMonitoringCharts } from "@/lib/monitoring-charts";
 import { parseAuditSnapshot } from "@/lib/audit-snapshot";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
@@ -16,7 +19,7 @@ export default async function ProjectMonitoringPage({ params }: {
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { diff, snapshotCount, schedules, promptSets, keywordCount, region, device } = await withWorkspace(user.workspaceId, async () => {
+    const { diff, snapshotCount, schedules, promptSets, sets, charts, keywordCount, region, device, projectDomain } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       const region = project.settings.region?.[0] ?? "213";
@@ -28,24 +31,41 @@ export default async function ProjectMonitoringPage({ params }: {
         limit: 100,
       });
       const promptSetRows = await listNeuroPromptSets(db, projectId);
-      const promptSets: Array<{ id: string; name: string; promptCount: number }> = [];
+      const sets = [] as Array<{
+        id: string;
+        name: string;
+        brand: string;
+        domain: string;
+        competitors: string[];
+        region: string | null;
+        language: string;
+        prompts: Awaited<ReturnType<typeof listNeuroPrompts>>;
+      }>;
       for (const set of promptSetRows) {
-        const prompts = await listNeuroPrompts(db, set.id, 500);
-        promptSets.push({ id: set.id, name: set.name, promptCount: prompts.length });
+        const prompts = await listNeuroPrompts(db, set.id, 1000);
+        sets.push({ ...set, prompts });
       }
+      const promptSets = sets.map((set) => ({ id: set.id, name: set.name, promptCount: set.prompts.length }));
       const semantics = await listSemanticPlanningRows(db, { projectId, region });
       const snapshots = (await listProjectSnapshots(db, actor, projectId, { limit: 50 }))
         .filter((entry) => entry.label === "Audit snapshot");
       const current = snapshots[0] ? parseAuditSnapshot(snapshots[0].data) : null;
       const previous = snapshots[1] ? parseAuditSnapshot(snapshots[1].data) : null;
+      const [charts, projectDomain] = await Promise.all([
+        loadMonitoringCharts(db, projectId),
+        getProjectDomain(db, projectId),
+      ]);
       return {
         snapshotCount: snapshots.length,
         diff: current ? diffAuditSnapshots(previous, current) : null,
         schedules: schedules.map(contentScheduleView),
         promptSets,
+        sets,
+        charts,
         keywordCount: semantics.length,
         region,
         device,
+        projectDomain: projectDomain ?? "",
       };
     });
     return (
@@ -113,14 +133,30 @@ export default async function ProjectMonitoringPage({ params }: {
             )}
           </div>
         )}
-        <MonitoringSchedules
-          projectId={projectId}
-          initialSchedules={schedules}
-          promptSets={promptSets}
-          defaultRegion={region}
-          defaultDevice={device}
-          keywordCount={keywordCount}
-        />
+        <div className="mt-6">
+          <h2 className="text-lg font-semibold text-zinc-900">Динамика</h2>
+          <p className="mt-1 text-sm text-zinc-600">
+            Графики по собранным данным: нейро-видимость, трафик, позиции и оценки.
+          </p>
+          <div className="mt-3">
+            <MonitoringCharts panels={charts} />
+          </div>
+        </div>
+
+        <div className="mt-8">
+          <NeuroPromptSets projectId={projectId} initialSets={sets} projectDomain={projectDomain} />
+        </div>
+
+        <div className="mt-8">
+          <MonitoringSchedules
+            projectId={projectId}
+            initialSchedules={schedules}
+            promptSets={promptSets}
+            defaultRegion={region}
+            defaultDevice={device}
+            keywordCount={keywordCount}
+          />
+        </div>
       </>
     );
   } catch (error) {

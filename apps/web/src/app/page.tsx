@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import AppShell from "@/components/app-shell";
 import ProjectForm from "@/components/project-form";
 import { buildHomeDashboard, type HomeAction } from "@/lib/home-dashboard";
+import { runToolLabel } from "@/lib/tool-titles";
 
 export const dynamic = "force-dynamic";
 
@@ -119,7 +120,7 @@ export default async function HomePage() {
                       </div>
                       <div>
                         <span className="text-xs text-zinc-400">Последний запуск</span>
-                        <div>{row.latestRun ? `${row.latestRun.toolId ?? row.latestRun.status} · ${row.latestRun.status}` : "Запусков не было"}</div>
+                        <div>{row.latestRun ? `${runToolLabel(row.latestRun.toolId) ?? row.latestRun.status} · ${row.latestRun.status}` : "Запусков не было"}</div>
                       </div>
                     </div>
                     <div className="mt-3 flex gap-3">

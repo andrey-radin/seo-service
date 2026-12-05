@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
+import { RUN_KIND_LABELS, runToolLabel } from "@/lib/tool-titles";
 
 export const dynamic = "force-dynamic";
 
@@ -103,10 +104,10 @@ export default async function RunsPage() {
                         href={`/runs/${run.id}` as Route}
                         className="hover:text-emerald-700 hover:underline"
                       >
-                        {run.toolId ?? "—"}
+                        {runToolLabel(run.toolId) ?? "—"}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-zinc-600">{run.kind}</td>
+                    <td className="px-4 py-3 text-zinc-600">{RUN_KIND_LABELS[run.kind] ?? run.kind}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded px-2 py-0.5 text-xs ${

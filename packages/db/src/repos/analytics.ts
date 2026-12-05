@@ -414,6 +414,8 @@ export interface WebmasterDailyRow {
   date: string;
   impressions: number;
   clicks: number;
+  /** Средняя позиция в выдаче; null — Вебмастер не вернул. */
+  avgPosition?: number | null;
 }
 
 export async function listWebmasterDaily(
@@ -426,6 +428,7 @@ export async function listWebmasterDaily(
       date: webmasterDaily.date,
       impressions: webmasterDaily.impressions,
       clicks: webmasterDaily.clicks,
+      avgPosition: webmasterDaily.avgPosition,
     })
     .from(webmasterDaily)
     .where(

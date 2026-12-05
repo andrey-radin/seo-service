@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Значок «?» в углу карточки: по клику открывает popover с человекочитаемой
  * справкой о том, что делает инструмент/сценарий. Никогда не открывает ссылку
- * карточки (прерывает событие щелчка).
+ * карточки (прерывает событие щелчка). Закрывается по Esc и клику вне.
  */
 export default function InfoHint({
   title,
@@ -15,15 +15,36 @@ export default function InfoHint({
   description: string;
 }) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    function onPointerDown(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [open]);
 
   return (
     <span
+      ref={rootRef}
       className="relative inline-flex"
       onClick={(event) => event.preventDefault()}
     >
       <button
         type="button"
         aria-label={`Справка: ${title}`}
+        aria-expanded={open}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

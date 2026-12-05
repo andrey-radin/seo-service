@@ -20,11 +20,11 @@ export type Series = { key: string; label: string; color?: string; yAxis?: "left
 export type ValueFormat = "percent" | "number" | "compact" | "currency" | "decimal";
 
 function formatCompact(n: number): string {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+  return new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
-function formatCurrency(n: number, currency = "EUR"): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
+function formatCurrency(n: number, currency = "RUB"): string {
+  return new Intl.NumberFormat("ru-RU", { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
 }
 
 export function fmt(v: unknown, format: ValueFormat = "number", currency = "EUR"): string {
@@ -41,7 +41,7 @@ export function fmt(v: unknown, format: ValueFormat = "number", currency = "EUR"
     case "decimal":
       return n.toFixed(1);
     default:
-      return n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+      return n.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
   }
 }
 
@@ -52,7 +52,7 @@ function toConfig(series: Series[]): ChartConfig {
 function shortDate(v: string) {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 }
 
 /* Trend (area / line) */
@@ -126,7 +126,7 @@ export function TrendChart({
           cursor={{ strokeDasharray: "3 3" }}
           content={
             <ChartTooltipContent
-              labelFormatter={(v) => (typeof v === "string" ? new Date(v).toLocaleDateString("en-US", { dateStyle: "medium" }) : String(v))}
+              labelFormatter={(v) => (typeof v === "string" ? new Date(v).toLocaleDateString("ru-RU", { dateStyle: "medium" }) : String(v))}
               formatter={(value, name) => (
                 <div className="flex w-full items-center justify-between gap-4">
                   <span className="flex items-center gap-1.5 text-muted-foreground">

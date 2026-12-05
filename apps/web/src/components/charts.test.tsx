@@ -54,12 +54,12 @@ describe("charts: fmt", () => {
   });
 
   it("formats number, percent, compact, currency, decimal", () => {
-    expect(fmt(12.345)).toBe("12.3");
+    expect(fmt(12.345)).toBe("12,3");
     expect(fmt(0.4, "percent")).toBe("0.4%");
     expect(fmt(12, "percent")).toBe("12%");
     expect(fmt(0, "percent")).toBe("0%");
-    expect(fmt(1500, "compact")).toBe("1.5K");
-    expect(fmt(1500, "currency", "EUR")).toBe("€1,500.00");
+    expect(fmt(1500, "compact")).toBe("1,5\u00A0тыс.");
+    expect(fmt(1500, "currency", "EUR")).toBe("1\u00A0500,00\u00A0€");
     expect(fmt(1.25, "decimal")).toBe("1.3");
   });
 });

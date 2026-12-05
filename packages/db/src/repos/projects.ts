@@ -291,6 +291,38 @@ export async function listRunScores(db: Database, runId: string): Promise<RunSco
     .orderBy(scores.kind);
 }
 
+export interface ProjectScorePointRow {
+  finishedAt: Date | null;
+  kind: string;
+  scope: string;
+  url: string | null;
+  value: number;
+}
+
+/**
+ * История оценок сайта по прогонам (scope='site'), свежие сверху.
+ * Для графика динамики SEO/GEO-скора на странице проекта.
+ */
+export async function listProjectScoreHistory(
+  db: Database,
+  projectId: string,
+  limit = 120,
+): Promise<ProjectScorePointRow[]> {
+  return db
+    .select({
+      finishedAt: runs.finishedAt,
+      kind: scores.kind,
+      scope: scores.scope,
+      url: scores.url,
+      value: scores.value,
+    })
+    .from(scores)
+    .innerJoin(runs, eq(scores.runId, runs.id))
+    .where(and(eq(runs.projectId, projectId), eq(scores.scope, "site")))
+    .orderBy(desc(runs.finishedAt))
+    .limit(limit);
+}
+
 export interface ProjectReportRow {
   id: string;
   runId: string;
