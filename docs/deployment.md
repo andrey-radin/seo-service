@@ -13,8 +13,7 @@
    и [integrations.md](integrations.md)). Обязательные: `DATABASE_URL`, `BETTER_AUTH_SECRET`
    (32+ байт base64), `SETUP_CODE` (>=8 символов).
 4. **Master-key**: `infra/keys/master.key` (32 байта base64, `chmod 600`). Создаётся при первой
-   генерации `.env`; держите offline-копию (escrow) отдельно от машины. См.
-   [SECURITY.md](../SECURITY.md).
+   генерации `.env`; держите offline-копию (escrow) отдельно от машины.
 5. **Установка служб**: `infra/install-win.ps1` (Windows) или `sudo bash infra/install-linux.sh`.
 
 Службы always-on: PostgreSQL, web, service-worker. browser-worker — отдельно через PM2
@@ -209,7 +208,7 @@ concurrent `PoolClient.query` запрещён.
 - **Секреты**: все секреты (OAuth-токены, client secret, `MASTER_KEY`, API-ключи,
   `BETTER_AUTH_SECRET`) хранятся только в локальном `.env`, который игнорируется git; в
   `.env.example` — пустые значения. Pre-commit/pre-push-хуки и CI-gitleaks блокируют случайный
-  коммит. При утечке (gitleaks): немедленно **ротировать** ключ; политика — [SECURITY.md](../SECURITY.md).
+  коммит. При утечке (gitleaks): немедленно **ротировать** ключ.
 
 ## 9. Обновление
 

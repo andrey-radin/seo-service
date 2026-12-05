@@ -8,7 +8,7 @@
 - **Ключи.** Ключи внешних систем шифруются **AES-256-GCM**; master-key хранится вне
   репозитория (`infra/keys/master.key` или переменная `MASTER_KEY*`, 32 байта base64,
   `chmod 600`); в базе — только шифртекст. Секреты не коммитятся; в `.env.example` — пустые
-  значения. См. [SECURITY.md](../SECURITY.md).
+  значения.
 - **Два способа настройки.** Глобально — переменные окружения (в том числе Google; глобальные
   ключи можно менять через `/api/admin/env-keys`) либо per-project через
   `/api/projects/[id]/integrations` + `/test-connection`, шифрованные `credentials` и
