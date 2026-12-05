@@ -16,8 +16,8 @@ const REGION_STATUS: Record<string, string> = {
 };
 
 const PROVIDERS: Array<{ id: Provider; title: string; tokenLabel: string; extraLabel: string }> = [
-  { id: "yandex_webmaster", title: "Яндекс.Вебмастер", tokenLabel: "OAuth-токен Вебмастера", extraLabel: "host_id" },
-  { id: "yandex_metrika", title: "Яндекс.Метрика", tokenLabel: "OAuth-токен Метрики", extraLabel: "counter id" },
+  { id: "yandex_webmaster", title: "Яндекс.Вебмастер", tokenLabel: "OAuth-токен Вебмастера", extraLabel: "ID хоста Вебмастера" },
+  { id: "yandex_metrika", title: "Яндекс.Метрика", tokenLabel: "OAuth-токен Метрики", extraLabel: "ID счётчика Метрики" },
 ];
 
 export default function ProjectIntegrationsPanel({ projectId }: { projectId: string }) {
@@ -62,7 +62,9 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
           <div key={p.id} className="rounded-md border border-zinc-200 p-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="font-medium">{p.title}</span>
-              <span className="text-xs text-zinc-500">{cred?.configured ? "configured" : view?.envFallback[p.id] ? "env fallback" : "не подключено"}</span>
+              <span className="text-xs text-zinc-500">
+                {cred?.configured ? "сохранён" : view?.envFallback[p.id] ? "ключ из настроек сервера" : "не подключено"}
+              </span>
             </div>
             <input
               type="password"
@@ -80,9 +82,9 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
               onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], extra: e.target.value } }))}
             />
             <div className="mt-2 flex gap-2">
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations/test-connection`, body(p.id))}>test</button>
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { ...body(p.id), action: "save" })}>save</button>
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { provider: p.id, action: "revoke" })}>revoke</button>
+              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations/test-connection`, body(p.id))}>проверить</button>
+              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { ...body(p.id), action: "save" })}>сохранить</button>
+              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { provider: p.id, action: "revoke" })}>отозвать</button>
             </div>
           </div>
         );
@@ -107,7 +109,7 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
             {view.regionBinding.availableRegions.length > 5 ? "…" : ""}
           </p>
         ) : null}
-        {!view?.regionBinding ? <p className="mt-1 text-xs text-zinc-500">Master key недоступен — привязку региона не проверить</p> : null}
+        {!view?.regionBinding ? <p className="mt-1 text-xs text-zinc-500">Общий ключ Яндекса не настроен на сервере — привязку региона проверить нельзя</p> : null}
       </div>
     </div>
   );
