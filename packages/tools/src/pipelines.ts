@@ -484,7 +484,7 @@ const fullDiagnostics = definePipeline({
       build(input) {
         return zero("extra_audit", {
           projectId: input.projectId,
-          categories: ["a11y", "perf", "hreflang", "images", "outlinks"],
+          categories: ["a11y", "perf", "hreflang", "images", "outlinks", "social"],
           optional: true,
         });
       },

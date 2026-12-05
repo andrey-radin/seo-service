@@ -4,8 +4,11 @@ import { a11yDuplicateId } from "../rules/a11y-duplicate-id";
 import { a11yFormLabelMissing } from "../rules/a11y-form-label-missing";
 import { a11yHeadingOrderSkip } from "../rules/a11y-heading-order-skip";
 import { a11yHtmlLangMissing } from "../rules/a11y-html-lang-missing";
+import { a11yIframeAriaHidden } from "../rules/a11y-iframe-aria-hidden";
 import { a11yIframeTitleMissing } from "../rules/a11y-iframe-title-missing";
 import { a11yImgAltMissing } from "../rules/a11y-img-alt-missing";
+import { a11yMetaRefresh } from "../rules/a11y-meta-refresh";
+import { a11yEmptyLink } from "../rules/a11y-empty-link";
 import { a11yLandmarkMissing } from "../rules/a11y-landmark-missing";
 import { a11yLinkNameMissing } from "../rules/a11y-link-name-missing";
 import { a11yMediaCaptionsMissing } from "../rules/a11y-media-captions-missing";
@@ -25,6 +28,9 @@ import { perfHtmlTooLarge } from "../rules/perf-html-too-large";
 import { perfImgDimensionsMissing } from "../rules/perf-img-dimensions-missing";
 import { perfRenderBlocking } from "../rules/perf-render-blocking";
 import { perfTtfbSlow } from "../rules/perf-ttfb-slow";
+import { socialOgMissing } from "../rules/social-og-missing";
+import { socialOgUrlMismatch } from "../rules/social-og-url-mismatch";
+import { socialTwitterCardMissing } from "../rules/social-twitter-card-missing";
 
 /**
  * F-T2-16: доп. аудит-категории (§17.22 — те же правила-модули, тот же
@@ -36,7 +42,7 @@ import { perfTtfbSlow } from "../rules/perf-ttfb-slow";
  * старых прогонов.
  */
 
-export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang", "images", "outlinks"] as const;
+export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang", "images", "outlinks", "social"] as const;
 export type ExtraCategory = (typeof EXTRA_CATEGORIES)[number];
 
 export interface ExtraRuleEntry {
@@ -60,6 +66,9 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: a11yMediaCaptionsMissing, category: "a11y" },
     { rule: a11ySkipLinkMissing, category: "a11y" },
     { rule: a11yViewportZoomDisabled, category: "a11y" },
+    { rule: a11yMetaRefresh, category: "a11y" },
+    { rule: a11yEmptyLink, category: "a11y" },
+    { rule: a11yIframeAriaHidden, category: "a11y" },
     { rule: perfTtfbSlow, category: "perf" },
     { rule: perfHtmlTooLarge, category: "perf" },
     { rule: perfRenderBlocking, category: "perf" },
@@ -72,6 +81,9 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: imgLazyMissing, category: "images" },
     { rule: outlinkNofollowMissing, category: "outlinks" },
     { rule: outlinkExternalMany, category: "outlinks" },
+    { rule: socialOgMissing, category: "social" },
+    { rule: socialOgUrlMismatch, category: "social" },
+    { rule: socialTwitterCardMissing, category: "social" },
   ] satisfies ExtraRuleEntry[]
 ).sort((left, right) => left.rule.id.localeCompare(right.rule.id));
 
@@ -111,5 +123,10 @@ export const EXTRA_CATEGORY_LIMITS: Readonly<Record<ExtraCategory, string[]>> = 
     "сквозные ссылки в футере/шапке не выделяются: нужен агрегат по всем страницам прогона",
     "счётчики и аналитика исключены из проверки: их ссылки не являются контентом",
     "открытость ссылки для индексации проверяется по rel (nofollow/sponsored/ugc) и не гадает о смысле ссылки",
+  ],
+  social: [
+    "фактическое отображение превью при шаринге не проверяется: нужен рендер/внешний валидатор",
+    "валидность og:image URL и twitter:card-тип не проверяются: нужен fetch изображения и API платформ",
+    "соответствие og:*-контента странице проверяется только по наличию полей, не по смыслу",
   ],
 };

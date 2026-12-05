@@ -1,6 +1,6 @@
 {
-  "core_helpers_version": "1.0.34",
-  "helpers_hash": "3b42a17596ac6322208e8fc78c24bcbff4bbebec84310e53261c0a3753686048",
+  "core_helpers_version": "1.0.35",
+  "helpers_hash": "78fb76e0eae5f3e68a6018986fbe760a593daf796531338cba734e394da0b770",
   "shared_reachable_hash": "e48cfc8dbfbb67f8a042a16cd233c22d1e85ba1cc336653f4ce962841c75bc38",
   "rules": [
     {
@@ -26,6 +26,18 @@
         "helpers/extra-audit"
       ],
       "source_hash": "e1fd21ed712f8b44b6875b607198aa47fdee2ebbd6533fd27387d536e4aa1db6"
+    },
+    {
+      "id": "a11y_empty_link",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "ddc118f4d551c92a32fbbcc16c515cba1bec533f0d86117df6e2ede2268359e6"
     },
     {
       "id": "a11y_form_label_missing",
@@ -62,6 +74,18 @@
         "helpers/page"
       ],
       "source_hash": "06b6ff3621351ad4e2b926a8124d28fd03c49551fca1c760a4422bf4c4c2550d"
+    },
+    {
+      "id": "a11y_iframe_aria_hidden",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "c2b9256ee5aaa83d45aa0092b25eef9df685d4575bec125258d2813f7d6e31c3"
     },
     {
       "id": "a11y_iframe_title_missing",
@@ -122,6 +146,18 @@
         "helpers/extra-audit"
       ],
       "source_hash": "966086ac43dcd3361b7e100f0c4fc3ea835698cbc9be251636c3c36aa6f5bea4"
+    },
+    {
+      "id": "a11y_meta_refresh",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "8db7e596984e89a98d559934814089613e4cf0ed64ccd6efad078c609ac7dffa"
     },
     {
       "id": "a11y_positive_tabindex",
@@ -467,6 +503,42 @@
       "source_hash": "3083d609569d7bed01ed323c7e2b372cdd934ffbb388f26815b468d5ab2d8b72"
     },
     {
+      "id": "social_og_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "edd5173f3930b2059cb9661bb56bbd84c0b6dac5206a5c8cd1c9647d0962cb7d"
+    },
+    {
+      "id": "social_og_url_mismatch",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "dd1e0a568a4745ca2665f8dfcc3efe71e48e4cf6ec009c04f7d8f741f9054048"
+    },
+    {
+      "id": "social_twitter_card_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 2,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "5ead8e8200b75c078a9a0863c25c4ccaeae2753eb96240f0783b3efa6ec1f104"
+    },
+    {
       "id": "thin_content",
       "impl_version": "1.0.0",
       "params": {
@@ -508,5 +580,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "45a51e9ba27b270945f14e82520e2f02714084af681b9b3ff713d1b7a7484464"
+  "ruleset_version": "18a8e4ca604aeecb6d38768ab37faed825d23bbd60d266ecb983c21d49e8e51e"
 }

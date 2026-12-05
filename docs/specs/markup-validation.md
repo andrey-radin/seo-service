@@ -1,3 +1,7 @@
+﻿# Статус: ЧАСТИЧНО РЕАЛИЗОВАНО
+
+Social-часть (og:*/twitter:*) реализована в extra-audit категории `social`: `social_og_missing`, `social_og_url_mismatch`, `social_twitter_card_missing` (helpers 1.0.35). JSON-LD/hreflang-валидация — в работе, правила `markup.*` ещё не добавлены.
+
 # Спека: валидатор микроразметки и SEO-тегов (markup-validation)
 
 ## Цель

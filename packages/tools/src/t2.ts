@@ -585,11 +585,11 @@ export const extraAuditCategories = defineTool({
   specId: "F-T2-16",
   tier: "T2",
   titleRu: "Доп. аудит-категории",
-  descriptionRu: "Статический WCAG, per-page perf без PSI, hreflang.",
+  descriptionRu: "Статический WCAG, per-page perf без PSI, hreflang, social-разметка.",
   schema: z.object({
     projectId: uuidSchema,
     runId: uuidSchema,
-    categories: z.array(z.enum(["a11y", "perf", "hreflang", "images", "outlinks"])).min(1).default(["a11y", "perf", "hreflang"]),
+    categories: z.array(z.enum(["a11y", "perf", "hreflang", "images", "outlinks", "social"])).min(1).default(["a11y", "perf", "hreflang", "social"]),
   }),
   buildUnits(input) {
     // Кредиты 0: аудит идёт по evidence уже оплаченного краула, сети нет (§17.22).

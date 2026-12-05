@@ -158,8 +158,8 @@ describe("extra_audit handler (F-T2-16)", () => {
     expect(score?.breakdown).toMatchObject({
       formula: "passed_checks",
       auditedPages: 1,
-      rules: 14,
-      totalChecks: 14,
+      rules: 17,
+      totalChecks: 17,
       failedChecks: 0,
     });
     expect(report.scores.a11y).toBe(100);

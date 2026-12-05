@@ -1,3 +1,7 @@
+﻿# Статус: ЧАСТИЧНО РЕАЛИЗОВАНО
+
+Базовый набор a11y-правил уже был в extra-audit; добавлены `a11y_meta_refresh`, `a11y_empty_link`, `a11y_iframe_aria_hidden` (helpers 1.0.35). `aria-hidden-focus` требует детекции фокусируемых элементов — отложено. `a11yScore` — отдельный шаг.
+
 # Спека: статический WCAG-проход в краулере (wcag-static)
 
 ## Цель

@@ -90,6 +90,19 @@ export interface ExtraFacts {
   hasNav: boolean;
   /** Есть ссылка-пропуск навигации (`#main`, `#content` и т.п.). */
   hasSkipLink: boolean;
+  /** `<meta http-equiv="refresh">` в head (WCAG 2.2.1). */
+  metaRefresh: boolean;
+  /** Ссылки без рабочего href: `href="#"`, пустой, `javascript:`. */
+  emptyLinks: number;
+  /** Open Graph / Twitter Card — social-разметка для шаринга. */
+  social: {
+    ogTitle: string | null;
+    ogDescription: string | null;
+    ogImage: string | null;
+    ogUrl: string | null;
+    ogType: string | null;
+    twitterCard: string | null;
+  };
 }
 
 function attr(tag: string, name: string): string | null {
@@ -313,6 +326,29 @@ export function extractExtraFacts(html: string): ExtraFacts {
     return stripTags(match[2] ?? "").length > 0;
   });
 
+  let emptyLinks = 0;
+  for (const match of html.matchAll(/<a\b([^>]*)>/gi)) {
+    const tag = `<a${match[1] ?? ""}>`;
+    const href = attr(tag, "href");
+    if (href === null || href.trim() === "" || href.trim() === "#" || /^javascript:/i.test(href.trim())) {
+      emptyLinks += 1;
+    }
+  }
+
+  const metaRefresh = [...head.matchAll(/<meta\b[^>]*>/gi)].some(
+    (match) => attr(match[0], "http-equiv")?.toLowerCase() === "refresh",
+  );
+
+  const socialMeta = new Map<string, string>();
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = match[0];
+    const key = (attr(tag, "property") ?? attr(tag, "name"))?.toLowerCase();
+    const content = attr(tag, "content");
+    if (key && content && (key.startsWith("og:") || key.startsWith("twitter:"))) {
+      socialMeta.set(key, content);
+    }
+  }
+
   return {
     lang: /<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] ?? null,
     images,
@@ -332,5 +368,15 @@ export function extractExtraFacts(html: string): ExtraFacts {
     hasMain,
     hasNav,
     hasSkipLink,
+    metaRefresh,
+    emptyLinks,
+    social: {
+      ogTitle: socialMeta.get("og:title") ?? null,
+      ogDescription: socialMeta.get("og:description") ?? null,
+      ogImage: socialMeta.get("og:image") ?? null,
+      ogUrl: socialMeta.get("og:url") ?? null,
+      ogType: socialMeta.get("og:type") ?? null,
+      twitterCard: socialMeta.get("twitter:card") ?? null,
+    },
   };
 }
