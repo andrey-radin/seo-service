@@ -11,8 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seo/shared": "workspace:*",
-    "crawlee": "^3.18.2"
+    "@seo/shared": "workspace:*"
   },
   "devDependencies": {}
 }

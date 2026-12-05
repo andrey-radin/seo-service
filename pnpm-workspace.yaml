@@ -5,6 +5,16 @@ packages:
 allowBuilds:
   esbuild: true
 
+overrides:
+  # GHSA-ghv9-86vm-4v8m / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f:
+  # command injection в cross-spawn на Windows (приходит через @modelcontextprotocol/sdk).
+  cross-spawn: "7.1.2"
+  # GHSA-67mh-4wv8-2f99: esbuild dev-server advisory; путь только через
+  # drizzle-kit codegen (esm-loader), рантайму не доступен. Пин ~0.18.20
+  # у @esbuild-kit/core-utils несовместим с патчем — форсируем 0.25.x
+  # (transform API стабилен между мажорами).
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"
+
 minimumReleaseAgeExclude:
   - "@vitest/mocker@5.1.1"
   - "@vitest/spy@5.1.1"
