@@ -605,6 +605,26 @@ export const projectEvents = defineTool({
   },
 });
 
+export const projectReport = defineTool({
+  id: "project_report",
+  specId: "F-T1-23",
+  tier: "T1",
+  titleRu: "DOCX-отчёт проекта",
+  descriptionRu:
+    "Сводный .docx для пересылки: скоры, находки, нейро-видимость, источники цитирований, TO DO. 0 кредитов.",
+  schema: z.object({ projectId: uuidSchema }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "report_render" as const,
+        payload: { reportKind: "project_summary", projectId: input.projectId },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
 export const T1_TOOLS = [
   topvisorImport,
   listImport,
@@ -629,6 +649,7 @@ export const T1_TOOLS = [
   projectDelete,
   urlGroups,
   projectEvents,
+  projectReport,
 ] as const;
 
 export { crawl };

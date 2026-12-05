@@ -4,6 +4,7 @@
  */
 
 export * from "./generators";
+export * from "./project-summary";
 export * from "./docx";
 export * from "./xlsx";
 export * from "./zip";

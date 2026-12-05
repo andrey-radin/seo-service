@@ -14,6 +14,7 @@ const PROJECT_CONTEXT_IDS = new Set([
   "list_import",
   "traffic_sync",
   "project_export",
+  "project_report",
   "project_delete",
   "url_groups",
   "project_events",

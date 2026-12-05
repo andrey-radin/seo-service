@@ -7,7 +7,16 @@ import {
   type NeuroMetricDailyRow,
   type ScoreRow,
 } from "@seo/db";
-import { buildXlsx, type XlsxCellValue, type XlsxSheet } from "@seo/reports";
+import {
+  buildDocx,
+  buildProjectSummaryDocument,
+  buildXlsx,
+  type ProjectSummaryNeuroEngine,
+  type ProjectSummaryScore,
+  type XlsxCellValue,
+  type XlsxSheet,
+} from "@seo/reports";
+import { aggregateNeuroSources } from "@seo/neuro";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
 import { buildQuickAuditInsights, type QuickAuditInsights } from "./quick-audit-insights";
@@ -29,6 +38,7 @@ const SUPPORTED_KINDS = new Set([
   "neuro_monitoring",
   "monitoring",
   "seo_tags",
+  "project_summary",
 ]);
 
 /** Отчёт «Нейро-видимость» (§13.6): агрегаты базы, без данных краула. */
@@ -727,6 +737,135 @@ async function renderNeuroReport(
   return { completeness: 1 };
 }
 
+/**
+ * Спека project-docx-report: DOCX-сводка проекта для пересылки маркетологом.
+ * Read-only: те же агрегаты, что в UI (scores/findings/neuro metrics/sources).
+ */
+async function renderProjectSummaryReport(
+  ctx: JobContext,
+  store: DomainStore,
+  now: () => Date,
+): Promise<HandlerResult> {
+  const projectIdRaw = ctx.job.payload.projectId;
+  const projectId =
+    typeof projectIdRaw === "string" && projectIdRaw.trim().length > 0 ? projectIdRaw.trim() : null;
+  if (projectId === null) {
+    throw new JobError("validation", "report_render: project_summary требует payload.projectId");
+  }
+
+  const generated = now();
+  const domain = (await store.getProjectDomain(projectId)) ?? projectId;
+  const periodDays = NEURO_REPORT_DAYS_DEFAULT;
+
+  // Скоры и находки — из последнего краул-прогона проекта.
+  const crawlRunId = await store.latestCrawlRunId(projectId);
+  const scoreKinds = [
+    ["seo", "SEO"],
+    ["geo", "GEO"],
+    ["aeo", "AEO"],
+  ] as const;
+  const scores: ProjectSummaryScore[] = [];
+  let findings: Awaited<ReturnType<DomainStore["listFindings"]>> = [];
+  if (crawlRunId !== null) {
+    findings = await store.listFindings(crawlRunId);
+    for (const [kind, label] of scoreKinds) {
+      const score = await store.getScore(crawlRunId, kind);
+      scores.push({ kind, label, value: score?.value ?? null });
+    }
+  }
+
+  const severityRank: Record<string, number> = { critical: 0, warning: 1, info: 2 };
+  const topFindings = [...findings]
+    .sort(
+      (a, b) =>
+        (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9) ||
+        a.ruleId.localeCompare(b.ruleId),
+    )
+    .slice(0, 20)
+    .map((finding) => {
+      const data = finding.data ?? {};
+      const titleRaw = data.title ?? data.message ?? data.summary;
+      return {
+        severity: finding.severity,
+        ruleId: finding.ruleId,
+        title: typeof titleRaw === "string" && titleRaw.length > 0 ? titleRaw : finding.ruleId,
+        url: finding.url,
+      };
+    });
+
+  // Нейро-метрики за период: последняя строка на движок.
+  const since = mskDate(new Date(generated.getTime() - periodDays * 86_400_000));
+  const metrics = await store.listNeuroMetricsDaily({ projectId, since, limit: 5_000 });
+  const latestByEngine = new Map<string, (typeof metrics)[number]>();
+  for (const row of metrics) latestByEngine.set(row.engine, row);
+
+  const sentimentAvg = (breakdown: Record<string, unknown>): number | null => {
+    const sentiment = breakdown.sentiment;
+    if (typeof sentiment !== "object" || sentiment === null) return null;
+    const avg = (sentiment as Record<string, unknown>).avgScore;
+    return typeof avg === "number" ? avg : null;
+  };
+  const neuroEngines: ProjectSummaryNeuroEngine[] = [...latestByEngine.values()]
+    .sort((a, b) => a.engine.localeCompare(b.engine))
+    .map((row) => ({
+      engine: row.engine,
+      checks: row.promptsChecked,
+      mentionRate: row.mentionRate,
+      citationRate: row.citationRate,
+      geoRank: row.geoRank,
+      sentimentAvg: sentimentAvg(row.breakdown ?? {}),
+    }));
+
+  // Источники цитирований — тот же агрегатор, что и экран проекта.
+  const checks = await store.listAiChecks({ projectId, statuses: ["ok"], limit: 1_000 });
+  const sources = aggregateNeuroSources(checks, domain);
+
+  const snapshots = await store.listAuditSnapshots(projectId, 20);
+  const openTodos = await store.listTodoTasks(projectId, ["open", "in_progress"]);
+
+  const document = buildProjectSummaryDocument({
+    projectName: domain,
+    domain,
+    generatedAt: generated.toISOString(),
+    periodLabel: `за ${periodDays} дней`,
+    scores,
+    findings: topFindings,
+    neuroEngines,
+    topSourceDomains: sources.domains.slice(0, 10).map((d) => ({
+      domain: d.domain,
+      citations: d.citations,
+    })),
+    openTodoCount: openTodos.length,
+    runs: snapshots.map((snapshot) => ({
+      toolId: snapshot.kind,
+      status: snapshot.label,
+      createdAt: String(snapshot.date).slice(0, 10),
+    })),
+  });
+
+  const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
+  mkdirSync(outputDir, { recursive: true });
+  const fileName = `project-summary-${mskDate(generated).replaceAll("-", "")}.docx`;
+  const docxPath = resolve(outputDir, fileName);
+  writeFileSync(docxPath, buildDocx(document));
+
+  const reportId = await store.replaceReport(ctx.job.runId, {
+    template: "project_summary",
+    format: "docx",
+    path: docxPath,
+    evidenceComplete: false,
+  });
+
+  ctx.log.info("project summary report rendered", {
+    projectId,
+    findings: topFindings.length,
+    engines: neuroEngines.length,
+    reportId,
+  });
+
+  return { completeness: 1 };
+}
+
 interface SeoTagManifestRow {
   url: string;
   finalUrl?: string | null;
@@ -1283,6 +1422,10 @@ export function createReportHandler(
 
       if (reportKind === "seo_tags") {
         return renderSeoTagsReport(ctx, store, reportKind);
+      }
+
+      if (reportKind === "project_summary") {
+        return renderProjectSummaryReport(ctx, store, options.now ?? (() => new Date()));
       }
 
       const pages = await store.listCrawlPages(ctx.job.runId);
