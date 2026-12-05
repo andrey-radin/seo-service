@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
+import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import type { IncomingHttpHeaders } from "node:http";
 import { isIP } from "node:net";
 import {
@@ -121,6 +121,13 @@ export function readTls(socket: unknown): TlsInfo | undefined {
 
 /** Транспорт по умолчанию: node:http(s) с пиннингом адреса и таймаутом. */
 export function createNodeTransport(): Transport {
+  // Keep-alive агенты на время одного обхода: без них каждый запрос — новый
+  // TCP(+TLS) handshake (~100–300 мс на https-страницу). Пул живёт вместе
+  // с транспортом (один обход), поэтому pinned-адреса не «протухают» между
+  // краулами. Повторное использование сокета для GET безопасно: Node сам
+  // ретраит идемпотентные запросы при ECONNRESET на переиспользованном сокете.
+  const httpAgent = new HttpAgent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30_000 });
+  const httpsAgent = new HttpsAgent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30_000 });
   return (rawUrl, options) =>
     new Promise<TransportResponse>((resolve, reject) => {
       let url: URL;
@@ -170,6 +177,7 @@ export function createNodeTransport(): Transport {
         url,
         {
           method: "GET",
+          agent: url.protocol === "https:" ? httpsAgent : httpAgent,
           headers: { ...options.headers, "accept-encoding": "identity" },
           signal: options.signal,
           ...(lookupFn ? { lookup: lookupFn as never } : {}),

@@ -62,21 +62,23 @@ async function main(): Promise<void> {
       { projectId: null, region: "213", device: "desktop" },
     );
 
-    const enqueued = await enqueueRun(
-      db,
-      { userId, workspaceId, role: "admin" },
-      {
-        kind: "tool",
-        toolId: "quick_audit",
-        initiatedBy: userId,
-        manifest: { region: "213", inputParams: { url, limit } },
-        units: plan.units,
-      },
-      {
-        dailyCreditLimit: 10_000,
-        cloudSearchAvailable: false,
-        adminCreditOverride: true,
-      },
+    const enqueued = await handle.withWorkspace(workspaceId, () =>
+      enqueueRun(
+        db,
+        { userId, workspaceId, role: "admin" },
+        {
+          kind: "tool",
+          toolId: "quick_audit",
+          initiatedBy: userId,
+          manifest: { region: "213", inputParams: { url, limit } },
+          units: plan.units,
+        },
+        {
+          dailyCreditLimit: 10_000,
+          cloudSearchAvailable: false,
+          adminCreditOverride: true,
+        },
+      ),
     );
 
     process.stdout.write(
@@ -91,18 +93,24 @@ async function main(): Promise<void> {
     const deadline = Date.now() + timeoutSec * 1000;
     let status = "queued";
     while (Date.now() < deadline) {
-      const run = await getRunJobContext(db, enqueued.runId);
+      const run = await handle.withWorkspace(workspaceId, () => getRunJobContext(db, enqueued.runId));
       status = run?.status ?? "missing";
       if (TERMINAL.has(status)) break;
       await sleep(2000);
     }
 
-    const run = await getRunJobContext(db, enqueued.runId);
-    const pages = await listCrawlPages(db, enqueued.runId);
-    const findings = await listFindings(db, enqueued.runId);
-    const reports = await listReports(db, enqueued.runId);
-    const score = await getScore(db, enqueued.runId, "seo");
-    const links = await countCrawlLinks(db, enqueued.runId);
+    const { run, pages, findings, reports, score, links } = await handle.withWorkspace(
+      workspaceId,
+      async () => {
+        const run = await getRunJobContext(db, enqueued.runId);
+        const pages = await listCrawlPages(db, enqueued.runId);
+        const findings = await listFindings(db, enqueued.runId);
+        const reports = await listReports(db, enqueued.runId);
+        const score = await getScore(db, enqueued.runId, "seo");
+        const links = await countCrawlLinks(db, enqueued.runId);
+        return { run, pages, findings, reports, score, links };
+      },
+    );
 
     const summary = {
       stage: "finished",
