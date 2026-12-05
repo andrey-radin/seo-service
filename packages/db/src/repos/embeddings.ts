@@ -20,18 +20,21 @@ export interface ReplaceEmbeddingsInput {
   projectId: string;
   model: string;
   rows: readonly EmbeddingRecord[];
+  /** Если задан — удаляются только векторы этого kind (page/doc не затирают друг друга). */
+  kind?: string;
 }
 
-/** Идемпотентная замена: старые векторы этой модели проекта удаляются. */
+/** Идемпотентная замена: старые векторы этой модели (и kind, если задан) проекта удаляются. */
 export async function replaceProjectEmbeddings(
   db: Database,
   input: ReplaceEmbeddingsInput,
 ): Promise<number> {
   return db.transaction(async (tx) => {
+    const kindFilter = input.kind === undefined ? sql`TRUE` : sql`${embeddingVectors.kind} = ${input.kind}`;
     await tx
       .delete(embeddingVectors)
       .where(
-        sql`${embeddingVectors.projectId} = ${input.projectId} AND ${embeddingVectors.model} = ${input.model}`,
+        sql`${embeddingVectors.projectId} = ${input.projectId} AND ${embeddingVectors.model} = ${input.model} AND ${kindFilter}`,
       );
     for (let offset = 0; offset < input.rows.length; offset += 200) {
       const chunk = input.rows.slice(offset, offset + 200);
@@ -64,14 +67,17 @@ export async function searchProjectEmbeddings(
     model: string;
     embedding: readonly number[];
     limit?: number;
+    /** Ограничить поиск векторами конкретного kind (напр. "page"). */
+    kind?: string;
   },
 ): Promise<EmbeddingSimilarityRow[]> {
   const literal = `[${input.embedding.join(",")}]`;
+  const kindFilter = input.kind === undefined ? sql`TRUE` : sql`AND kind = ${input.kind}`;
   const result = await db.execute(sql`
     SELECT doc_ref AS "docRef",
            1 - (embedding <=> ${literal}::vector) AS similarity
     FROM embedding_vectors
-    WHERE project_id = ${input.projectId} AND model = ${input.model}
+    WHERE project_id = ${input.projectId} AND model = ${input.model} ${kindFilter}
     ORDER BY embedding <=> ${literal}::vector
     LIMIT ${input.limit ?? 12}
   `);

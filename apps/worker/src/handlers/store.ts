@@ -35,6 +35,7 @@ import {
   getNeuroEngineHealth,
   upsertNeuroEngineHealth,
   listCrawlPages,
+  latestRunIdWithCrawlPages,
   listDomainCitationCounts,
   listDomainFacts,
   listExpiredEvidence,
@@ -175,6 +176,8 @@ export interface DomainStore {
     records: readonly ScoreRecord[],
   ): Promise<number>;
   listCrawlPages(runId: string, limit?: number): Promise<CrawlPageRow[]>;
+  /** id последнего прогона проекта с crawl_pages (semantic_similarity). */
+  latestCrawlRunId(projectId: string): Promise<string | null>;
   listFindings(runId: string): Promise<FindingRow[]>;
   getScore(runId: string, kind?: ScoreRecord["kind"]): Promise<ScoreRow | null>;
   replaceReport(runId: string, report: ReportRecord): Promise<string>;
@@ -375,6 +378,8 @@ export interface DomainStore {
       contentHash: string;
       embedding: readonly number[];
     }[];
+    /** kind-фильтр удаления: page-векторы не затирают doc-векторы той же модели. */
+    kind?: string;
   }): Promise<number>;
   /** F-T3-02: косинусный top-K поиск в pgvector. */
   searchProjectEmbeddings(input: {
@@ -382,6 +387,7 @@ export interface DomainStore {
     model: string;
     embedding: readonly number[];
     limit?: number;
+    kind?: string;
   }): Promise<Array<{ docRef: string; similarity: number }>>;
   /** F-T3-02: есть ли векторы у проекта (для честного «н/д»). */
   hasProjectEmbeddings(projectId: string): Promise<boolean>;
@@ -445,6 +451,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     replaceScore: (runId, score) => replaceScore(db, runId, score),
     replacePageScores: (runId, kind, records) => replacePageScores(db, runId, kind, records),
     listCrawlPages: (runId, limit) => listCrawlPages(db, runId, limit),
+    latestCrawlRunId: (projectId) => latestRunIdWithCrawlPages(db, projectId),
     listFindings: (runId) => listFindings(db, runId),
     getScore: (runId, kind) => getScore(db, runId, kind),
     replaceReport: (runId, report) => replaceReport(db, runId, report),

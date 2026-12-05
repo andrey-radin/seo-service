@@ -589,7 +589,7 @@ export const extraAuditCategories = defineTool({
   schema: z.object({
     projectId: uuidSchema,
     runId: uuidSchema,
-    categories: z.array(z.enum(["a11y", "perf", "hreflang", "images", "outlinks", "social"])).min(1).default(["a11y", "perf", "hreflang", "social"]),
+    categories: z.array(z.enum(["a11y", "perf", "hreflang", "images", "outlinks", "social", "semantic"])).min(1).default(["a11y", "perf", "hreflang", "social"]),
   }),
   buildUnits(input) {
     // Кредиты 0: аудит идёт по evidence уже оплаченного краула, сети нет (§17.22).
@@ -880,6 +880,34 @@ export const aiBotLogs = defineTool({
   },
 });
 
+export const semanticSimilarity = defineTool({
+  id: "semantic_similarity",
+  specId: "F-T2-26",
+  tier: "T2",
+  titleRu: "Семантическая близость страниц",
+  descriptionRu:
+    "Эмбеддинги страниц последнего краула → pgvector-кластеры похожих по смыслу URL (каннибализация по содержанию). 0 кредитов при локальном провайдере.",
+  schema: z.object({
+    projectId: uuidSchema,
+    runId: uuidSchema.optional(),
+    threshold: z.number().min(0.5).max(1).optional(),
+  }).strict(),
+  buildUnits(input) {
+    return [
+      {
+        kind: "semantic_similarity" as const,
+        payload: {
+          projectId: input.projectId,
+          ...(input.runId ? { runId: input.runId } : {}),
+          ...(input.threshold !== undefined ? { threshold: input.threshold } : {}),
+        },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
 export const T2_TOOLS = [
   serpPositionCheck,
   serpTop,
@@ -907,4 +935,5 @@ export const T2_TOOLS = [
   spellerCheck,
   languageToolCheck,
   aiBotLogs,
+  semanticSimilarity,
 ] as const;

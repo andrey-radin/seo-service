@@ -1,7 +1,7 @@
 {
-  "core_helpers_version": "1.0.35",
-  "helpers_hash": "78fb76e0eae5f3e68a6018986fbe760a593daf796531338cba734e394da0b770",
-  "shared_reachable_hash": "e48cfc8dbfbb67f8a042a16cd233c22d1e85ba1cc336653f4ce962841c75bc38",
+  "core_helpers_version": "1.0.36",
+  "helpers_hash": "b5e8e060699c708bbe7cbccb3ba75ff8c8cb2a600fe481d499cb990dea641b3a",
+  "shared_reachable_hash": "0f1f51cdd6e6b3da7251e2ec16636073a08ed1235775c8cdeb07fd2d0880c1a4",
   "rules": [
     {
       "id": "a11y_button_name_missing",
@@ -515,6 +515,18 @@
       "source_hash": "3083d609569d7bed01ed323c7e2b372cdd934ffbb388f26815b468d5ab2d8b72"
     },
     {
+      "id": "semantic_near_duplicate",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 3,
+      "deps": [
+        "helpers/semantic-similarity"
+      ],
+      "source_hash": "5d8d9d4f923b2315f1b9516301a19bd946b90bf4ddba5c64f32b3962c1aeaaca"
+    },
+    {
       "id": "social_og_missing",
       "impl_version": "1.0.0",
       "params": {},
@@ -592,5 +604,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "1c94566715900f80693279518f8c857fafedc5b253aa3064a6c5cbe7084ab988"
+  "ruleset_version": "f40d23273dc2ccd85ceff6cc415d4ae4706ed001050ca8360c1d8dd2de69abc8"
 }

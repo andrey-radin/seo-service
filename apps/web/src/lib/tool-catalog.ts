@@ -47,6 +47,7 @@ const GROUP_DEFINITIONS = [
       "index_submit",
       "cannibalization",
       "competitor_semantics",
+      "semantic_similarity",
     ],
   },
   {

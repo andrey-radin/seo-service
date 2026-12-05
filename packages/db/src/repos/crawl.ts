@@ -284,6 +284,21 @@ export async function listCrawlPages(
     .limit(limit);
 }
 
+/** id последнего прогона проекта, в котором есть crawl_pages (для semantic_similarity без явного runId). */
+export async function latestRunIdWithCrawlPages(
+  db: Database,
+  projectId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ runId: crawlPages.runId })
+    .from(crawlPages)
+    .innerJoin(runs, eq(runs.id, crawlPages.runId))
+    .where(eq(runs.projectId, projectId))
+    .orderBy(desc(crawlPages.createdAt))
+    .limit(1);
+  return rows[0]?.runId ?? null;
+}
+
 export interface FindingRow {
   id: string;
   ruleId: string;

@@ -157,6 +157,8 @@ export const envSchema = z.object({
   EMBEDDING_API_KEY: z.string().optional(),
   EMBEDDING_MODEL: z.string().optional(),
   EMBEDDING_DIMENSIONS: z.coerce.number().int().min(64).max(4096).default(256),
+  /** semantic_similarity: порог cosine для semantic_near_duplicate (default 0.85). */
+  SEMANTIC_SIMILARITY_THRESHOLD: z.coerce.number().min(0.5).max(1).default(0.85),
   /** Ключ IndexNow; key-файл обязан лежать на целевом домене (§10.6). */
   INDEXNOW_KEY: z.string().optional(),
 

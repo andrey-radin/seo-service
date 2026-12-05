@@ -23,6 +23,7 @@ import { createStrategyAdvisorHandler, type StrategyAdvisorHandlerDeps } from ".
 import { createMetatagsHandler, type MetatagsHandlerOptions } from "./metatags";
 import { createTopicsHandler, type TopicsHandlerOptions } from "./topics";
 import { createExtraAuditHandler, type ExtraAuditOptions } from "./extra-audit";
+import { createSemanticSimilarityHandler, type SemanticSimilarityOptions } from "./semantic-similarity";
 import { createFiltersHandler, type FiltersHandlerOptions } from "./filters-check";
 import {
   createOptimizationScoreHandler,
@@ -118,6 +119,7 @@ export interface RegistryDeps {
   mirrors?: MirrorsHandlerOptions;
   subdomains?: SubdomainsHandlerOptions;
   extraAudit?: ExtraAuditOptions;
+  semanticSimilarity?: SemanticSimilarityOptions;
   filters?: FiltersHandlerOptions;
   neuro?: NeuroHandlerOptions;
   neuroAggregate?: NeuroAggregateHandlerOptions;
@@ -178,6 +180,7 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
       createMirrorsHandler(deps.store, deps.mirrors),
       createSubdomainsHandler(deps.store, deps.subdomains),
       createExtraAuditHandler(deps.store, deps.extraAudit),
+      createSemanticSimilarityHandler(deps.store, deps.semanticSimilarity),
       createFiltersHandler(deps.store, deps.filters),
       createNeuroCheckHandler(deps.store, deps.neuro),
       createNeuroAggregateHandler(deps.store, deps.neuroAggregate),

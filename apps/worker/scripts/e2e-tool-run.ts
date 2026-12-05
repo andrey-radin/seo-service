@@ -47,6 +47,7 @@ const TOOLS = new Set([
   "html_editor",
   "mirrors_subdomains",
   "extra_audit_categories",
+  "semantic_similarity",
   "yandex_filters",
   "neuro_spot_check",
   "neuro_monitoring",
@@ -303,6 +304,15 @@ function extraAuditInput(): Record<string, unknown> {
     projectId: arg("project") ?? "",
     runId: arg("run") ?? "",
     ...(categories.length > 0 ? { categories } : {}),
+  };
+}
+
+function semanticSimilarityInput(): Record<string, unknown> {
+  const threshold = arg("threshold");
+  return {
+    projectId: arg("project") ?? "",
+    ...(arg("run") ? { runId: arg("run") } : {}),
+    ...(threshold ? { threshold: Number(threshold) } : {}),
   };
 }
 
@@ -595,6 +605,8 @@ async function main(): Promise<void> {
                                         ? mirrorsSubdomainsInput(url)
                                         : toolId === "extra_audit_categories"
                                           ? extraAuditInput()
+                                          : toolId === "semantic_similarity"
+                                            ? semanticSimilarityInput()
                                           : toolId === "yandex_filters"
                                             ? yandexFiltersInput()
                                             : toolId === "neuro_spot_check"

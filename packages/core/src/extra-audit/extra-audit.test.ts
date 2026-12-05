@@ -24,8 +24,8 @@ const CTX = {
 const rule = (id: string) => EXTRA_RULES.find((entry) => entry.rule.id === id)!.rule;
 
 describe("extra audit registry (F-T2-16)", () => {
-  it("содержит 33 правила и не пересекается с SEO-реестром", () => {
-    expect(EXTRA_RULES).toHaveLength(33);
+  it("содержит 34 правила и не пересекается с SEO-реестром", () => {
+    expect(EXTRA_RULES).toHaveLength(34);
     const ids = EXTRA_RULES.map((entry) => entry.rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids]).toEqual([...ids].sort());
@@ -48,6 +48,7 @@ describe("extra audit registry (F-T2-16)", () => {
     expect(categoryRuleIds(["images"])).toHaveLength(3);
     expect(categoryRuleIds(["outlinks"])).toHaveLength(2);
     expect(categoryRuleIds(["social"])).toHaveLength(3);
+    expect(categoryRuleIds(["semantic"])).toHaveLength(1);
   });
 
   it("оценивает каждое правило без исключений", () => {

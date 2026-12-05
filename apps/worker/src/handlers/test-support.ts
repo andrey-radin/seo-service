@@ -103,7 +103,7 @@ export interface MemoryStoreState {
   /** Атомарно дописанные элементы manifest.<key>. */
   manifestItems: Map<string, Map<string, unknown[]>>;
   /** F-T3-02: projectId → (docRef → запись с вектором). */
-  embeddings: Map<string, Map<string, { model: string; embedding: number[] }>>;
+  embeddings: Map<string, Map<string, { model: string; kind?: string; embedding: number[] }>>;
   /** F-T1-01/02: загруженные файлы импорта. */
   importFiles: Map<string, { id: string; projectId: string; kind: string; originalName: string; path: string | null }>;
   topvisorPositions: Array<{ projectId: string; rows: unknown[] }>;
@@ -382,6 +382,14 @@ export function createMemoryStore(
     async listCrawlPages(runId, limit) {
       const rows = [...state.pages.values()].filter((row) => row.runId === null || row.runId === runId);
       return typeof limit === "number" ? rows.slice(0, limit) : rows;
+    },
+    async latestCrawlRunId(_projectId) {
+      // В памяти нет связки run→project: возвращаем runId последней вставленной страницы.
+      let latest: string | null = null;
+      for (const row of state.pages.values()) {
+        if (row.runId !== null) latest = row.runId;
+      }
+      return latest;
     },
     async listFindings() {
       return state.findings;
@@ -1090,10 +1098,10 @@ export function createMemoryStore(
     async replaceProjectEmbeddings(input) {
       const byRef = state.embeddings.get(input.projectId) ?? new Map();
       for (const [ref, row] of byRef) {
-        if (row.model === input.model) byRef.delete(ref);
+        if (row.model === input.model && (input.kind === undefined || row.kind === input.kind)) byRef.delete(ref);
       }
       for (const row of input.rows) {
-        byRef.set(row.docRef, { model: input.model, embedding: [...row.embedding] });
+        byRef.set(row.docRef, { model: input.model, kind: row.kind, embedding: [...row.embedding] });
       }
       state.embeddings.set(input.projectId, byRef);
       return input.rows.length;
@@ -1115,7 +1123,7 @@ export function createMemoryStore(
         return na === 0 || nb === 0 ? 0 : dot / (Math.sqrt(na) * Math.sqrt(nb));
       };
       return [...byRef.entries()]
-        .filter(([, row]) => row.model === input.model)
+        .filter(([, row]) => row.model === input.model && (input.kind === undefined || row.kind === input.kind))
         .map(([docRef, row]) => ({ docRef, similarity: score(input.embedding, row.embedding) }))
         .sort((a, b) => b.similarity - a.similarity)
         .slice(0, input.limit ?? 12);

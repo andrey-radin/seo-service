@@ -29,6 +29,7 @@ import { perfHtmlTooLarge } from "../rules/perf-html-too-large";
 import { perfImgDimensionsMissing } from "../rules/perf-img-dimensions-missing";
 import { perfRenderBlocking } from "../rules/perf-render-blocking";
 import { perfTtfbSlow } from "../rules/perf-ttfb-slow";
+import { semanticNearDuplicate } from "../rules/semantic-near-duplicate";
 import { socialOgMissing } from "../rules/social-og-missing";
 import { socialOgUrlMismatch } from "../rules/social-og-url-mismatch";
 import { socialTwitterCardMissing } from "../rules/social-twitter-card-missing";
@@ -43,7 +44,7 @@ import { socialTwitterCardMissing } from "../rules/social-twitter-card-missing";
  * старых прогонов.
  */
 
-export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang", "images", "outlinks", "social"] as const;
+export const EXTRA_CATEGORIES = ["a11y", "perf", "hreflang", "images", "outlinks", "social", "semantic"] as const;
 export type ExtraCategory = (typeof EXTRA_CATEGORIES)[number];
 
 export interface ExtraRuleEntry {
@@ -86,6 +87,7 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: socialOgMissing, category: "social" },
     { rule: socialOgUrlMismatch, category: "social" },
     { rule: socialTwitterCardMissing, category: "social" },
+    { rule: semanticNearDuplicate, category: "semantic" },
   ] satisfies ExtraRuleEntry[]
 ).sort((left, right) => left.rule.id.localeCompare(right.rule.id));
 
@@ -131,5 +133,10 @@ export const EXTRA_CATEGORY_LIMITS: Readonly<Record<ExtraCategory, string[]>> = 
     "фактическое отображение превью при шаринге не проверяется: нужен рендер/внешний валидатор",
     "валидность og:image URL и twitter:card-тип не проверяются: нужен fetch изображения и API платформ",
     "соответствие og:*-контента странице проверяется только по наличию полей, не по смыслу",
+  ],
+  semantic: [
+    "находки semantic_near_duplicate производит обработчик semantic_similarity, а не extra_audit: per-page evaluate всегда пуст",
+    "близость считается по title+description+началу текста: страницы с разной версткой, но одним смыслом могут не попасть в кластер",
+    "порог cosine настраивается (SEMANTIC_SIMILARITY_THRESHOLD); кластеры — union-find, без учёта интентов запросов",
   ],
 };
