@@ -3,6 +3,7 @@ import { getPipelineDescriptor, getTool } from "@seo/tools";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import ProjectResults from "@/components/project-results";
+import ProjectReportActions from "@/components/project-report-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function ProjectResultsPage({
     <>
       <h2 className="text-lg font-semibold text-zinc-900">Результаты проекта</h2>
       <p className="mt-1 text-sm text-zinc-500">Запуски и готовые файлы в одном месте: поиск, тип и статус.</p>
+      <ProjectReportActions projectId={projectId} />
       <div className="mt-5">
         <ProjectResults
           runs={runs.map((run) => ({

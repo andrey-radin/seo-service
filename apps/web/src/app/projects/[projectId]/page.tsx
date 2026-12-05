@@ -117,6 +117,22 @@ function percent(value: number | null): string {
   return `${Math.round(value * 1000) / 10}%`;
 }
 
+/** Спека neuro-sentiment: тональность из breakdown.sentiment дневного агрегата. */
+function sentimentSummary(
+  breakdown: Record<string, unknown>,
+): { score: number; negativeShare: number | null } | null {
+  const raw = breakdown.sentiment;
+  if (typeof raw !== "object" || raw === null) return null;
+  const sentiment = raw as Record<string, unknown>;
+  if (typeof sentiment.avgScore !== "number") return null;
+  if (typeof sentiment.scored !== "number" || sentiment.scored === 0) return null;
+  return {
+    score: sentiment.avgScore,
+    negativeShare:
+      typeof sentiment.negativeShare === "number" ? sentiment.negativeShare : null,
+  };
+}
+
 /**
  * Патч v3.8.1 §3: холодный старт — меньше 12 проверок на движок
  * (COLD_START_MIN_CHECKS из @seo/neuro/aggregate); метрики не репрезентативны.
@@ -572,6 +588,7 @@ export default async function ProjectPage({
                 <th className="py-2 pr-4">Упоминания</th>
                 <th className="py-2 pr-4">Цитирования</th>
                 <th className="py-2 pr-4">Качество упоминаний</th>
+                <th className="py-2 pr-4">Тональность</th>
                 <th className="py-2">SoV</th>
               </tr>
             </thead>
@@ -612,6 +629,23 @@ export default async function ProjectPage({
                     <td className="py-2 pr-4">{percent(row.citationRate)}</td>
                     <td className="py-2 pr-4">
                       <QualityBar counts={row.citationQualityCounts ?? null} />
+                    </td>
+                    <td className="py-2 pr-4">
+                      {(() => {
+                        const sentiment = sentimentSummary(row.breakdown);
+                        if (!sentiment) return "—";
+                        return (
+                          <span title="Средний тон -1..+1 по упоминаниям бренда">
+                            {sentiment.score > 0 ? "+" : ""}
+                            {sentiment.score.toFixed(2)}
+                            {sentiment.negativeShare !== null && sentiment.negativeShare > 0 ? (
+                              <span className="ml-1 text-xs text-red-600">
+                                · негатив {percent(sentiment.negativeShare)}
+                              </span>
+                            ) : null}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-2">{percent(row.sov)}</td>
                   </tr>
