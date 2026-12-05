@@ -1,4 +1,5 @@
 import type { RuleDefinition } from "../rules/types";
+import { a11yAriaHiddenFocus } from "../rules/a11y-aria-hidden-focus";
 import { a11yButtonNameMissing } from "../rules/a11y-button-name-missing";
 import { a11yDuplicateId } from "../rules/a11y-duplicate-id";
 import { a11yFormLabelMissing } from "../rules/a11y-form-label-missing";
@@ -71,6 +72,7 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: a11yMetaRefresh, category: "a11y" },
     { rule: a11yEmptyLink, category: "a11y" },
     { rule: a11yIframeAriaHidden, category: "a11y" },
+    { rule: a11yAriaHiddenFocus, category: "a11y" },
     { rule: perfTtfbSlow, category: "perf" },
     { rule: perfHtmlTooLarge, category: "perf" },
     { rule: perfRenderBlocking, category: "perf" },

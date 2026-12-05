@@ -92,6 +92,12 @@ export interface ExtraFacts {
   hasSkipLink: boolean;
   /** `<meta http-equiv="refresh">` в head (WCAG 2.2.1). */
   metaRefresh: boolean;
+  /**
+   * aria-hidden="true" на фокусируемом элементе или на контейнере,
+   * внутри которого есть фокусируемые элементы (статическая оценка,
+   * без учёта tabindex/role — WCAG 4.1.2).
+   */
+  ariaHiddenFocusable: number;
   /** Ссылки без рабочего href: `href="#"`, пустой, `javascript:`. */
   emptyLinks: number;
   /** Open Graph / Twitter Card — social-разметка для шаринга. */
@@ -339,6 +345,30 @@ export function extractExtraFacts(html: string): ExtraFacts {
     (match) => attr(match[0], "http-equiv")?.toLowerCase() === "refresh",
   );
 
+  // aria-hidden="true": фокусируемый сам элемент или контейнер с фокусируемым внутри.
+  const FOCUSABLE_TAG = /<(a\b[^>]*\bhref|button\b|input\b(?![^>]*type\s*=\s*["']?hidden)|select\b|textarea\b|iframe\b|object\b|embed\b)/i;
+  const CONTAINER_TAGS = /^(div|section|span|ul|ol|nav|header|footer|main|aside|form|li|p|h[1-6]|td|th)$/i;
+  let ariaHiddenFocusable = 0;
+  for (const match of html.matchAll(/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/gi)) {
+    const tagName = match[1]!.toLowerCase();
+    const attrs = match[2] ?? "";
+    if (!/\baria-hidden\s*=\s*["']?true/i.test(attrs)) continue;
+    const tag = `<${tagName}${attrs}>`;
+    const isFocusableSelf =
+      FOCUSABLE_TAG.test(tag) ||
+      (/\btabindex\s*=\s*["']?-?\d+/i.test(attrs) && !/tabindex\s*=\s*["']?-1/i.test(attrs));
+    if (isFocusableSelf) {
+      ariaHiddenFocusable += 1;
+      continue;
+    }
+    if (CONTAINER_TAGS.test(tagName)) {
+      const closeIdx = html.toLowerCase().indexOf(`</${tagName}>`, (match.index ?? 0) + match[0].length);
+      if (closeIdx === -1) continue;
+      const inner = html.slice((match.index ?? 0) + match[0].length, closeIdx);
+      if (FOCUSABLE_TAG.test(inner)) ariaHiddenFocusable += 1;
+    }
+  }
+
   const socialMeta = new Map<string, string>();
   for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = match[0];
@@ -369,6 +399,7 @@ export function extractExtraFacts(html: string): ExtraFacts {
     hasNav,
     hasSkipLink,
     metaRefresh,
+    ariaHiddenFocusable,
     emptyLinks,
     social: {
       ogTitle: socialMeta.get("og:title") ?? null,

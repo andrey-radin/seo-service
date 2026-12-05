@@ -1,3 +1,8 @@
+# Статус: РЕАЛИЗОВАНО (ядро)
+
+Готово: handler semantic_similarity, helpers cosine/pairs/union-find, kind=page векторы в embedding_vectors (миграция НЕ потребовалась — таблица 0106 подошла), правило semantic_near_duplicate, tool T2 F-T2-26, env SEMANTIC_SIMILARITY_THRESHOLD.
+Осталось: UI-блок «Семантические кластеры» в обзоре проекта, повышение severity при общем keyword-кластере (нет page→keywords маппинга), кандидаты в семантические ядра.
+
 # Спека: семантическая близость страниц (semantic-similarity)
 
 ## Цель

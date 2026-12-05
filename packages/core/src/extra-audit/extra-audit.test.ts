@@ -24,8 +24,8 @@ const CTX = {
 const rule = (id: string) => EXTRA_RULES.find((entry) => entry.rule.id === id)!.rule;
 
 describe("extra audit registry (F-T2-16)", () => {
-  it("содержит 34 правила и не пересекается с SEO-реестром", () => {
-    expect(EXTRA_RULES).toHaveLength(34);
+  it("содержит 35 правил и не пересекается с SEO-реестром", () => {
+    expect(EXTRA_RULES).toHaveLength(35);
     const ids = EXTRA_RULES.map((entry) => entry.rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids]).toEqual([...ids].sort());
@@ -44,7 +44,7 @@ describe("extra audit registry (F-T2-16)", () => {
   it("фильтрует правила по категориям", () => {
     expect(extraRulesFor(["perf"]).every((entry) => entry.category === "perf")).toBe(true);
     expect(categoryRuleIds(["hreflang"])).toHaveLength(4);
-    expect(categoryRuleIds(["a11y", "perf"])).toHaveLength(21);
+    expect(categoryRuleIds(["a11y", "perf"])).toHaveLength(22);
     expect(categoryRuleIds(["images"])).toHaveLength(3);
     expect(categoryRuleIds(["outlinks"])).toHaveLength(2);
     expect(categoryRuleIds(["social"])).toHaveLength(3);
@@ -354,5 +354,20 @@ describe("social rules (2.6)", () => {
       <meta property="og:title" content="T"><meta name="twitter:card" content="summary_large_image">
     </head><body><p>x</p></body></html>`);
     expect(rule("social_twitter_card_missing").evaluate(withCard, CTX)).toHaveLength(0);
+  });
+});
+
+describe("a11y aria-hidden-focus", () => {
+  it("aria-hidden на ссылке и на контейнере с кнопкой — находки, на чистом div — нет", () => {
+    const page = factsOf(`<html lang="ru"><body>
+      <a href="/x" aria-hidden="true">скрытая ссылка</a>
+      <div aria-hidden="true"><button>скрытая кнопка</button></div>
+      <div aria-hidden="true"><p>просто текст</p></div>
+    </body></html>`);
+    const findings = rule("a11y_aria_hidden_focus").evaluate(page, CTX);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.data).toMatchObject({ count: 2 });
+    const clean = factsOf(`<html lang="ru"><body><div aria-hidden="true">text</div></body></html>`);
+    expect(rule("a11y_aria_hidden_focus").evaluate(clean, CTX)).toHaveLength(0);
   });
 });
