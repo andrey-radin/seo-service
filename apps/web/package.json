@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@seo/core": "workspace:*",
     "@seo/db": "workspace:*",
     "@seo/integrations": "workspace:*",
