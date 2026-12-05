@@ -63,6 +63,7 @@ export default function AppSidebar({
       title: "Обзор",
       items: [
         { href: "/", label: "Главная" },
+        { href: "/inbox", label: "Входящие" },
         { href: "/projects", label: "Проекты" },
       ],
     },
@@ -78,6 +79,7 @@ export default function AppSidebar({
       title: "Прочее",
       items: [
         { href: "/notifications", label: "Уведомления" },
+        { href: "/integrations", label: "API и MCP" },
         { href: "/settings", label: "Настройки" },
       ],
     },

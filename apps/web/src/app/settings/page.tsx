@@ -1,11 +1,9 @@
 import Link from "next/link";
+import type { Route } from "next";
 import { requireUser } from "@/lib/session";
 import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
-import { listApiKeys } from "@seo/db";
-import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
-import ApiKeysPanel from "@/components/api-keys-panel";
 import EnvKeysPanel, { type EnvKeyView } from "@/components/env-keys-panel";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +12,6 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireUser();
   const env = serverEnv();
-  const apiKeys = user.role === "admin"
-    ? await withWorkspace(user.workspaceId, () =>
-        listApiKeys(getDb(), { workspaceId: user.workspaceId }),
-      )
-    : [];
 
   const integrations = [
     { name: "Yandex Search API (cloud)", enabled: hasCloudSearchKey(env) },
@@ -93,22 +86,15 @@ export default async function SettingsPage() {
         </p>
       </section>
       {user.role === "admin" && <EnvKeysPanel initialKeys={envKeyRows} />}
-      {user.role === "admin" && (
-        <ApiKeysPanel
-          showOwner
-          keys={apiKeys.map((key) => ({
-            id: key.id,
-            name: key.name,
-            prefix: key.prefix,
-            scopes: key.scopes,
-            disabled: key.disabled,
-            rateLimit: key.rateLimit,
-            lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
-            createdAt: key.createdAt.toISOString(),
-            ownerEmail: key.ownerEmail,
-          }))}
-        />
-      )}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="text-base font-medium text-zinc-500">Доступ для интеграций</h2>
+        <p className="mt-2 text-sm text-zinc-600">
+          API-ключи и MCP-подключение для скриптов и AI-агентов.
+        </p>
+        <Link href={"/integrations" as Route} className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
+          Открыть API и MCP →
+        </Link>
+      </section>
     </AppShell>
   );
 }
