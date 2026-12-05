@@ -34,6 +34,26 @@ export class WorkspaceContextError extends Error {
   }
 }
 
+/**
+ * pg deprecated (и уберёт в pg@9) client.query() поверх уже выполняющегося
+ * запроса на одном соединении. Сериализуем вызовы promise-стиля на время
+ * жизни scoped-соединения: Promise.all внутри withWorkspace/withSystem
+ * (репозитории, handler'ы) остаётся корректным — провода pg и так
+ * исполняет запросы последовательно.
+ */
+function serializeClientQueries(client: PoolClient): void {
+  const rawQuery = client.query.bind(client) as (...args: unknown[]) => unknown;
+  let tail: Promise<void> = Promise.resolve();
+  client.query = ((...args: unknown[]) => {
+    const result = tail.then(() => rawQuery(...args)) as Promise<unknown>;
+    tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }) as typeof client.query;
+}
+
 // Next.js can evaluate the workspace package in separate server/SSR module
 // graphs. A module-local AsyncLocalStorage would make withWorkspace and the
 // repository guards disagree, so keep one process-wide instance across copies.
@@ -110,6 +130,7 @@ export function createDb(
     }
 
     const client = await pool.connect();
+    serializeClientQueries(client);
     const scopedDb = drizzle(client, { schema });
     let failed = false;
     let discard = false;
@@ -189,6 +210,7 @@ export function createDb(
         });
       }
       const client = await pool.connect();
+      serializeClientQueries(client);
       const db = drizzle(client, { schema });
       try {
         return await scopes.run({ kind: "system", workspaceId: null, db, active: true }, async () => {

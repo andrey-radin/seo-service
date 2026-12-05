@@ -12,6 +12,8 @@ const pgDouble = vi.hoisted(() => {
     value: "initial",
     committedValue: undefined as string | undefined,
     workspaceId: null as string | null,
+    active: 0,
+    maxActive: 0,
   };
   const snapshots: Array<{ value: string; workspaceId: string | null }> = [];
 
@@ -26,31 +28,40 @@ const pgDouble = vi.hoisted(() => {
 
   class FakeClient {
     async query(query: string | { text: string }, params: unknown[] = []): Promise<{ rows: unknown[] }> {
-      const text = (typeof query === "string" ? query : query.text).replace(/\s+/g, " ").trim().toLowerCase();
-      state.commands.push({ text, params });
-      if (text === "begin") {
-        snapshots.push(snapshot());
-      } else if (text === "commit") {
-        snapshots.length = 0;
-        state.committedValue = state.value;
-      } else if (text === "rollback") {
-        const before = snapshots.pop();
-        if (before) restore(before);
-      } else if (text.startsWith("savepoint ")) {
-        snapshots.push(snapshot());
-      } else if (text.startsWith("release savepoint ")) {
-        snapshots.pop();
-      } else if (text.startsWith("rollback to savepoint ")) {
-        const before = snapshots.at(-1);
-        if (before) restore(before);
-      } else if (text.startsWith("select set_config('app.test_value'")) {
-        state.value = String(params[0]);
-      } else if (text.startsWith("select set_config('app.workspace_id'")) {
-        state.workspaceId = String(params[0]);
-      } else if (text === "reset app.workspace_id") {
-        state.workspaceId = null;
+      state.active += 1;
+      state.maxActive = Math.max(state.maxActive, state.active);
+      try {
+        // Уступаем микротаску: без сериализации параллельные вызовы
+        // накладываются (maxActive > 1), как в живом pg-клиенте.
+        await Promise.resolve();
+        const text = (typeof query === "string" ? query : query.text).replace(/\s+/g, " ").trim().toLowerCase();
+        state.commands.push({ text, params });
+        if (text === "begin") {
+          snapshots.push(snapshot());
+        } else if (text === "commit") {
+          snapshots.length = 0;
+          state.committedValue = state.value;
+        } else if (text === "rollback") {
+          const before = snapshots.pop();
+          if (before) restore(before);
+        } else if (text.startsWith("savepoint ")) {
+          snapshots.push(snapshot());
+        } else if (text.startsWith("release savepoint ")) {
+          snapshots.pop();
+        } else if (text.startsWith("rollback to savepoint ")) {
+          const before = snapshots.at(-1);
+          if (before) restore(before);
+        } else if (text.startsWith("select set_config('app.test_value'")) {
+          state.value = String(params[0]);
+        } else if (text.startsWith("select set_config('app.workspace_id'")) {
+          state.workspaceId = String(params[0]);
+        } else if (text === "reset app.workspace_id") {
+          state.workspaceId = null;
+        }
+        return { rows: [] };
+      } finally {
+        state.active -= 1;
       }
-      return { rows: [] };
     }
 
     release(error?: Error): void {
@@ -72,6 +83,8 @@ const pgDouble = vi.hoisted(() => {
     state.value = "initial";
     state.committedValue = undefined;
     state.workspaceId = null;
+    state.active = 0;
+    state.maxActive = 0;
     snapshots.length = 0;
   }
 
@@ -208,5 +221,21 @@ describe("withWorkspaceTransaction Drizzle ownership", () => {
       { text: "reset app.workspace_id", params: [] },
     ]);
     expect(pgDouble.state.releases).toEqual([undefined]);
+  });
+
+  it("serializes concurrent queries issued inside one workspace scope", async () => {
+    const handle = createDb("postgres://unused");
+    try {
+      await handle.withWorkspace(WORKSPACE_ID, async () => {
+        await Promise.all([
+          handle.db.execute(sql`SELECT 1`),
+          handle.db.execute(sql`SELECT 2`),
+          handle.db.execute(sql`SELECT 3`),
+        ]);
+      });
+    } finally {
+      await handle.close();
+    }
+    expect(pgDouble.state.maxActive).toBe(1);
   });
 });
