@@ -29,3 +29,34 @@
 ## 7. После merge
 
 CodeBurn — стоимость и токены задачи. В спецификацию дописать, что сломалось и как чинилось.
+
+## What / stack
+
+- `seo-service`, TypeScript ESM, `apps/web` (Next.js `@seo/web`, React, Tailwind), `apps/worker`, `packages/*` (`@seo/*`), `pnpm@12.21.0`, node `>=22.12.0`, `pnpm-workspace.yaml`, `vitest`, `pnpm gates`.
+- **Language:** `ru`. No AI slop. Short, factual, verifiable. `checked`/`NOT checked`. no fabrication.
+
+## Commands
+
+- install: `pnpm install`
+- build: `pnpm --filter @seo/web build`
+- test: `pnpm test`; `pnpm test -- <file>`
+- lint: `pnpm lint`
+- typecheck: `pnpm typecheck`; `pnpm --filter @seo/web typecheck`
+- run: `pnpm web:dev`; `pnpm worker:dev`
+- gates: `pnpm gates` (`typecheck`, `lint`, `test`, `gate:gitleaks`, `gate:license`, `gate:import-graph`, `gate:rules`)
+- db: `pnpm db:generate`; `pnpm db:migrate`
+- PowerShell: `npx.cmd`, `npm.cmd`, `pnpm`; not `npx`/`npm`; no execution policy change.
+
+## Layout
+
+- `apps/web`, `apps/worker`, `packages/*`, `@seo/*`, `docs`, `docs/specs`, `.opencode`, `.agents`, `.serena`, `.github`. See `docs/CONVENTIONS.md`, `docs/AGENT-PROCESS.md`.
+
+## Rules for agents
+
+- plan -> approve -> implement -> verify -> review -> security -> done. `docs/specs/<task>.md`. `test-designer→test-critic`. min diff. no extra scope. no new deps without need. `pnpm gates` green. `@planner`/`@reviewer` read-only.
+- no secrets printed; `.env*` read+write allowed; `.env` never committed; `.env.example` no secrets; no print, `.mcp.json`, keys, `.git`. no commit/push/deploy/pay without explicit request. no `--no-verify`, `--force`, `git reset --hard`, `git clean`, `rm`/`Remove-Item`, `db:push --force`. `AGENTS.md`/`.opencode`/`.agents`/`.serena`/`.github` merge not overwrite. no `shortcut` without `shortcut: <limit>, <when to upgrade>`.
+- `modern-web-guidance` first for HTML/CSS/client JS; Playwright/Browse. Next.js docs from `node_modules/next/dist/docs/`, not memory. `apps/web/AGENTS.md`. `@seo/web` charts in `apps/web/src/components/charts.tsx` + `apps/web/src/components/ui/chart.tsx`.
+
+## Do not touch / ask first
+
+secrets printed/stored in git/docs/logs, `.mcp.json`, `*.key/.pem/.p12/.pfx`, `.git`, `node_modules`, lockfiles, DB migrations, CI/releases, generated code, API contracts, `shortcut:` items, `opencode.json` secrets, `.ponytail-active`, `.serena`. `.env*` read+write allowed; `.env` never committed.

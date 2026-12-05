@@ -38,3 +38,8 @@ coverage/
 .vercel/
 .DS_Store
 Thumbs.db
+.ponytail-active
+.serena/memories
+.serena
+
+.local-admin.txt
