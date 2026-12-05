@@ -157,8 +157,9 @@ async function auditSitemap(
   origin: string,
   loader: typeof fetchPage,
   timeoutMs: number,
+  options: { seeds?: string[]; compareWithCrawl?: boolean } = {},
 ): Promise<SitemapAuditResult> {
-  const candidates = new Set<string>([`${origin}/sitemap.xml`]);
+  const candidates = new Set<string>([`${origin}/sitemap.xml`, ...(options.seeds ?? [])]);
 
   try {
     const robots = await loader(`${origin}/robots.txt`, { timeoutMs });
@@ -212,9 +213,12 @@ async function auditSitemap(
     }
   }
 
-  const crawled = await store.listCrawlPages(ctx.job.runId);
+  const compare = options.compareWithCrawl !== false;
+  const crawled = compare ? await store.listCrawlPages(ctx.job.runId) : [];
   const crawledUrls = crawled.map((page) => page.finalUrl ?? page.url);
-  const diff = diffSitemapDetails(pageUrls, crawledUrls);
+  const diff = compare
+    ? diffSitemapDetails(pageUrls, crawledUrls)
+    : { inBoth: 0, onlyInSitemap: 0, onlyInCrawl: 0, onlyInSitemapUrls: [] as string[], onlyInCrawlUrls: [] as string[] };
 
   return {
     found: pageUrls.size > 0,
@@ -525,18 +529,43 @@ export function createToolRunHandler(
 
       const pages = await store.listCrawlPages(ctx.job.runId, 1);
       const first = pages[0];
-      if (!first) {
-        throw new JobError("validation", "tool_run: sitemap_audit требует результатов краула");
+
+      let origin: string | null = null;
+      if (first) {
+        try {
+          origin = new URL(first.url).origin;
+        } catch {
+          origin = null;
+        }
+      }
+      if (!origin) {
+        // Standalone-запуск без краула: origin из url/sitemapUrl или домена проекта.
+        const explicit = payloadString(ctx.job.payload, "url")
+          ?? payloadString(ctx.job.payload, "sitemapUrl");
+        const projectId = payloadString(ctx.job.payload, "projectId");
+        const domain = projectId ? await store.getProjectDomain(projectId) : null;
+        const base = explicit
+          ?? (domain ? (domain.includes("://") ? domain : `https://${domain}`) : null);
+        if (base) {
+          try {
+            origin = new URL(base).origin;
+          } catch {
+            origin = null;
+          }
+        }
+      }
+      if (!origin) {
+        throw new JobError(
+          "validation",
+          "tool_run: sitemap_audit требует результатов краула, payload.url/sitemapUrl или projectId с доменом",
+        );
       }
 
-      let origin: string;
-      try {
-        origin = new URL(first.url).origin;
-      } catch {
-        throw new JobError("validation", `tool_run: некорректный URL краула ${first.url}`);
-      }
-
-      const result = await auditSitemap(ctx, store, origin, loader, timeoutMs);
+      const sitemapUrl = payloadString(ctx.job.payload, "sitemapUrl");
+      const result = await auditSitemap(ctx, store, origin, loader, timeoutMs, {
+        ...(sitemapUrl ? { seeds: [sitemapUrl] } : {}),
+        compareWithCrawl: payloadFlag(ctx.job.payload, "compareWithCrawl", false),
+      });
       await store.updateRunManifest(ctx.job.runId, {
         sitemap: { origin, ...result, checkedAt: new Date().toISOString() },
       });

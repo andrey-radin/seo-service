@@ -3,7 +3,12 @@ import {
   errorClassDefinition,
   type ErrorClassCode,
 } from "@seo/shared";
-import type { ClaimedJob } from "@seo/db";
+import {
+  ContentConflictError,
+  ContentValidationError,
+  EnqueueValidationError,
+  type ClaimedJob,
+} from "@seo/db";
 import {
   limitFor,
   resolveGroup,
@@ -280,7 +285,13 @@ export class Worker {
 
     const jobError = error instanceof JobError ? error : null;
     const code: ErrorClassCode = entry.controller.signal.aborted && !this.stopping
-      ? "cancelled" : jobError?.code ?? "unknown";
+      ? "cancelled"
+      : jobError?.code
+        ?? (error instanceof EnqueueValidationError
+          || error instanceof ContentConflictError
+          || error instanceof ContentValidationError
+          ? "validation"
+          : "unknown");
     const detail = jobError?.detail ?? (error instanceof Error ? error.message : String(error));
 
     if (this.stopping && entry.controller.signal.aborted) {

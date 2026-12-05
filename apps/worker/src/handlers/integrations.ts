@@ -100,11 +100,15 @@ async function trafficSyncReport(
         })),
       );
       notes.push(`Метрика: получено и сохранено дней ${saved}`);
+      const goalIds = Array.isArray(ctx.job.payload.goalIds)
+        ? ctx.job.payload.goalIds.filter((v): v is string => typeof v === "string" && v.length > 0)
+        : undefined;
       const goalResult = await metrikaGoals({
         token: metrikaToken ?? "",
         counterId: metrikaCounterId ?? "",
         startDate: fmt(start),
         endDate: fmt(end),
+        ...(goalIds && goalIds.length > 0 ? { goalIds } : {}),
         ...(fetchImpl ? { fetchImpl } : {}),
       });
       if (goalResult.ok && goalResult.data && typeof goalResult.data === "object") {
@@ -123,7 +127,10 @@ async function trafficSyncReport(
             totalVisits += visits;
           }
           goals = { totalVisits, byGoal };
-          notes.push(`Метрика: целей ${Object.keys(byGoal).length}, визитов по целям ${totalVisits}`);
+          notes.push(
+            `Метрика: целей ${Object.keys(byGoal).length}, визитов по целям ${totalVisits}`
+            + (goalIds && goalIds.length > 0 ? " (отфильтровано по goalIds)" : " (все цели счётчика)"),
+          );
         }
       } else {
         notes.push(`Цели Метрики недоступны: ${goalResult.error ?? "нет данных"}`);

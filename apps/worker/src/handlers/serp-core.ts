@@ -211,6 +211,40 @@ export async function buildSerpTargets(
     }));
   }
 
+  const keywordSetId = payloadString(payload, "keywordSetId");
+  if (keywordSetId) {
+    if (!projectId) {
+      throw new JobError("validation", "serp: keywordSetId требует payload.projectId");
+    }
+    const rows = await store.listKeywordsBySet(keywordSetId, projectId, maxQueries);
+    if (rows.length === 0) {
+      throw new JobError("validation", "serp: набор keywordSetId пуст или не найден");
+    }
+    let domain = explicitDomain;
+    const needsDomainForSet =
+      ctx.job.kind === "serp_position_check" ||
+      ctx.job.kind === "competitor_discovery" ||
+      payload.mode === "serp_metrics";
+    if (!domain && needsDomainForSet) {
+      domain = await store.getProjectDomain(projectId);
+    }
+    if (!domain && needsDomainForSet) {
+      throw new JobError(
+        "validation",
+        "serp: нужен payload.domain или projectId с доменом проекта",
+      );
+    }
+    return rows.slice(0, maxQueries).map((row) => ({
+      query: row.phrase,
+      engine,
+      region,
+      device,
+      depth,
+      domain,
+      projectId,
+    }));
+  }
+
   const rawQueries = Array.isArray(payload.queries)
     ? payload.queries.filter((value): value is string => typeof value === "string")
     : [];

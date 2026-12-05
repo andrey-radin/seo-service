@@ -295,7 +295,7 @@ describe("createToolRunHandler (sitemap_audit)", () => {
 
     const { ctx, job } = createTestContext({
       kind: "tool_run",
-      payload: { toolId: "sitemap_audit" },
+      payload: { toolId: "sitemap_audit", compareWithCrawl: true },
     });
 
     const loader = loaderFor({

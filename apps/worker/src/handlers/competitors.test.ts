@@ -289,6 +289,51 @@ describe("createCompetitorDiscoveryHandler", () => {
     expect(snapshot?.data).toMatchObject({ ourDomain: "example.com", frequencyWeight: 1 });
   });
 
+  it("keywordSetId резолвится в фразы набора (сценарий competitors)", async () => {
+    const { store, state, projectId } = storeWithProject();
+    const setId = randomUUID();
+    state.keywordRows.push(
+      ...["seo audit", "seo services", "seo pricing"].map((phrase, index) => ({
+        keywordId: `kw-${index + 1}`,
+        setId,
+        projectId,
+        phrase,
+        region: null,
+        engine: null,
+        deviceDefault: null,
+      })),
+    );
+    const handler = createCompetitorDiscoveryHandler(store, { fixtures });
+    const { ctx, job } = createTestContext({
+      kind: "competitor_discovery",
+      method: "cloud",
+      payload: payload({ projectId, keywordSetId: setId, queries: [] }),
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+
+    const report = discoveryReport(state, job.runId);
+    expect(report.queries).toBe(3);
+    expect(report.queriesChecked).toBe(3);
+    expect(report.candidates.map((entry) => entry.domain)).toEqual([
+      "comp-a.test",
+      "comp-b.test",
+    ]);
+  });
+
+  it("keywordSetId без projectId — validation", async () => {
+    const { store } = createMemoryStore();
+    const handler = createCompetitorDiscoveryHandler(store, { fixtures });
+    const { ctx } = createTestContext({
+      kind: "competitor_discovery",
+      method: "cloud",
+      payload: payload({ keywordSetId: randomUUID(), queries: [] }),
+    });
+    // projectId в payload() есть, но наборов у «чужого» проекта нет → validation.
+    await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+
   it("не повышает статус существующего кандидата и не трогает tracked", async () => {
     const { store, state, projectId } = storeWithProject();
     state.competitorCandidates.push({
