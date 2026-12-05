@@ -1,4 +1,5 @@
 import type { NeuroCheckStatus } from "./types";
+import { repeatsNeeded, wilsonInterval, VISIBILITY_Z } from "./stats";
 
 /**
  * F-T2-19 §13.5–13.9: агрегация накопленной базы `ai_checks`.
@@ -310,6 +311,11 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
         validIntentRates.length > 0
           ? round4(validIntentRates.reduce((acc, rate) => acc + rate, 0) / validIntentRates.length)
           : null;
+      // Доля упоминаний/цитирований — оценка по серии повторов: рядом с точечной
+      // метрикой храним интервал Уилсона 95% (habr 1102722: без погрешности
+      // доля ничего не значит). null при ok=0 — «н/д», не ноль.
+      const mentionRateCi = wilsonInterval(slice.mentioned, slice.ok);
+      const citationRateCi = wilsonInterval(slice.cited, slice.ok);
       return {
         engine,
         promptsChecked: slice.ok,
@@ -341,6 +347,9 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
           },
           trackedSet: [...trackedKeys].sort(),
           trackedSetHash: hash,
+          confidence: 0.95,
+          mentionRateCi,
+          citationRateCi,
         },
       };
     });
@@ -359,6 +368,19 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
   if (noOk.length > 0) {
     notes.push(
       `нет успешных проверок: ${noOk.map((metric) => metric.engine).join(", ")} — метрики «н/д», а не нули`,
+    );
+  }
+  // Серия повторов: для ошибки ±20 п.п. при 95% нужно ≥25 ok-проверок на движок
+  // за дату (NIST, доля 0.5). Меньше — интервал шире, о падении судить нельзя.
+  const minForMargin20 = repeatsNeeded(0.2, VISIBILITY_Z);
+  const thinSeries = metrics.filter(
+    (metric) => metric.promptsChecked > 0 && metric.promptsChecked < minForMargin20,
+  );
+  if (thinSeries.length > 0) {
+    notes.push(
+      `серия повторов меньше ${minForMargin20} ok-проверок (${thinSeries
+        .map((metric) => `${metric.engine}=${metric.promptsChecked}`)
+        .join(", ")}): погрешность доли шире ±20 п.п., сравнение замеров по интервалам`,
     );
   }
   if (metrics.length === 0) {

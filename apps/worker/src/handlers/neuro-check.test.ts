@@ -136,6 +136,11 @@ function fakeEvidence(): NeuroEvidenceSink & { calls: number } {
 }
 
 function reportOf(state: MemoryStoreState, runId: string): NeuroCheckReport {
+  const items = state.manifestItems.get(runId)?.get("neuroChecks") as
+    | NeuroCheckReport[]
+    | undefined;
+  const last = items?.[items.length - 1];
+  if (last !== undefined) return last;
   return state.manifests.get(runId)?.neuroCheck as NeuroCheckReport;
 }
 
@@ -453,6 +458,76 @@ describe("neuro_check handler (F-T2-18)", () => {
     const report = reportOf(store.state, job.runId);
     expect(report.sessions[0]?.sessionId).toBe("yandex-session");
     expect(report.notes.join(" ")).toMatch(/переразрешена/);
+  });
+
+  it("repeats: каждый промпт задаётся серией, попытки — отдельные проверки", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["кто делает seo", "лучшие агентства"]);
+
+    const sleeps: number[] = [];
+    const transport = okTransport();
+    const { ctx, job } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: {
+        projectId: PROJECT,
+        engines: ["yandex"],
+        prompts: ["кто делает seo", "лучшие агентства"],
+        repeats: 3,
+      },
+    });
+
+    await createNeuroCheckHandler(store.store, {
+      transport,
+      evidence: fakeEvidence(),
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      now: () => NOW,
+    }).handle(ctx);
+
+    // 2 промпта × 3 повтора = 6 попыток, каждая — своя ai_check.
+    expect(transport.calls).toHaveLength(6);
+    expect(store.state.aiChecks).toHaveLength(6);
+    // Пейсинг между ЛЮБЫМИ попытками: 6 попыток → 5 пауз.
+    expect(sleeps).toHaveLength(5);
+
+    const report = reportOf(store.state, job.runId);
+    expect(report.repeats).toBe(3);
+    expect(report.prompts).toBe(2);
+    expect(report.limits.maxRepeatsPerRun).toBe(25);
+    expect(report.entries.map((entry) => entry.repeat)).toEqual([1, 2, 3, 1, 2, 3]);
+    expect(report.notes.join(" ")).toMatch(/задан 3 раз/);
+    expect(report.notes.join(" ")).toMatch(/повторов на промпт 3 < 25/);
+    // Сводка видит все 6 ok-проверок как серию.
+    expect(report.summary.ok).toBe(6);
+    expect(report.summary.mentionRateCi).not.toBeNull();
+  });
+
+  it("repeats: мусор и переполнение клампятся в [1, 25]", async () => {
+    const store = createMemoryStore();
+    seedSession(store.state, "yandex");
+    seedAdHocSet(store.state, ["кто делает seo"]);
+
+    const transport = okTransport();
+    const { ctx } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: {
+        projectId: PROJECT,
+        engines: ["yandex"],
+        prompts: ["кто делает seo"],
+        repeats: "много",
+      },
+    });
+    await createNeuroCheckHandler(store.store, {
+      transport,
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+    }).handle(ctx);
+    expect(transport.calls).toHaveLength(1);
   });
 });
 

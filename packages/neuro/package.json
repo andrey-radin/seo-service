@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seo/shared": "workspace:*"
+    "@seo/shared": "workspace:*",
+    "playwright-core": "1.65.1"
   },
   "devDependencies": {}
 }

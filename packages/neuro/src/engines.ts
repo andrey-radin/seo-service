@@ -15,6 +15,8 @@ export interface NeuroEngineProfile {
   labelRu: string;
   /** Точка входа; `{query}` подставляется с encodeURIComponent. */
   entryUrlTemplate: string;
+  /** «Домашняя» страница движка для прогрева сессии (без запроса). */
+  homeUrl: string;
   /** Поле ввода промпта; `null` — промпт уходит в URL (поиск). */
   promptSelector: string | null;
   /** Кнопка отправки; `null` — Enter. */
@@ -57,9 +59,11 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "yandex",
     labelRu: "Яндекс Нейро",
     entryUrlTemplate: "https://yandex.ru/search/?text={query}",
+    homeUrl: "https://yandex.ru/",
     promptSelector: null,
     submitSelector: null,
-    answerSelector: "[class*='Neuro'], .LLMResponse",
+    // Yandex Neuro («Futuris») — живой DOM 2026-12-05: ответ в .FuturisMarkdown.
+    answerSelector: ".FuturisMarkdown, [class*='Neuro'], .LLMResponse",
     requiresLogin: false,
     ownDomains: ["yandex.ru", "yandex.net", "ya.ru", "yandex.com"],
     loginMarkers: LOGIN_MARKERS,
@@ -70,9 +74,12 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "google",
     labelRu: "Google AI Overview",
     entryUrlTemplate: "https://www.google.com/search?q={query}&hl=ru",
+    homeUrl: "https://www.google.com/",
     promptSelector: null,
     submitSelector: null,
-    answerSelector: "[data-attrid*='AIOverview'], .xpc",
+    // AI Overview: контейнер с label «Обзор от ИИ» — .CKgc1d (живой DOM
+    // 2026-12-05; классы _4M8… обфусцированы на сессию, .xpc оставлен legacy).
+    answerSelector: ".CKgc1d, [data-attrid*='AIOverview'], .xpc",
     requiresLogin: false,
     ownDomains: ["google.com", "google.ru", "googleusercontent.com", "gstatic.com"],
     loginMarkers: LOGIN_MARKERS,
@@ -83,6 +90,7 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "chatgpt",
     labelRu: "ChatGPT",
     entryUrlTemplate: "https://chatgpt.com/",
+    homeUrl: "https://chatgpt.com/",
     promptSelector: "#prompt-textarea",
     submitSelector: "[data-testid='send-button']",
     answerSelector: "[data-message-author-role='assistant']",
@@ -96,7 +104,8 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "perplexity",
     labelRu: "Perplexity",
     entryUrlTemplate: "https://www.perplexity.ai/",
-    promptSelector: "textarea",
+    homeUrl: "https://www.perplexity.ai/",
+    promptSelector: "textarea, [contenteditable='true']",
     submitSelector: "[aria-label*='Submit'], button[type='submit']",
     answerSelector: "[class*='prose']",
     requiresLogin: false,
@@ -109,6 +118,7 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "deepseek",
     labelRu: "DeepSeek",
     entryUrlTemplate: "https://chat.deepseek.com/",
+    homeUrl: "https://chat.deepseek.com/",
     promptSelector: "textarea",
     submitSelector: "div[role='button'][aria-disabled='false']",
     answerSelector: ".ds-markdown",
@@ -122,6 +132,7 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "qwen",
     labelRu: "Qwen",
     entryUrlTemplate: "https://chat.qwen.ai/",
+    homeUrl: "https://chat.qwen.ai/",
     promptSelector: "textarea",
     submitSelector: "button[type='submit']",
     answerSelector: ".markdown-content, [class*='markdown']",
@@ -136,9 +147,10 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "alisa",
     labelRu: "Алиса AI",
     entryUrlTemplate: "https://alice.yandex.ru/",
+    homeUrl: "https://alice.yandex.ru/",
     promptSelector: "textarea, [contenteditable='true']",
     submitSelector: "button[type='submit'], [class*='submit']",
-    answerSelector: "[class*='answer'], [class*='message']",
+    answerSelector: ".FuturisMarkdown, .MessageBubble-Container, [class*='answer'], [class*='message']",
     requiresLogin: true,
     ownDomains: ["alice.yandex.ru", "yandex.ru", "ya.ru", "yandex.net"],
     loginMarkers: [...LOGIN_MARKERS, "Яндекс ID", "passport.yandex"],
@@ -149,9 +161,14 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "gemini",
     labelRu: "Gemini",
     entryUrlTemplate: "https://gemini.google.com/",
-    promptSelector: "textarea, rich-textarea",
-    submitSelector: "button[aria-label*='Send'], button[aria-label*='Отправить']",
-    answerSelector: "[class*='response'], model-response",
+    homeUrl: "https://gemini.google.com/",
+    // rich-textarea — custom element, не fillable: целимся во внутренний
+    // contenteditable (проверено живым прогоном 2026-12-05).
+    promptSelector: "rich-textarea [contenteditable='true'], textarea, [contenteditable='true']",
+    submitSelector:
+      "button[aria-label*='Send'], button[aria-label*='Отправ'], button.send-button, [class*='send-button'] button",
+    answerSelector:
+      "model-response, [class*='response-container'], .markdown, message-content, [class*='response']",
     requiresLogin: true,
     ownDomains: ["gemini.google.com", "google.com", "googleusercontent.com", "gstatic.com"],
     loginMarkers: [...LOGIN_MARKERS, "sign in to google"],
@@ -162,6 +179,7 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "claude",
     labelRu: "Claude",
     entryUrlTemplate: "https://claude.ai/new",
+    homeUrl: "https://claude.ai/",
     promptSelector: "div[contenteditable='true'], textarea",
     submitSelector: "button[aria-label*='Send'], button[aria-label*='Отправить']",
     answerSelector: "[class*='assistant'], .font-claude-message",
@@ -175,6 +193,7 @@ export const NEURO_PROFILES: Readonly<Record<NeuroEngine, NeuroEngineProfile>> =
     engine: "gigachat",
     labelRu: "GigaChat",
     entryUrlTemplate: "https://gigachat.devices.sberbank.ru/",
+    homeUrl: "https://gigachat.devices.sberbank.ru/",
     promptSelector: "textarea, [contenteditable='true']",
     submitSelector: "button[type='submit'], [class*='send']",
     answerSelector: "[class*='message'], [class*='answer']",
@@ -197,5 +216,11 @@ export function entryUrl(engine: NeuroEngine, query: string): string {
 /** Проверка, что строка похожа на промпт (не пустая, не гигантская). */
 export function isUsablePrompt(value: string): boolean {
   const trimmed = value.trim();
-  return trimmed.length >= 3 && trimmed.length <= 500;
+  if (trimmed.length < 3 || trimmed.length > 500) return false;
+  // Битая кодировка (кириллица через CP1251→?) превращает текст в «?????» —
+  // такой промпт нельзя ни проверить, ни сравнить. Доля '?' среди непробельных
+  // символов >50% — это мусор, а не вопрос (один '?' в конце фразы — норма).
+  const nonSpace = trimmed.replace(/\s+/g, "");
+  const questionMarks = (nonSpace.match(/\?/g) ?? []).length;
+  return questionMarks / nonSpace.length <= 0.5;
 }

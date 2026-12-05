@@ -39,6 +39,34 @@
 | **TopVisor** | `POST /api/import-files`, `.csv/.tsv/.txt` ≤50 МБ | `topvisor_import`, канонические позиции `source=topvisor`, `dryRun`. XLSX/CP1251 не поддержаны. См. [deployment.md](deployment.md), раздел «Импорт файлов» |
 | **IndexNow** | `INDEXNOW_KEY` + key-файл `https://<host>/<key>.txt` на каждом хосте | `index_submit channel=indexnow`; без ключа — `no_rights`, ни одного запроса. Google Indexing API разрешён только для jobPosting/livestream; обычные URL — через sitemap и GSC |
 | **JS-рендер / Playwright** | `playwright-core`, Chrome/Edge, `RENDER_CHROME_PATH`, `SERP_BROWSER_ENABLED`, профили browser-worker, `BROWSER_VOLUME_ENCRYPTED=1`, `BROWSER_SESSIONS_MAX` | `renderJs`, browser-lane, нейро-проверки (`neuro_spot_check`, `neuro_monitoring`), Wordstat, SERP-browser. Нейро-сессии (`browser_sessions`, `purpose=neuro`) создаются в Admin UI; без сессии `session_missing`. См. [deployment.md](deployment.md), раздел «Сессии браузера» |
+| **Нейро-движки** | `NEURO_BROWSER_PROXY`, `TWOCAPTCHA_API_KEY`, `NEURO_WARMUP` | `neuro_spot_check`, `neuro_monitoring`. Браузерные сессии per-engine; антибот (SmartCaptcha) — 2captcha-fallback; `NEURO_BROWSER_PROXY` — прокси `http(s)://`/`socks5://` для движков за анти-DDoS (gigachat, chatgpt); `NEURO_WARMUP` — прогрев профиля перед первым ask. Ручной вход/прогрев — `apps/worker/scripts/neuro-session.ts`. См. раздел «Нейро-движки» ниже |
+
+## Нейро-движки (GEO/AEO)
+
+Набор движков зафиксирован в `packages/neuro/src/engines.ts`: каждый движок описывает
+tочку входа, селекторы поля промпта и ответа, признак `requiresLogin` и профиль браузера.
+Сессии хранятся в `browser_sessions` (`purpose=neuro`) и живут только на машине владельца.
+
+- **Ручной вход.** `pnpm --filter @seo/worker exec tsx scripts/neuro-session.ts login --engine <id>`
+  открывает headed-браузер на точке входа; после входа окно закрывается, профиль сохраняет
+  cookies/localStorage. `warmup` — короткий обход homeUrl для прогрева профиля без логина.
+  Для Wordstat — `--wordstat` (профиль `WORDSTAT_PROFILE_DIR`, выгрузка storageState).
+- **Прокси.** `NEURO_BROWSER_PROXY` применяется ко всем нейро-браузерам: нужен для движков
+  за анти-DDoS по IP (Сбер/SynGX у gigachat, Cloudflare у chatgpt). Резидентский IP даёт
+  лучший результат; датацентровые прокси обычно уже в бан-листах.
+- **Капча.** SmartCaptcha Яндекса при обнаружении уходит в 2captcha (`TWOCAPTCHA_API_KEY`);
+  без ключа статус `captcha` честно возвращается, замер не выдумывается.
+- **Статусы.** `ok`, `no_answer`, `captcha`, `login_required`, `unavailable`,
+  `session_missing` — различимые исходы; «не проверено» не выглядит как «не найден».
+- **Серии и точность.** `neuro_spot_check` и `neuro_monitoring` принимают `repeats` (1–25,
+  дефолт 1): каждый повтор — отдельная строка `ai_checks`. Доля упоминаний/цитирований
+  сопровождается интервалом Уилсона 95% (`mentionRateCi`/`citationRateCi` в сводке и
+  `neuro_metrics_daily.breakdown`). Для погрешности ±10 п.п. нужно ~97 повторов на промпт
+  (`repeatsNeeded` в `packages/neuro/src/stats.ts`, спецификация
+  `docs/specs/neuro-visibility-stats.md`).
+- **Drift селекторов.** Вёрстка движков меняется; при массовых `no_answer`/`unavailable`
+  сначала проверьте селекторы движка реальным прогоном и обновите `engines.ts` —
+  canary-механизм drift уже помечает парсеры.
 
 ## Google Search Console: OAuth
 

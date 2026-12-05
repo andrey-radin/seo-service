@@ -140,7 +140,14 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
   }
   const fromCache = (serpBySource.get("project") ?? 0) + (serpBySource.get("internal_cache") ?? 0);
 
-  const neuroCheck = asRecord(manifest.neuroCheck);
+  // Один run = unit-джоба на движок: отчёты копятся в manifest.neuroChecks[]
+  // (атомарный append); neuroCheck — legacy-ключ одиночных прогонов.
+  const neuroChecks = [
+    ...asArray(manifest.neuroChecks),
+    ...(manifest.neuroCheck !== undefined ? [manifest.neuroCheck] : []),
+  ]
+    .map((item) => asRecord(item))
+    .filter((item): item is Record<string, unknown> => item !== null);
   const neuroMetrics = asRecord(manifest.neuroMetrics);
   const parserCanary = asRecord(manifest.parserCanary);
   const aiBotLogs = asRecord(manifest.aiBotLogs);
@@ -252,12 +259,24 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
         )}
       </Section>
 
-      {neuroCheck !== null && (
+      {neuroChecks.length > 0 && (
         <Section
           title="Нейро-проверки"
-          subtitle="Патч v3.8.1 §2: citation_quality — эвристика + LLM-уровень по квоте."
+          subtitle="Патч v3.8.1 §2: citation_quality — эвристика + LLM-уровень по квоте. Серия повторов — доля попаданий + интервал Уилсона."
         >
-          <Notes items={stringList(neuroCheck.notes)} />
+          {neuroChecks.map((report, index) => (
+            <div key={index} className={index > 0 ? "mt-4 border-t border-zinc-100 pt-3" : ""}>
+              {asArray(report.engines).length > 0 && (
+                <p className="mb-1 text-xs text-zinc-500">
+                  Движки: {asArray(report.engines).join(", ")}
+                  {typeof report.repeats === "number" && report.repeats > 1
+                    ? ` · повторов на промпт: ${report.repeats}`
+                    : ""}
+                </p>
+              )}
+              <Notes items={stringList(report.notes)} />
+            </div>
+          ))}
         </Section>
       )}
 

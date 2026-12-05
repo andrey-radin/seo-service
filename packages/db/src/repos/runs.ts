@@ -257,17 +257,29 @@ export async function enqueueRun(
   //    сессия резолвится на unit: у каждого neuro_check свой `neuroEngine`.
   const neuroSessionByEngine = new Map<string, string>();
   let neuroSessionScope: "project" | "workspace" | undefined;
+  // В tool-пути units = [pipeline_orchestrator], реальные шаги — в pipelinePlan.units.
+  const neuroScanUnits = parsed.kind === "pipeline" ? units : (pipelinePlan?.units ?? units);
   const needsNeuroSession =
-    parsed.kind === "neuro" || units.some((unit) => unit.kind === "neuro_check");
+    parsed.kind === "neuro" || neuroScanUnits.some((unit) => unit.kind === "neuro_check");
   if (needsNeuroSession) {
     const engines = new Set<string>();
-    for (const unit of units) {
+    for (const unit of neuroScanUnits) {
       if (parsed.kind !== "neuro" && unit.kind !== "neuro_check") continue;
-      const engine = unit.neuroEngine ?? parsed.neuroEngine;
-      if (!engine) {
+      const direct = unit.neuroEngine ?? parsed.neuroEngine;
+      const unitEngines = new Set<string>();
+      if (direct) {
+        unitEngines.add(direct);
+      } else if (Array.isArray(unit.payload?.engines)) {
+        // Пайплайн-юнит `neuro_check` несёт список движков в payload (§13.3):
+        // фан-аут по движкам выполняет handler, здесь резолвим сессии всех.
+        for (const item of unit.payload.engines) {
+          if (typeof item === "string" && item.length > 0) unitEngines.add(item);
+        }
+      }
+      if (unitEngines.size === 0) {
         throw new EnqueueValidationError("neuroEngine is required for neuro checks");
       }
-      engines.add(engine);
+      for (const engine of unitEngines) engines.add(engine);
     }
     if (engines.size === 0 && parsed.neuroEngine) engines.add(parsed.neuroEngine);
 
@@ -388,7 +400,9 @@ export async function enqueueRun(
           },
           lane,
           method,
-          unitIndex,
+          // Оркестратор — не плановый unit: unit_index=NULL, иначе он занимает
+          // позицию 0 замороженного плана и ломает enqueuePipelinePlan.
+          unitIndex: unit.kind === "pipeline_orchestrator" ? null : unitIndex,
           dependsOn: dependsOn.length > 0 ? dependsOn : null,
           idempotencyKey:
             unit.idempotencyKey ??

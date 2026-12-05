@@ -636,6 +636,8 @@ export const neuroSpotCheck = defineTool({
     engines: z.array(neuroEngineSchema).min(1).max(NEURO_ENGINE_LIMIT),
     region: regionSchema,
     language: z.string().min(2).max(10).default("ru"),
+    /** Серия повторов промпта (1–25): видимость = доля попаданий + инт. Уилсона. */
+    repeats: limitSchema(1, 25).default(1),
   }),
   buildUnits(input, ctx) {
     // §13.3: сессия резолвится на (purpose, engine, scope), поэтому каждый
@@ -650,7 +652,7 @@ export const neuroSpotCheck = defineTool({
       payload: { ...input, engine, engines: [engine] },
       neuroEngine: engine,
       laneContext: {},
-      costEstimate: creditsFor("neuro.check", promptCount),
+      costEstimate: creditsFor("neuro.check", promptCount * input.repeats),
     }));
   },
 });

@@ -90,6 +90,34 @@ describe("aggregateDaily (F-T2-19)", () => {
     });
   });
 
+  it("breakdown содержит интервалы Уилсона и честит малую серию повторов", () => {
+    const checks = Array.from({ length: 20 }, (_, index) =>
+      check({
+        brandMentioned: index < 6,
+        siteCited: index < 6,
+        siteSourcePosition: index < 6 ? 1 : null,
+      }),
+    );
+    const result = aggregateDaily({
+      date: "2026-03-31",
+      ourDomain: "SEO-center",
+      tracked: [],
+      baseSize: 20,
+      geoBase: GEO_BASE,
+      checks,
+    });
+    const yandex = result.metrics.find((metric) => metric.engine === "yandex");
+    expect(yandex?.mentionRate).toBe(0.3);
+    const ci = yandex?.breakdown.mentionRateCi as { low: number; high: number };
+    expect(ci.low).toBeGreaterThan(0.14);
+    expect(ci.low).toBeLessThan(0.15);
+    expect(ci.high).toBeGreaterThan(0.51);
+    expect(ci.high).toBeLessThan(0.53);
+    expect(yandex?.breakdown.confidence).toBe(0.95);
+    // 20 ok < 25 → note о недостаточной серии для ±20 п.п.
+    expect(result.notes.join(" ")).toMatch(/серия повторов меньше 25/);
+  });
+
   it("ноль успешных проверок — «н/д», а не нули", () => {
     const result = aggregateDaily({
       date: "2026-03-31",

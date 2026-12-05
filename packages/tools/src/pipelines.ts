@@ -86,6 +86,8 @@ export const neuroMonitoringInputSchema = z.object({
   engines: z.array(neuroEngineSchema).min(1).max(NEURO_ENGINE_LIMIT),
   schedule: z.enum(["daily", "weekly", "monthly"]).default("weekly"),
   region: regionSchema,
+  /** Серия повторов промпта за один прогон (1–25); серии копятся по расписанию. */
+  repeats: limitSchema(1, 25).default(1),
 });
 
 export const competitorsInputSchema = z.object({
@@ -722,9 +724,13 @@ const neuroMonitoring = definePipeline({
             promptSetId: input.promptSetId,
             engines: input.engines,
             region: input.region,
+            repeats: input.repeats,
           },
           laneContext: {},
-          costEstimate: creditsFor("neuro.check", input.engines.length * input.promptCount),
+          costEstimate: creditsFor(
+            "neuro.check",
+            input.engines.length * input.promptCount * input.repeats,
+          ),
         };
       },
     },

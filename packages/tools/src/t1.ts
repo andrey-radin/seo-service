@@ -505,6 +505,8 @@ export const trafficSync = defineTool({
     projectId: uuidSchema,
     source: z.enum(["metrika", "gsc", "both"]).default("metrika"),
     periodDays: limitSchema(1, 365).default(28),
+    /** id целей Метрики; без списка возвращаются все цели счётчика. */
+    goalIds: z.array(z.string().min(1)).max(50).optional(),
   }),
   buildUnits(input) {
     return [

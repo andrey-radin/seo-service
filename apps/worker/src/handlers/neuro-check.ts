@@ -2,12 +2,12 @@
 import {
   NEURO_LIMITS,
   NEURO_PROFILES,
-  createPlaywrightTransport,
   citationQualityFromLlmScore,
   heuristicCitationQuality,
   isUsablePrompt,
   parseNeuroAnswer,
   summarizeSpot,
+  repeatsNeeded,
   type NeuroCheckStatus,
   type NeuroEngine,
   type NeuroTransport,
@@ -17,6 +17,7 @@ import {
 import type { AiCheckRecord, AiCheckSource, NeuroPromptRow, NeuroPromptSetRow } from "@seo/db";
 import type { LlmProvider } from "@seo/llm";
 import { JobError, type Env } from "@seo/shared";
+import { neuroTransportFromEnv } from "../browser/neuro-transport";
 import {
   createNeuroEvidenceSinkFromDir,
   type NeuroEvidenceRefs,
@@ -52,6 +53,13 @@ export const NEURO_CHECK_LIMITS = {
   adHocSetName: "ad-hoc",
   /** Патч v3.8.1 §2: квота LLM-оценок качества цитирования на run. */
   citationLlmQuota: 20,
+  /**
+   * Серия повторов промпта (docs/specs/neuro-visibility-stats.md): ответ
+   * движка случаен, видимость — доля попаданий на серии + интервал Уилсона.
+   * 25 повторов дают ошибку ±20 п.п. при 95%; больше за один run не гоняем —
+   * серии накапливаются через neuro_monitoring.
+   */
+  maxRepeatsPerRun: 25,
 } as const;
 
 export interface NeuroHandlerOptions {
@@ -140,6 +148,8 @@ export function createCitationQualityLlm(
 export interface NeuroCheckEntry {
   engine: NeuroEngine;
   prompt: string;
+  /** Номер повтора промпта в серии (1-based). */
+  repeat: number;
   status: NeuroCheckStatus;
   reason: string | null;
   brandMentions: number;
@@ -172,6 +182,8 @@ export interface NeuroCheckReport {
   language: string;
   engines: NeuroEngine[];
   prompts: number;
+  /** Сколько раз каждый промпт задавался движку (серия повторов). */
+  repeats: number;
   entries: NeuroCheckEntry[];
   summary: SpotSummary;
   sessions: NeuroSessionReport[];
@@ -184,6 +196,7 @@ export interface NeuroCheckReport {
     timeoutMs: number;
     /** Патч v3.8.1 §2: квота LLM-оценок качества цитирования. */
     citationLlmQuota: number;
+    maxRepeatsPerRun: number;
   };
 }
 
@@ -218,6 +231,15 @@ function payloadPrompts(value: unknown): string[] {
     prompts.push(text);
   }
   return prompts;
+}
+
+/** Серия повторов: не число/мусор → 1, >max → clamp (docs/specs/neuro-visibility-stats.md). */
+function payloadRepeats(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  return Math.min(
+    NEURO_CHECK_LIMITS.maxRepeatsPerRun,
+    Math.max(1, Math.floor(value)),
+  );
 }
 
 function payloadString(value: unknown): string | null {
@@ -336,6 +358,8 @@ interface EngineRunInput {
   timeoutMs: number;
   signal: AbortSignal;
   now: () => Date;
+  /** Серия повторов промпта (1 = разовая проверка). */
+  repeats: number;
   /** Патч v3.8.1 §2: LLM-уровень качества цитирования + общий счётчик квоты. */
   citationLlm?: CitationQualityLlm;
   citationLlmBudget?: { calls: number; applied: number; skipped: number; quota: number };
@@ -359,15 +383,26 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
   const citationLlm = input.citationLlm;
   const budget = input.citationLlmBudget;
 
-  for (let index = 0; index < input.prompts.length; index += 1) {
-    if (input.signal.aborted) throw aborted();
-    const prompt = input.prompts[index];
-    if (prompt === undefined) continue;
+  // Серия повторов: каждый промпт задаётся `repeats` раз, каждая попытка —
+  // отдельная проверка. Порядок — промпт-мажорный (все повторы промпта подряд).
+  const attempts = input.prompts.flatMap((prompt) =>
+    Array.from({ length: input.repeats }, (_, index) => ({
+      prompt,
+      repeat: index + 1,
+    })),
+  );
 
-    if (index > 0) {
+  let attempt = 0;
+  for (const { prompt, repeat } of attempts) {
+    if (input.signal.aborted) throw aborted();
+
+    // Пейсинг — между ЛЮБЫМИ попытками (и между промптами, и между
+    // повторами): серия не должна превращаться в burst на движок.
+    if (attempt > 0) {
       await input.sleep(pacingMs);
       if (input.signal.aborted) throw aborted();
     }
+    attempt += 1;
 
     const asked = await input.transport.ask({
       engine: input.engine,
@@ -392,6 +427,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       entries.push({
         engine: input.engine,
         prompt: prompt.text,
+        repeat,
         status: asked.status,
         reason: asked.reason,
         brandMentions: 0,
@@ -494,6 +530,7 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
     entries.push({
       engine: input.engine,
       prompt: prompt.text,
+      repeat,
       status,
       reason: parsed.reason,
       brandMentions: parsed.mentions.brand.count,
@@ -569,8 +606,9 @@ export function createNeuroCheckHandler(
       const pacingMaxMs = options.pacingMaxMs ?? NEURO_CHECK_LIMITS.pacingMaxMs;
       const timeoutMs = options.timeoutMs ?? NEURO_CHECK_LIMITS.timeoutMs;
       const maxPrompts = options.maxPromptsPerEngine ?? NEURO_CHECK_LIMITS.maxPromptsPerEngine;
+      const repeats = payloadRepeats(payload.repeats);
 
-      const transport = options.transport ?? createPlaywrightTransport();
+      const transport = options.transport ?? neuroTransportFromEnv(ctx.env).transport;
       const evidence =
         options.evidence ??
         createNeuroEvidenceSinkFromDir({
@@ -677,6 +715,7 @@ export function createNeuroCheckHandler(
           timeoutMs,
           signal: ctx.signal,
           now,
+          repeats,
           ...(citationLlmPort !== undefined ? { citationLlm: citationLlmPort } : {}),
           citationLlmBudget,
         });
@@ -728,6 +767,18 @@ export function createNeuroCheckHandler(
       notes.push(
         "результат зависит от сессии и региона: между разными сессиями сравнивать нельзя (§13.7)",
       );
+      if (repeats > 1) {
+        notes.push(
+          `каждый промпт задан ${repeats} раз(а) подряд — видимость считается как доля попаданий на серии с интервалом Уилсона`,
+        );
+      }
+      const repeatsFor20 = repeatsNeeded(0.2);
+      const repeatsFor10 = repeatsNeeded(0.1);
+      if (repeats < repeatsFor20) {
+        notes.push(
+          `повторов на промпт ${repeats} < ${repeatsFor20}: погрешность доли шире ±20 п.п.; для ±10 п.п. нужно ≥${repeatsFor10} — добирайте сериями через neuro_monitoring`,
+        );
+      }
       if (citationLlmPort !== undefined && citationLlmBudget.applied > 0) {
         notes.push(
           `качество цитирования уточнено LLM в ${citationLlmBudget.applied} проверке(ах) (квота ${citationLlmBudget.quota})`,
@@ -750,6 +801,7 @@ export function createNeuroCheckHandler(
         language,
         engines,
         prompts: prompts.length,
+        repeats,
         entries,
         summary,
         sessions,
@@ -761,10 +813,14 @@ export function createNeuroCheckHandler(
           pacingMaxMs,
           timeoutMs,
           citationLlmQuota: citationLlmBudget.quota,
+          maxRepeatsPerRun: NEURO_CHECK_LIMITS.maxRepeatsPerRun,
         },
       };
 
-      await store.updateRunManifest(ctx.job.runId, { neuroCheck: report });
+      // Один run = несколько unit-джоб (по одной на движок): `updateRunManifest`
+      // заменил бы ключ целиком, и параллельные юниты теряли бы отчёты друг
+      // друга. Атомарный append — как у SERP (`manifest.serp`).
+      await store.appendRunManifestItem(ctx.job.runId, "neuroChecks", report);
 
       ctx.log.info("neuro_check finished", {
         projectId,

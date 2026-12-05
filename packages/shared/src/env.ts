@@ -108,6 +108,17 @@ export const envSchema = z.object({
   /** Пауза между браузерными запросами выдачи, мс (защита от бана). */
   SERP_PACING_MS: positiveInt.default(3_000),
   BROWSER_SESSIONS_MAX: positiveInt.default(3),
+  /**
+   * Нейро-сессии (docs/specs/neuro-sessions.md): прокси для browser-транспорта
+   * (`http://user:pass@host:port` или `socks5://...`), ключ 2captcha для
+   * fallback-решения SmartCaptcha и выключатель авто-прогрева профилей.
+   */
+  NEURO_BROWSER_PROXY: z.string().optional(),
+  TWOCAPTCHA_API_KEY: z.string().optional(),
+  NEURO_WARMUP: z
+    .enum(["0", "1", "true", "false"])
+    .default("true")
+    .transform((value) => value === "1" || value === "true"),
   /** Явное подтверждение шифрования тома под браузер-профили (§28.42). */
   BROWSER_VOLUME_ENCRYPTED: z
     .enum(["0", "1", "true", "false"])

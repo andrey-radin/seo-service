@@ -1,9 +1,9 @@
 import {
-  createPlaywrightTransport,
   type NeuroEngine,
   type NeuroTransport,
 } from "@seo/neuro";
 import { JobError } from "@seo/shared";
+import { neuroTransportFromEnv } from "../browser/neuro-transport";
 import type { DomainStore } from "./store";
 import type { HandlerResult, JobContext, JobHandler } from "./types";
 
@@ -97,7 +97,7 @@ export function createNeuroSessionHealthHandler(
       const engines = payloadEngines(ctx.job.payload.engines);
       const now = options.now ?? (() => new Date());
       const timeoutMs = options.timeoutMs ?? NEURO_SESSION_HEALTH_LIMITS.timeoutMs;
-      const transport = options.transport ?? createPlaywrightTransport();
+      const transport = options.transport ?? neuroTransportFromEnv(ctx.env).transport;
 
       const sessions = (await store.listNeuroSessions(projectId)).filter(
         (session) => engines.length === 0 || (session.engine !== null && engines.includes(session.engine)),

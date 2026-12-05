@@ -57,6 +57,12 @@ const TOOLS = new Set([
   "seo_metatags",
   "seo_topics",
   "project_chat",
+  "content_produce",
+  "content_refresh",
+  "sitemap_audit",
+  "languagetool_check",
+  "traffic_sync",
+  "full_diagnostics",
 ]);
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -320,6 +326,7 @@ function neuroSpotCheckInput(): Record<string, unknown> {
     ...(promptSetId ? { promptSetId } : {}),
     region: arg("region", "213"),
     language: arg("lang", "ru"),
+    repeats: Number(arg("repeats", "1")),
   };
 }
 
@@ -336,6 +343,7 @@ function neuroMonitoringInput(): Record<string, unknown> {
     engines: engines.length > 0 ? engines : ["yandex"],
     schedule: arg("schedule", "weekly"),
     region: arg("region", "213"),
+    repeats: Number(arg("repeats", "1")),
   };
 }
 
@@ -487,8 +495,14 @@ async function main(): Promise<void> {
     throw new Error("нужны --user <uuid> и --workspace <uuid> (или E2E_USER_ID/E2E_WORKSPACE_ID)");
   }
 
+  const fileInput = arg("input-file")
+    ? (JSON.parse(readFileSync(arg("input-file")!, "utf8")) as Record<string, unknown>)
+    : null;
+
   const input =
-    toolId === "site_structure"
+    fileInput !== null
+      ? fileInput
+      : toolId === "site_structure"
       ? {
           url,
           limit: Number(arg("limit", "5000")),
@@ -936,7 +950,7 @@ async function main(): Promise<void> {
           subdomains: manifest.subdomains ?? null,
           extraAudit: manifest.extraAudit ?? null,
           filters: manifest.filters ?? null,
-          neuroCheck: manifest.neuroCheck ?? null,
+          neuroCheck: manifest.neuroChecks ?? manifest.neuroCheck ?? null,
           neuroMetrics: manifest.neuroMetrics ?? null,
           monitoring: manifest.monitoring ?? null,
           content: manifest.content ?? null,
@@ -1033,8 +1047,12 @@ async function main(): Promise<void> {
     if (toolId === "yandex_filters" && !manifest.filters) {
       throw new Error("manifest.filters пуст");
     }
-    if (toolId === "neuro_spot_check" && !manifest.neuroCheck) {
-      throw new Error("manifest.neuroCheck пуст");
+    if (
+      toolId === "neuro_spot_check" &&
+      !manifest.neuroCheck &&
+      !Array.isArray(manifest.neuroChecks)
+    ) {
+      throw new Error("manifest.neuroChecks пуст");
     }
     if (toolId === "neuro_monitoring" && !manifest.neuroMetrics) {
       throw new Error("manifest.neuroMetrics пуст");

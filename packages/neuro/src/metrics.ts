@@ -1,4 +1,5 @@
 import type { NeuroCheckStatus, NeuroEngine } from "./types";
+import { wilsonInterval, type ConfidenceInterval } from "./stats";
 
 /**
  * §13.5: метрики считаются по своей базе проверок и всегда с пометкой
@@ -22,6 +23,10 @@ export interface SpotEngineSummary {
   mentionRate: number | null;
   citationRate: number | null;
   avgSourcePosition: number | null;
+  /** Интервал Уилсона 95% для доли упоминаний (`null` при ok=0). */
+  mentionRateCi: ConfidenceInterval | null;
+  /** Интервал Уилсона 95% для доли цитирований (`null` при ok=0). */
+  citationRateCi: ConfidenceInterval | null;
 }
 
 export interface SpotSummary {
@@ -31,6 +36,8 @@ export interface SpotSummary {
   mentionRate: number | null;
   citationRate: number | null;
   avgSourcePosition: number | null;
+  mentionRateCi: ConfidenceInterval | null;
+  citationRateCi: ConfidenceInterval | null;
   perEngine: SpotEngineSummary[];
   notes: string[];
 }
@@ -51,12 +58,15 @@ function summarizeRows(rows: readonly SpotCheckRow[]): Omit<SpotEngineSummary, "
   const positions = cited
     .map((row) => row.siteSourcePosition)
     .filter((value): value is number => typeof value === "number" && value > 0);
+  const mentioned = okRows.filter((row) => row.brandMentioned).length;
   return {
     checked: rows.length,
     ok: okRows.length,
-    mentionRate: ratio(okRows.filter((row) => row.brandMentioned).length, okRows.length),
+    mentionRate: ratio(mentioned, okRows.length),
     citationRate: ratio(cited.length, okRows.length),
     avgSourcePosition: average(positions),
+    mentionRateCi: wilsonInterval(mentioned, okRows.length),
+    citationRateCi: wilsonInterval(cited.length, okRows.length),
   };
 }
 

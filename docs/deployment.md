@@ -162,9 +162,14 @@ concurrent `PoolClient.query` запрещён.
   без флага browser-worker падает на старте.
 - Render-профиль: BrowserContext per project (incognito); cache очищается при смене project_id.
 - Капча/сессия: timeout 12ч → честный статус, уведомление `captcha_pause`/`captcha_timeout`.
-- Ручная проверка входа в Qwen — `apps/worker/scripts/smoke-qwen.mjs`: headed Chrome, профиль
-  вне репозитория, ожидание входа до 180 с, скриншот. Одноразовый помощник владельца,
-  не регулярная джоба.
+- Ручной вход в нейро-движки и Wordstat — `apps/worker/scripts/neuro-session.ts`
+  (`login --engine <id>` / `warmup --engine <id>` / `--wordstat`): headed-браузер,
+  профиль вне репозитория, закрытие окна сохраняет сессию. Старый
+  `scripts/smoke-qwen.mjs` — одноразовый помощник для Qwen.
+- `NEURO_BROWSER_PROXY` — прокси для антибот-защиты нейро-движков (gigachat/chatgpt
+  блочат по IP); `TWOCAPTCHA_API_KEY` — платный fallback для SmartCaptcha;
+  `NEURO_WARMUP=false` отключает прогрев профиля. Подробности —
+  [integrations.md](integrations.md), раздел «Нейро-движки».
 - Куки и браузерные профили живут только на машине владельца; в бэкап и git не входят.
   **Никогда не коммитьте** файлы куков/сессий; при утечке — перевыпустить сессию.
   Подробности по источникам — [integrations.md](integrations.md).
