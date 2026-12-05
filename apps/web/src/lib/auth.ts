@@ -76,6 +76,27 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       minPasswordLength: 12,
       autoSignIn: false,
     },
+    /**
+     * §8: rate limiting на credential-эндпоинты. Дефолт better-auth —
+     * 3 запроса / 10 с на sign-in/sign-up; для self-hosted single-instance
+     * ставим жёстче: 5 попыток за 5 минут, дальше 429 до конца окна
+     * (rolling window ≈ блокировка на 5 минут). Хранилище — память процесса:
+     * web — единственный экземпляр auth, рестарт сбрасывает счётчики.
+     */
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 120,
+      customRules: {
+        "/sign-in/*": { window: 300, max: 5 },
+        "/sign-up/*": { window: 300, max: 5 },
+        "/forget-password*": { window: 300, max: 5 },
+        "/request-password-reset": { window: 300, max: 5 },
+        "/reset-password*": { window: 300, max: 5 },
+        "/change-password*": { window: 300, max: 5 },
+        "/change-email*": { window: 300, max: 5 },
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,

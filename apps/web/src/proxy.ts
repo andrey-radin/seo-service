@@ -15,6 +15,9 @@ const PUBLIC_PATHS = new Set([
   // REST v1 аутентифицируется Bearer-ключом внутри route-handler'ов, а не
   // cookie-сессией; прокси не должен уводить такие запросы на /login.
   "/api/v1",
+  // MCP-аутентификация — Bearer api-ключ внутри route-handler'а; cookie-сессии
+  // у MCP-клиентов нет, прокси не должен уводить их на /login.
+  "/api/mcp",
   "/api/healthz",
   "/api/readyz",
   "/_next",
@@ -28,10 +31,58 @@ function isPublic(pathname: string): boolean {
   return false;
 }
 
+/**
+ * CSP с nonce (гайд Next.js content-security-policy): nonce генерируется
+ * на каждый документ-запрос, Next.js сам подставляет его в framework-скрипты
+ * по CSP-заголовку запроса. Страницы обязаны быть dynamic — статические
+ * страницы получают force-dynamic в page.tsx.
+ */
+function contentSecurityPolicy(nonce: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  const isHttps = (process.env.APP_URL ?? "").startsWith("https");
+  return [
+    "default-src 'self'",
+    // 'strict-dynamic' отключает host-allowlist для скриптов, загруженных
+    // доверенными скриптами; 'unsafe-eval' нужен только dev (React debug).
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    // style-атрибуты (React style={{}}, recharts) nonce не покрывает —
+    // 'unsafe-inline' для style безопасен практически всегда.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(isHttps ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
+}
+
+function withCsp(request: NextRequest): NextResponse {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = contentSecurityPolicy(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // CSP только для HTML-навигации: API и prefetch-заголовки не несут
+  // исполняемого контента, nonce им не нужен.
+  const isDocument = (request.headers.get("accept") ?? "").includes("text/html");
 
-  if (isPublic(pathname)) return NextResponse.next();
+  if (isPublic(pathname)) {
+    // Публичные страницы (/login, /setup) тоже dynamic — nonce доезжает.
+    return isDocument ? withCsp(request) : NextResponse.next();
+  }
 
   const sessionCookie = getSessionCookie(request, {
     cookiePrefix: authCookiePrefix(process.env.APP_URL),
@@ -43,7 +94,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  return isDocument ? withCsp(request) : NextResponse.next();
 }
 
 export const config = {

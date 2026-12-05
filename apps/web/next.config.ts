@@ -18,6 +18,11 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // HSTS только на HTTPS-развёртывании: на http:// в локальной сети заголовок
+  // бесполезен, а preload-эффект на http-origin может навредить.
+  ...(process.env.APP_URL?.startsWith("https")
+    ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
