@@ -288,7 +288,7 @@ export default async function ProjectPage({
             ["/tools/serp_position_check", "Проверить позиции", "Точная проверка запроса и наших URL."],
             [`/projects/${projectId}/content`, "Контент", "План, производство, review и публикация."],
             [`/projects/${projectId}/monitoring`, "Мониторинг", "Динамика аудита, позиции, трафик и нейро."],
-            [`/projects/${projectId}/recommendations`, "Рекомендации", "Приоритеты из сохранённых evidence."],
+            [`/projects/${projectId}/recommendations`, "Рекомендации", "Приоритеты по собранным данным."],
             [`/projects/${projectId}/forecast`, "SEO-прогноз", "Диапазоны кликов, confidence и допущения."],
             [`/projects/${projectId}/chat`, "Чат по проекту", "Ответы по данным проекта со ссылками на источники."],
           ] as const).map(([href, title, description]) => (

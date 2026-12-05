@@ -35,6 +35,11 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: "отменён",
 };
 
+const KIND_LABELS: Record<string, string> = {
+  tool: "инструмент",
+  pipeline: "сценарий",
+};
+
 function day(value: string): string {
   return value.slice(0, 10);
 }
@@ -132,7 +137,7 @@ export default function ProjectResults({
                   </div>
                   <div className="text-xs text-zinc-400">
                     {day(report.createdAt)}
-                    {report.evidenceComplete ? "" : " · evidence неполный"}
+                    {report.evidenceComplete ? "" : " · данные собраны не полностью"}
                   </div>
                 </li>
               ))}
@@ -158,7 +163,7 @@ export default function ProjectResults({
                       {run.title}
                     </Link>
                     <div className="mt-1 text-xs text-zinc-400">
-                      {run.kind} · кредиты {run.creditsUsed}
+                      {KIND_LABELS[run.kind] ?? run.kind} · кредиты {run.creditsUsed}
                       {run.degradations.length > 0 ? ` · ${run.degradations.join(", ")}` : ""}
                     </div>
                   </div>

@@ -236,8 +236,9 @@ export default function RunForm({
     <form onSubmit={onSubmit} className="space-y-4">
       {spec.acceptsProject && (
         <div>
-          <label className="block text-sm font-medium text-zinc-700">Проект</label>
+          <label htmlFor="rf-project" className="block text-sm font-medium text-zinc-700">Проект</label>
           <select
+            id="rf-project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             disabled={Boolean(initialProjectId)}
@@ -264,13 +265,30 @@ export default function RunForm({
 
         return (
           <div key={field.name}>
-            <label className="block text-sm font-medium text-zinc-700">
-              {field.label}
-              {field.required && <span className="ml-1 text-red-600">*</span>}
-            </label>
+            {field.kind === "regions" || field.kind === "multiEnum" ? (
+              <span
+                id={`rf-${field.name}-label`}
+                className="block text-sm font-medium text-zinc-700"
+              >
+                {field.label}
+                {field.required && <span className="ml-1 text-red-600">*</span>}
+              </span>
+            ) : (
+              <label
+                htmlFor={`rf-${field.name}`}
+                className="block text-sm font-medium text-zinc-700"
+              >
+                {field.label}
+                {field.required && <span className="ml-1 text-red-600">*</span>}
+              </label>
+            )}
 
             {field.kind === "regions" ? (
-              <div className="mt-1 rounded-md border border-zinc-300 p-3">
+              <div
+                role="group"
+                aria-labelledby={`rf-${field.name}-label`}
+                className="mt-1 rounded-md border border-zinc-300 p-3"
+              >
                 <div className="grid max-h-44 grid-cols-1 gap-x-4 gap-y-1 overflow-y-auto sm:grid-cols-2">
                   {regions.map((region) => {
                     const checked = selectedRegionCodes.includes(region.code);
@@ -302,6 +320,7 @@ export default function RunForm({
               </div>
             ) : field.kind === "regionSelect" ? (
               <select
+                id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
                 className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
@@ -316,6 +335,7 @@ export default function RunForm({
             ) : field.kind === "keywordSet" || field.kind === "promptSet" ? (
               <div className="mt-1">
                 <select
+                  id={`rf-${field.name}`}
                   value={values[field.name] ?? ""}
                   disabled={noProject || (field.kind === "keywordSet" ? keywordSets.length === 0 : promptSets.length === 0)}
                   onChange={(e) => onSetSelected(field, e.target.value)}
@@ -350,6 +370,7 @@ export default function RunForm({
               </div>
             ) : field.kind === "enum" ? (
               <select
+                id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
                 className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
@@ -362,7 +383,11 @@ export default function RunForm({
                 ))}
               </select>
             ) : field.kind === "multiEnum" ? (
-              <div className="mt-1 rounded-md border border-zinc-300 p-3">
+              <div
+                role="group"
+                aria-labelledby={`rf-${field.name}-label`}
+                className="mt-1 rounded-md border border-zinc-300 p-3"
+              >
                 <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
                   {(field.options ?? []).map((option) => {
                     const checked = splitCodes(values[field.name]).includes(option);
@@ -385,6 +410,7 @@ export default function RunForm({
               </div>
             ) : field.kind === "boolean" ? (
               <select
+                id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
                 className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
@@ -395,6 +421,7 @@ export default function RunForm({
               </select>
             ) : field.kind === "lines" || field.kind === "json" ? (
               <textarea
+                id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
                 rows={field.kind === "json" ? 6 : 5}
@@ -414,6 +441,7 @@ export default function RunForm({
                   className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
                 />
                 <textarea
+                  id={`rf-${field.name}`}
                   value={values[field.name] ?? ""}
                   onChange={(e) => setValue(field.name, e.target.value)}
                   rows={3}
@@ -436,6 +464,7 @@ export default function RunForm({
                   className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
                 />
                 <input
+                  id={`rf-${field.name}`}
                   type="text"
                   value={values[field.name] ?? ""}
                   readOnly
@@ -448,6 +477,7 @@ export default function RunForm({
               </div>
             ) : (
               <input
+                id={`rf-${field.name}`}
                 type={field.kind === "number" ? "number" : "text"}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
@@ -460,14 +490,16 @@ export default function RunForm({
         );
       })}
 
-      {issues.length > 0 && (
-        <ul className="list-disc pl-5 text-sm text-red-600">
-          {issues.map((issue) => (
-            <li key={issue}>{issue}</li>
-          ))}
-        </ul>
-      )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div aria-live="polite">
+        {issues.length > 0 && (
+          <ul className="list-disc pl-5 text-sm text-red-600">
+            {issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </div>
 
       <button
         type="submit"
@@ -483,7 +515,7 @@ export default function RunForm({
       <p className="text-xs text-zinc-500">
         {runCount > 1
           ? `Будет создано ${runCountWord(runCount)} — по одному на выбранный регион.`
-          : "Запуск встанет в очередь worker'а; кредиты резервируются по смете инструмента."}
+          : "Запуск встанет в очередь на выполнение; кредиты резервируются по оценке стоимости."}
       </p>
     </form>
   );

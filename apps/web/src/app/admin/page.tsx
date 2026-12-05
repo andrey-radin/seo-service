@@ -171,7 +171,7 @@ export default async function AdminOverviewPage() {
                   </span>
                 </div>
                 <span className={worker.stale ? "text-red-600" : "text-emerald-600"}>
-                  {worker.stale ? "нет heartbeat" : `активен · ${worker.lastSeenAt.toISOString()}`}
+                  {worker.stale ? "нет сигнала" : `активен · ${worker.lastSeenAt.toISOString()}`}
                 </span>
               </li>
             ))}

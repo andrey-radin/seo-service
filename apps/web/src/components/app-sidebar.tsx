@@ -70,7 +70,7 @@ export default function AppSidebar({
       title: "SEO",
       items: [
         { href: "/tools", label: "Инструменты" },
-        { href: "/scenarios", label: "SEO-работы" },
+        { href: "/scenarios", label: "Сценарии" },
         { href: "/runs", label: "Запуски" },
       ],
     },

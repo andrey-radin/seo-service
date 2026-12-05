@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -104,7 +104,7 @@ export default function CustomPipelines({
     try {
       spec = JSON.parse(specText || EXAMPLE_SPEC);
     } catch {
-      setError("Spec — невалидный JSON");
+      setError("Описание сценария — невалидный JSON");
       setSaving(false);
       return;
     }
@@ -135,7 +135,7 @@ export default function CustomPipelines({
     try {
       spec = JSON.parse(specText);
     } catch {
-      setError("Spec — невалидный JSON");
+      setError("Описание сценария — невалидный JSON");
       setSaving(false);
       return;
     }
@@ -150,7 +150,7 @@ export default function CustomPipelines({
     }
     const pipeline = data.pipeline as PipelineHead;
     setPipelines((current) => current.map((entry) => (entry.id === pipeline.id ? pipeline : entry)));
-    setNotice(`Spec обновлён → v${pipeline.currentVersion}`);
+    setNotice(`Сохранено, версия ${pipeline.currentVersion}`);
     await toggle(detail.pipeline.id);
     await toggle(detail.pipeline.id);
     router.refresh();
@@ -165,7 +165,7 @@ export default function CustomPipelines({
     try {
       input = JSON.parse(runInputText || "{}");
     } catch {
-      setError("Input — невалидный JSON");
+      setError("Входные параметры — невалидный JSON");
       setSaving(false);
       return;
     }
@@ -228,10 +228,10 @@ export default function CustomPipelines({
   return (
     <section className="mt-6 space-y-4">
       <div className="rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="font-semibold text-zinc-900">Доступные шаги (ref)</h3>
+        <h3 className="font-semibold text-zinc-900">Из чего собирать: инструменты и сценарии</h3>
         <p className="mt-1 text-xs text-zinc-500">
-          {refs.length} инструментов и сценариев. В spec шаг ссылается на ref; kind определяется
-          автоматически (tool/pipeline).
+          {refs.length} доступных шагов. В описании сценария каждый шаг ссылается на идентификатор
+          из списка; тип шага (инструмент или сценарий) подставляется автоматически.
         </p>
         <details className="mt-2">
           <summary className="cursor-pointer text-sm text-zinc-600">Показать список</summary>
@@ -255,7 +255,7 @@ export default function CustomPipelines({
             <input className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
           </label>
         </div>
-        <label className={`${labelClass} mt-3 block`}>Spec (JSON)
+        <label className={`${labelClass} mt-3 block`}>Описание сценария (JSON)
           <textarea
             className={`${inputClass} h-48`}
             value={specText}
@@ -265,8 +265,9 @@ export default function CustomPipelines({
           />
         </label>
         <p className="mt-1 text-xs text-zinc-500">
-          Шаг: {"{ id, ref, kind?, input, dependsOn, condition? }"}. Условие:{" "}
-          {"{ path: 'input.x', equals } / { path: 'input.x', exists: true }"}.
+          Шаг описывается так: {"{ id, ref, kind?, input, dependsOn, condition? }"} — ref это
+          идентификатор из списка выше, dependsOn задаёт порядок, condition — условие запуска.
+          Пустое поле = пример заполненного сценария.
         </p>
         <button className={`${primaryClass} mt-3`} type="submit" disabled={saving}>
           Создать сценарий
@@ -371,7 +372,7 @@ function PipelineRow({
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="text-sm text-zinc-700">Spec v{detail.version}
+                  <label className="text-sm text-zinc-700">Сценарий, версия {detail.version}
                     <textarea className={`${inputClass} h-64`} value={specText} onChange={(e) => setSpecText(e.target.value)} spellCheck={false} />
                   </label>
                   <button className={`${secondaryClass} mt-2`} disabled={saving} onClick={onSaveSpec}>
@@ -384,7 +385,7 @@ function PipelineRow({
                   )}
                 </div>
                 <div>
-                  <label className="text-sm text-zinc-700">Запуск: версия
+                  <label className="text-sm text-zinc-700">Версия для запуска
                     <input className={inputClass} value={runVersion} onChange={(e) => setRunVersion(e.target.value)} placeholder={String(detail.version ?? "")} />
                   </label>
                   <label className="mt-3 block text-sm text-zinc-700">Входные параметры (JSON)

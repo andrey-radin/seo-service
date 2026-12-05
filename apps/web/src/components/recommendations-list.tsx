@@ -18,7 +18,7 @@ export default function RecommendationsList({
   if (recommendations.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-600">
-        Открытых рекомендаций нет. Запустите <code>growth_advice</code>, чтобы собрать evidence-based приоритеты.
+        Открытых рекомендаций нет. Запустите «Советы по росту» в плане работ, чтобы собрать приоритеты.
       </div>
     );
   }

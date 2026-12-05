@@ -164,4 +164,13 @@ const RULE_LABELS: Record<string, string> = {
   a11y_skip_link_missing: "Доступность: нет ссылки пропуска",
   a11y_table_header_missing: "Доступность: нет заголовков таблицы",
   a11y_viewport_zoom_disabled: "Доступность: запрещён зум",
+  a11y_meta_refresh: "Доступность: автообновление страницы (meta refresh)",
+  a11y_empty_link: "Доступность: ссылка без текста или названия",
+  a11y_aria_hidden_focus: "Доступность: фокус попадает в скрытый блок (aria-hidden)",
+  a11y_iframe_aria_hidden: "Доступность: iframe скрыт, но доступен для фокуса",
+  hreflang_reciprocal_missing: "hreflang: целевая страница не ссылается обратно",
+  semantic_near_duplicate: "Почти дубликат по смыслу",
+  social_og_missing: "Соцсети и мессенджеры: нет Open Graph разметки",
+  social_og_url_mismatch: "Open Graph: og:url не совпадает с адресом страницы",
+  social_twitter_card_missing: "Соцсети: нет Twitter Card разметки",
 };

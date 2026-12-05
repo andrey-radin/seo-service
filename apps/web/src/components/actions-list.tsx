@@ -72,12 +72,12 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
           className={`rounded-md px-3 py-1.5 text-sm ${filter === "all" ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-700"}`}>
           Все
         </button>
-        <span className="text-sm text-zinc-500">Приоритет → impact/effort → срок</span>
+        <span className="text-sm text-zinc-500">Сначала важное: приоритет, трудоёмкость, срок</span>
       </div>
       {error && <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {visible.length === 0 ? (
         <p className="mt-4 rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-          Активных действий нет. Запустите аудит или growth_advice, чтобы собрать приоритеты.
+          Активных действий нет. Запустите аудит или «Советы по росту», чтобы собрать приоритеты.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">

@@ -164,7 +164,7 @@ export default async function AdminSettingsPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Срок хранения evidence (дн)</dt>
+                    <dt className="text-zinc-500">Срок хранения доказательств (дн)</dt>
                     <dd className="text-zinc-800">
                       {stateLabel(project.settings.evidenceRetentionDays)}
                     </dd>
