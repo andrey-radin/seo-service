@@ -237,3 +237,53 @@ describe("extra_audit handler (F-T2-16)", () => {
     ).rejects.toMatchObject({ code: "engine_unavailable" });
   });
 });
+
+describe("hreflang reciprocal (post-pass)", () => {
+  it("цель без обратной hreflang-ссылки — находка на странице-источнике", async () => {
+    EVIDENCE["hl-ru"] = `<!doctype html><html lang="ru"><head>
+      <link rel="alternate" hreflang="ru" href="https://site.test/">
+      <link rel="alternate" hreflang="en" href="https://site.test/en">
+    </head><body><h1>ru</h1></body></html>`;
+    EVIDENCE["hl-en"] = `<!doctype html><html lang="en"><head>
+      <link rel="alternate" hreflang="en" href="https://site.test/en">
+    </head><body><h1>en</h1></body></html>`;
+
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "extra_audit",
+      payload: { categories: ["hreflang"] },
+    });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/", evidenceRef: "hl-ru", meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/en", evidenceRef: "hl-en", meta: meta() });
+
+    await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
+
+    const reciprocal = state.findings.filter((f) => f.ruleId === "hreflang_reciprocal_missing");
+    expect(reciprocal).toHaveLength(1);
+    expect(reciprocal[0]!.url).toBe("https://site.test/");
+  });
+
+  it("взаимные hreflang без находок; x-default не требует обратной ссылки", async () => {
+    EVIDENCE["hl2-ru"] = `<!doctype html><html lang="ru"><head>
+      <link rel="alternate" hreflang="ru" href="https://site.test/hl2">
+      <link rel="alternate" hreflang="en" href="https://site.test/hl2-en">
+      <link rel="alternate" hreflang="x-default" href="https://site.test/hl2-en">
+    </head><body><h1>ru</h1></body></html>`;
+    EVIDENCE["hl2-en"] = `<!doctype html><html lang="en"><head>
+      <link rel="alternate" hreflang="en" href="https://site.test/hl2-en">
+      <link rel="alternate" hreflang="ru" href="https://site.test/hl2">
+      <link rel="alternate" hreflang="x-default" href="https://site.test/hl2-en">
+    </head><body><h1>en</h1></body></html>`;
+    const { store, state } = createMemoryStore();
+    const { ctx, job } = createTestContext({
+      kind: "extra_audit",
+      payload: { categories: ["hreflang"] },
+    });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/hl2", evidenceRef: "hl2-ru", meta: meta() });
+    await store.insertCrawlPage(job.runId, { url: "https://site.test/hl2-en", evidenceRef: "hl2-en", meta: meta() });
+
+    await createExtraAuditHandler(store, { readEvidenceHtml: reader }).handle(ctx);
+
+    expect(state.findings.filter((f) => f.ruleId === "hreflang_reciprocal_missing")).toHaveLength(0);
+  });
+});

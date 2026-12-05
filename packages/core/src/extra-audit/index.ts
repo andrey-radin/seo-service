@@ -18,6 +18,7 @@ import { a11yTableHeaderMissing } from "../rules/a11y-table-header-missing";
 import { a11yViewportZoomDisabled } from "../rules/a11y-viewport-zoom-disabled";
 import { hreflangHrefRelative } from "../rules/hreflang-href-relative";
 import { hreflangLangInvalid } from "../rules/hreflang-lang-invalid";
+import { hreflangReciprocalMissing } from "../rules/hreflang-reciprocal-missing";
 import { hreflangSelfMissing } from "../rules/hreflang-self-missing";
 import { imgLazyMissing } from "../rules/img-lazy-missing";
 import { imgLegacyFormat } from "../rules/img-legacy-format";
@@ -76,6 +77,7 @@ export const EXTRA_RULES: readonly ExtraRuleEntry[] = (
     { rule: hreflangSelfMissing, category: "hreflang" },
     { rule: hreflangLangInvalid, category: "hreflang" },
     { rule: hreflangHrefRelative, category: "hreflang" },
+    { rule: hreflangReciprocalMissing, category: "hreflang" },
     { rule: imgTitleMissing, category: "images" },
     { rule: imgLegacyFormat, category: "images" },
     { rule: imgLazyMissing, category: "images" },
@@ -110,8 +112,9 @@ export const EXTRA_CATEGORY_LIMITS: Readonly<Record<ExtraCategory, string[]>> = 
     "проверка статическая, по HTML и TTFB реального ответа",
   ],
   hreflang: [
-    "взаимность hreflang между страницами проверяется только по самой странице",
-    "x-default и региональные поддомены не сверяются с SERP",
+    "взаимность hreflang проверяется только внутри множества страниц прогона: цели вне краула не проверяются",
+    "x-default не требует обратной ссылки: это указатель на страницу по умолчанию, а не языковая версия",
+    "региональные поддомены не сверяются с SERP",
   ],
   images: [
     "вес файла и реальный формат содержимого не измеряются: изображения не скачиваются",

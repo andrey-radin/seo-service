@@ -24,8 +24,8 @@ const CTX = {
 const rule = (id: string) => EXTRA_RULES.find((entry) => entry.rule.id === id)!.rule;
 
 describe("extra audit registry (F-T2-16)", () => {
-  it("СЃРѕРґРµСЂР¶РёС‚ 32 РїСЂР°РІРёР»Р° Рё РЅРµ РїРµСЂРµСЃРµРєР°РµС‚СЃСЏ СЃ SEO-СЂРµРµСЃС‚СЂРѕРј", () => {
-    expect(EXTRA_RULES).toHaveLength(32);
+  it("СЃРѕРґРµСЂР¶РёС‚ 33 РїСЂР°РІРёР»Р° Рё РЅРµ РїРµСЂРµСЃРµРєР°РµС‚СЃСЏ СЃ SEO-СЂРµРµСЃС‚СЂРѕРј", () => {
+    expect(EXTRA_RULES).toHaveLength(33);
     const ids = EXTRA_RULES.map((entry) => entry.rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids]).toEqual([...ids].sort());
@@ -43,7 +43,7 @@ describe("extra audit registry (F-T2-16)", () => {
 
   it("С„РёР»СЊС‚СЂСѓРµС‚ РїСЂР°РІРёР»Р° РїРѕ РєР°С‚РµРіРѕСЂРёСЏРј", () => {
     expect(extraRulesFor(["perf"]).every((entry) => entry.category === "perf")).toBe(true);
-    expect(categoryRuleIds(["hreflang"])).toHaveLength(3);
+    expect(categoryRuleIds(["hreflang"])).toHaveLength(4);
     expect(categoryRuleIds(["a11y", "perf"])).toHaveLength(21);
     expect(categoryRuleIds(["images"])).toHaveLength(3);
     expect(categoryRuleIds(["outlinks"])).toHaveLength(2);
@@ -287,18 +287,18 @@ describe("outlinks rules (2.5)", () => {
 });
 
 describe("a11y additions (social-gap round)", () => {
-  it("meta refresh: http-equiv=refresh в head — находка, в body — нет", () => {
+  it("meta refresh: http-equiv=refresh пїЅ head пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅ body пїЅ пїЅпїЅпїЅ", () => {
     const page = factsOf(`<html lang="ru"><head><meta http-equiv="refresh" content="5;url=/next"></head><body><p>x</p></body></html>`);
     expect(rule("a11y_meta_refresh").evaluate(page, CTX)).toHaveLength(1);
     const clean = factsOf(`<html lang="ru"><head><meta charset="utf-8"></head><body><p>x</p></body></html>`);
     expect(rule("a11y_meta_refresh").evaluate(clean, CTX)).toHaveLength(0);
   });
 
-  it("empty link: href=#, пустой и javascript: считаются, нормальные — нет", () => {
+  it("empty link: href=#, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ javascript: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ", () => {
     const page = factsOf(`<html lang="ru"><body>
-      <a href="#">пусто</a>
+      <a href="#">пїЅпїЅпїЅпїЅпїЅ</a>
       <a href="javascript:void(0)">js</a>
-      <a>без href</a>
+      <a>пїЅпїЅпїЅ href</a>
       <a href="/real">ok</a>
     </body></html>`);
     const findings = rule("a11y_empty_link").evaluate(page, CTX);
@@ -306,10 +306,10 @@ describe("a11y additions (social-gap round)", () => {
     expect(findings[0]!.data).toMatchObject({ count: 3 });
   });
 
-  it("iframe aria-hidden: скрытый iframe — находка, обычный без title ловится старым правилом", () => {
+  it("iframe aria-hidden: пїЅпїЅпїЅпїЅпїЅпїЅпїЅ iframe пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ title пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ", () => {
     const page = factsOf(`<html lang="ru"><body>
       <iframe src="https://widget.test" aria-hidden="true"></iframe>
-      <iframe src="https://map.test" title="Карта"></iframe>
+      <iframe src="https://map.test" title="пїЅпїЅпїЅпїЅпїЅ"></iframe>
     </body></html>`);
     expect(rule("a11y_iframe_aria_hidden").evaluate(page, CTX)).toHaveLength(1);
     expect(rule("a11y_iframe_title_missing").evaluate(page, CTX)).toHaveLength(0);
@@ -317,7 +317,7 @@ describe("a11y additions (social-gap round)", () => {
 });
 
 describe("social rules (2.6)", () => {
-  it("og-missing: без og:title/description/image — находка со списком missing", () => {
+  it("og-missing: пїЅпїЅпїЅ og:title/description/image пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ missing", () => {
     const page = factsOf(`<html lang="ru"><head>
       <meta property="og:title" content="T">
     </head><body><p>x</p></body></html>`);
@@ -326,7 +326,7 @@ describe("social rules (2.6)", () => {
     expect(findings[0]!.data).toMatchObject({ missing: ["ogDescription", "ogImage"] });
   });
 
-  it("og-missing: полный набор og — не находка", () => {
+  it("og-missing: пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ og пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ", () => {
     const page = factsOf(`<html lang="ru"><head>
       <meta property="og:title" content="T"><meta property="og:description" content="D">
       <meta property="og:image" content="https://site.test/i.png">
@@ -334,7 +334,7 @@ describe("social rules (2.6)", () => {
     expect(rule("social_og_missing").evaluate(page, CTX)).toHaveLength(0);
   });
 
-  it("og-url-mismatch: og:url на другой адрес — находка, совпадающий — нет", () => {
+  it("og-url-mismatch: og:url пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ", () => {
     const mismatch = factsOf(`<html lang="ru"><head><meta property="og:url" content="https://site.test/other"></head><body><p>x</p></body></html>`, "https://site.test/page");
     expect(rule("social_og_url_mismatch").evaluate(mismatch, CTX)).toHaveLength(1);
     const match = factsOf(`<html lang="ru"><head><meta property="og:url" content="https://site.test/page"></head><body><p>x</p></body></html>`, "https://site.test/page");
@@ -343,7 +343,7 @@ describe("social rules (2.6)", () => {
     expect(rule("social_og_url_mismatch").evaluate(absent, CTX)).toHaveLength(0);
   });
 
-  it("twitter-card: og есть, twitter:card нет — info-находка; card есть — чисто", () => {
+  it("twitter-card: og пїЅпїЅпїЅпїЅ, twitter:card пїЅпїЅпїЅ пїЅ info-пїЅпїЅпїЅпїЅпїЅпїЅпїЅ; card пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ", () => {
     const page = factsOf(`<html lang="ru"><head>
       <meta property="og:title" content="T"><meta property="og:description" content="D">
       <meta property="og:image" content="https://site.test/i.png">

@@ -8,6 +8,7 @@ import {
   extractPageFacts,
   extraRulesFor,
   type ExtraCategory,
+  type HreflangEntry,
   type PageFacts,
   type RuleFinding,
 } from "@seo/core";
@@ -41,6 +42,32 @@ type ScoredCategory = "a11y" | "perf";
 
 function isScored(category: ExtraCategory): category is ScoredCategory {
   return category === "a11y" || category === "perf";
+}
+
+/** Нормализация URL для сопоставления hreflang-целей: без hash, lowercase host, без хвостового '/'. */
+function normalizeAuditUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    return `${url.protocol.toLowerCase()}//${url.host.toLowerCase()}${path}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveAuditUrl(href: string, base: string): string | null {
+  try {
+    return new URL(href, base).toString();
+  } catch {
+    return null;
+  }
+}
+
+interface HreflangPageFacts {
+  url: string;
+  finalUrl: string;
+  hreflang: HreflangEntry[];
 }
 
 export interface ExtraAuditOptions {
@@ -198,6 +225,7 @@ export function createExtraAuditHandler(
       let skippedForeignContent = 0;
       const evidenceByUrl = new Map<string, string>();
       const findings: RuleFinding[] = [];
+      const hreflangPages: HreflangPageFacts[] = [];
 
       await mapWithConcurrency(
         auditable,
@@ -234,6 +262,11 @@ export function createExtraAuditHandler(
           htmlPages += 1;
           evidenceByUrl.set(page.url, ref);
           if (page.finalUrl) evidenceByUrl.set(page.finalUrl, ref);
+          hreflangPages.push({
+            url: facts.url,
+            finalUrl: facts.finalUrl,
+            hreflang: facts.hreflang,
+          });
 
           const ruleContext = { crawlablePages: 1, thresholds };
           for (const entry of entries) {
@@ -241,6 +274,58 @@ export function createExtraAuditHandler(
           }
         },
       );
+
+      // hreflang_reciprocal_missing — межстраничная проверка: для каждой
+      // hreflang-цели внутри прогона ищем обратную ссылку. Цели вне краула
+      // не проверяем (честное ограничение, записано в EXTRA_CATEGORY_LIMITS).
+      if (categories.includes("hreflang")) {
+        const reciprocalRule = entries.find(
+          (entry) => entry.rule.id === "hreflang_reciprocal_missing",
+        )?.rule;
+        if (reciprocalRule) {
+          const byUrl = new Map<string, HreflangPageFacts>();
+          for (const item of hreflangPages) {
+            const keys = [item.url, item.finalUrl]
+              .map((value) => normalizeAuditUrl(value))
+              .filter((value): value is string => value !== null);
+            for (const key of keys) byUrl.set(key, item);
+          }
+          const reported = new Set<string>();
+          for (const item of hreflangPages) {
+            const selfUrls = new Set(
+              [item.url, item.finalUrl]
+                .map((value) => normalizeAuditUrl(value))
+                .filter((value): value is string => value !== null),
+            );
+            for (const link of item.hreflang) {
+              if (link.lang.trim().toLowerCase() === "x-default") continue;
+              const target = resolveAuditUrl(link.href, item.finalUrl || item.url);
+              if (target === null) continue;
+              const targetKey = normalizeAuditUrl(target);
+              if (targetKey === null) continue;
+              const targetPage = byUrl.get(targetKey);
+              if (!targetPage) continue;
+              const pointsBack = targetPage.hreflang.some((back) => {
+                const backUrl = resolveAuditUrl(back.href, targetPage.finalUrl || targetPage.url);
+                if (backUrl === null) return false;
+                const normalized = normalizeAuditUrl(backUrl);
+                return normalized !== null && selfUrls.has(normalized);
+              });
+              if (pointsBack) continue;
+              const dedupeKey = `${item.url} ${targetKey}`;
+              if (reported.has(dedupeKey)) continue;
+              reported.add(dedupeKey);
+              findings.push({
+                ruleId: reciprocalRule.id,
+                severity: reciprocalRule.severity,
+                url: item.url,
+                message: `hreflang ${link.lang} → ${target}: целевая страница не ссылается hreflang обратно`,
+                data: { lang: link.lang, target },
+              });
+            }
+          }
+        }
+      }
 
       if (htmlPages === 0) {
         const error = new JobError(
