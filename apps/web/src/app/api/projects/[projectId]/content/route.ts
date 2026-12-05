@@ -1,6 +1,7 @@
 import { listContentItems } from "@seo/db";
 import { getDb, withWorkspace } from "../../../../../lib/db";
 import { contentItemView } from "../../../../../lib/content-dto";
+import { contentTitlesByItem } from "../../../../../lib/content-titles";
 import {
   assertContentReferences,
   assertPrimaryUrlDomain,
@@ -30,9 +31,12 @@ export async function GET(request: Request, { params }: Context) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
       return contentJson({ error: "limit должен быть от 1 до 200" }, { status: 400 });
     }
-    const items = await withWorkspace(scope.user.workspaceId, () =>
-      listContentItems(getDb(), scope.actor, projectId, limit));
-    return contentJson({ items: items.map(contentItemView) });
+    const items = await withWorkspace(scope.user.workspaceId, async () => {
+      const rows = await listContentItems(getDb(), scope.actor, projectId, limit);
+      const titles = await contentTitlesByItem(getDb(), rows);
+      return rows.map((row) => contentItemView(row, titles.get(row.id) ?? null));
+    });
+    return contentJson({ items });
   } catch (error) {
     const response = contentError(error);
     if (response) return response;

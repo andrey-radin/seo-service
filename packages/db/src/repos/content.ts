@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   assertContentTransition,
   contentStateSchema,
@@ -390,6 +390,18 @@ export async function listContentItems(
     .where(and(eq(contentItems.projectId, projectId), eq(contentItems.workspaceId, actor.workspaceId)))
     .orderBy(desc(contentItems.updatedAt))
     .limit(Math.min(Math.max(limit, 1), 200));
+}
+
+export async function listContentVersionContents(
+  db: Database,
+  versionIds: string[],
+): Promise<Array<{ id: string; content: unknown }>> {
+  const ids = [...new Set(versionIds.filter((id) => typeof id === "string" && id.length > 0))];
+  if (ids.length === 0) return [];
+  return db
+    .select({ id: contentVersions.id, content: contentVersions.content })
+    .from(contentVersions)
+    .where(and(inArray(contentVersions.id, ids), eq(contentVersions.workspaceId, workspace())));
 }
 
 export async function getContentVersion(

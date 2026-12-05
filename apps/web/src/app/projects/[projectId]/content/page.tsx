@@ -7,6 +7,7 @@ import ContentSchedules from "@/components/content-schedules";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import { contentItemView, contentScheduleView, publicationTargetView } from "@/lib/content-dto";
+import { contentTitlesByItem } from "@/lib/content-titles";
 import { listContentPublicationTargets } from "@/lib/content-publication-targets";
 import { isDatabaseSchemaError } from "@/lib/db-errors";
 
@@ -19,7 +20,7 @@ export default async function ProjectContentPage({ params }: {
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { project, rows, scheduleRows, targetRows } = await withWorkspace(user.workspaceId, async () => {
+    const { project, rows, scheduleRows, targetRows, titles } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       // A workspace scope checks out one pg connection; do not issue concurrent
@@ -27,9 +28,10 @@ export default async function ProjectContentPage({ params }: {
       const rows = await listContentItems(db, actor, projectId, 100);
       const scheduleRows = await listContentSchedules(db, actor, { projectId, includeDisabled: true, limit: 100 });
       const targetRows = await listContentPublicationTargets(db, actor, projectId);
-      return { project, rows, scheduleRows, targetRows };
+      const titles = await contentTitlesByItem(db, rows);
+      return { project, rows, scheduleRows, targetRows, titles };
     });
-    const items = rows.map(contentItemView);
+    const items = rows.map((row) => contentItemView(row, titles.get(row.id) ?? null));
     return (
       <>
         <h2 className="text-lg font-semibold text-zinc-900">Контент проекта</h2>

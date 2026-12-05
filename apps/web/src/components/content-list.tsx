@@ -302,7 +302,11 @@ export default function ContentList({ projectId, initialItems }: {
             <tbody className="divide-y divide-zinc-100">
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-4 py-3"><Link href={`/projects/${projectId}/content/${item.id}` as Route} className="font-medium text-zinc-900 hover:text-emerald-700">{item.slug}</Link>{item.primaryUrl && <div className="max-w-sm truncate text-xs text-zinc-400">{item.primaryUrl}</div>}</td>
+                  <td className="px-4 py-3">
+                    <Link href={`/projects/${projectId}/content/${item.id}` as Route} className="font-medium text-zinc-900 hover:text-emerald-700">{item.title ?? item.slug}</Link>
+                    {item.title && <div className="text-xs text-zinc-400">{item.slug}</div>}
+                    {item.primaryUrl && <div className="max-w-sm truncate text-xs text-zinc-400">{item.primaryUrl}</div>}
+                  </td>
                   <td className="max-w-xs px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs ${contentStatusClass(item.status)}`}>{CONTENT_STATUS_LABELS[item.status] ?? item.status}</span><p className="mt-1 text-xs text-zinc-500">{CONTENT_STATUS_GUIDANCE[item.status] ?? "Состояние требует проверки."}</p></td>
                   <td className="px-4 py-3 text-xs text-zinc-500">{formatDate(item.updatedAt)}</td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-400">{item.draftVersionId?.slice(0, 8) ?? "—"}</td>

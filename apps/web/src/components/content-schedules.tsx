@@ -15,11 +15,28 @@ export { submitContentSchedule } from "@/lib/content-schedules-view";
 const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 disabled:bg-zinc-50";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
 const secondaryClass = "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+const SCHEDULE_KIND_LABELS: Record<string, string> = {
+  content_produce: "производство",
+  content_release: "публикация",
+  monitoring: "мониторинг",
+  neuro_monitoring: "нейро-мониторинг",
+  digest_weekly: "дайджест",
+};
+
 const toneClasses = {
   emerald: "bg-emerald-100 text-emerald-800",
   amber: "bg-amber-100 text-amber-900",
   zinc: "bg-zinc-100 text-zinc-700",
 };
+
+const SCHEDULE_PRESETS: Array<{ label: string; cron: string; timezone: string }> = [
+  { label: "Каждый день в 09:00", cron: "0 9 * * *", timezone: "Europe/Moscow" },
+  { label: "Каждый день в 18:00", cron: "0 18 * * *", timezone: "Europe/Moscow" },
+  { label: "Раз в неделю, понедельник 09:00", cron: "0 9 * * 1", timezone: "Europe/Moscow" },
+  { label: "Дважды в неделю, среда и пятница 09:00", cron: "0 9 * * 3,5", timezone: "Europe/Moscow" },
+  { label: "Раз в месяц, 1-го числа 09:00", cron: "0 9 1 * *", timezone: "Europe/Moscow" },
+  { label: "Каждые 6 часов", cron: "0 */6 * * *", timezone: "Europe/Moscow" },
+];
 
 function emptyForm(): ContentScheduleForm {
   return {
@@ -100,7 +117,7 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
           <h2 className="font-semibold text-zinc-900">Расписания контента</h2>
           <p className="mt-1 text-sm text-zinc-600">План замораживается при создании. Resume считает следующее запуск заново. Новые статьи создаются ручным запуском; расписание обновляет существующую версию.</p>
         </div>
-        <span className="text-xs text-zinc-500">Пять полей cron · IANA timezone</span>
+        <span className="text-xs text-zinc-500">Частота — из списка или свой cron</span>
       </div>
 
       <form className="mt-4 grid gap-3 md:grid-cols-3" onSubmit={create}>
@@ -127,7 +144,7 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
         {form.toolId !== "content_produce" && <label className="text-sm text-zinc-700">Статья
           <select className={inputClass} name="contentId" required value={form.contentId} onChange={(event) => update("contentId", event.target.value)}>
             <option value="">Выберите статью</option>
-            {items.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}
+            {items.map((item) => <option key={item.id} value={item.id}>{item.title ?? item.slug}</option>)}
           </select>
         </label>}
         {form.toolId === "content_refresh" && <>
@@ -155,6 +172,21 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
             </select>
           </label>
         </>}
+        <label className="text-sm text-zinc-700">Расписание
+          <select
+            className={inputClass}
+            value=""
+            onChange={(event) => {
+              const preset = SCHEDULE_PRESETS[Number(event.target.value)];
+              if (preset) setForm((current) => ({ ...current, cron: preset.cron, timezone: preset.timezone }));
+            }}
+          >
+            <option value="">Своё расписание…</option>
+            {SCHEDULE_PRESETS.map((preset, index) => (
+              <option key={preset.label} value={index}>{preset.label}</option>
+            ))}
+          </select>
+        </label>
         <label className="text-sm text-zinc-700">Cron
           <input className={inputClass} name="cron" required value={form.cron} onChange={(event) => update("cron", event.target.value)} />
         </label>
@@ -179,9 +211,9 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
           <thead className="text-zinc-500"><tr><th className="py-2">ID / сценарий</th><th>Расписание</th><th>Следующий запуск</th><th>Статус</th><th>Действия</th></tr></thead>
           <tbody>
             {schedules.map((schedule) => <tr key={schedule.id} className="border-t border-zinc-100">
-              <td className="py-3"><div className="font-mono text-xs">{schedule.id}</div><div>{schedule.kind}</div></td>
+              <td className="py-3"><div className="font-mono text-xs">{schedule.id}</div><div>{SCHEDULE_KIND_LABELS[schedule.kind] ?? schedule.kind}</div></td>
               <td><div>{schedule.cron}</div><div className="text-xs text-zinc-500">{schedule.timezone}</div></td>
-              <td>{schedule.nextRunAt}</td>
+              <td>{new Date(schedule.nextRunAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
               <td><span className={`rounded-full px-2 py-1 text-xs ${toneClasses[scheduleStatusTone(schedule)]}`}>{scheduleStatusLabel(schedule)}</span></td>
               <td>
                 <div className="flex gap-2">

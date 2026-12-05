@@ -24,11 +24,23 @@ type PublicationRow = Awaited<ReturnType<typeof listPublications>>[number];
 type PublicationTargetRow = Awaited<ReturnType<typeof listContentPublicationTargets>>[number];
 type CredentialChoiceRow = Awaited<ReturnType<typeof listContentCredentialChoices>>[number];
 
-export function contentItemView(item: ContentItemRow): ContentItemView {
+export function contentVersionTitle(content: unknown): string | null {
+  const record = content !== null && typeof content === "object" && !Array.isArray(content)
+    ? content as Record<string, unknown>
+    : null;
+  for (const key of ["title", "topic"]) {
+    const value = record?.[key];
+    if (typeof value === "string" && value.trim().length > 0) return value.trim().slice(0, 300);
+  }
+  return null;
+}
+
+export function contentItemView(item: ContentItemRow, title: string | null = null): ContentItemView {
   return {
     id: item.id,
     projectId: item.projectId,
     slug: item.slug,
+    title,
     primaryUrl: item.primaryUrl,
     language: item.language,
     status: item.status,

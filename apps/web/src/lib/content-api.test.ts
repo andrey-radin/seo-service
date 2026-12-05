@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   user: null as null | { id: string; workspaceId: string; role: "user" | "admin" },
   assertProjectAccess: vi.fn(),
   listContentItems: vi.fn(),
+  listContentVersionContents: vi.fn(),
   getContentItem: vi.fn(),
   getContentVersion: vi.fn(),
   getContentDetail: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("@seo/db", async (importOriginal) => {
     ...actual,
     assertProjectAccess: mocks.assertProjectAccess,
     listContentItems: mocks.listContentItems,
+    listContentVersionContents: mocks.listContentVersionContents,
     getContentItem: mocks.getContentItem,
     getContentVersion: mocks.getContentVersion,
     getContentDetail: mocks.getContentDetail,
@@ -148,6 +150,7 @@ beforeEach(() => {
   mocks.user = { id: "77777777-7777-4777-8777-777777777777", workspaceId: "88888888-8888-4888-8888-888888888888", role: "user" };
   mocks.assertProjectAccess.mockResolvedValue({ id: PROJECT, domain: "example.ru" });
   mocks.listContentItems.mockResolvedValue([]);
+  mocks.listContentVersionContents.mockResolvedValue([]);
   mocks.getContentItem.mockResolvedValue(itemRow());
   mocks.getContentVersion.mockImplementation(async (_db: unknown, _itemId: string, versionId: string) => versionRow(versionId));
   mocks.getContentDetail.mockResolvedValue({

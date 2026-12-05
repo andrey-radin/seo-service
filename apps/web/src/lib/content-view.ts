@@ -4,6 +4,7 @@ export interface ContentItemView {
   id: string;
   projectId: string;
   slug: string;
+  title: string | null;
   primaryUrl: string | null;
   language: string;
   status: string;
