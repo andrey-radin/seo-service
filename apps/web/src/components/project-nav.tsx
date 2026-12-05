@@ -9,6 +9,7 @@ const TABS = [
   { slug: "actions", label: "План работ" },
   { slug: "content", label: "Контент" },
   { slug: "monitoring", label: "Мониторинг" },
+  { slug: "pipelines", label: "Сценарии" },
   { slug: "results", label: "Результаты" },
   { slug: "settings", label: "Настройки" },
 ] as const;

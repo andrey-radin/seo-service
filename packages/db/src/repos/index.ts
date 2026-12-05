@@ -36,3 +36,5 @@ export * from "./outbox";
 export * from "./notification-delivery";
 export * from "./strategy";
 export * from "./monitoring";
+
+export * from "./custom-pipelines";

@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { projects, users } from "./auth";
+import { projects, users, workspaces } from "./auth";
 
 /** ТЗ §5.2: прогоны, джобы, ошибки, evidence, findings, scores, отчёты, пайплайны. */
 
@@ -283,6 +283,51 @@ export const pipelineSteps = pgTable(
     status: text("status").notNull().default("queued"),
   },
   (t) => [uniqueIndex("pipeline_steps_order_uq").on(t.pipelineId, t.order)],
+);
+
+/**
+ * Спека pipeline-formalization: пользовательские декларативные пайплайны.
+ * Head + иммутабельные версии spec; run хранит ссылку на версию в frozen plan.
+ */
+export const customPipelines = pgTable(
+  "custom_pipelines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    status: text("status").$type<"active" | "disabled">().notNull().default("active"),
+    currentVersion: integer("current_version").notNull().default(0),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("custom_pipelines_status_chk", sql`${t.status} IN ('active','disabled')`),
+    index("custom_pipelines_project_idx").on(t.projectId),
+  ],
+);
+
+export const customPipelineVersions = pgTable(
+  "custom_pipeline_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    pipelineId: uuid("pipeline_id")
+      .notNull()
+      .references(() => customPipelines.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("custom_pipeline_versions_uq").on(t.pipelineId, t.version),
+    index("custom_pipeline_versions_pipeline_idx").on(t.pipelineId, t.version),
+  ],
 );
 
 export const skillVersions = pgTable(

@@ -1,0 +1,407 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+/**
+ * UI пользовательских пайплайнов (спека pipeline-formalization):
+ * список, создание/правка spec (JSON), запуск, версии, отключение.
+ */
+
+interface PipelineHead {
+  id: string;
+  name: string;
+  description: string | null;
+  status: "active" | "disabled";
+  currentVersion: number;
+}
+
+interface PipelineDetail {
+  pipeline: PipelineHead;
+  spec: unknown;
+  version: number | null;
+  versions: Array<{ version: number; createdAt: string }>;
+}
+
+const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs";
+const labelClass = "text-sm text-zinc-700";
+const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
+const secondaryClass = "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+
+const EXAMPLE_SPEC = JSON.stringify(
+  {
+    steps: [
+      { id: "audit", ref: "quick_audit", input: { url: "https://{{project.domain}}/", region: "{{ctx.region}}" } },
+      { id: "report", ref: "project_report", dependsOn: ["audit"] },
+    ],
+  },
+  null,
+  2,
+);
+
+export default function CustomPipelines({
+  projectId,
+  initialPipelines,
+  refs,
+}: {
+  projectId: string;
+  initialPipelines: PipelineHead[];
+  refs: Array<{ id: string; kind: "tool" | "pipeline"; titleRu: string }>;
+}) {
+  const router = useRouter();
+  const [pipelines, setPipelines] = useState(initialPipelines);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<PipelineDetail | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [specText, setSpecText] = useState("");
+  const [runInputText, setRunInputText] = useState("{}");
+  const [runVersion, setRunVersion] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function api(path: string, init?: RequestInit): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+    const response = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    return { ok: response.ok, data };
+  }
+
+  function issuesOf(data: Record<string, unknown>): string {
+    const issues = data.issues;
+    return Array.isArray(issues) ? issues.map(String).join("; ") : String(data.error ?? "Ошибка");
+  }
+
+  async function toggle(id: string): Promise<void> {
+    if (openId === id) {
+      setOpenId(null);
+      setDetail(null);
+      return;
+    }
+    setOpenId(id);
+    setDetail(null);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${id}`);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    setDetail(data as unknown as PipelineDetail);
+    setSpecText(JSON.stringify((data as unknown as PipelineDetail).spec ?? {}, null, 2));
+    setRunVersion(String((data as unknown as PipelineDetail).version ?? ""));
+    setRunInputText("{}");
+  }
+
+  async function create(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    let spec: unknown;
+    try {
+      spec = JSON.parse(specText || EXAMPLE_SPEC);
+    } catch {
+      setError("Spec — невалидный JSON");
+      setSaving(false);
+      return;
+    }
+    const { ok, data } = await api(`/api/projects/${projectId}/pipelines`, {
+      method: "POST",
+      body: JSON.stringify({ name, description: description || undefined, spec }),
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    const pipeline = data.pipeline as PipelineHead;
+    setPipelines((current) => [...current, pipeline]);
+    setName("");
+    setDescription("");
+    setSpecText("");
+    setNotice(`Создан сценарий «${pipeline.name}» (v${pipeline.currentVersion})`);
+    router.refresh();
+  }
+
+  async function saveSpec(): Promise<void> {
+    if (!detail) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    let spec: unknown;
+    try {
+      spec = JSON.parse(specText);
+    } catch {
+      setError("Spec — невалидный JSON");
+      setSaving(false);
+      return;
+    }
+    const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${detail.pipeline.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ spec }),
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    const pipeline = data.pipeline as PipelineHead;
+    setPipelines((current) => current.map((entry) => (entry.id === pipeline.id ? pipeline : entry)));
+    setNotice(`Spec обновлён → v${pipeline.currentVersion}`);
+    await toggle(detail.pipeline.id);
+    await toggle(detail.pipeline.id);
+    router.refresh();
+  }
+
+  async function run(): Promise<void> {
+    if (!detail) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    let input: Record<string, unknown>;
+    try {
+      input = JSON.parse(runInputText || "{}");
+    } catch {
+      setError("Input — невалидный JSON");
+      setSaving(false);
+      return;
+    }
+    const { ok, data } = await api(
+      `/api/projects/${projectId}/pipelines/${detail.pipeline.id}/run`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          ...(runVersion ? { version: Number(runVersion) } : {}),
+          input,
+        }),
+      },
+    );
+    setSaving(false);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    setNotice(`Запуск поставлен: run ${(data as { runId?: string }).runId ?? ""} (v${String(data.pipelineVersion ?? "")})`);
+    router.refresh();
+  }
+
+  async function setStatus(pipeline: PipelineHead, status: "active" | "disabled"): Promise<void> {
+    setSaving(true);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${pipeline.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    const updated = data.pipeline as PipelineHead;
+    setPipelines((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
+    router.refresh();
+  }
+
+  async function remove(pipeline: PipelineHead): Promise<void> {
+    if (!window.confirm(`Удалить сценарий «${pipeline.name}»? История версий будет удалена.`)) return;
+    setSaving(true);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${pipeline.id}`, {
+      method: "DELETE",
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(issuesOf(data));
+      return;
+    }
+    setPipelines((current) => current.filter((entry) => entry.id !== pipeline.id));
+    if (openId === pipeline.id) {
+      setOpenId(null);
+      setDetail(null);
+    }
+    router.refresh();
+  }
+
+  return (
+    <section className="mt-6 space-y-4">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <h3 className="font-semibold text-zinc-900">Доступные шаги (ref)</h3>
+        <p className="mt-1 text-xs text-zinc-500">
+          {refs.length} инструментов и сценариев. В spec шаг ссылается на ref; kind определяется
+          автоматически (tool/pipeline).
+        </p>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm text-zinc-600">Показать список</summary>
+          <ul className="mt-2 grid max-h-48 gap-1 overflow-y-auto text-xs text-zinc-600 md:grid-cols-2">
+            {refs.map((ref) => (
+              <li key={`${ref.kind}:${ref.id}`}>
+                <code>{ref.id}</code> <span className="text-zinc-400">({ref.kind})</span> — {ref.titleRu}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+
+      <form className="rounded-lg border border-zinc-200 bg-white p-4" onSubmit={create}>
+        <h3 className="font-semibold text-zinc-900">Новый сценарий</h3>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <label className={labelClass}>Название
+            <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
+          </label>
+          <label className={labelClass}>Описание
+            <input className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+          </label>
+        </div>
+        <label className={`${labelClass} mt-3 block`}>Spec (JSON)
+          <textarea
+            className={`${inputClass} h-48`}
+            value={specText}
+            onChange={(e) => setSpecText(e.target.value)}
+            placeholder={EXAMPLE_SPEC}
+            spellCheck={false}
+          />
+        </label>
+        <p className="mt-1 text-xs text-zinc-500">
+          Шаг: {"{ id, ref, kind?, input, dependsOn, condition? }"}. Условие:{" "}
+          {"{ path: 'input.x', equals } / { path: 'input.x', exists: true }"}.
+        </p>
+        <button className={`${primaryClass} mt-3`} type="submit" disabled={saving}>
+          Создать сценарий
+        </button>
+      </form>
+
+      {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {notice && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="text-zinc-500">
+            <tr><th className="p-3">Сценарий</th><th>Версия</th><th>Статус</th><th>Действия</th></tr>
+          </thead>
+          <tbody>
+            {pipelines.map((pipeline) => (
+              <PipelineRow
+                key={pipeline.id}
+                pipeline={pipeline}
+                open={openId === pipeline.id}
+                detail={openId === pipeline.id ? detail : null}
+                specText={specText}
+                setSpecText={setSpecText}
+                runInputText={runInputText}
+                setRunInputText={setRunInputText}
+                runVersion={runVersion}
+                setRunVersion={setRunVersion}
+                saving={saving}
+                onToggle={() => void toggle(pipeline.id)}
+                onSaveSpec={() => void saveSpec()}
+                onRun={() => void run()}
+                onStatus={(status) => void setStatus(pipeline, status)}
+                onDelete={() => void remove(pipeline)}
+              />
+            ))}
+            {pipelines.length === 0 && (
+              <tr><td colSpan={4} className="p-4 text-zinc-500">Сценариев пока нет — создайте первый выше.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function PipelineRow({
+  pipeline,
+  open,
+  detail,
+  specText,
+  setSpecText,
+  runInputText,
+  setRunInputText,
+  runVersion,
+  setRunVersion,
+  saving,
+  onToggle,
+  onSaveSpec,
+  onRun,
+  onStatus,
+  onDelete,
+}: {
+  pipeline: PipelineHead;
+  open: boolean;
+  detail: PipelineDetail | null;
+  specText: string;
+  setSpecText: (value: string) => void;
+  runInputText: string;
+  setRunInputText: (value: string) => void;
+  runVersion: string;
+  setRunVersion: (value: string) => void;
+  saving: boolean;
+  onToggle: () => void;
+  onSaveSpec: () => void;
+  onRun: () => void;
+  onStatus: (status: "active" | "disabled") => void;
+  onDelete: () => void;
+}) {
+  return (
+    <>
+      <tr className="border-t border-zinc-100">
+        <td className="p-3">
+          <div className="font-medium text-zinc-900">{pipeline.name}</div>
+          {pipeline.description && <div className="text-xs text-zinc-500">{pipeline.description}</div>}
+        </td>
+        <td>v{pipeline.currentVersion}</td>
+        <td>{pipeline.status === "active" ? "активен" : "отключён"}</td>
+        <td>
+          <div className="flex flex-wrap gap-2">
+            <button className={secondaryClass} onClick={onToggle}>{open ? "Скрыть" : "Открыть"}</button>
+            {pipeline.status === "active" && <button className={secondaryClass} disabled={saving} onClick={() => onStatus("disabled")}>Отключить</button>}
+            {pipeline.status === "disabled" && <button className={secondaryClass} disabled={saving} onClick={() => onStatus("active")}>Включить</button>}
+            <button className={secondaryClass} disabled={saving} onClick={onDelete}>Удалить</button>
+          </div>
+        </td>
+      </tr>
+      {open && (
+        <tr className="border-t border-zinc-100 bg-zinc-50">
+          <td colSpan={4} className="p-4">
+            {!detail ? (
+              <p className="text-sm text-zinc-500">Загрузка…</p>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div>
+                  <label className="text-sm text-zinc-700">Spec v{detail.version}
+                    <textarea className={`${inputClass} h-64`} value={specText} onChange={(e) => setSpecText(e.target.value)} spellCheck={false} />
+                  </label>
+                  <button className={`${secondaryClass} mt-2`} disabled={saving} onClick={onSaveSpec}>
+                    Сохранить как новую версию
+                  </button>
+                  {detail.versions.length > 0 && (
+                    <p className="mt-2 text-xs text-zinc-500">
+                      Версии: {detail.versions.map((v) => `v${v.version}`).join(", ")}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="text-sm text-zinc-700">Запуск: версия
+                    <input className={inputClass} value={runVersion} onChange={(e) => setRunVersion(e.target.value)} placeholder={String(detail.version ?? "")} />
+                  </label>
+                  <label className="mt-3 block text-sm text-zinc-700">Входные параметры (JSON)
+                    <textarea className={`${inputClass} h-32`} value={runInputText} onChange={(e) => setRunInputText(e.target.value)} spellCheck={false} />
+                  </label>
+                  <button className={`${primaryClass} mt-3`} disabled={saving || pipeline.status !== "active"} onClick={onRun}>
+                    Запустить сейчас
+                  </button>
+                  {pipeline.status !== "active" && (
+                    <p className="mt-2 text-xs text-zinc-500">Сценарий отключён — включите, чтобы запускать.</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
