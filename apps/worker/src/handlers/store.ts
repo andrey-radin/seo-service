@@ -13,6 +13,7 @@ import {
   upsertUrlGroup,
   createProjectEvent,
   deleteProjectChecked,
+  emitNotification,
   replaceProjectEmbeddings,
   searchProjectEmbeddings,
   findNeuroPromptSet,
@@ -117,6 +118,7 @@ import {
   type ListPositionSnapshotsInput,
   type ListWordstatFrequenciesInput,
   type NeuroMetricDailyRecord,
+  type NotificationInput,
   type NeuroMetricDailyRow,
   type NeuroPromptRecord,
   type NeuroPromptRow,
@@ -355,6 +357,8 @@ export interface DomainStore {
   upsertTodoTasks(input: UpsertTodoTasksInput): Promise<number>;
   /** F-T3-04: открытые TO DO проекта (для agent-чата). */
   listTodoTasks(projectId: string, statuses?: readonly string[]): Promise<TodoTaskRow[]>;
+  /** Спека weekly-digest: уведомление в центр проекта (дедуп по deliveryDedupeKey). */
+  emitNotification(input: NotificationInput): Promise<unknown>;
   /** F-T2-08: фразы набора (вход кластеризации по ТОП). */
   listKeywordsBySet(setId: string, projectId: string, limit?: number): Promise<KeywordRow[]>;
   /** F-T2-08: частоты Wordstat из глобального кэша (phrase+region). */
@@ -522,6 +526,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     listAuditSnapshots: (projectId, limit) => listRunAuditSnapshots(db, projectId, limit),
     upsertTodoTasks: (input) => upsertTodoTasks(db, input),
     listTodoTasks: (projectId, statuses) => listTodoTasks(db, projectId, statuses),
+    emitNotification: (input) => emitNotification(db, input),
     listKeywordsBySet: (setId, projectId, limit) => listKeywordsBySet(db, setId, projectId, limit),
     listWordstatFrequencies: (input) => listWordstatFrequencies(db, input),
     replaceClusters: (input) => replaceClusters(db, input),

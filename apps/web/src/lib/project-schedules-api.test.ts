@@ -95,7 +95,7 @@ describe("project operational schedule API", () => {
     expect(response.status).toBe(200);
     expect(mocks.listContentSchedules).toHaveBeenCalledWith({}, {
       userId: USER, workspaceId: WORKSPACE, role: "user",
-    }, { projectId: PROJECT, includeDisabled: true, kinds: ["monitoring", "neuro_monitoring"], limit: 100 });
+    }, { projectId: PROJECT, includeDisabled: true, kinds: ["monitoring", "neuro_monitoring", "digest_weekly"], limit: 100 });
     expect(body.schedules[0]).toMatchObject({ id: SCHEDULE, kind: "monitoring", cron: "30 9 * * 1" });
     expect(body.schedules[0]).not.toHaveProperty("payload");
   });

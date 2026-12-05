@@ -111,7 +111,10 @@ export function buildScheduledRun(occurrence: ScheduledOccurrence): {
   }
 
   let planCandidate: unknown;
-  const operational = occurrence.kind === "monitoring" || occurrence.kind === "neuro_monitoring";
+  const operational =
+    occurrence.kind === "monitoring" ||
+    occurrence.kind === "neuro_monitoring" ||
+    occurrence.kind === "digest_weekly";
   if (run.kind === "pipeline") {
     planCandidate = run.manifest.pipelinePlan;
     const allowedTools = [`pipeline:${occurrence.kind}`];

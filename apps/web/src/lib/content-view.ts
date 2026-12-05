@@ -17,7 +17,7 @@ export interface ContentScheduleView {
   id: string;
   projectId: string;
   itemId: string | null;
-  kind: "content_produce" | "content_release" | "monitoring" | "neuro_monitoring";
+  kind: "content_produce" | "content_release" | "monitoring" | "neuro_monitoring" | "digest_weekly";
   cron: string;
   timezone: string;
   status: "active" | "paused" | "disabled";

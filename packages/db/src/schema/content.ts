@@ -468,7 +468,7 @@ export const contentSchedules = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("content_schedules_kind_chk", sql`${t.kind} IN ('content_produce','content_release','monitoring','neuro_monitoring')`),
+    check("content_schedules_kind_chk", sql`${t.kind} IN ('content_produce','content_release','monitoring','neuro_monitoring','digest_weekly')`),
     check("content_schedules_status_chk", sql`${t.status} IN ('active','paused','disabled')`),
     index("content_schedules_due_idx").on(t.status, t.nextRunAt),
     uniqueIndex("content_schedules_workspace_id_id_uq").on(t.workspaceId, t.id),

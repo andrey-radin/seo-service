@@ -27,6 +27,8 @@ const REPORT_LABELS: Record<string, string> = {
   geo_materials: "GEO-материалы",
   topics: "Темы для статей",
   project_export: "Экспорт проекта",
+  project_summary: "Отчёт проекта",
+  weekly_digest: "Еженедельный дайджест",
   webmaster_queries: "Запросы Вебмастер",
 };
 

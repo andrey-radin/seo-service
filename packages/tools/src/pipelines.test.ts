@@ -80,6 +80,9 @@ const FIXTURES: Record<string, unknown> = {
     sources: [{ id: "source-1", url: "https://example.ru/guide", title: "Руководство", excerpt: "Проверенный источник" }],
     method: "cloud",
   },
+  digest_weekly: {
+    projectId: PROJECT,
+  },
   content_release: {
     contentId: randomUUID(),
     versionId: randomUUID(),
@@ -101,6 +104,7 @@ describe("pipeline templates (§16.1)", () => {
       "seo_tags_by_query",
       "content_produce",
       "content_release",
+      "digest_weekly",
     ]);
     expect(pipelineToolId("quick_audit")).toBe("pipeline:quick_audit");
     expect(() => getPipelineDescriptor("nope")).toThrow(PipelineNotFoundError);

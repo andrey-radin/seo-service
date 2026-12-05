@@ -43,7 +43,8 @@ export type PipelineId =
   | "semantics"
   | "seo_tags_by_query"
   | "content_produce"
-  | "content_release";
+  | "content_release"
+  | "digest_weekly";
 
 // ---------------------------------------------------------------------------
 // Входы сценариев. Совпадают со схемами инструментов-обёрток (t1/t2), чтобы
@@ -88,6 +89,10 @@ export const neuroMonitoringInputSchema = z.object({
   region: regionSchema,
   /** Серия повторов промпта за один прогон (1–25); серии копятся по расписанию. */
   repeats: limitSchema(1, 25).default(1),
+});
+
+export const digestWeeklyInputSchema = z.object({
+  projectId: uuidSchema,
 });
 
 export const competitorsInputSchema = z.object({
@@ -781,6 +786,36 @@ const neuroMonitoring = definePipeline({
   ],
 });
 
+const digestWeekly = definePipeline({
+  id: "digest_weekly",
+  specId: "F-T1-24",
+  titleRu: "Еженедельный дайджест",
+  descriptionRu:
+    "DOCX-дайджест дельт за 7 дней: diff аудита, movers позиций, нейро-метрики, приоритеты TO DO. Уведомление «Дайджест готов» инициатору. Идемпотентно по ISO-неделе.",
+  tier: "T1",
+  schema: digestWeeklyInputSchema,
+  stepTitlesRu: {
+    report: "Сборка дайджеста",
+  },
+  steps: [
+    {
+      stepId: "report",
+      order: 10,
+      kind: "report_render",
+      toolId: "report_render",
+      dependsOn: [],
+      build(input) {
+        return {
+          kind: "report_render",
+          payload: { reportKind: "weekly_digest", projectId: input.projectId },
+          laneContext: {},
+          costEstimate: 0,
+        };
+      },
+    },
+  ],
+});
+
 const competitors = definePipeline({
   id: "competitors",
   specId: "F-T2-04",
@@ -1174,6 +1209,7 @@ export const PIPELINES: readonly PipelineDescriptor[] = [
   seoTagsByQuery,
   contentProduce,
   contentRelease,
+  digestWeekly,
 ];
 
 const PIPELINES_BY_ID = new Map(PIPELINES.map((pipeline) => [pipeline.id, pipeline]));

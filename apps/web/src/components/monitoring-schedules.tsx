@@ -43,7 +43,7 @@ export default function MonitoringSchedules({
 }) {
   const router = useRouter();
   const [schedules, setSchedules] = useState(initialSchedules);
-  const [templateId, setTemplateId] = useState<"monitoring" | "neuro_monitoring">("monitoring");
+  const [templateId, setTemplateId] = useState<"monitoring" | "neuro_monitoring" | "digest_weekly">("monitoring");
   const [frequency, setFrequency] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [time, setTime] = useState("09:30");
   const [promptSetId, setPromptSetId] = useState("");
@@ -63,7 +63,9 @@ export default function MonitoringSchedules({
     setError(null);
     const input = templateId === "monitoring"
       ? { periodDays: 28, region: defaultRegion, device: defaultDevice, engine: "yandex", method: "auto" }
-      : { promptSetId, engines, region: defaultRegion };
+      : templateId === "neuro_monitoring"
+        ? { promptSetId, engines, region: defaultRegion }
+        : {};
     try {
       const response = await fetch(`/api/projects/${projectId}/schedules`, {
         method: "POST",
@@ -71,7 +73,7 @@ export default function MonitoringSchedules({
         body: JSON.stringify({
           templateId,
           input,
-          frequency,
+          frequency: templateId === "digest_weekly" ? "weekly" : frequency,
           time,
           timezone: "Europe/Moscow",
           status: "active",
@@ -129,6 +131,7 @@ export default function MonitoringSchedules({
           <select className={inputClass} value={templateId} onChange={(event) => setTemplateId(event.target.value as typeof templateId)}>
             <option value="monitoring">Мониторинг сайта</option>
             <option value="neuro_monitoring">Нейро-видимость</option>
+            <option value="digest_weekly">Еженедельный дайджест</option>
           </select>
         </label>
         {templateId === "neuro_monitoring" && (
@@ -140,7 +143,7 @@ export default function MonitoringSchedules({
           </label>
         )}
         <label className="text-sm text-zinc-700">Частота
-          <select className={inputClass} value={frequency} onChange={(event) => setFrequency(event.target.value as typeof frequency)}>
+          <select className={inputClass} value={templateId === "digest_weekly" ? "weekly" : frequency} disabled={templateId === "digest_weekly"} onChange={(event) => setFrequency(event.target.value as typeof frequency)}>
             <option value="daily">Ежедневно</option>
             <option value="weekly">Еженедельно</option>
             <option value="monthly">Ежемесячно</option>
@@ -175,7 +178,7 @@ export default function MonitoringSchedules({
           <tbody>
             {schedules.map((schedule) => (
               <tr key={schedule.id} className="border-t border-zinc-100">
-                <td className="py-3">{schedule.kind === "neuro_monitoring" ? "Нейро-видимость" : "Мониторинг сайта"}</td>
+                <td className="py-3">{schedule.kind === "neuro_monitoring" ? "Нейро-видимость" : schedule.kind === "digest_weekly" ? "Еженедельный дайджест" : "Мониторинг сайта"}</td>
                 <td><div>{schedule.cron}</div><div className="text-xs text-zinc-500">{schedule.timezone}</div></td>
                 <td>{schedule.nextRunAt}</td>
                 <td><span className={`rounded-full px-2 py-1 text-xs ${toneClasses[scheduleStatusTone(schedule)]}`}>{scheduleStatusLabel(schedule)}</span></td>

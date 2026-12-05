@@ -32,7 +32,7 @@ export async function GET(_request: Request, { params }: Context) {
     const schedules = await withWorkspace(scope.user.workspaceId, () => listContentSchedules(
       getDb(),
       scope.actor,
-      { projectId, includeDisabled: true, kinds: ["monitoring", "neuro_monitoring"], limit: 100 },
+      { projectId, includeDisabled: true, kinds: ["monitoring", "neuro_monitoring", "digest_weekly"], limit: 100 },
     ));
     return contentJson({ schedules: schedules.map(contentScheduleView) });
   } catch (error) {
@@ -57,6 +57,9 @@ export async function POST(request: Request, { params }: Context) {
         projectId,
         schedule: parsed.data.frequency,
       };
+      if (parsed.data.templateId === "digest_weekly" && parsed.data.frequency !== "weekly") {
+        return contentJson({ error: "invalid", issues: ["digest_weekly: только еженедельная частота"] }, { status: 400 });
+      }
       let keywordSetSize: number | undefined;
       let promptSetSize: number | undefined;
       if (parsed.data.templateId === "monitoring") {
@@ -65,7 +68,7 @@ export async function POST(request: Request, { params }: Context) {
         const semantics = await listSemanticPlanningRows(db, { projectId, region });
         keywordSetSize = semantics.length;
         input.keywordCount = keywordSetSize;
-      } else {
+      } else if (parsed.data.templateId === "neuro_monitoring") {
         const promptSetId = input.promptSetId;
         if (typeof promptSetId !== "string") {
           return contentJson({ error: "invalid", issues: ["promptSetId: обязателен"] }, { status: 400 });

@@ -1,7 +1,7 @@
 {
-  "core_helpers_version": "1.0.37",
+  "core_helpers_version": "1.0.38",
   "helpers_hash": "6dc18152788b03264dc69caa3bd66116331b1b8a471b0d5b2e917806d6c46096",
-  "shared_reachable_hash": "0f1f51cdd6e6b3da7251e2ec16636073a08ed1235775c8cdeb07fd2d0880c1a4",
+  "shared_reachable_hash": "7e4ed2c9bbca407dabb1d502202447b057d3528e299d350e103db5e29d140c6e",
   "rules": [
     {
       "id": "a11y_aria_hidden_focus",
@@ -616,5 +616,5 @@
       "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
     }
   ],
-  "ruleset_version": "3932487f2c74837cd33019d3444e08354687fb4666fe678cea6738fdf2c3376e"
+  "ruleset_version": "19ca58e55c901d2e674936690948bc5aadbefd940fd9fb8457720ec321046ce1"
 }

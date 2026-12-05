@@ -22,11 +22,11 @@ export const contentSchedulePatchSchema = z.object({
   status: z.enum(["active", "paused", "disabled"]),
 }).strict();
 
-export type OperationalScheduleTemplateId = "monitoring" | "neuro_monitoring";
+export type OperationalScheduleTemplateId = "monitoring" | "neuro_monitoring" | "digest_weekly";
 export type OperationalScheduleFrequency = "daily" | "weekly" | "monthly";
 
 export const projectScheduleBodySchema = z.object({
-  templateId: z.enum(["monitoring", "neuro_monitoring"]),
+  templateId: z.enum(["monitoring", "neuro_monitoring", "digest_weekly"]),
   input: z.record(z.string(), z.unknown()),
   frequency: z.enum(["daily", "weekly", "monthly"]),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),

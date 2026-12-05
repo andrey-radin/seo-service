@@ -138,6 +138,8 @@ export interface MemoryStoreState {
   filterChecks: Array<FilterCheckRow>;
   /** F-T2-07: срезы позиций. */
   positionSnapshots: PositionSnapshotRow[];
+  /** Спека weekly-digest: отправленные уведомления (заглушка emitNotification). */
+  emittedNotifications: unknown[];
   /** F-T2-07: назначенные целевые URL. */
   keywordTargets: KeywordTargetRow[];
   /** F-T2-07: граф последнего краула. */
@@ -234,6 +236,7 @@ export function createMemoryStore(
     webmasterDaily: [],
     filterChecks: [],
     positionSnapshots: [],
+    emittedNotifications: [],
     keywordTargets: [],
     crawlGraph: null,
     todoTasks: new Map(),
@@ -1030,6 +1033,10 @@ export function createMemoryStore(
         });
       }
       return rows.sort((left, right) => right.priority - left.priority);
+    },
+    async emitNotification(input) {
+      state.emittedNotifications.push(input);
+      return null;
     },
     async listKeywordsBySet(setId, projectId, limit = 5_000) {
       return state.keywordRows

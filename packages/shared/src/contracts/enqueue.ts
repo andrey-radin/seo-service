@@ -284,6 +284,7 @@ export const SCHEDULE_KINDS = [
   "content_release",
   "monitoring",
   "neuro_monitoring",
+  "digest_weekly",
 ] as const;
 export const scheduleKindSchema = z.enum(SCHEDULE_KINDS);
 export type ScheduleKind = z.infer<typeof scheduleKindSchema>;

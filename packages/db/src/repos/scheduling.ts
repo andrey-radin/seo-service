@@ -346,7 +346,7 @@ async function validateScheduleItem(
   if (run.projectId !== projectId || run.initiatedBy !== actor.userId) {
     throw new ScheduleValidationError("Frozen schedule run projectId/initiatedBy do not match its owner");
   }
-  const operational = kind === "monitoring" || kind === "neuro_monitoring";
+  const operational = kind === "monitoring" || kind === "neuro_monitoring" || kind === "digest_weekly";
   let planCandidate: unknown;
   if (run.kind === "pipeline") {
     planCandidate = run.manifest.pipelinePlan;

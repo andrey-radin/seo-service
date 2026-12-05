@@ -625,6 +625,26 @@ export const projectReport = defineTool({
   },
 });
 
+export const weeklyDigest = defineTool({
+  id: "weekly_digest",
+  specId: "F-T1-24",
+  tier: "T1",
+  titleRu: "Еженедельный дайджест",
+  descriptionRu:
+    "DOCX-дайджест дельт за 7 дней: diff аудита, movers позиций, нейро-метрики, приоритеты TO DO + уведомление. 0 кредитов.",
+  schema: z.object({ projectId: uuidSchema }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "report_render" as const,
+        payload: { reportKind: "weekly_digest", projectId: input.projectId },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
 export const T1_TOOLS = [
   topvisorImport,
   listImport,
@@ -650,6 +670,7 @@ export const T1_TOOLS = [
   urlGroups,
   projectEvents,
   projectReport,
+  weeklyDigest,
 ] as const;
 
 export { crawl };

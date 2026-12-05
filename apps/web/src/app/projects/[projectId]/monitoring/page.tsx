@@ -24,7 +24,7 @@ export default async function ProjectMonitoringPage({ params }: {
       const schedules = await listContentSchedules(db, actor, {
         projectId,
         includeDisabled: true,
-        kinds: ["monitoring", "neuro_monitoring"],
+        kinds: ["monitoring", "neuro_monitoring", "digest_weekly"],
         limit: 100,
       });
       const promptSetRows = await listNeuroPromptSets(db, projectId);

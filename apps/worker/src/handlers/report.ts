@@ -10,13 +10,18 @@ import {
 import {
   buildDocx,
   buildProjectSummaryDocument,
+  buildWeeklyDigestDocument,
   buildXlsx,
   type ProjectSummaryNeuroEngine,
   type ProjectSummaryScore,
+  type WeeklyDigestAuditDelta,
+  type WeeklyDigestNeuroEngine,
+  type WeeklyDigestPositionMover,
   type XlsxCellValue,
   type XlsxSheet,
 } from "@seo/reports";
 import { aggregateNeuroSources } from "@seo/neuro";
+import { diffAuditSnapshots, type AuditSnapshot } from "@seo/core";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
 import { buildQuickAuditInsights, type QuickAuditInsights } from "./quick-audit-insights";
@@ -39,6 +44,7 @@ const SUPPORTED_KINDS = new Set([
   "monitoring",
   "seo_tags",
   "project_summary",
+  "weekly_digest",
 ]);
 
 /** Отчёт «Нейро-видимость» (§13.6): агрегаты базы, без данных краула. */
@@ -866,6 +872,195 @@ async function renderProjectSummaryReport(
   return { completeness: 1 };
 }
 
+/**
+ * Спека weekly-digest: еженедельный DOCX-дайджест дельт проекта.
+ * Read-only: diff последних двух audit-снапшотов, нейро-метрики за 7 vs 14 дней,
+ * movers позиций, открытые TO DO. Без LLM.
+ */
+/** Ключ ISO-недели (YYYY-Www) для дедупликации дайджеста. */
+function isoWeekKey(date: Date): string {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+async function renderWeeklyDigestReport(
+  ctx: JobContext,
+  store: DomainStore,
+  now: () => Date,
+): Promise<HandlerResult> {
+  const projectIdRaw = ctx.job.payload.projectId;
+  const projectId =
+    typeof projectIdRaw === "string" && projectIdRaw.trim().length > 0 ? projectIdRaw.trim() : null;
+  if (projectId === null) {
+    throw new JobError("validation", "report_render: weekly_digest требует payload.projectId");
+  }
+
+  const generated = now();
+  const domain = (await store.getProjectDomain(projectId)) ?? projectId;
+  const DAY = 86_400_000;
+  const today = mskDate(generated);
+  const weekAgo = mskDate(new Date(generated.getTime() - 7 * DAY));
+
+  // 1. Аудит: diff двух последних снапшотов (baseline — если снапшот один).
+  const snapshots = await store.listAuditSnapshots(projectId, 2);
+  let audit: WeeklyDigestAuditDelta | null = null;
+  if (snapshots.length > 0) {
+    const current = snapshots[0]!.data as unknown as AuditSnapshot;
+    const previous =
+      snapshots.length > 1 ? (snapshots[1]!.data as unknown as AuditSnapshot) : null;
+    const diff = diffAuditSnapshots(previous, current);
+    if (diff.kind === "comparison") {
+      const f = diff.findings;
+      audit = {
+        newFindings: f.new.length,
+        resolvedFindings: f.resolved.length,
+        worsenedFindings: f.worsened.length,
+        improvedFindings: f.improved.length,
+        criticalNew: f.new
+          .filter((finding) => finding.severity === "critical")
+          .map((finding) => finding.message ?? finding.ruleId),
+      };
+    } else {
+      audit = null; // baseline — первый дайджест
+    }
+  }
+
+  // 2. Позиции: movers за последние 7 дней против окна 7–14 дней назад.
+  const positions = await store.listPositionSnapshots({
+    projectId,
+    windowDays: 14,
+    now: generated,
+  });
+  const moversByPhrase = new Map<
+    string,
+    { before: number | null; beforeDate: string; after: number | null; afterDate: string }
+  >();
+  for (const row of positions) {
+    if (row.organicPosition === null) continue;
+    const entry = moversByPhrase.get(row.phrase) ?? {
+      before: null,
+      beforeDate: "",
+      after: null,
+      afterDate: "",
+    };
+    if (row.date >= weekAgo) {
+      if (row.date >= entry.afterDate) {
+        entry.after = row.organicPosition;
+        entry.afterDate = row.date;
+      }
+    } else if (row.date >= entry.beforeDate) {
+      entry.before = row.organicPosition;
+      entry.beforeDate = row.date;
+    }
+    moversByPhrase.set(row.phrase, entry);
+  }
+  const movers: WeeklyDigestPositionMover[] = [...moversByPhrase.entries()]
+    .filter(([, m]) => m.before !== null && m.after !== null && m.before !== m.after)
+    .map(([phrase, m]) => ({ phrase, before: m.before, after: m.after }));
+  movers.sort((a, b) => (a.before! - a.after!) - (b.before! - b.after!));
+  const positionGainers = movers.filter((m) => m.before! - m.after! > 0).slice(0, 5);
+  const positionLosers = movers.filter((m) => m.before! - m.after! < 0).slice(-5).reverse();
+
+  // 3. Нейро: метрики за последние 7 дней против предыдущих 7.
+  const since = mskDate(new Date(generated.getTime() - 14 * DAY));
+  const metrics = await store.listNeuroMetricsDaily({ projectId, since, limit: 5_000 });
+  const neuroByEngine = new Map<string, WeeklyDigestNeuroEngine>();
+  const windowOf = (date: string): "current" | "previous" | null =>
+    date >= weekAgo ? "current" : date >= since ? "previous" : null;
+  const latestInWindow = new Map<string, { current?: (typeof metrics)[number]; previous?: (typeof metrics)[number] }>();
+  for (const row of metrics) {
+    const win = windowOf(row.date);
+    if (win === null) continue;
+    const entry = latestInWindow.get(row.engine) ?? {};
+    const existing = entry[win];
+    if (!existing || row.date > existing.date) entry[win] = row;
+    latestInWindow.set(row.engine, entry);
+  }
+  for (const [engine, pair] of latestInWindow) {
+    const cur = pair.current;
+    const prev = pair.previous;
+    const sentiment = cur?.breakdown?.sentiment as { avgScore?: unknown } | undefined;
+    neuroByEngine.set(engine, {
+      engine,
+      mentionRateDelta:
+        cur?.mentionRate != null && prev?.mentionRate != null
+          ? cur.mentionRate - prev.mentionRate
+          : null,
+      citationRateDelta:
+        cur?.citationRate != null && prev?.citationRate != null
+          ? cur.citationRate - prev.citationRate
+          : null,
+      sentimentAvg: typeof sentiment?.avgScore === "number" ? sentiment.avgScore : null,
+      checks: cur?.promptsChecked ?? 0,
+    });
+  }
+
+  // 4. Действия: открытые TO DO по приоритету.
+  const todos = await store.listTodoTasks(projectId, ["open", "in_progress"]);
+  const actions = [...todos]
+    .sort((a, b) => a.priority - b.priority)
+    .slice(0, 5)
+    .map((todo) => todo.titleRu);
+
+  const document = buildWeeklyDigestDocument({
+    projectName: domain,
+    domain,
+    generatedAt: generated.toISOString(),
+    periodLabel: `${weekAgo} – ${today}`,
+    audit,
+    positionGainers,
+    positionLosers,
+    neuroEngines: [...neuroByEngine.values()].sort((a, b) => a.engine.localeCompare(b.engine)),
+    actions,
+    openTodoCount: todos.length,
+  });
+
+  const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
+  mkdirSync(outputDir, { recursive: true });
+  const fileName = `weekly-digest-${today.replaceAll("-", "")}.docx`;
+  const docxPath = resolve(outputDir, fileName);
+  writeFileSync(docxPath, buildDocx(document));
+
+  const reportId = await store.replaceReport(ctx.job.runId, {
+    template: "weekly_digest",
+    format: "docx",
+    path: docxPath,
+    evidenceComplete: false,
+  });
+
+  // Спека weekly-digest: уведомление «Дайджест готов» инициатору прогона.
+  // Идемпотентность — deliveryDedupeKey по (project, ISO-неделя).
+  const digestRun = await ctx.queue.getRun(ctx.job.runId);
+  if (digestRun?.initiatedBy) {
+    const isoWeek = isoWeekKey(new Date(`${today}T00:00:00Z`));
+    await store.emitNotification({
+      userId: digestRun.initiatedBy,
+      projectId,
+      kind: "weekly_digest",
+      severity: "info",
+      titleRu: `Еженедельный дайджест готов: ${domain}`,
+      bodyRu: `Период ${weekAgo} – ${today}: новых находок ${audit?.newFindings ?? "—"}, решено ${audit?.resolvedFindings ?? "—"}.`,
+      entityType: "report",
+      entityId: reportId,
+      deliveryDedupeKey: `weekly_digest:${projectId}:${isoWeek}`,
+    });
+  }
+
+  ctx.log.info("weekly digest rendered", {
+    projectId,
+    auditKind: audit === null ? "baseline" : "comparison",
+    movers: movers.length,
+    engines: neuroByEngine.size,
+    reportId,
+  });
+
+  return { completeness: 1 };
+}
+
 interface SeoTagManifestRow {
   url: string;
   finalUrl?: string | null;
@@ -1426,6 +1621,10 @@ export function createReportHandler(
 
       if (reportKind === "project_summary") {
         return renderProjectSummaryReport(ctx, store, options.now ?? (() => new Date()));
+      }
+
+      if (reportKind === "weekly_digest") {
+        return renderWeeklyDigestReport(ctx, store, options.now ?? (() => new Date()));
       }
 
       const pages = await store.listCrawlPages(ctx.job.runId);
