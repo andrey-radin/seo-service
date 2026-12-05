@@ -47,6 +47,15 @@ export interface NeuroPromptSetRecord {
   language?: string;
 }
 
+export interface NeuroPromptSetPatch {
+  name?: string;
+  brand?: string;
+  domain?: string;
+  competitors?: readonly string[];
+  region?: string | null;
+  language?: string;
+}
+
 export interface NeuroPromptRecord {
   text: string;
   intentName?: string | null;
@@ -139,6 +148,53 @@ export async function createNeuroPromptSet(
   const id = rows[0]?.id;
   if (!id) throw new Error("не удалось создать нейро-набор промптов");
   return id;
+}
+
+/** Обновление метаданных набора (имя, бренд, конкуренты, регион, язык). */
+export async function updateNeuroPromptSet(
+  db: Database,
+  setId: string,
+  patch: NeuroPromptSetPatch,
+): Promise<NeuroPromptSetRow | null> {
+  const values: Record<string, unknown> = {};
+  if (patch.name !== undefined) values.name = patch.name;
+  if (patch.brand !== undefined) values.brand = patch.brand;
+  if (patch.domain !== undefined) values.domain = patch.domain;
+  if (patch.competitors !== undefined) values.competitors = [...patch.competitors];
+  if (patch.region !== undefined) values.region = patch.region;
+  if (patch.language !== undefined) values.language = patch.language;
+  if (Object.keys(values).length === 0) return getNeuroPromptSet(db, setId);
+  await db.update(neuroPromptSets).set(values).where(eq(neuroPromptSets.id, setId));
+  return getNeuroPromptSet(db, setId);
+}
+
+/**
+ * Удаление промптов из набора. ВНИМАНИЕ: ai_checks ссылаются на промпты
+ * каскадом — вместе с промптом удаляется история его проверок.
+ */
+export async function deleteNeuroPrompts(
+  db: Database,
+  setId: string,
+  promptIds: readonly string[],
+): Promise<number> {
+  if (promptIds.length === 0) return 0;
+  const rows = await db
+    .delete(neuroPrompts)
+    .where(and(eq(neuroPrompts.setId, setId), inArray(neuroPrompts.id, [...promptIds])))
+    .returning({ id: neuroPrompts.id });
+  return rows.length;
+}
+
+/**
+ * Удаление набора целиком: каскадно сносятся промпты, их ai_checks
+ * и дневные агрегаты neuro_metrics_daily. Только по явному подтверждению.
+ */
+export async function deleteNeuroPromptSet(db: Database, setId: string): Promise<boolean> {
+  const rows = await db
+    .delete(neuroPromptSets)
+    .where(eq(neuroPromptSets.id, setId))
+    .returning({ id: neuroPromptSets.id });
+  return rows.length > 0;
 }
 
 /**

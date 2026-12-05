@@ -1,0 +1,405 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+/**
+ * Управление наборами GEO-промптов (нейро-видимость):
+ * просмотр, добавление/удаление промптов, правка метаданных, создание и удаление наборов.
+ * Именно эти тексты уходят в ИИ-движки при проверках neuro_check/neuro_monitoring.
+ */
+
+export interface NeuroPromptView {
+  id: string;
+  text: string;
+  intentName: string | null;
+  variations: string[];
+  intentTag: string | null;
+  priority: number;
+}
+
+export interface NeuroSetView {
+  id: string;
+  name: string;
+  brand: string;
+  domain: string;
+  competitors: string[];
+  region: string | null;
+  language: string;
+  prompts: NeuroPromptView[];
+}
+
+const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm";
+const labelClass = "block text-sm text-zinc-700";
+const primaryClass =
+  "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
+const secondaryClass =
+  "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+const dangerClass =
+  "rounded-md border border-red-300 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50";
+
+function linesToPrompts(text: string): { text: string }[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 2)
+    .slice(0, 500)
+    .map((line) => ({ text: line }));
+}
+
+export default function NeuroPromptSets({
+  projectId,
+  initialSets,
+  projectDomain,
+}: {
+  projectId: string;
+  initialSets: NeuroSetView[];
+  projectDomain: string;
+}) {
+  const router = useRouter();
+  const sets = initialSets;
+  const [expanded, setExpanded] = useState<string | null>(initialSets[0]?.id ?? null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Форма создания
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newBrand, setNewBrand] = useState("");
+  const [newDomain, setNewDomain] = useState(projectDomain);
+  const [newCompetitors, setNewCompetitors] = useState("");
+  const [newPrompts, setNewPrompts] = useState("");
+
+  // По каждому набору — локальные поля правки
+  const [metaEdit, setMetaEdit] = useState<Record<string, { name: string; brand: string; competitors: string; region: string }>>({});
+  const [addPrompts, setAddPrompts] = useState<Record<string, string>>({});
+
+  async function api(path: string, init?: RequestInit) {
+    const response = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
+      set?: NeuroSetView;
+      sets?: NeuroSetView[];
+      error?: string;
+      issues?: unknown;
+    };
+    return { ok: response.ok, status: response.status, data };
+  }
+
+  function fail(data: Record<string, unknown>): string {
+    if (Array.isArray(data.issues)) return data.issues.map(String).join("; ");
+    return String(data.error ?? "Ошибка запроса");
+  }
+
+  async function createSet(): Promise<void> {
+    setSaving(true);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/neuro-sets`, {
+      method: "POST",
+      body: JSON.stringify({
+        name: newName.trim(),
+        brand: newBrand.trim(),
+        domain: newDomain.trim() || undefined,
+        competitors: newCompetitors
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+        prompts: linesToPrompts(newPrompts),
+      }),
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(fail(data));
+      return;
+    }
+    setNotice(`Набор «${newName.trim()}» создан.`);
+    setCreateOpen(false);
+    setNewName("");
+    setNewBrand("");
+    setNewPrompts("");
+    setNewCompetitors("");
+    router.refresh();
+  }
+
+  async function patchSet(setId: string, body: Record<string, unknown>): Promise<boolean> {
+    setSaving(true);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/neuro-sets/${setId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(fail(data));
+      return false;
+    }
+    setNotice("Сохранено.");
+    router.refresh();
+    return true;
+  }
+
+  async function saveMeta(set: NeuroSetView): Promise<void> {
+    const meta = metaEdit[set.id];
+    if (!meta) return;
+    await patchSet(set.id, {
+      name: meta.name.trim() || set.name,
+      brand: meta.brand.trim() || set.brand,
+      competitors: meta.competitors
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+      region: meta.region.trim() || null,
+    });
+  }
+
+  async function addPromptsTo(setId: string): Promise<void> {
+    const text = addPrompts[setId] ?? "";
+    const prompts = linesToPrompts(text);
+    if (prompts.length === 0) return;
+    const ok = await patchSet(setId, { promptsToAdd: prompts });
+    if (ok) setAddPrompts((prev) => ({ ...prev, [setId]: "" }));
+  }
+
+  async function removePrompt(setId: string, promptId: string): Promise<void> {
+    if (!window.confirm("Удалить промпт? История его проверок в ИИ-движках тоже будет удалена.")) return;
+    await patchSet(setId, { promptIdsToRemove: [promptId] });
+  }
+
+  async function deleteSet(set: NeuroSetView): Promise<void> {
+    if (
+      !window.confirm(
+        `Удалить набор «${set.name}»? Все промпты, история проверок и дневные метрики этого набора будут удалены безвозвратно.`,
+      )
+    )
+      return;
+    setSaving(true);
+    setError(null);
+    const { ok, data } = await api(`/api/projects/${projectId}/neuro-sets/${set.id}`, {
+      method: "DELETE",
+    });
+    setSaving(false);
+    if (!ok) {
+      setError(fail(data));
+      return;
+    }
+    setNotice(`Набор «${set.name}» удалён.`);
+    setExpanded(null);
+    router.refresh();
+  }
+
+  function metaValues(set: NeuroSetView) {
+    return (
+      metaEdit[set.id] ?? {
+        name: set.name,
+        brand: set.brand,
+        competitors: set.competitors.join("\n"),
+        region: set.region ?? "",
+      }
+    );
+  }
+
+  return (
+    <section className="rounded-lg border border-zinc-200 bg-white">
+      <div className="flex items-start justify-between gap-3 border-b border-zinc-100 px-4 py-3">
+        <div>
+          <h2 className="font-medium text-zinc-900">GEO-промпты</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Вопросы, которые система задаёт ИИ-движкам (Яндекс, Google, ChatGPT и др.) для проверки
+            упоминаний бренда. Наборы используются мониторингом нейро-видимости.
+          </p>
+        </div>
+        <button type="button" className={secondaryClass} onClick={() => setCreateOpen((v) => !v)}>
+          {createOpen ? "Скрыть форму" : "Новый набор"}
+        </button>
+      </div>
+
+      {error && <p className="border-b border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p className="border-b border-emerald-100 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">{notice}</p>}
+
+      {createOpen && (
+        <div className="border-b border-zinc-100 bg-zinc-50 px-4 py-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>
+              Название набора
+              <input className={inputClass} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Основные запросы" />
+            </label>
+            <label className={labelClass}>
+              Бренд
+              <input className={inputClass} value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="Название бренда" />
+            </label>
+            <label className={labelClass}>
+              Домен
+              <input className={inputClass} value={newDomain} onChange={(e) => setNewDomain(e.target.value)} placeholder={projectDomain} />
+            </label>
+            <label className={labelClass}>
+              Конкуренты — по одному в строке
+              <textarea className={`${inputClass} h-20`} value={newCompetitors} onChange={(e) => setNewCompetitors(e.target.value)} />
+            </label>
+          </div>
+          <label className={`${labelClass} mt-3`}>
+            Промпты — по одному в строке
+            <textarea
+              className={`${inputClass} h-28 font-mono text-xs`}
+              value={newPrompts}
+              onChange={(e) => setNewPrompts(e.target.value)}
+              placeholder={"Какой котёл лучше для частного дома?\nСравни котлы Viessmann и Baxi"}
+            />
+          </label>
+          <div className="mt-3 flex items-center gap-2">
+            <button type="button" className={primaryClass} disabled={saving || !newName.trim() || !newBrand.trim()} onClick={createSet}>
+              Создать набор
+            </button>
+            <span className="text-xs text-zinc-500">Без промптов набор создастся пустым — промпты можно добавить позже.</span>
+          </div>
+        </div>
+      )}
+
+      {sets.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-zinc-600">
+          Наборов пока нет. Создайте набор с вопросами для ИИ-движков — иначе проверки создадут
+          служебный набор «ad-hoc» автоматически.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-100">
+          {sets.map((set) => {
+            const open = expanded === set.id;
+            const meta = metaValues(set);
+            return (
+              <li key={set.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-zinc-900 hover:text-emerald-700"
+                    onClick={() => setExpanded(open ? null : set.id)}
+                    aria-expanded={open}
+                  >
+                    {open ? "▾" : "▸"} {set.name}
+                  </button>
+                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                    {set.prompts.length} промптов
+                  </span>
+                  <span className="text-xs text-zinc-500">
+                    бренд: {set.brand} · {set.domain}
+                    {set.region ? ` · регион ${set.region}` : ""}
+                  </span>
+                  <span className="ml-auto flex gap-2">
+                    <button type="button" className={dangerClass} disabled={saving} onClick={() => deleteSet(set)}>
+                      Удалить набор
+                    </button>
+                  </span>
+                </div>
+
+                {open && (
+                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                    <div>
+                      <h3 className="text-sm font-medium text-zinc-800">Настройки набора</h3>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <label className={labelClass}>
+                          Название
+                          <input
+                            className={inputClass}
+                            value={meta.name}
+                            onChange={(e) =>
+                              setMetaEdit((prev) => ({ ...prev, [set.id]: { ...meta, name: e.target.value } }))
+                            }
+                          />
+                        </label>
+                        <label className={labelClass}>
+                          Бренд
+                          <input
+                            className={inputClass}
+                            value={meta.brand}
+                            onChange={(e) =>
+                              setMetaEdit((prev) => ({ ...prev, [set.id]: { ...meta, brand: e.target.value } }))
+                            }
+                          />
+                        </label>
+                        <label className={labelClass}>
+                          Регион (код Яндекса, необязательно)
+                          <input
+                            className={inputClass}
+                            value={meta.region}
+                            onChange={(e) =>
+                              setMetaEdit((prev) => ({ ...prev, [set.id]: { ...meta, region: e.target.value } }))
+                            }
+                          />
+                        </label>
+                        <label className={labelClass}>
+                          Конкуренты — по одному в строке
+                          <textarea
+                            className={`${inputClass} h-16`}
+                            value={meta.competitors}
+                            onChange={(e) =>
+                              setMetaEdit((prev) => ({
+                                ...prev,
+                                [set.id]: { ...meta, competitors: e.target.value },
+                              }))
+                            }
+                          />
+                        </label>
+                      </div>
+                      <button type="button" className={`${secondaryClass} mt-2`} disabled={saving} onClick={() => saveMeta(set)}>
+                        Сохранить настройки
+                      </button>
+
+                      <h3 className="mt-4 text-sm font-medium text-zinc-800">Добавить промпты</h3>
+                      <textarea
+                        className={`${inputClass} mt-1 h-24 font-mono text-xs`}
+                        value={addPrompts[set.id] ?? ""}
+                        onChange={(e) => setAddPrompts((prev) => ({ ...prev, [set.id]: e.target.value }))}
+                        placeholder={"Вопрос к ИИ-движку, один в строке"}
+                      />
+                      <button
+                        type="button"
+                        className={`${secondaryClass} mt-2`}
+                        disabled={saving || linesToPrompts(addPrompts[set.id] ?? "").length === 0}
+                        onClick={() => addPromptsTo(set.id)}
+                      >
+                        Добавить промпты
+                      </button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-medium text-zinc-800">
+                        Промпты ({set.prompts.length})
+                        {set.prompts.length >= 1000 && " — показаны первые 1000"}
+                      </h3>
+                      {set.prompts.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-500">Промптов нет — добавьте выше.</p>
+                      ) : (
+                        <ul className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-md border border-zinc-200 p-2">
+                          {set.prompts.map((prompt) => (
+                            <li key={prompt.id} className="group flex items-start gap-2 rounded px-1 py-0.5 hover:bg-zinc-50">
+                              <span className="flex-1 text-sm text-zinc-800">{prompt.text}</span>
+                              {prompt.intentName && (
+                                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">
+                                  {prompt.intentName}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                className="shrink-0 text-xs text-red-600 opacity-0 hover:underline group-hover:opacity-100"
+                                disabled={saving}
+                                onClick={() => removePrompt(set.id, prompt.id)}
+                                aria-label={`Удалить промпт: ${prompt.text}`}
+                              >
+                                ✕
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
