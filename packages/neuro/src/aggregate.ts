@@ -43,6 +43,12 @@ export interface AggregateCheck {
   siteSourcePosition: number | null;
   /** Патч v3.8.1 §2: качество цитирования; отсутствует → unknown. */
   citationQuality?: string;
+  /** Спека neuro-sentiment: тональность упоминаний бренда (null — не оценивалась). */
+  sentiment?: string | null;
+  /** Непрерывный скор тональности -1..1. */
+  sentimentScore?: number | null;
+  /** Аспекты: ключ → {sentiment, note?}. */
+  sentimentAspects?: Record<string, { sentiment?: string; note?: string | null }> | null;
   /** Патч v3.8.1 §1: имя интента (для intent_mention_rate по вариациям). */
   intentName?: string | null;
   /** Упоминания конкурентов: имя или домен → число вхождений. */
@@ -232,6 +238,12 @@ interface EngineSlice {
   failedByStatus: Record<string, number>;
   /** Патч v3.8.1 §2: счётчики citation_quality по ok-проверкам. */
   citationQuality: Record<string, number>;
+  /** Спека neuro-sentiment: счётчики тональностей по ok-проверкам. */
+  sentimentCounts: Record<string, number>;
+  sentimentScoreSum: number;
+  sentimentScoreCount: number;
+  /** Аспект → тональность → счётчик (только negative/mixed для «что критикуют»). */
+  aspectNegative: Record<string, number>;
   /** Патч v3.8.1 §1: map intentName → [{ok, mentioned}] по проверкам. */
   intentChecks: Map<string, Array<{ status: string; brandMentioned: boolean }>>;
 }
@@ -248,6 +260,10 @@ function emptySlice(): EngineSlice {
     trackedMentions: 0,
     failedByStatus: {},
     citationQuality: {},
+    sentimentCounts: {},
+    sentimentScoreSum: 0,
+    sentimentScoreCount: 0,
+    aspectNegative: {},
     intentChecks: new Map(),
   };
 }
@@ -289,6 +305,20 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
     slice.trackedMentions += trackedMentionsTotal(check, trackedKeys);
     const quality = check.citationQuality ?? "unknown";
     slice.citationQuality[quality] = (slice.citationQuality[quality] ?? 0) + 1;
+    // Спека neuro-sentiment: тональность считается только для ok-ответов,
+    // где бренд упоминался и LLM вернул оценку (sentiment != null).
+    if (check.sentiment != null) {
+      slice.sentimentCounts[check.sentiment] = (slice.sentimentCounts[check.sentiment] ?? 0) + 1;
+      if (typeof check.sentimentScore === "number") {
+        slice.sentimentScoreSum += check.sentimentScore;
+        slice.sentimentScoreCount += 1;
+      }
+      for (const [aspect, entry] of Object.entries(check.sentimentAspects ?? {})) {
+        if (entry?.sentiment === "negative" || entry?.sentiment === "mixed") {
+          slice.aspectNegative[aspect] = (slice.aspectNegative[aspect] ?? 0) + 1;
+        }
+      }
+    }
     const intentKey = check.intentName ?? check.engine;
     const intentRows = slice.intentChecks.get(intentKey) ?? [];
     intentRows.push({ status: check.status, brandMentioned: check.brandMentioned });
@@ -350,6 +380,27 @@ export function aggregateDaily(input: DailyAggregateInput): DailyAggregateResult
           confidence: 0.95,
           mentionRateCi,
           citationRateCi,
+          // Спека neuro-sentiment: средний скор, доля негативных, топ-аспекты.
+          sentiment: {
+            scored: slice.sentimentScoreCount,
+            avgScore:
+              slice.sentimentScoreCount > 0
+                ? round4(slice.sentimentScoreSum / slice.sentimentScoreCount)
+                : null,
+            counts: slice.sentimentCounts,
+            negativeShare:
+              slice.ok > 0
+                ? round4(
+                    ((slice.sentimentCounts.negative ?? 0) +
+                      (slice.sentimentCounts.mixed ?? 0)) /
+                      slice.ok,
+                  )
+                : null,
+            topNegativeAspects: Object.entries(slice.aspectNegative)
+              .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+              .slice(0, 3)
+              .map(([aspect, count]) => ({ aspect, count })),
+          },
         },
       };
     });

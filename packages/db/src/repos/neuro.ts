@@ -231,6 +231,12 @@ export interface AiCheckRecord {
   siteSourcePosition: number | null;
   /** Патч v3.8.1 §2: качество цитирования (эвристика/LLM); default unknown. */
   citationQuality?: string;
+  /** Спека neuro-sentiment: тональность упоминаний бренда (null — не оценивалось). */
+  sentiment?: string | null;
+  /** Непрерывный скор тональности -1..1. */
+  sentimentScore?: number | null;
+  /** Аспекты тональности бренда. */
+  sentimentAspects?: Record<string, { sentiment?: string; note?: string | null }> | null;
   status: string;
   sessionId?: string | null;
 }
@@ -251,6 +257,9 @@ export interface AiCheckRow {
   siteCited: boolean;
   siteSourcePosition: number | null;
   citationQuality: string;
+  sentiment: string | null;
+  sentimentScore: number | null;
+  sentimentAspects: Record<string, { sentiment?: string; note?: string | null }>;
   status: string;
   sessionId: string | null;
 }
@@ -277,6 +286,9 @@ export async function saveAiChecks(
       siteCited: record.siteCited,
       siteSourcePosition: record.siteSourcePosition,
       citationQuality: record.citationQuality ?? "unknown",
+      sentiment: record.sentiment ?? null,
+      sentimentScore: record.sentimentScore ?? null,
+      sentimentAspects: record.sentimentAspects ?? {},
       status: record.status,
       sessionId: record.sessionId ?? null,
     })),
@@ -333,6 +345,9 @@ export async function listAiChecks(
       siteCited: aiChecks.siteCited,
       siteSourcePosition: aiChecks.siteSourcePosition,
       citationQuality: aiChecks.citationQuality,
+      sentiment: aiChecks.sentiment,
+      sentimentScore: aiChecks.sentimentScore,
+      sentimentAspects: aiChecks.sentimentAspects,
       status: aiChecks.status,
       sessionId: aiChecks.sessionId,
     })

@@ -169,6 +169,9 @@ function toAggregateCheck(row: AiCheckRow): AggregateCheck {
     siteCited: row.siteCited,
     siteSourcePosition: row.siteSourcePosition,
     citationQuality: row.citationQuality,
+    sentiment: row.sentiment,
+    sentimentScore: row.sentimentScore,
+    sentimentAspects: row.sentimentAspects,
     competitorMentions: competitorMentions(row.competitorMentions),
     sourceDomains: row.sources
       .map((source) => source.domain)

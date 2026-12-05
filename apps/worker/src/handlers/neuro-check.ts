@@ -4,7 +4,10 @@ import {
   NEURO_PROFILES,
   citationQualityFromLlmScore,
   heuristicCitationQuality,
+  isSentiment,
   isUsablePrompt,
+  normalizeSentimentAspects,
+  type SentimentAssessment,
   parseNeuroAnswer,
   summarizeSpot,
   repeatsNeeded,
@@ -95,11 +98,23 @@ export interface NeuroHandlerOptions {
 
 /** Порт LLM для оценки качества цитирования (патч v3.8.1 §2). */
 export interface CitationQualityLlm {
-  score(input: { answerText: string; url: string }): Promise<1 | 2 | 3 | 4 | null>;
+  assess(input: { answerText: string; url: string }): Promise<CitationAssessment | null>;
 }
+
+/** Результат LLM-оценки: качество цитирования + тональность бренда (neuro-sentiment). */
+export interface CitationAssessment {
+  score: 1 | 2 | 3 | 4;
+  sentiment: SentimentAssessment | null;
+}
+
+const CITATION_SENTIMENTS = ["positive", "negative", "neutral", "mixed"] as const;
 
 const citationQualitySchema = z.object({
   score: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  // neuro-sentiment: тональность упоминаний бренда; null — бренд не упомянут.
+  sentiment: z.enum(CITATION_SENTIMENTS).nullable().optional(),
+  sentiment_score: z.number().min(-1).max(1).nullable().optional(),
+  aspects: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 /**
@@ -113,11 +128,11 @@ export function createCitationQualityLlm(
   resolveModel?: ModelResolver,
 ): CitationQualityLlm {
   return {
-    async score({ answerText, url }) {
+    async assess({ answerText, url }) {
       const model = resolveModel ? await resolveModel("citation_quality", runId) : null;
       if (resolveModel && model === null) return null;
       try {
-        const result = await provider.completeStructured<{ score: 1 | 2 | 3 | 4 }>({
+        const result = await provider.completeStructured<z.infer<typeof citationQualitySchema>>({
           taskKind: "citation_quality",
           schemaName: "citation_quality",
           schema: citationQualitySchema,
@@ -127,7 +142,13 @@ export function createCitationQualityLlm(
               content:
                 "Ты оцениваешь, как ИИ-поиск цитирует сайт. Шкала: 1 — сайт является основным источником ответа; " +
                 "2 — сайт указан в списке источников среди других; 3 — сайт упомянут в тексте вскользь, без ссылки; " +
-                "4 — упоминание негативное или сайт ошибочно связывают с темой. Ответь строго JSON: {\"score\": 1|2|3|4}.",
+                "4 — упоминание негативное или сайт ошибочно связывают с темой. " +
+                "Дополнительно оцени тональность, с которой ответ говорит ИМЕННО о бренде/сайте (не о теме вопроса). " +
+                "Если бренд в ответе не упоминается — sentiment=null и sentiment_score=null. " +
+                "aspects — объект только по обсуждаемым аспектам с ключами price|quality|support|features|reputation, " +
+                "каждый элемент {\"sentiment\": \"positive|negative|neutral|mixed\", \"note\": \"краткая цитата/пояснение\"}. " +
+                "Ответь строго JSON: {\"score\": 1|2|3|4, \"sentiment\": \"positive|negative|neutral|mixed\"|null, " +
+                "\"sentiment_score\": -1..1|null, \"aspects\": {...}|null}.",
             },
             {
               role: "user",
@@ -137,7 +158,16 @@ export function createCitationQualityLlm(
           ],
           ...(model !== null ? { options: { model } } : {}),
         });
-        return result.value.score;
+        const value = result.value;
+        const sentiment: SentimentAssessment | null =
+          isSentiment(value.sentiment) && typeof value.sentiment_score === "number"
+            ? {
+                sentiment: value.sentiment,
+                score: Math.max(-1, Math.min(1, value.sentiment_score)),
+                aspects: normalizeSentimentAspects(value.aspects),
+              }
+            : null;
+        return { score: value.score, sentiment };
       } catch {
         return null;
       }
@@ -494,6 +524,9 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       sources: parsed.sources,
       answerText: parsed.answerText,
     });
+    // neuro-sentiment: тональность бренда из того же LLM-вызова; null —
+    // LLM не вызывался, бренд не упомянут или ответ невалиден.
+    let sentimentResult: SentimentAssessment | null = null;
     if (
       citationLlm !== undefined &&
       budget !== undefined &&
@@ -509,12 +542,13 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
         const firstOurs = parsed.sources.find(
           (source) => source.domain === input.set.domain || source.url.includes(input.set.domain),
         );
-        const score = await citationLlm.score({
+        const assessment = await citationLlm.assess({
           answerText: parsed.answerText,
           url: firstOurs?.url ?? `https://${input.set.domain}/`,
         });
-        if (score !== null) {
-          citationQuality = citationQualityFromLlmScore(score);
+        if (assessment !== null) {
+          citationQuality = citationQualityFromLlmScore(assessment.score);
+          sentimentResult = assessment.sentiment;
           budget.applied += 1;
         }
       }
@@ -561,6 +595,14 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       siteCited: parsed.siteCited,
       siteSourcePosition: parsed.siteSourcePosition,
       citationQuality,
+      // neuro-sentiment: тональность только если бренд реально упомянут —
+      // не выдумываем оценку чужого текста (спека: sentiment = null).
+      sentiment:
+        parsed.mentions.brand.count > 0 ? (sentimentResult?.sentiment ?? null) : null,
+      sentimentScore:
+        parsed.mentions.brand.count > 0 ? (sentimentResult?.score ?? null) : null,
+      sentimentAspects:
+        parsed.mentions.brand.count > 0 ? (sentimentResult?.aspects ?? {}) : {},
       status,
       sessionId: input.sessionId,
     });

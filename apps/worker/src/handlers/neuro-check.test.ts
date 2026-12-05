@@ -557,9 +557,10 @@ function citationLlmStub(
   const inputs: Array<{ answerText: string; url: string }> = [];
   return {
     inputs,
-    async score(input) {
+    async assess(input) {
       inputs.push(input);
-      return queue.shift() ?? null;
+      const score = queue.shift() ?? null;
+      return score === null ? null : { score, sentiment: null };
     },
   };
 }
@@ -704,7 +705,8 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
   it("успешный structured-ответ маппится в score 1..4", async () => {
     const provider = fakeProvider(() => ({ value: { score: 2 }, completion, retries: 0 }));
     const llm = createCitationQualityLlm(provider, "run-1");
-    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBe(2);
+    const assessment = await llm.assess({ answerText: "ответ", url: "https://SEO-center/" });
+    expect(assessment?.score).toBe(2);
     expect(provider.calls).toBe(1);
   });
 
@@ -715,7 +717,7 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       return { value: { score: 1 }, completion, retries: 0 };
     });
     const llm = createCitationQualityLlm(provider, "run-1");
-    await llm.score({ answerText: "ответ", url: "https://SEO-center/" });
+    await llm.assess({ answerText: "ответ", url: "https://SEO-center/" });
     expect(seenTask).toBe("citation_quality");
   });
 
@@ -726,14 +728,15 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       return { value: { score: 3 }, completion, retries: 0 };
     });
     const llm = createCitationQualityLlm(provider, "run-1", async () => "policy-model");
-    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBe(3);
+    const assessment = await llm.assess({ answerText: "ответ", url: "https://SEO-center/" });
+    expect(assessment?.score).toBe(3);
     expect(seenModel).toBe("policy-model");
   });
 
   it("политика запретила модель (null) — провайдер не вызывается", async () => {
     const provider = fakeProvider(() => ({ value: { score: 1 }, completion, retries: 0 }));
     const llm = createCitationQualityLlm(provider, "run-1", async () => null);
-    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
+    expect(await llm.assess({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
     expect(provider.calls).toBe(0);
   });
 
@@ -742,6 +745,48 @@ describe("createCitationQualityLlm (прод-адаптер)", () => {
       throw new Error("provider down");
     });
     const llm = createCitationQualityLlm(provider, "run-1");
-    expect(await llm.score({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
+    expect(await llm.assess({ answerText: "ответ", url: "https://SEO-center/" })).toBeNull();
+  });
+
+  it("neuro-sentiment: sentiment/aspects маппятся из structured-ответа", async () => {
+    const provider = fakeProvider(() => ({
+      value: {
+        score: 2,
+        sentiment: "mixed",
+        sentiment_score: 0.2,
+        aspects: {
+          price: { sentiment: "negative", note: "дорого" },
+          unknown_key: { sentiment: "positive" },
+          quality: { sentiment: "bogus" },
+        },
+      },
+      completion,
+      retries: 0,
+    }));
+    const llm = createCitationQualityLlm(provider, "run-1");
+    const assessment = await llm.assess({ answerText: "ответ", url: "https://SEO-center/" });
+    expect(assessment?.score).toBe(2);
+    expect(assessment?.sentiment?.sentiment).toBe("mixed");
+    expect(assessment?.sentiment?.score).toBe(0.2);
+    expect(assessment?.sentiment?.aspects.price).toEqual({
+      sentiment: "negative",
+      note: "дорого",
+    });
+    // Неизвестный ключ и невалидная тональность отбрасываются.
+    const aspects = assessment?.sentiment?.aspects as Record<string, unknown>;
+    expect(aspects.unknown_key).toBeUndefined();
+    expect(aspects.quality).toBeUndefined();
+  });
+
+  it("neuro-sentiment: sentiment=null в ответе → sentiment null", async () => {
+    const provider = fakeProvider(() => ({
+      value: { score: 3, sentiment: null, sentiment_score: null, aspects: null },
+      completion,
+      retries: 0,
+    }));
+    const llm = createCitationQualityLlm(provider, "run-1");
+    const assessment = await llm.assess({ answerText: "ответ", url: "https://SEO-center/" });
+    expect(assessment?.score).toBe(3);
+    expect(assessment?.sentiment).toBeNull();
   });
 });

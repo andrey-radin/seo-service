@@ -295,6 +295,9 @@ export function createMemoryStore(
         siteCited: record.siteCited,
         siteSourcePosition: record.siteSourcePosition,
         citationQuality: record.citationQuality ?? "unknown",
+        sentiment: record.sentiment ?? null,
+        sentimentScore: record.sentimentScore ?? null,
+        sentimentAspects: record.sentimentAspects ?? {},
         status: record.status,
         sessionId: record.sessionId ?? null,
       }));

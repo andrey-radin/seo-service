@@ -118,6 +118,53 @@ describe("aggregateDaily (F-T2-19)", () => {
     expect(result.notes.join(" ")).toMatch(/серия повторов меньше 25/);
   });
 
+  it("neuro-sentiment: агрегирует тональность и топ-негативные аспекты в breakdown", () => {
+    const result = aggregateDaily({
+      date: "2026-03-31",
+      ourDomain: "SEO-center",
+      tracked: [],
+      baseSize: 10,
+      geoBase: GEO_BASE,
+      checks: [
+        check({
+          brandMentioned: true,
+          sentiment: "positive",
+          sentimentScore: 0.8,
+          sentimentAspects: { quality: { sentiment: "positive" } },
+        }),
+        check({
+          brandMentioned: true,
+          sentiment: "negative",
+          sentimentScore: -0.6,
+          sentimentAspects: {
+            price: { sentiment: "negative", note: "дорого" },
+            support: { sentiment: "mixed" },
+          },
+        }),
+        check({ brandMentioned: true }), // без sentiment — не считается
+        check({ status: "captcha" }), // не-ok — не считается
+      ],
+    });
+
+    const yandex = result.metrics.find((metric) => metric.engine === "yandex");
+    const sentiment = yandex?.breakdown.sentiment as {
+      scored: number;
+      avgScore: number;
+      counts: Record<string, number>;
+      negativeShare: number;
+      topNegativeAspects: Array<{ aspect: string; count: number }>;
+    };
+    expect(sentiment.scored).toBe(2);
+    expect(sentiment.avgScore).toBeCloseTo(0.1, 4);
+    expect(sentiment.counts).toEqual({ positive: 1, negative: 1 });
+    // negative+mixed = 1 из 3 ok → 0.3333
+    expect(sentiment.negativeShare).toBeCloseTo(1 / 3, 4);
+    expect(sentiment.topNegativeAspects).toEqual([
+      { aspect: "price", count: 1 },
+      { aspect: "support", count: 1 },
+    ]);
+  });
+
   it("ноль успешных проверок — «н/д», а не нули", () => {
     const result = aggregateDaily({
       date: "2026-03-31",

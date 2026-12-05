@@ -6,5 +6,6 @@ export * from "./aggregate";
 export * from "./transport";
 export * from "./captcha";
 export * from "./citation";
+export * from "./sentiment";
 export * from "./canary";
 export * from "./stats";

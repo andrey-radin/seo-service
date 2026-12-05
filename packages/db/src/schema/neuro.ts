@@ -81,6 +81,15 @@ export const aiChecks = pgTable(
     siteSourcePosition: integer("site_source_position"),
     /** Патч v3.8.1 §2: характер упоминания URL (эвристика парсера или LLM). */
     citationQuality: text("citation_quality").notNull().default("unknown"),
+    /** Спека neuro-sentiment: тональность упоминаний бренда (null — не оценивалось). */
+    sentiment: text("sentiment"),
+    /** Непрерывный скор тональности -1..1. */
+    sentimentScore: numeric("sentiment_score", { precision: 4, scale: 2, mode: "number" }),
+    /** Аспекты: {price|quality|support|features|reputation → {sentiment, note}}. */
+    sentimentAspects: jsonb("sentiment_aspects")
+      .$type<Record<string, { sentiment?: string; note?: string | null }>>()
+      .notNull()
+      .default({}),
     status: text("status").notNull(),
     method: text("method").notNull().default("browser"),
     sessionId: uuid("session_id"),
@@ -98,6 +107,10 @@ export const aiChecks = pgTable(
     check(
       "ai_checks_citation_quality_chk",
       sql`${t.citationQuality} IN ('primary_source','listed_among_others','passing_mention','negative','unknown')`,
+    ),
+    check(
+      "ai_checks_sentiment_chk",
+      sql`${t.sentiment} IS NULL OR ${t.sentiment} IN ('positive','negative','neutral','mixed')`,
     ),
     index("ai_checks_prompt_engine_idx").on(t.promptId, t.engine, t.checkedAt),
     index("ai_checks_prompt_id_idx").on(t.promptId, t.status),
