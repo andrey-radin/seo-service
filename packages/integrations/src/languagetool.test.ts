@@ -108,7 +108,7 @@ describe("languageToolCheck", () => {
     expect(result.json.matches.map((m) => m.kind)).toEqual(["grammar", "punctuation", "style"]);
   });
 
-  it("отправляет text/lang/level и ключ формы x-www-form-urlencoded", async () => {
+  it("отправляет text/language/level и ключ формы x-www-form-urlencoded", async () => {
     let seenUrl = "";
     let seenInit: RequestInit | undefined;
     const fetchImpl: FetchLike = async (url, init) => {
@@ -131,7 +131,8 @@ describe("languageToolCheck", () => {
     expect(seenInit?.method).toBe("POST");
     expect(String(seenInit?.headers)).toBeTruthy();
     expect(body.get("text")).toBe("текст");
-    expect(body.get("lang")).toBe("ru");
+    expect(body.get("language")).toBe("ru-RU");
+    expect(body.get("lang")).toBeNull();
     expect(body.get("level")).toBe("picky");
     expect(body.get("disabled")).toBe("RU_CASE");
     expect(body.get("apiSecret")).toBe("secret-key");

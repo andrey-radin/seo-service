@@ -11,5 +11,6 @@ export * from "./domain-facts";
 export * from "./google";
 export * from "./indexing";
 export * from "./yandex-cloud";
+export * from "./yandex-direct";
 export * from "./github-pr";
 export * from "./languagetool";

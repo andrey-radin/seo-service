@@ -75,6 +75,17 @@ const MAX_CONTEXT = 300;
 const MAX_MESSAGE = 500;
 
 /** URL эндпоинта проверки: к базе добавляем `/check`, если он ещё не указан. */
+/** Код языка для API: «ru» → «ru-RU», «en» → «en-US», остальные пробрасываем. */
+export function normalizeLanguageCode(lang: string): string {
+  const code = lang.trim();
+  if (/^[a-z]{2}$/i.test(code)) {
+    const lower = code.toLowerCase();
+    if (lower === "en") return "en-US";
+    return `${lower}-${lower.toUpperCase()}`;
+  }
+  return code;
+}
+
 export function resolveLanguageToolCheckUrl(baseUrl?: string | null): string {
   const raw = (baseUrl ?? "").trim().replace(/\/+$/, "");
   const base = raw.length > 0 ? raw : LANGUAGETOOL_DEFAULT_BASE_URL;
@@ -192,8 +203,9 @@ export async function languageToolCheck(
     };
   }
 
-  const lang = (input.lang ?? "ru").trim() || "ru";
-  const body = new URLSearchParams({ text, lang, enableTextLevelIssues: "true" });
+  const lang = normalizeLanguageCode((input.lang ?? "ru").trim() || "ru");
+  // LanguageTool API ждёт параметр `language` в формате xx-XX (не `lang`).
+  const body = new URLSearchParams({ text, language: lang, enableTextLevelIssues: "true" });
   if (input.level === "picky") body.set("level", "picky");
   if (input.apiKey) body.set("apiSecret", input.apiKey);
   if (input.username) body.set("username", input.username);

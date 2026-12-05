@@ -572,6 +572,8 @@ export interface MetrikaGoalsInput {
   counterId: string;
   startDate: string;
   endDate: string;
+  /** Если задан — только эти goal id (счётчик может быть общим для нескольких проектов). */
+  goalIds?: string[];
   fetchImpl?: FetchLike;
 }
 
@@ -586,10 +588,14 @@ export async function metrikaGoals(input: MetrikaGoalsInput): Promise<Integratio
     { headers: auth("OAuth", input.token) },
   );
   if (!definitionsResponse.ok) return fail("metrika", summary, definitionsResponse.error);
-  const definitions = (definitionsResponse.json.goals ?? [])
+  let definitions = (definitionsResponse.json.goals ?? [])
     .map((goal) => ({ id: String(goal.id ?? ""), name: String(goal.name ?? "Цель без названия") }))
-    .filter((goal) => /^\d+$/.test(goal.id))
-    .slice(0, 50);
+    .filter((goal) => /^\d+$/.test(goal.id));
+  if (input.goalIds && input.goalIds.length > 0) {
+    const wanted = new Set(input.goalIds.map(String));
+    definitions = definitions.filter((goal) => wanted.has(goal.id));
+  }
+  definitions = definitions.slice(0, 50);
   if (definitions.length === 0) {
     return safeIntegrationResult({
       ok: true,
