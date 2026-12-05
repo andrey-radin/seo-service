@@ -2,6 +2,20 @@
 
 :root {
   color-scheme: light;
+  --background: #ffffff;
+  --card: #ffffff;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --border: #e4e4e7;
+  --brand: #0f766e;
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --chart-6: oklch(0.541 0.281 293.009);
+  --chart-7: oklch(0.627 0.194 149.214);
+  --chart-8: oklch(0.577 0.245 27.325);
 }
 
 body {
