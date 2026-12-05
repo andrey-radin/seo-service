@@ -214,6 +214,9 @@ importers:
       '@seo/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@seo/neuro':
+        specifier: workspace:*
+        version: link:../../packages/neuro
       '@seo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

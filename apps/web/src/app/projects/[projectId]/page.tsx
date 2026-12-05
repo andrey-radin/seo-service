@@ -5,7 +5,9 @@ import {
   NotFoundError,
   getLatestRunWithFindings,
   getLatestRunWithScores,
+  getProjectDomain,
   getRunJobContext,
+  listAiChecks,
   listFindings,
   listPositionSnapshots,
   listTrafficDaily,
@@ -20,6 +22,7 @@ import {
   listTodoTasks,
 } from "@seo/db";
 import { requireUser } from "@/lib/session";
+import { aggregateNeuroSources } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import FindingsPanel from "@/components/findings-panel";
@@ -200,6 +203,14 @@ export default async function ProjectPage({
       const reports = await listProjectReports(db, projectId, 20);
       const competitors = await listProjectCompetitors(db, projectId);
       const neuro = await listNeuroMetricsDaily(db, { projectId, limit: 200 });
+      // Спека neuro-sources-screen: read-only агрегаты источников цитирований.
+      const neuroChecks = await listAiChecks(db, {
+        projectId,
+        statuses: ["ok"],
+        limit: 1000,
+      });
+      const projectDomain = await getProjectDomain(db, projectId);
+      const neuroSources = aggregateNeuroSources(neuroChecks, projectDomain ?? "");
       const neuroHealth = await listNeuroEngineHealth(db);
       const findingsRun = await getLatestRunWithFindings(db, projectId);
       const scoresRun = await getLatestRunWithScores(db, projectId);
@@ -217,6 +228,7 @@ export default async function ProjectPage({
         runs, keywordSets, clusters, todo, reports, competitors, neuro,
         neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions,
         monitoringGoals: trafficSync?.goals ?? null,
+        neuroSources,
       };
     });
   } catch (error) {
@@ -226,6 +238,7 @@ export default async function ProjectPage({
   const {
     runs, keywordSets, clusters, todo, reports, competitors, neuro,
     neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions, monitoringGoals,
+    neuroSources,
   } = data;
   const kpi = buildProjectKpiSummary({ traffic, positions, now: new Date() });
   if (monitoringGoals) kpi.traffic.goals = monitoringGoals;
@@ -606,6 +619,90 @@ export default async function ProjectPage({
               })}
             </tbody>
           </table>
+        )}
+      </Section>
+
+      <Section
+        title="Источники цитирований"
+        subtitle={`Кого цитируют ИИ-движки по нашим промптам: ${neuroSources.checksTotal} ok-замеров, нас цитировали в ${neuroSources.ourChecks}.`}
+      >
+        {neuroSources.checksTotal === 0 ? (
+          <Empty>Пока нет успешных нейро-проверок — источники появятся после neuro_check.</Empty>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div>
+              <h3 className="mb-2 text-sm font-medium text-zinc-700">Топ доменов-источников</h3>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-zinc-400">
+                    <th className="py-1 pr-2">Домен</th>
+                    <th className="py-1 pr-2">Цит.</th>
+                    <th className="py-1">Проверок</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {neuroSources.domains.slice(0, 20).map((d) => (
+                    <tr key={d.domain} className="border-b border-zinc-100">
+                      <td className="py-1.5 pr-2 text-zinc-800">{d.domain}</td>
+                      <td className="py-1.5 pr-2">{d.citations}</td>
+                      <td className="py-1.5 text-zinc-500">{d.checks}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-medium text-zinc-700">Нас цитируют</h3>
+              {neuroSources.ourCitations.length === 0 ? (
+                <Empty>Наш домен пока не встречается в источниках.</Empty>
+              ) : (
+                <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
+                  {neuroSources.ourCitations.slice(0, 20).map((c, i) => (
+                    <li key={`${c.url}-${i}`} className="border-b border-zinc-100 py-1.5">
+                      <a
+                        href={c.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-emerald-700 hover:underline"
+                      >
+                        {c.domain}
+                      </a>
+                      <span className="ml-2 text-xs text-zinc-400">
+                        {c.engine}
+                        {c.position !== null ? ` · поз. ${c.position}` : ""} ·{" "}
+                        {c.checkedAt.toISOString().slice(0, 10)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-medium text-zinc-700">Пробелы — кого цитируют без нас</h3>
+              {neuroSources.gapDomains.length === 0 ? (
+                <Empty>Пробелов не найдено.</Empty>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-zinc-400">
+                      <th className="py-1 pr-2">Домен</th>
+                      <th className="py-1 pr-2">Без нас</th>
+                      <th className="py-1">Всего</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {neuroSources.gapDomains.slice(0, 20).map((d) => (
+                      <tr key={d.domain} className="border-b border-zinc-100">
+                        <td className="py-1.5 pr-2 text-zinc-800">{d.domain}</td>
+                        <td className="py-1.5 pr-2 text-amber-700">{d.gapCitations}</td>
+                        <td className="py-1.5 text-zinc-500">{d.totalCitations}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
         )}
       </Section>
 
