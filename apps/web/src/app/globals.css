@@ -68,6 +68,14 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
+/* Заголовки таблиц прилипают при прокрутке страницы. */
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--card);
+}
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

@@ -201,14 +201,14 @@ export function IntegrationsAdminPanel({
 
         <form
           onSubmit={(event) => void createSession(event)}
-          className="mt-3 grid gap-2 rounded-md border border-border bg-muted p-3 sm:grid-cols-2"
+          className="mt-3 grid gap-2 rounded-lg border border-border bg-muted p-3 sm:grid-cols-2"
         >
           <label className="text-xs text-muted-foreground">
             Назначение
             <select
               value={purpose}
               onChange={(event) => setPurpose(event.target.value)}
-              className="mt-1 w-full rounded-md border border-border px-2 py-1 text-sm"
+              className="mt-1 w-full rounded-lg border border-border px-2 py-1 text-sm"
             >
               <option value="serp">serp — выдача</option>
               <option value="wordstat">wordstat — Вордстат</option>
@@ -224,7 +224,7 @@ export function IntegrationsAdminPanel({
                 onChange={(event) => setEngine(event.target.value)}
                 placeholder="chrome"
                 required
-                className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
+                className="mt-1 w-full rounded-lg border border-border px-2 py-1 font-mono text-sm"
               />
             </label>
           )}
@@ -234,7 +234,7 @@ export function IntegrationsAdminPanel({
               value={projectId}
               onChange={(event) => setProjectId(event.target.value)}
               placeholder="00000000-0000-0000-0000-000000000000"
-              className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
+              className="mt-1 w-full rounded-lg border border-border px-2 py-1 font-mono text-sm"
             />
           </label>
           <label className="text-xs text-muted-foreground sm:col-span-2">
@@ -244,7 +244,7 @@ export function IntegrationsAdminPanel({
               onChange={(event) => setProfilePath(event.target.value)}
               placeholder="D:/browser-profiles/serp"
               required
-              className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
+              className="mt-1 w-full rounded-lg border border-border px-2 py-1 font-mono text-sm"
             />
           </label>
           <div className="sm:col-span-2">
@@ -309,7 +309,7 @@ export function IntegrationsAdminPanel({
                     value={session.status}
                     onChange={(event) => void updateSessionStatus(session, event.target.value)}
                     disabled={pending !== null}
-                    className="rounded-md border border-border px-2 py-1 text-xs"
+                    className="rounded-lg border border-border px-2 py-1 text-xs"
                   >
                     {Object.entries(SESSION_STATUS_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>

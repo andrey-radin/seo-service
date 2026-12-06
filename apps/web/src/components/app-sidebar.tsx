@@ -122,7 +122,7 @@ export default function AppSidebar({
         aria-label={mobileOpen ? "Закрыть меню" : "Открыть меню"}
         aria-expanded={mobileOpen}
         onClick={() => setMobileOpen((open) => !open)}
-        className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground/80 shadow-sm md:hidden"
+        className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground/80 shadow-sm md:hidden"
       >
         {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
@@ -162,7 +162,7 @@ export default function AppSidebar({
             type="button"
             onClick={() => setProjectsOpen((open) => !open)}
             aria-expanded={projectsOpen}
-            className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-muted"
+            className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-muted"
           >
             <span className="min-w-0">
               <span className="block truncate font-medium text-foreground/90">

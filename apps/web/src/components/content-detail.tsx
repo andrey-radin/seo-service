@@ -19,9 +19,9 @@ import {
   type PublicationTargetView,
 } from "@/lib/content-view";
 
-const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2 disabled:bg-muted";
+const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2 disabled:bg-muted";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
-const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
+const secondaryClass = "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const cardClass = "rounded-lg border border-border bg-card p-4";
 
 interface TargetForm {
@@ -71,7 +71,7 @@ function geoCitabilityOf(metadata: Record<string, unknown>): GeoCitabilityView |
 function GeoCitabilityBlock({ value }: { value: GeoCitabilityView }) {
   const tone = value.score >= 75 ? "text-emerald-400" : value.score >= 50 ? "text-amber-400" : "text-red-400";
   return (
-    <div className="mt-2 rounded-md border border-border bg-muted p-2.5">
+    <div className="mt-2 rounded-lg border border-border bg-muted p-2.5">
       <p className="text-xs font-medium text-foreground/80">
         Цитируемость для ИИ: <span className={tone}>{value.score}/100</span>
       </p>
@@ -278,7 +278,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
           <button type="button" className={secondaryClass} disabled={pending !== null} onClick={() => void refreshDetail()}>Обновить</button>
         </div>
       </div>
-      <div className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground/80">
+      <div className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground/80">
         {CONTENT_STATUS_GUIDANCE[item.status] ?? "Состояние требует проверки."}
         {item.status === "blocked" && detail.gates.some((gate) => isBlockingContentGate(gate) && gate.status !== "pass") && (
           <p className="mt-1 text-xs text-red-400">Блокирующие проверки: {detail.gates.filter((gate) => isBlockingContentGate(gate) && gate.status !== "pass").map((gate) => `${gate.gateId} (${gate.status})`).join(", ")}.</p>
@@ -299,7 +299,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         {detail.versions.length === 0 ? <div className="mt-3"><Empty>Версий пока нет.</Empty></div> : (
           <div className="mt-3 space-y-2">
             {detail.versions.map((version) => (
-              <details key={version.id} className="rounded-md border border-border" open={version.id === item.draftVersionId}>
+              <details key={version.id} className="rounded-lg border border-border" open={version.id === item.draftVersionId}>
                 <summary className="cursor-pointer px-3 py-2 text-sm">
                   <span className="font-medium text-foreground/90">Версия {version.versionNo} · {version.stage}</span>
                   {version.id === item.draftVersionId && <span className="ml-2 rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-400">текущая</span>}
@@ -405,7 +405,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         <h3 className="font-medium text-foreground">Цели публикации</h3>
         <div className="mt-3 space-y-2">
           {detail.targets.map((target) => (
-            <div key={target.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
+            <div key={target.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
               <div><p className="text-sm font-medium text-foreground/90">{target.name} {!target.enabled && <span className="text-xs text-muted-foreground">· отключена</span>}</p><p className="text-xs text-muted-foreground">{target.repository} · {target.baseBranch} · {target.contentPath}</p><a href={target.liveUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-400 hover:underline">{target.liveUrl}</a></div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={secondaryClass} disabled={pending !== null} onClick={() => editTarget(target)}>Изменить</button>

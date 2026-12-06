@@ -149,7 +149,7 @@ export default function ApiKeysPanel({
             required
             maxLength={120}
             placeholder="CI / отчёты"
-            className="mt-1 block w-52 rounded-md border border-border px-2 py-1.5 text-sm text-foreground"
+            className="mt-1 block w-52 rounded-lg border border-border px-2 py-1.5 text-sm text-foreground"
           />
         </label>
         <label className="text-xs text-muted-foreground">
@@ -160,7 +160,7 @@ export default function ApiKeysPanel({
             min={1}
             max={600}
             onChange={(event) => setRateLimit(Number(event.target.value))}
-            className="mt-1 block w-28 rounded-md border border-border px-2 py-1.5 text-sm text-foreground"
+            className="mt-1 block w-28 rounded-lg border border-border px-2 py-1.5 text-sm text-foreground"
           />
         </label>
         <button
@@ -195,7 +195,7 @@ export default function ApiKeysPanel({
               type="button"
               onClick={() => revokeKey(key.id)}
               disabled={pending}
-              className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-foreground/80 hover:bg-muted disabled:opacity-50"
+              className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs text-foreground/80 hover:bg-muted disabled:opacity-50"
             >
               Отозвать
             </button>

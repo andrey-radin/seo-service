@@ -29,12 +29,12 @@ export interface NeuroSetView {
   prompts: NeuroPromptView[];
 }
 
-const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2 text-sm";
+const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm";
 const labelClass = "block text-sm text-foreground/80";
 const primaryClass =
   "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
 const secondaryClass =
-  "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
+  "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const dangerClass =
   "rounded-md border border-red-500/30 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50";
 
@@ -370,7 +370,7 @@ export default function NeuroPromptSets({
                       {set.prompts.length === 0 ? (
                         <p className="mt-2 text-sm text-muted-foreground">Промптов нет — добавьте выше.</p>
                       ) : (
-                        <ul className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+                        <ul className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
                           {set.prompts.map((prompt) => (
                             <li key={prompt.id} className="group flex items-start gap-2 rounded px-1 py-0.5 hover:bg-muted">
                               <span className="flex-1 text-sm text-foreground/90">{prompt.text}</span>

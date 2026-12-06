@@ -88,7 +88,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={160}
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
           placeholder="Мой сайт"
         />
       </div>
@@ -102,7 +102,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           onChange={(event) => setDomain(event.target.value)}
           required
           maxLength={253}
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
           placeholder="example.ru"
         />
         <p className="mt-1 text-xs text-muted-foreground">Можно указать адрес страницы — сохраним только домен.</p>
@@ -115,7 +115,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           id="project-region"
           value={region}
           onChange={(event) => setRegion(event.target.value)}
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
           placeholder="213, 2"
         />
       </div>
@@ -127,7 +127,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           id="project-device"
           value={deviceDefault}
           onChange={(event) => setDeviceDefault(event.target.value as DeviceDefault)}
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         >
           <option value="desktop">Компьютер</option>
           <option value="mobile">Телефон</option>

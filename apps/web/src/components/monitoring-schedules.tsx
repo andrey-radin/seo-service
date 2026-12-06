@@ -17,9 +17,9 @@ const ENGINES = [
   ["alisa", "Алиса"],
 ] as const;
 
-const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2";
+const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
-const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
+const secondaryClass = "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const toneClasses = {
   emerald: "bg-emerald-500/10 text-emerald-300",
   amber: "bg-amber-500/10 text-amber-300",

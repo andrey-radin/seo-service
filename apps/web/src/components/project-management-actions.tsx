@@ -50,7 +50,7 @@ export default function ProjectManagementActions({
   return (
     <div className="space-y-4">
       {error && <p className="text-sm text-red-400">{error}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
         <div>
           <div className="text-sm font-medium text-foreground/90">Экспорт данных проекта</div>
           <p className="mt-1 text-xs text-muted-foreground">Zip с краулом, находками, позициями, TO DO и нейро-метриками.</p>
@@ -59,7 +59,7 @@ export default function ProjectManagementActions({
           type="button"
           disabled={pending !== null}
           onClick={() => void run("export")}
-          className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50"
+          className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50"
         >
           {pending === "export" ? "Ставим в очередь…" : "Экспортировать"}
         </button>

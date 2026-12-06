@@ -91,7 +91,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-medium text-muted-foreground">Каталог моделей</h2>
           <button type="button" onClick={() => void sync()} disabled={pending !== null}
-            className="rounded-md border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-50">
+            className="rounded-lg border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-50">
             {pending === "sync" ? "Синхронизация…" : "Синхронизировать с провайдером"}
           </button>
         </div>
@@ -112,7 +112,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
                 <button type="button"
                   onClick={() => void call(`toggle:${model.id}`, { action: "toggle", modelId: model.id, enabled: !model.enabled })}
                   disabled={pending !== null || model.health === "missing"}
-                  className="rounded-md border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-40">
+                  className="rounded-lg border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-40">
                   {model.enabled ? "Выключить" : "Включить"}
                 </button>
               </li>
@@ -157,7 +157,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
                 <select value={taskModel[option.task] ?? ""}
                   onChange={(event) => void saveSetting(option.task, event.target.value)}
                   disabled={pending !== null}
-                  className="min-w-64 rounded-md border border-border px-3 py-1 text-sm">
+                  className="min-w-64 rounded-lg border border-border px-3 py-1 text-sm">
                   <option value="">— из окружения —</option>
                   {models.filter((model) => model.health !== "missing").map((model) => (
                     <option key={model.id} value={model.id}>{model.id}{model.enabled ? "" : " (выключена)"}</option>

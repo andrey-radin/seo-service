@@ -76,7 +76,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
       </div>
       {error && <p className="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {visible.length === 0 ? (
-        <p className="mt-4 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
+        <p className="mt-4 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           Активных действий нет. Запустите аудит или «Советы по росту», чтобы собрать приоритеты.
         </p>
       ) : (
@@ -103,7 +103,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                       <button type="button" disabled={savingId === action.id} onClick={() => {
                         const reason = window.prompt("Почему игнорируем действие?");
                         if (reason?.trim()) void patch(action.id, { status: "ignored", ignoreReason: reason.trim() });
-                      }} className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted">
+                      }} className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted">
                         Игнорировать
                       </button>
                     )}
@@ -113,7 +113,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                   <label className="text-xs text-muted-foreground">Исполнитель
                     <select value={action.assigneeId ?? ""} disabled={savingId === action.id}
                       onChange={(event) => void patch(action.id, { assigneeId: event.target.value || null })}
-                      className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm">
+                      className="mt-1 w-full rounded-lg border border-border px-2 py-1.5 text-sm">
                       <option value="">Не назначен</option>
                       {assignees.map((assignee) => <option key={assignee.id} value={assignee.id}>{assignee.name}</option>)}
                     </select>
@@ -121,7 +121,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                   <label className="text-xs text-muted-foreground">Срок
                     <input type="date" value={action.dueDate ?? ""} disabled={savingId === action.id}
                       onChange={(event) => void patch(action.id, { dueDate: event.target.value || null })}
-                      className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm" />
+                      className="mt-1 w-full rounded-lg border border-border px-2 py-1.5 text-sm" />
                   </label>
                   <div className="text-xs text-muted-foreground">Затронуто: <span className="font-medium text-foreground">{action.affected.length} URL</span></div>
                 </div>

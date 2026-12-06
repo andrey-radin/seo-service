@@ -70,7 +70,7 @@ export default function ProjectResults({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Инструмент, отчёт или формат"
-            className="mt-1 block w-full rounded-md border border-border px-3 py-2 text-sm text-foreground"
+            className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground"
           />
         </label>
         <label className="text-xs text-muted-foreground">
@@ -78,7 +78,7 @@ export default function ProjectResults({
           <select
             value={type}
             onChange={(event) => setType(event.target.value as typeof type)}
-            className="mt-1 block rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+            className="mt-1 block rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
           >
             <option value="all">Всё</option>
             <option value="runs">Запуски</option>
@@ -90,7 +90,7 @@ export default function ProjectResults({
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value)}
-            className="mt-1 block rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+            className="mt-1 block rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
           >
             <option value="all">Любой</option>
             <option value="done">Завершён</option>

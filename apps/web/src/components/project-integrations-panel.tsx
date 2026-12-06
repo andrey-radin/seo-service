@@ -59,7 +59,7 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
         const cred = view?.credentials.find((c) => c.provider === p.id);
         const extraValue = p.id === "yandex_webmaster" ? view?.integration?.webmasterHostId : view?.integration?.metrikaCounterId;
         return (
-          <div key={p.id} className="rounded-md border border-border p-3 text-sm">
+          <div key={p.id} className="rounded-lg border border-border p-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="font-medium">{p.title}</span>
               <span className="text-xs text-muted-foreground">
@@ -89,7 +89,7 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
           </div>
         );
       })}
-      <div className="rounded-md border border-border p-3 text-sm">
+      <div className="rounded-lg border border-border p-3 text-sm">
         <div className="flex items-center justify-between">
           <span className="font-medium">Привязка региона</span>
           <span className="text-xs text-muted-foreground">{view?.regionBinding ? (REGION_STATUS[view.regionBinding.status] ?? view.regionBinding.status) : "нет данных"}</span>

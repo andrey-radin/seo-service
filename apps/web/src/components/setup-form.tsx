@@ -49,7 +49,7 @@ export default function SetupForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
       <div>
@@ -59,7 +59,7 @@ export default function SetupForm() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
       <div>
@@ -70,7 +70,7 @@ export default function SetupForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={12}
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
       <div>
@@ -80,7 +80,7 @@ export default function SetupForm() {
           value={workspaceName}
           onChange={(e) => setWorkspaceName(e.target.value)}
           placeholder="SEO-center"
-          className="mt-1 w-full rounded-md border border-border px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
       <div>
@@ -90,7 +90,7 @@ export default function SetupForm() {
           value={setupCode}
           onChange={(e) => setSetupCode(e.target.value)}
           required
-          className="mt-1 w-full rounded-md border border-border px-3 py-2 font-mono"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2 font-mono"
         />
         <p className="mt-1 text-xs text-muted-foreground">
           Одноразовый код из SETUP_CODE в .env сервера.

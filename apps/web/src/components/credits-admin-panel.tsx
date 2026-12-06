@@ -180,7 +180,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                           min={0}
                           value={limitInput}
                           onChange={(event) => setLimitInput(event.target.value)}
-                          className="w-32 rounded-md border border-border px-3 py-1 text-sm"
+                          className="w-32 rounded-lg border border-border px-3 py-1 text-sm"
                           placeholder="Лимит"
                         />
                         <button
@@ -197,7 +197,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                             setEditingLimit(null);
                             setLimitInput("");
                           }}
-                          className="rounded-md border border-border px-3 py-1 text-sm text-foreground/80"
+                          className="rounded-lg border border-border px-3 py-1 text-sm text-foreground/80"
                         >
                           Отмена
                         </button>
@@ -210,7 +210,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                           setLimitInput(String(limit));
                         }}
                         disabled={pending !== null}
-                        className="rounded-md border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
+                        className="rounded-lg border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
                       >
                         Задать лимит на {date}
                       </button>

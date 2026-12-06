@@ -242,7 +242,7 @@ export default function RunForm({
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             disabled={Boolean(initialProjectId)}
-            className="mt-1 w-full rounded-md border border-border px-3 py-2"
+            className="mt-1 w-full rounded-lg border border-border px-3 py-2"
           >
             <option value="">— без проекта —</option>
             {projects.map((project) => (
@@ -287,7 +287,7 @@ export default function RunForm({
               <div
                 role="group"
                 aria-labelledby={`rf-${field.name}-label`}
-                className="mt-1 rounded-md border border-border p-3"
+                className="mt-1 rounded-lg border border-border p-3"
               >
                 <div className="grid max-h-44 grid-cols-1 gap-x-4 gap-y-1 overflow-y-auto sm:grid-cols-2">
                   {regions.map((region) => {
@@ -323,7 +323,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-border px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-2"
               >
                 <option value="">— не выбрано —</option>
                 {regions.map((region) => (
@@ -339,7 +339,7 @@ export default function RunForm({
                   value={values[field.name] ?? ""}
                   disabled={noProject || (field.kind === "keywordSet" ? keywordSets.length === 0 : promptSets.length === 0)}
                   onChange={(e) => onSetSelected(field, e.target.value)}
-                  className="w-full rounded-md border border-border px-3 py-2 disabled:bg-muted disabled:text-muted-foreground"
+                  className="w-full rounded-lg border border-border px-3 py-2 disabled:bg-muted disabled:text-muted-foreground"
                 >
                   <option value="">— выберите набор —</option>
                   {field.kind === "keywordSet"
@@ -373,7 +373,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-border px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-2"
               >
                 {!field.required && <option value="">— по умолчанию —</option>}
                 {(field.options ?? []).map((option) => (
@@ -386,7 +386,7 @@ export default function RunForm({
               <div
                 role="group"
                 aria-labelledby={`rf-${field.name}-label`}
-                className="mt-1 rounded-md border border-border p-3"
+                className="mt-1 rounded-lg border border-border p-3"
               >
                 <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
                   {(field.options ?? []).map((option) => {
@@ -413,7 +413,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-border px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-2"
               >
                 <option value="">— по умолчанию —</option>
                 <option value="true">Да</option>
@@ -426,7 +426,7 @@ export default function RunForm({
                 onChange={(e) => setValue(field.name, e.target.value)}
                 rows={field.kind === "json" ? 6 : 5}
                 spellCheck={false}
-                className="mt-1 w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-2 font-mono text-xs"
               />
             ) : field.kind === "importFiles" ? (
               <div className="mt-1 space-y-1">
@@ -446,7 +446,7 @@ export default function RunForm({
                   onChange={(e) => setValue(field.name, e.target.value)}
                   rows={3}
                   spellCheck={false}
-                  className="w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
+                  className="w-full rounded-lg border border-border px-3 py-2 font-mono text-xs"
                 />
                 {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
                 {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
@@ -470,7 +470,7 @@ export default function RunForm({
                   readOnly
                   placeholder="ID загруженного файла"
                   spellCheck={false}
-                  className="w-full rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs"
+                  className="w-full rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs"
                 />
                 {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
                 {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
@@ -481,7 +481,7 @@ export default function RunForm({
                 type={field.kind === "number" ? "number" : "text"}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-border px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-2"
               />
             )}
 

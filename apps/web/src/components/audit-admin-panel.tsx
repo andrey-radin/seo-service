@@ -46,7 +46,7 @@ export function AuditAdminPanel({ initialEntries }: Props) {
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Фильтр по действию или объекту…"
-          className="w-full rounded-md border border-border px-3 py-1 text-sm"
+          className="w-full rounded-lg border border-border px-3 py-1 text-sm"
         />
       </div>
 

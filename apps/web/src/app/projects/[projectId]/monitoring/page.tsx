@@ -78,7 +78,7 @@ export default async function ProjectMonitoringPage({ params }: {
           Снимков аудита: {snapshotCount}. Сравниваются два последних обхода; первый снимок становится baseline, а не выдуманным улучшением.
         </p>
         {!diff ? (
-          <p className="mt-5 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Снимков пока нет. Запустите аудит проекта.</p>
+          <p className="mt-5 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Снимков пока нет. Запустите аудит проекта.</p>
         ) : diff.kind === "baseline" ? (
           <div className="mt-5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
             Baseline создан: {diff.snapshot.pages.length} страниц, {diff.snapshot.findings.length} находок. Следующий аудит покажет изменения.
@@ -92,7 +92,7 @@ export default async function ProjectMonitoringPage({ params }: {
                 ["Ухудшились", diff.findings.worsened.length],
                 ["Улучшились", diff.findings.improved.length],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-md border border-border bg-card p-3">
+                <div key={String(label)} className="rounded-lg border border-border bg-card p-3">
                   <div className="text-xs text-muted-foreground">{label}</div>
                   <div className="mt-1 text-xl font-semibold text-foreground">{value}</div>
                 </div>

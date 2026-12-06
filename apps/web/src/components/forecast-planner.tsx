@@ -12,7 +12,7 @@ interface ForecastResult {
   priorityScore: number | null;
 }
 
-const inputClass = "mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm";
+const inputClass = "mt-1 w-full rounded-lg border border-border px-2 py-1.5 text-sm";
 
 export default function ForecastPlanner({ projectId, options }: { projectId: string; options: ForecastOption[] }) {
   const [phrase, setPhrase] = useState(options[0]?.phrase ?? "");
@@ -65,7 +65,7 @@ export default function ForecastPlanner({ projectId, options }: { projectId: str
     }
   }
 
-  if (!selected) return <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Нет фраз с измеренной частотностью. Сначала соберите Wordstat или query_metrics.</p>;
+  if (!selected) return <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Нет фраз с измеренной частотностью. Сначала соберите Wordstat или query_metrics.</p>;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">

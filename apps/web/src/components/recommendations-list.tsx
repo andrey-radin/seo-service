@@ -17,7 +17,7 @@ export default function RecommendationsList({
 }) {
   if (recommendations.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
         Открытых рекомендаций нет. Запустите «Советы по росту» в плане работ, чтобы собрать приоритеты.
       </div>
     );
@@ -26,7 +26,7 @@ export default function RecommendationsList({
   return (
     <div className="space-y-3">
       {recommendations.map((recommendation) => (
-        <article key={recommendation.id} className="rounded-xl border border-border bg-card p-4">
+        <article key={recommendation.id} className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="rounded bg-muted px-2 py-0.5 font-medium text-foreground/80">
               {PRIORITY_LABEL[recommendation.priority] ?? `P${recommendation.priority}`}

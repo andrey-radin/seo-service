@@ -22,7 +22,7 @@ function ActionLink({
   return (
     <Link
       href={href as Route}
-      className="rounded-md border border-border p-3 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
+      className="rounded-lg border border-border p-3 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
     >
       <div className="text-sm font-medium text-foreground/90">{title}</div>
       <p className="mt-1 text-xs text-muted-foreground">{description}</p>

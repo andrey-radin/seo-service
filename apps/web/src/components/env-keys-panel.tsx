@@ -106,7 +106,7 @@ export default function EnvKeysPanel({ initialKeys }: { initialKeys: EnvKeyView[
               value={drafts[key.name] ?? ""}
               onChange={(event) => setDraft(key.name, event.target.value)}
               placeholder={key.configured ? "•••• (не менять)" : "ввести значение"}
-              className="w-full rounded-md border border-border px-3 py-1.5 text-sm focus:border-emerald-500/40 focus:outline-none"
+              className="w-full rounded-lg border border-border px-3 py-1.5 text-sm focus:border-emerald-500/40 focus:outline-none"
             />
           </div>
         ))}

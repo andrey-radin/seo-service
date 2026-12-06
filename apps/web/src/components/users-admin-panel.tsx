@@ -146,7 +146,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
-                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-1 text-sm"
               />
             </label>
             <label className="block text-sm">
@@ -156,7 +156,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-1 text-sm"
               />
             </label>
           </div>
@@ -169,7 +169,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 minLength={12}
-                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-1 text-sm"
               />
             </label>
             <label className="block text-sm">
@@ -177,7 +177,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
               <select
                 value={newRole}
                 onChange={(event) => setNewRole(event.target.value as AdminUserView["role"])}
-                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-lg border border-border px-3 py-1 text-sm"
               >
                 <option value="user">Пользователь</option>
                 <option value="admin">Администратор</option>
@@ -244,7 +244,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                             )
                           }
                           disabled={pending !== null}
-                          className="rounded-md border border-border px-2 py-1 text-xs"
+                          className="rounded-lg border border-border px-2 py-1 text-xs"
                         >
                           <option value="user">Пользователь</option>
                           <option value="admin">Администратор</option>
@@ -257,7 +257,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           disabled={pending !== null}
                           className={
                             isBlocked
-                              ? "rounded-md border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
+                              ? "rounded-lg border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
                               : "rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-400 disabled:opacity-50"
                           }
                         >
@@ -269,7 +269,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           type="button"
                           onClick={() => void revokeSessions(userRow)}
                           disabled={pending !== null}
-                          className="rounded-md border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
+                          className="rounded-lg border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
                         >
                           Отозвать сессии
                         </button>

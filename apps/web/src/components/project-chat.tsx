@@ -30,7 +30,7 @@ function isoStamp(value: string | null): string {
 
 function Report({ chat }: { chat: ChatReportView }) {
   return (
-    <div className="mt-2 rounded-md border border-border bg-card p-3">
+    <div className="mt-2 rounded-lg border border-border bg-card p-3">
       <p className="text-xs text-muted-foreground">
         {isoStamp(chat.generatedAt)}
         {chat.model ? ` · ${chat.model}` : ""}
@@ -208,7 +208,7 @@ export default function ProjectChat({
           rows={3}
           maxLength={CHAT_LIMITS.maxQuestion}
           placeholder="Например: какие критичные находки у страницы /pricing и что с ними делать?"
-          className="mt-1 w-full rounded-md border border-border px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm"
         />
         <div className="mt-2 flex items-center gap-3">
           <button

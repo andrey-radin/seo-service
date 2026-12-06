@@ -48,7 +48,7 @@ export default async function ProjectLayout({
           </div>
           <Link
             href={`/projects/${projectId}/settings` as Route}
-            className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted"
+            className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted"
           >
             Настройки проекта
           </Link>

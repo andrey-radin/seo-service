@@ -7,7 +7,7 @@ export default async function AppHeader() {
         <form action="/api/auth/sign-out" method="post">
           <button
             type="submit"
-            className="rounded-md border border-border px-3 py-1 text-foreground/80 hover:bg-muted"
+            className="rounded-lg border border-border px-3 py-1 text-foreground/80 hover:bg-muted"
           >
             Выйти
           </button>
