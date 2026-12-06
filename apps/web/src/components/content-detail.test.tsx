@@ -28,6 +28,7 @@ function blockedDetail(): ContentDetailView {
       projectId: "22222222-2222-4222-8222-222222222222",
       slug: "statya",
       title: null,
+      geoScore: null,
       primaryUrl: null,
       language: "ru",
       status: "blocked",

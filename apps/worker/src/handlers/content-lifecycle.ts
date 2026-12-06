@@ -12,6 +12,7 @@ import {
   contentProduceInputSchema,
   evaluateContentGates,
   hasBlockingGateFailure,
+  scoreGeoCitability,
   normalizeContentText,
   verifyArticleClaims,
   type ContentArticle,
@@ -737,6 +738,10 @@ export function createContentFactCheckHandler(
           const occurrences = countOccurrences(articleWords, phrase);
           return { phrase, required: true, present: occurrences > 0, occurrences };
         });
+        const geoCitability = scoreGeoCitability(article, {
+          lastmod: savedPlan.lastmod ?? null,
+          checkedAt: options.now?.() ?? new Date(),
+        });
         const appended = await appendContentVersion(context.db, {
           itemId,
           expectedRevision: item.revision,
@@ -753,6 +758,7 @@ export function createContentFactCheckHandler(
           actorId: context.actor.userId,
           metadata: {
             planVersionId,
+            geoCitability,
             factCheck: {
               ...verification,
               verifiedSourceIds,

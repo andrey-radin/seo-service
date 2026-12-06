@@ -9,7 +9,7 @@ import {
 import AppShell from "@/components/app-shell";
 import { getDb, withWorkspace } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { contentTitlesByItem } from "@/lib/content-titles";
+import { contentVersionInfoByItem } from "@/lib/content-titles";
 import { runToolLabel } from "@/lib/tool-titles";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +42,14 @@ export default async function InboxPage() {
       const items = await listContentItems(db, actor, project.id, 100);
       const pending = items.filter((item) => REVIEW_STATUSES.has(item.status));
       if (pending.length > 0) {
-        const titles = await contentTitlesByItem(db, pending);
+        const versionInfo = await contentVersionInfoByItem(db, pending);
         for (const item of pending) {
+          const info = versionInfo.get(item.id);
           reviewItems.push({
             projectId: project.id,
             projectName: project.name,
             itemId: item.id,
-            title: titles.get(item.id) ?? item.slug,
+            title: info?.title ?? item.slug,
             status: item.status,
             updatedAt: item.updatedAt.toISOString(),
           });

@@ -5,6 +5,8 @@ export interface ContentItemView {
   projectId: string;
   slug: string;
   title: string | null;
+  /** Оценка цитируемости для ИИ 0–100 (самая свежая оценённая версия). */
+  geoScore: number | null;
   primaryUrl: string | null;
   language: string;
   status: string;

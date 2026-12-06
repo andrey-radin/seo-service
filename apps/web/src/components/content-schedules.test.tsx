@@ -23,6 +23,7 @@ const item = {
   projectId: PROJECT,
   slug: "statya",
   title: null,
+  geoScore: null,
   primaryUrl: null,
   language: "ru",
   status: "published",

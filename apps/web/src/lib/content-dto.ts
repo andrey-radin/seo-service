@@ -35,12 +35,17 @@ export function contentVersionTitle(content: unknown): string | null {
   return null;
 }
 
-export function contentItemView(item: ContentItemRow, title: string | null = null): ContentItemView {
+export function contentItemView(
+  item: ContentItemRow,
+  title: string | null = null,
+  geoScore: number | null = null,
+): ContentItemView {
   return {
     id: item.id,
     projectId: item.projectId,
     slug: item.slug,
     title,
+    geoScore,
     primaryUrl: item.primaryUrl,
     language: item.language,
     status: item.status,

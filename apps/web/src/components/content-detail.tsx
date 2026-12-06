@@ -36,6 +36,61 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-zinc-500">{children}</p>;
 }
 
+interface GeoCitabilityView {
+  score: number;
+  hints: string[];
+  breakdown: Record<string, { points: number; max: number; detail: string }>;
+}
+
+const GEO_SIGNAL_LABELS: Record<string, string> = {
+  intro_answer: "Ответ-first вводный абзац",
+  structure: "Структура разделов",
+  citable_blocks: "Цитируемые блоки (списки, FAQ)",
+  citations: "Цитаты источников",
+  freshness: "Свежесть (lastmod)",
+  meta: "Мета title/description",
+  length: "Объём статьи",
+};
+
+function geoCitabilityOf(metadata: Record<string, unknown>): GeoCitabilityView | null {
+  const value = metadata.geoCitability;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.score !== "number") return null;
+  const breakdown = (record.breakdown !== null && typeof record.breakdown === "object" && !Array.isArray(record.breakdown)
+    ? record.breakdown
+    : {}) as GeoCitabilityView["breakdown"];
+  return {
+    score: Math.round(record.score),
+    hints: Array.isArray(record.hints) ? record.hints.filter((h): h is string => typeof h === "string") : [],
+    breakdown,
+  };
+}
+
+function GeoCitabilityBlock({ value }: { value: GeoCitabilityView }) {
+  const tone = value.score >= 75 ? "text-emerald-700" : value.score >= 50 ? "text-amber-700" : "text-red-700";
+  return (
+    <div className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-2.5">
+      <p className="text-xs font-medium text-zinc-700">
+        Цитируемость для ИИ: <span className={tone}>{value.score}/100</span>
+      </p>
+      <ul className="mt-1.5 space-y-0.5">
+        {Object.entries(value.breakdown).map(([key, signal]) => (
+          <li key={key} className="flex justify-between gap-3 text-[11px] text-zinc-500">
+            <span>{GEO_SIGNAL_LABELS[key] ?? key}</span>
+            <span className="shrink-0">{signal.points}/{signal.max} · {signal.detail}</span>
+          </li>
+        ))}
+      </ul>
+      {value.hints.length > 0 && (
+        <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-zinc-600">
+          {value.hints.slice(0, 4).map((hint) => <li key={hint}>{hint}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function emptyTargetForm(credentials: CredentialChoice[]): TargetForm {
   return {
     name: "",
@@ -253,6 +308,10 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
                 <div className="border-t border-zinc-100 px-3 py-2">
                   <p className="break-all font-mono text-[11px] text-zinc-400">SHA-256: {version.contentHash}</p>
                   {version.runId && <Link href={`/runs/${version.runId}` as Route} className="text-xs text-emerald-700 hover:underline">Запуск версии</Link>}
+                  {(() => {
+                    const geo = geoCitabilityOf(version.metadata);
+                    return geo ? <GeoCitabilityBlock value={geo} /> : null;
+                  })()}
                   <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-zinc-50 p-3 text-xs text-zinc-700">{jsonData(version.content)}</pre>
                 </div>
               </details>

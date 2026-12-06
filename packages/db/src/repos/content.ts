@@ -395,11 +395,11 @@ export async function listContentItems(
 export async function listContentVersionContents(
   db: Database,
   versionIds: string[],
-): Promise<Array<{ id: string; content: unknown }>> {
+): Promise<Array<{ id: string; content: unknown; metadata: Record<string, unknown> }>> {
   const ids = [...new Set(versionIds.filter((id) => typeof id === "string" && id.length > 0))];
   if (ids.length === 0) return [];
   return db
-    .select({ id: contentVersions.id, content: contentVersions.content })
+    .select({ id: contentVersions.id, content: contentVersions.content, metadata: contentVersions.metadata })
     .from(contentVersions)
     .where(and(inArray(contentVersions.id, ids), eq(contentVersions.workspaceId, workspace())));
 }

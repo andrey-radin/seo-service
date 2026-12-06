@@ -24,7 +24,7 @@ function gates(status = "pass", blocking = true): ContentGateView[] {
 function detail(): ContentDetailView {
   return {
     item: {
-      id: "item", projectId: "project", slug: "statya", title: null, primaryUrl: null, language: "ru",
+      id: "item", projectId: "project", slug: "statya", title: null, geoScore: null, primaryUrl: null, language: "ru",
       status: "published", revision: 1, draftVersionId: "live", liveVersionId: "live", updatedAt: "2026-11-26T00:00:00.000Z",
     },
     versions: [

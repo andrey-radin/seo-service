@@ -305,6 +305,20 @@ export default function ContentList({ projectId, initialItems }: {
                   <td className="px-4 py-3">
                     <Link href={`/projects/${projectId}/content/${item.id}` as Route} className="font-medium text-zinc-900 hover:text-emerald-700">{item.title ?? item.slug}</Link>
                     {item.title && <div className="text-xs text-zinc-400">{item.slug}</div>}
+                    {item.geoScore !== null && (
+                      <span
+                        title="Оценка цитируемости для ИИ (0–100): структура, FAQ, списки, источники, свежесть"
+                        className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                          item.geoScore >= 75
+                            ? "bg-emerald-100 text-emerald-800"
+                            : item.geoScore >= 50
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        ИИ-цитируемость {item.geoScore}
+                      </span>
+                    )}
                     {item.primaryUrl && <div className="max-w-sm truncate text-xs text-zinc-400">{item.primaryUrl}</div>}
                   </td>
                   <td className="max-w-xs px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs ${contentStatusClass(item.status)}`}>{CONTENT_STATUS_LABELS[item.status] ?? item.status}</span><p className="mt-1 text-xs text-zinc-500">{CONTENT_STATUS_GUIDANCE[item.status] ?? "Состояние требует проверки."}</p></td>

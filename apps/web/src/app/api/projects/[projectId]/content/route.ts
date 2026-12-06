@@ -1,7 +1,7 @@
 import { listContentItems } from "@seo/db";
 import { getDb, withWorkspace } from "../../../../../lib/db";
 import { contentItemView } from "../../../../../lib/content-dto";
-import { contentTitlesByItem } from "../../../../../lib/content-titles";
+import { contentVersionInfoByItem } from "../../../../../lib/content-titles";
 import {
   assertContentReferences,
   assertPrimaryUrlDomain,
@@ -33,8 +33,11 @@ export async function GET(request: Request, { params }: Context) {
     }
     const items = await withWorkspace(scope.user.workspaceId, async () => {
       const rows = await listContentItems(getDb(), scope.actor, projectId, limit);
-      const titles = await contentTitlesByItem(getDb(), rows);
-      return rows.map((row) => contentItemView(row, titles.get(row.id) ?? null));
+      const versionInfo = await contentVersionInfoByItem(getDb(), rows);
+      return rows.map((row) => {
+        const info = versionInfo.get(row.id);
+        return contentItemView(row, info?.title ?? null, info?.geoScore ?? null);
+      });
     });
     return contentJson({ items });
   } catch (error) {
