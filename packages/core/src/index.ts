@@ -24,3 +24,4 @@ export * from "./semantics/ngrams";
 export * from "./forecast/seo-forecast";
 export * from "./monitoring/types";
 export * from "./monitoring/audit-diff";
+export * from "./monitoring/quick-wins";

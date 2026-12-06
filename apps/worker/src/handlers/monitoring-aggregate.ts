@@ -5,6 +5,7 @@ import type {
   TrafficDailyRow,
   WebmasterDailyRow,
 } from "@seo/db";
+import { buildQuickWins, type QuickWinsResult } from "@seo/core";
 import { mskDate } from "@seo/db";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
@@ -118,6 +119,8 @@ export interface MonitoringSnapshot {
     serp: { queries: number; unavailable: number };
     trafficSync: { status: string | null; notes: string[] };
   };
+  /** Ключи в зоне 11–30: дотянуть до ТОП-10 дешевле новых. */
+  quickWins: QuickWinsResult;
   notes: string[];
 }
 
@@ -372,6 +375,7 @@ export function createMonitoringAggregateHandler(
       const neuro = latestPerEngine(neuroRows);
       const serp = serpSnapshot(manifest);
       const trafficSync = trafficSyncSnapshot(manifest);
+      const quickWins = buildQuickWins(snapshots, { windowDays: periodDays, now: generated });
 
       const notes: string[] = [];
       if (traffic.days === 0) {
@@ -416,6 +420,7 @@ export function createMonitoringAggregateHandler(
         filters,
         neuro,
         sources: { serp, trafficSync },
+        quickWins,
         notes,
       };
 

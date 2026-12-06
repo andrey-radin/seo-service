@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { NotFoundError, assertProjectAccess, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
-import { diffAuditSnapshots } from "@seo/core";
+import { NotFoundError, assertProjectAccess, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
+import { buildQuickWins, diffAuditSnapshots } from "@seo/core";
 import MonitoringCharts from "@/components/monitoring-charts";
 import MonitoringSchedules from "@/components/monitoring-schedules";
 import NeuroPromptSets from "@/components/neuro-prompt-sets";
@@ -19,7 +19,7 @@ export default async function ProjectMonitoringPage({ params }: {
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { diff, snapshotCount, schedules, promptSets, sets, charts, keywordCount, region, device, projectDomain } = await withWorkspace(user.workspaceId, async () => {
+    const { diff, snapshotCount, schedules, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       const region = project.settings.region?.[0] ?? "213";
@@ -51,10 +51,12 @@ export default async function ProjectMonitoringPage({ params }: {
         .filter((entry) => entry.label === "Audit snapshot");
       const current = snapshots[0] ? parseAuditSnapshot(snapshots[0].data) : null;
       const previous = snapshots[1] ? parseAuditSnapshot(snapshots[1].data) : null;
-      const [charts, projectDomain] = await Promise.all([
+      const [charts, projectDomain, positionRows] = await Promise.all([
         loadMonitoringCharts(db, projectId),
         getProjectDomain(db, projectId),
+        listPositionSnapshots(db, { projectId, windowDays: 56 }),
       ]);
+      const quickWins = buildQuickWins(positionRows, { windowDays: 56 }).wins.slice(0, 15);
       return {
         snapshotCount: snapshots.length,
         diff: current ? diffAuditSnapshots(previous, current) : null,
@@ -66,6 +68,7 @@ export default async function ProjectMonitoringPage({ params }: {
         region,
         device,
         projectDomain: projectDomain ?? "",
+        quickWins,
       };
     });
     return (
@@ -133,6 +136,30 @@ export default async function ProjectMonitoringPage({ params }: {
             )}
           </div>
         )}
+        {quickWins.length > 0 && (
+          <section className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
+            <h2 className="font-medium text-zinc-900">Быстрые победы</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              Ключи на позициях 11–30: дотянуть до ТОП-10 дешевле, чем выводить новые. Обновите title/description и докройте раздел на целевой странице.
+            </p>
+            <ul className="mt-3 divide-y divide-emerald-100">
+              {quickWins.map((win) => (
+                <li key={`${win.keywordId}|${win.engine}|${win.region}|${win.device}`} className="flex flex-wrap items-baseline gap-x-3 py-2 text-sm">
+                  <span className="font-medium text-zinc-900">{win.phrase}</span>
+                  <span className="text-xs text-zinc-500">
+                    #{win.position}
+                    {win.previousPosition !== null && win.previousPosition !== win.position
+                      ? ` (было #${win.previousPosition})`
+                      : ""}
+                    {" · "}{win.engine}
+                  </span>
+                  <span className="break-all text-xs text-zinc-500">{win.url}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="mt-6">
           <h2 className="text-lg font-semibold text-zinc-900">Динамика</h2>
           <p className="mt-1 text-sm text-zinc-600">
