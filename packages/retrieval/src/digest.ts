@@ -15,6 +15,8 @@ export interface DigestFinding {
   /** Сколько страниц затронуто. */
   count: number;
   sampleUrls: readonly string[];
+  /** Человекочитаемые сообщения находок (data.message) — для лексического retrieval. */
+  sampleMessages: readonly string[];
 }
 
 export interface DigestCrawl {
@@ -77,6 +79,12 @@ export interface ProjectDigest {
   todos: readonly DigestTodo[];
 }
 
+const SEVERITY_RU: Record<string, string> = {
+  critical: "критичная",
+  warning: "предупреждение",
+  info: "информация",
+};
+
 function percent(value: number | null): string {
   if (value === null) return "нет данных";
   return `${(value * 100).toFixed(1)}%`;
@@ -101,12 +109,16 @@ export function buildProjectDocs(digest: ProjectDigest): RetrievalDoc[] {
   }
 
   for (const finding of digest.findings) {
+    const severityRu = SEVERITY_RU[finding.severity] ?? finding.severity;
     docs.push({
       ref: `finding:${finding.ruleId}`,
       kind: "finding",
-      title: `Находка ${finding.ruleId} (${finding.severity})`,
+      title: `Находка ${finding.ruleId} (${severityRu})`,
       text:
-        `Правило ${finding.ruleId}, важность ${finding.severity}, затронуто страниц: ${finding.count}.` +
+        `Правило ${finding.ruleId}, важность ${severityRu} (${finding.severity}), затронуто страниц: ${finding.count}.` +
+        (finding.sampleMessages.length > 0
+          ? ` Сообщения: ${finding.sampleMessages.slice(0, 3).join("; ")}.`
+          : "") +
         (finding.sampleUrls.length > 0
           ? ` Примеры URL: ${finding.sampleUrls.slice(0, 3).join(", ")}.`
           : ""),

@@ -23,7 +23,7 @@ function seed(state: MemoryStoreState): void {
       severity: "critical",
       url: "https://example.com/a",
       evidenceRefs: [],
-      data: {},
+      data: { message: "Отсутствует title" },
     },
   ];
   state.positionSnapshots = [

@@ -28,12 +28,14 @@ export const CHAT_EVAL_DIGEST: ProjectDigest = {
       severity: "critical",
       count: 3,
       sampleUrls: ["https://example.com/a", "https://example.com/b"],
+      sampleMessages: ["Отсутствует title"],
     },
     {
       ruleId: "description_length",
       severity: "info",
       count: 15,
       sampleUrls: ["https://example.com/c"],
+      sampleMessages: ["Description вне диапазона"],
     },
   ],
   positions: [

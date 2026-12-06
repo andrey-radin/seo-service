@@ -19,8 +19,8 @@ const DIGEST: ProjectDigest = {
   domain: "example.com",
   crawl: { runId: "run-1", pages: 42, links: 130 },
   findings: [
-    { ruleId: "title_missing", severity: "critical", count: 3, sampleUrls: ["https://example.com/a"] },
-    { ruleId: "h1_missing", severity: "warning", count: 7, sampleUrls: [] },
+    { ruleId: "title_missing", severity: "critical", count: 3, sampleUrls: ["https://example.com/a"], sampleMessages: ["Отсутствует title"] },
+    { ruleId: "h1_missing", severity: "warning", count: 7, sampleUrls: [], sampleMessages: ["Отсутствует H1"] },
   ],
   positions: [
     {
@@ -114,6 +114,12 @@ describe("buildProjectDocs", () => {
     const docs = buildProjectDocs(DIGEST);
     const position = docs.find((doc) => doc.ref === "position:монтаж котла");
     expect(position?.text).toContain("позиция нет данных");
+  });
+
+  it("текст находки включает человекочитаемые сообщения (data.message)", () => {
+    const docs = buildProjectDocs(DIGEST);
+    const doc = docs.find((item) => item.ref === "finding:title_missing");
+    expect(doc?.text).toContain("Сообщения: Отсутствует title");
   });
 
   it("считает фрагменты по видам", () => {

@@ -49,28 +49,83 @@ const MAX_FILTERS = 20;
 const MAX_NEURO = 30;
 const MAX_TODOS = 50;
 
+/** Дедуп находок: снапшот аудита и findings рана описывают одни и те же страницы. */
+function findingKey(finding: {
+  ruleId: string;
+  url: string | null;
+  data?: Record<string, unknown>;
+}): string {
+  const message = typeof finding.data?.message === "string" ? finding.data.message : "";
+  return `${finding.ruleId}|${finding.url ?? ""}|${message}`;
+}
+
+interface SnapshotFindingLike {
+  ruleId: string;
+  severity: string;
+  url: string | null;
+  message?: string;
+}
+
+/** Находки из последнего audit-снапшота проекта (мониторинг), если он есть. */
+function snapshotFindings(data: Record<string, unknown>): SnapshotFindingLike[] {
+  const findings = data.findings;
+  if (!Array.isArray(findings)) return [];
+  const out: SnapshotFindingLike[] = [];
+  for (const entry of findings) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const row = entry as Record<string, unknown>;
+    if (typeof row.ruleId !== "string") continue;
+    const severity = row.severity === "critical" || row.severity === "warning" ? row.severity : "info";
+    out.push({
+      ruleId: row.ruleId,
+      severity,
+      url: typeof row.url === "string" ? row.url : null,
+      ...(typeof row.message === "string" ? { message: row.message } : {}),
+    });
+  }
+  return out;
+}
+
 function reasonOf(error: unknown): string {
   if (error instanceof LlmError) return `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : String(error);
 }
 
 function aggregateFindings(
-  findings: readonly { ruleId: string; severity: string; url: string | null }[],
+  findings: readonly {
+    ruleId: string;
+    severity: string;
+    url: string | null;
+    data?: Record<string, unknown>;
+  }[],
 ): DigestFinding[] {
-  const byRule = new Map<string, { severity: string; count: number; urls: string[] }>();
+  const byRule = new Map<
+    string,
+    { severity: string; count: number; urls: string[]; messages: string[] }
+  >();
   for (const finding of findings) {
     const entry = byRule.get(finding.ruleId);
+    const message =
+      typeof finding.data?.message === "string" && finding.data.message !== ""
+        ? finding.data.message
+        : null;
     if (entry === undefined) {
       byRule.set(finding.ruleId, {
         severity: finding.severity,
         count: 1,
         urls: finding.url ? [finding.url] : [],
+        messages: message ? [message] : [],
       });
       continue;
     }
     entry.count += 1;
     if (finding.url && entry.urls.length < 3 && !entry.urls.includes(finding.url)) {
       entry.urls.push(finding.url);
+    }
+    // Лексический retrieval ищет по тексту: русские message из data.message —
+    // единственный человекочитаемый слой находки (ruleId — английский id).
+    if (message && entry.messages.length < 3 && !entry.messages.includes(message)) {
+      entry.messages.push(message);
     }
   }
   const candidates = [...byRule.entries()].map(([ruleId, entry]) => ({
@@ -84,28 +139,53 @@ function aggregateFindings(
   }));
 
   // §9.8: ранг — severity × impact, а не «сколько нашлось»; не больше
-  // MAX_FINDINGS правил и 3 примеров на правило.
+  // MAX_FINDINGS правил и 3 примеров на правило. selectEvidence возвращает
+  // только EvidenceItem — messages привязываем обратно по ruleId.
+  const messagesByRule = new Map(
+    [...byRule.entries()].map(([ruleId, entry]) => [ruleId, entry.messages]),
+  );
   return selectEvidence(candidates, { maxFindings: MAX_FINDINGS }).items.map((item) => ({
     ruleId: item.ruleId,
     severity: item.severity,
     count: item.affected,
     sampleUrls: item.examples,
+    sampleMessages: messagesByRule.get(item.ruleId) ?? [],
   }));
 }
 
 export async function loadDigest(store: DomainStore, projectId: string): Promise<ProjectDigest> {
-  const [domain, crawlGraph, positions, filters, neuro, competitors, todos] = await Promise.all([
-    store.getProjectDomain(projectId),
-    store.getLatestCrawlGraph(projectId),
-    store.listPositionSnapshots({ projectId, windowDays: POSITION_WINDOW_DAYS }),
-    store.listFilterChecks(projectId),
-    store.listNeuroMetricsDaily({ projectId, limit: MAX_NEURO }),
-    store.listProjectCompetitors(projectId),
-    store.listTodoTasks(projectId),
-  ]);
+  const [domain, crawlGraph, positions, filters, neuro, competitors, todos, auditSnapshots] =
+    await Promise.all([
+      store.getProjectDomain(projectId),
+      store.getLatestCrawlGraph(projectId),
+      store.listPositionSnapshots({ projectId, windowDays: POSITION_WINDOW_DAYS }),
+      store.listFilterChecks(projectId),
+      store.listNeuroMetricsDaily({ projectId, limit: MAX_NEURO }),
+      store.listProjectCompetitors(projectId),
+      store.listTodoTasks(projectId),
+      store.listAuditSnapshots(projectId, 1),
+    ]);
 
   // Находки живут в run-е краула, а не в проекте: берём последний краул.
+  // Плюс находки последнего audit-снапшота — мониторинг пересчитывает их
+  // по актуальному состоянию, и без них чат не видит «текущие» проблемы,
+  // если свежего краула ещё не было.
   const findings = crawlGraph ? await store.listFindings(crawlGraph.runId) : [];
+  const seen = new Set(findings.map(findingKey));
+  const snapshotRows = (auditSnapshots[0]?.data ? snapshotFindings(auditSnapshots[0].data) : [])
+    .filter((finding) => {
+      const key = `${finding.ruleId}|${finding.url ?? ""}|${finding.message ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((finding) => ({
+      ruleId: finding.ruleId,
+      severity: finding.severity,
+      url: finding.url,
+      data: { message: finding.message ?? "" },
+    }));
+  const allFindings = [...findings, ...snapshotRows];
 
   return {
     domain,
@@ -116,7 +196,7 @@ export async function loadDigest(store: DomainStore, projectId: string): Promise
           links: crawlGraph.links.length,
         }
       : null,
-    findings: aggregateFindings(findings),
+    findings: aggregateFindings(allFindings),
     positions: positions.slice(0, MAX_POSITIONS).map((row) => ({
       phrase: row.phrase,
       engine: row.engine,
