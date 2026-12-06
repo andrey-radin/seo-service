@@ -31,7 +31,7 @@
 
 ## Быстрый старт (разработка)
 
-Нужны Node.js 20+, pnpm и PostgreSQL 18. Redis не используется.
+Нужны Node.js >=22.12, pnpm 12 и PostgreSQL 18 (с расширением pgvector). Redis не используется.
 
 ```bash
 pnpm install
