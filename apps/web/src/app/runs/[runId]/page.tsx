@@ -2,13 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Route } from "next";
 import { uuidSchema } from "@seo/shared";
-import { NotFoundError, assertProjectAccess, runs } from "@seo/db";
-import { eq } from "drizzle-orm";
+import {
+  NotFoundError,
+  assertProjectAccess,
+  crawlPages,
+  findings,
+  jobs,
+  listWorkerHeartbeats,
+  runs,
+} from "@seo/db";
+import { asc, count, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import AutoRefresh from "@/components/auto-refresh";
 import EmptyState from "@/components/empty-state";
+import GenericManifestSections from "@/components/run-report";
 import { StatusBadge } from "@/components/status-badge";
+import { jobStepLabel, type RunJobStep } from "@/lib/run-jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +92,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
   if (!uuidSchema.safeParse(runId).success) notFound();
 
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
-  const run = await withWorkspace(user.workspaceId, async () => {
+  const data = await withWorkspace(user.workspaceId, async () => {
     const db = getDb();
     const runRows = await db.select().from(runs).where(eq(runs.id, runId)).limit(1);
     const run = runRows[0];
@@ -96,9 +107,43 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       if (error instanceof NotFoundError) return null;
       throw error;
     }
-    return run;
+
+    const [jobRows, workerRows, findingsCount, pagesCount] = await Promise.all([
+      db
+        .select({
+          id: jobs.id,
+          kind: jobs.kind,
+          status: jobs.status,
+          unitIndex: jobs.unitIndex,
+          completeness: jobs.completeness,
+          lastError: jobs.lastError,
+          payload: jobs.payload,
+        })
+        .from(jobs)
+        .where(eq(jobs.runId, run.id))
+        .orderBy(asc(jobs.unitIndex), asc(jobs.createdAt)),
+      listWorkerHeartbeats(db),
+      db.select({ value: count() }).from(findings).where(eq(findings.runId, run.id)),
+      db.select({ value: count() }).from(crawlPages).where(eq(crawlPages.runId, run.id)),
+    ]);
+    return { run, jobRows, workerRows, findingsCount, pagesCount };
   });
-  if (!run) notFound();
+  if (!data) notFound();
+  const { run, jobRows, workerRows, findingsCount, pagesCount } = data;
+
+  const steps: RunJobStep[] = jobRows.map((job) => ({
+    id: job.id,
+    kind: job.kind,
+    status: job.status,
+    unitIndex: job.unitIndex,
+    completeness: job.completeness === null ? null : Number(job.completeness),
+    toolId: typeof job.payload?.toolId === "string" ? job.payload.toolId : null,
+    lastError: job.lastError,
+  }));
+  const activeRun = run.status === "queued" || run.status === "running" || run.status === "paused";
+  const workersAlive = workerRows.some((worker) => !worker.stale);
+  const totalFindings = findingsCount[0]?.value ?? 0;
+  const crawledPages = pagesCount[0]?.value ?? 0;
 
   const manifest = isObject(run.manifest) ? run.manifest : {};
 
@@ -167,10 +212,77 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
         <StatusBadge status={run.status} />
       </div>
 
+      <AutoRefresh active={activeRun} />
+
       {degradations.length > 0 && (
         <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
           Деградации: {degradations.join(", ")}
         </p>
+      )}
+
+      {activeRun && !workersAlive && (
+        <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+          Фоновые воркеры не отвечают — запуск может ждать в очереди. Проверьте, что worker
+          запущен (<code>pnpm worker:dev</code>).
+        </p>
+      )}
+
+      {run.projectId !== null && (
+        <nav className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-xs uppercase tracking-wide text-muted-foreground">Проект:</span>
+          {(
+            [
+              ["Обзор", ""],
+              ["План работ", "/actions"],
+              ["Результаты", "/results"],
+              ["Мониторинг", "/monitoring"],
+              ["Рекомендации", "/recommendations"],
+            ] as const
+          ).map(([label, suffix]) => (
+            <Link
+              key={label}
+              href={`/projects/${run.projectId}${suffix}` as Route}
+              className="rounded-full border border-border px-3 py-1 text-muted-foreground hover:border-success/50 hover:text-success"
+            >
+              {label}
+            </Link>
+          ))}
+          {totalFindings > 0 && (
+            <span className="ml-1 text-xs text-muted-foreground">
+              · находок по прогону: {totalFindings}
+            </span>
+          )}
+        </nav>
+      )}
+
+      {steps.length > 0 && (
+        <Section
+          title="Шаги запуска"
+          subtitle={
+            crawledPages > 0
+              ? `Собрано страниц: ${crawledPages}. Статусы обновляются автоматически.`
+              : "Статусы обновляются автоматически."
+          }
+        >
+          <ol className="space-y-2">
+            {steps.map((step) => (
+              <li key={step.id} className="flex items-center gap-3 text-sm">
+                <StatusBadge status={step.status} />
+                <span className="flex-1 text-foreground/90">{jobStepLabel(step)}</span>
+                {step.completeness !== null && step.completeness > 0 && step.completeness < 1 && (
+                  <span className="text-xs text-muted-foreground">
+                    {Math.round(step.completeness * 100)}%
+                  </span>
+                )}
+                {step.lastError && (
+                  <span className="max-w-[280px] truncate text-xs text-danger" title={step.lastError}>
+                    {step.lastError}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Section>
       )}
 
       <Section
@@ -458,6 +570,8 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
             ))}
         </Section>
       )}
+
+      <GenericManifestSections manifest={manifest} />
     </AppShell>
   );
 }

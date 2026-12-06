@@ -1,11 +1,12 @@
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import AutoRefresh from "@/components/auto-refresh";
 import EmptyState from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
 import type { Route } from "next";
-import { runs } from "@seo/db";
+import { listWorkerHeartbeats, runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
 import { RUN_KIND_LABELS, runToolLabel } from "@/lib/tool-titles";
 import { Card } from "@/components/ui/card";
@@ -16,24 +17,34 @@ export const dynamic = "force-dynamic";
 export default async function RunsPage() {
   const user = await requireUser();
 
-  const rows = await withWorkspace(user.workspaceId, () =>
-    getDb()
-      .select({
-        id: runs.id,
-        toolId: runs.toolId,
-        kind: runs.kind,
-        status: runs.status,
-        createdAt: runs.createdAt,
-        finishedAt: runs.finishedAt,
-        creditsReserved: runs.creditsReserved,
-        creditsUsed: runs.creditsUsed,
-        degradations: runs.degradations,
-      })
-      .from(runs)
-      .where(eq(runs.initiatedBy, user.id))
-      .orderBy(desc(runs.createdAt))
-      .limit(50),
+  const [rows, workerRows] = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const [runRows, heartbeats] = await Promise.all([
+      db
+        .select({
+          id: runs.id,
+          toolId: runs.toolId,
+          kind: runs.kind,
+          status: runs.status,
+          createdAt: runs.createdAt,
+          finishedAt: runs.finishedAt,
+          creditsReserved: runs.creditsReserved,
+          creditsUsed: runs.creditsUsed,
+          degradations: runs.degradations,
+        })
+        .from(runs)
+        .where(eq(runs.initiatedBy, user.id))
+        .orderBy(desc(runs.createdAt))
+        .limit(50),
+      listWorkerHeartbeats(db),
+    ]);
+    return [runRows, heartbeats] as const;
+  });
+
+  const hasActive = rows.some((run) =>
+    ["queued", "running", "paused"].includes(run.status),
   );
+  const workersAlive = workerRows.some((worker) => !worker.stale);
 
   return (
     <AppShell>
@@ -41,6 +52,13 @@ export default async function RunsPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         Последние 50 прогонов пользователя {user.email}
       </p>
+      <AutoRefresh active={hasActive} />
+      {hasActive && !workersAlive && (
+        <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+          Фоновые воркеры не отвечают — запуски в очереди не выполняются. Запустите worker
+          (<code>pnpm worker:dev</code>).
+        </p>
+      )}
       {rows.length === 0 ? (
         <EmptyState>
           Запусков пока нет. Запустите инструмент из раздела «Инструменты» или на карточке проекта.
@@ -54,7 +72,7 @@ export default async function RunsPage() {
                 <th className="px-4 py-3">Инструмент</th>
                 <th className="px-4 py-3">Тип</th>
                 <th className="px-4 py-3">Статус</th>
-                <th className="px-4 py-3">Кредиты</th>
+                <th className="px-4 py-3">Кредиты (spent/reserved)</th>
                 <th className="px-4 py-3">Деградации</th>
               </tr>
             </thead>
