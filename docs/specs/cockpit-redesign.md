@@ -13,8 +13,8 @@ Badge-система статусов, примитивы Card/Button/Badge/Inpu
 - [x] **1. Тёмная палитра:** zinc-950 фон, zinc-900 поверхности, hairline-границы,
   emerald-акцент. `color-scheme: dark`. Критерий: все страницы тёмные без правок компонентов
   (кодифай zinc/neutral/status-цветов → семантические токены в 74 файлах).
-- [~] **2. Примитивы:** созданы `ui/card.tsx`, `ui/button.tsx`, `ui/badge.tsx`.
-  Массовая миграция страниц на `<Card>` НЕ сделана — следующий шаг.
+- [x] **2. Примитивы:** `ui/card.tsx`, `ui/button.tsx`, `ui/badge.tsx`; 25 статических
+  карточек мигрированы на `<Card>` (остальные — с вариантами/динамикой, осознанно оставлены).
 - [x] **3. Типографика:** Inter через next/font (self-hosted woff2), `tabular-nums` для
   table-ячеек, h1 → `text-2xl tracking-tight` (28 страниц), иерархия секций сохранена.
 - [x] **4. Статусы:** `StatusBadge` + `lib/run-status.ts` (client-safe), мигрированы
@@ -22,8 +22,10 @@ Badge-система статусов, примитивы Card/Button/Badge/Inpu
 - [x] **5. Плотность (частично):** якорная навигация разделов на странице проекта
   (sticky chip-nav + scroll-mt), фикс track-кольца HealthRing под тёмную тему.
   KPI-воздух и sticky-заголовки таблиц — не делались.
-- [x] **6. Финал (частично):** `pnpm gates` зелёный (exit 0), e2e 36/36 (desktop+mobile).
-  Коммиты: 3f79afe (docs), a0f664b (feat ui). Светлая тема отложена.
+- [x] **6. Финал:** `pnpm gates` зелёный (exit 0), e2e 35 pass + 2 skip, 0 падений.
+  Светлая тема добавлена через семантические токены `--success/--danger/--warning/--info`
+  + `prefers-color-scheme: light` (коммит 14c2fcd). Коммиты: 3f79afe, a0f664b,
+  ea3ccf8, 07f7053, fd7cccc, 14c2fcd — не запушены.
 
 ## Границы
 
