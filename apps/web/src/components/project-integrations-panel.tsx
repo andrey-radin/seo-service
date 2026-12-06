@@ -66,21 +66,27 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
                 {cred?.configured ? "сохранён" : view?.envFallback[p.id] ? "ключ из настроек сервера" : "не подключено"}
               </span>
             </div>
-            <input
-              type="password"
-              className="mt-2 w-full rounded border border-border px-2 py-1 text-xs"
-              placeholder={p.tokenLabel + (cred?.configured ? " (сохранён, введите новый для ротации)" : "")}
-              value={forms[p.id].token}
-              onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], token: e.target.value } }))}
-              autoComplete="off"
-            />
-            <input
-              type="text"
-              className="mt-2 w-full rounded border border-border px-2 py-1 text-xs"
-              placeholder={p.extraLabel}
-              value={forms[p.id].extra || extraValue || ""}
-              onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], extra: e.target.value } }))}
-            />
+            <label className="mt-2 block text-xs text-muted-foreground">
+              {p.tokenLabel}
+              <input
+                type="password"
+                className="mt-0.5 w-full rounded border border-border px-2 py-1 text-xs"
+                placeholder={cred?.configured ? "Сохранён — введите новый для ротации" : "Не задан"}
+                value={forms[p.id].token}
+                onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], token: e.target.value } }))}
+                autoComplete="off"
+              />
+            </label>
+            <label className="mt-2 block text-xs text-muted-foreground">
+              {p.extraLabel}
+              <input
+                type="text"
+                className="mt-0.5 w-full rounded border border-border px-2 py-1 text-xs"
+                placeholder="Не задан"
+                value={forms[p.id].extra || extraValue || ""}
+                onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], extra: e.target.value } }))}
+              />
+            </label>
             <div className="mt-2 flex gap-2">
               <button className="rounded border border-border px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations/test-connection`, body(p.id))}>проверить</button>
               <button className="rounded border border-border px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { ...body(p.id), action: "save" })}>сохранить</button>

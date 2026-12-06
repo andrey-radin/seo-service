@@ -18,7 +18,14 @@ export default function RecommendationsList({
   if (recommendations.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
-        Открытых рекомендаций нет. Запустите «Советы по росту» в плане работ, чтобы собрать приоритеты.
+        <p>Открытых рекомендаций нет.</p>
+        <p className="mt-1">Запустите «Советы по росту» — инструмент соберёт приоритеты из накопленных данных проекта.</p>
+        <Link
+          href={`/tools/growth_advice?project=${projectId}` as Route}
+          className="mt-3 inline-block rounded-md bg-success px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        >
+          Запустить «Советы по росту» →
+        </Link>
       </div>
     );
   }

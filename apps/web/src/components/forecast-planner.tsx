@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import type { Route } from "next";
 import { useState, type FormEvent } from "react";
 import type { ForecastOption } from "@/lib/forecast-options";
 
@@ -65,7 +67,19 @@ export default function ForecastPlanner({ projectId, options }: { projectId: str
     }
   }
 
-  if (!selected) return <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Нет фраз с измеренной частотностью. Сначала соберите Wordstat или query_metrics.</p>;
+  if (!selected) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <p>Нет фраз с измеренной частотностью. Сначала соберите семантику — сценарий «Семантика» соберёт подсказки, частотность Wordstat и кластеры.</p>
+        <Link
+          href={`/scenarios/semantics?project=${projectId}` as Route}
+          className="mt-3 inline-block rounded-md bg-success px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        >
+          Собрать семантику →
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">

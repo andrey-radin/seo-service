@@ -57,9 +57,11 @@ export default function RunForm({
   redirectTo?: string;
 }) {
   const router = useRouter();
+  // Без initialProjectId не подставляем projects[0] молча: запуск в чужой
+  // проект — частая ошибка. Оставляем «— без проекта —», пользователь выбирает сам.
   const defaultProjectId = projects.some((project) => project.id === initialProjectId)
     ? initialProjectId!
-    : projects[0]?.id ?? "";
+    : "";
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial = Object.fromEntries(spec.fields.map((field) => [field.name, field.defaultValue]));
     // Регион — самый частый обязательный выбор: подставляем регион проекта.

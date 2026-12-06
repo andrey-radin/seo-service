@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { ContentScheduleView } from "@/lib/content-view";
@@ -123,7 +125,20 @@ export default function MonitoringSchedules({
             Расписание замораживает параметры проекта. Проверки выполняет service-worker; внешние уведомления не включены.
           </p>
         </div>
-        <span className="text-xs text-muted-foreground">Фраз в семантике: {keywordCount}</span>
+        <span className="text-xs text-muted-foreground">
+          Фраз в семантике: {keywordCount}
+          {keywordCount === 0 && (
+            <>
+              {" — "}
+              <Link
+                href={`/scenarios/semantics?project=${projectId}` as Route}
+                className="text-success hover:underline"
+              >
+                собрать семантику
+              </Link>
+            </>
+          )}
+        </span>
       </div>
 
       <form className="mt-4 grid gap-3 md:grid-cols-3" onSubmit={create}>

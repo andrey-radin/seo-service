@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import type { Route } from "next";
 import { NotFoundError, assertProjectAccess, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listSemanticPlanningRows } from "@seo/db";
 import { buildQuickWins, diffAuditSnapshots } from "@seo/core";
 import MonitoringCharts from "@/components/monitoring-charts";
@@ -79,7 +81,15 @@ export default async function ProjectMonitoringPage({ params }: {
           Снимков аудита: {snapshotCount}. Сравниваются два последних обхода; первый снимок становится baseline, а не выдуманным улучшением.
         </p>
         {!diff ? (
-          <p className="mt-5 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Снимков пока нет. Запустите аудит проекта.</p>
+          <div className="mt-5 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+            <p>Снимков аудита пока нет — мониторинг сравнивает два последних обхода.</p>
+            <Link
+              href={`/scenarios/quick_audit?project=${projectId}` as Route}
+              className="mt-3 inline-block rounded-md bg-success px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              Запустить «Быстрый аудит» →
+            </Link>
+          </div>
         ) : diff.kind === "baseline" ? (
           <div className="mt-5 rounded-md border border-success/30 bg-success/10 p-4 text-sm text-success">
             Baseline создан: {diff.snapshot.pages.length} страниц, {diff.snapshot.findings.length} находок. Следующий аудит покажет изменения.
