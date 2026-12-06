@@ -47,7 +47,8 @@ pnpm worker:dev             # очередь, lane service
 Проверки перед отправкой:
 
 ```bash
-pnpm gates   # typecheck, lint, тесты, gitleaks, license, import-graph, rules-manifest
+pnpm gates      # typecheck, lint, тесты, gitleaks, license, import-graph, rules-manifest
+pnpm test:e2e   # playwright-смоук UI (нужен поднятый `pnpm web:dev` и QA-пользователь)
 ```
 
 ## Развёртывание
@@ -70,6 +71,7 @@ apps/worker       Очередь джоб, планировщик, браузе�
 packages/*        core, db, shared, crawler, integrations, serp, neuro,
                   llm, importers, reports, retrieval, skills, tools, content
 infra/            установка, Caddy, миграции, бэкапы (restic)
+e2e/              playwright-смоук UI (pnpm test:e2e)
 docs/             архитектура, развёртывание, интеграции, инструменты, API
 ```
 
