@@ -227,6 +227,136 @@ export function detectCannibalization(input: CannibalizationInput): Cannibalizat
 }
 
 // ---------------------------------------------------------------------------
+// Keymap «страница ↔ ключи»: реестр, какие запросы ведут на какой URL.
+// ---------------------------------------------------------------------------
+
+export interface KeymapKeyword {
+  keywordId: string;
+  phrase: string;
+  /** Лучшая позиция последнего среза в окне (null — URL только назначен target). */
+  position: number | null;
+  /** URL входит в ourUrls последнего среза в пределах topDepth. */
+  inSerpTop: boolean;
+  /** URL назначен target на запрос. */
+  isTarget: boolean;
+  /** URL — primary target на запрос. */
+  isPrimaryTarget: boolean;
+}
+
+export interface KeymapEntry {
+  url: string;
+  keywords: KeymapKeyword[];
+}
+
+export interface KeywordKeymap {
+  /** Отсортировано по url, внутри — по phrase. */
+  entries: KeymapEntry[];
+  /** Уникальные keywordId, попавшие хотя бы в одну запись. */
+  keywordsMapped: number;
+  pagesMapped: number;
+}
+
+export interface KeymapInput {
+  positions: readonly PositionSnapshot[];
+  targets?: readonly KeywordTargetRef[];
+  windowDays: number;
+  topDepth?: number;
+  now?: Date;
+}
+
+/**
+ * Собирает реестр «страница ↔ ключи» из уже собранных данных: последний срез
+ * каждой серии (keyword+engine+region+device) в окне и назначенные target.
+ * SERP-факт (ourUrls в ТОП) и намерение (keyword_targets) — разные источники,
+ * поэтому у записи видны оба.
+ */
+export function buildKeywordKeymap(input: KeymapInput): KeywordKeymap {
+  const topDepth = input.topDepth ?? CANNIBALIZATION_DEFAULTS.topDepth;
+  const now = input.now ?? new Date();
+  const cutoff = isoDay(new Date(now.getTime() - input.windowDays * 24 * 60 * 60 * 1000));
+
+  const byUrl = new Map<string, Map<string, KeymapKeyword>>();
+  const put = (url: string, keyword: KeymapKeyword): void => {
+    let keywords = byUrl.get(url);
+    if (!keywords) {
+      keywords = new Map();
+      byUrl.set(url, keywords);
+    }
+    const existing = keywords.get(keyword.keywordId);
+    if (existing) {
+      existing.inSerpTop = existing.inSerpTop || keyword.inSerpTop;
+      existing.isTarget = existing.isTarget || keyword.isTarget;
+      existing.isPrimaryTarget = existing.isPrimaryTarget || keyword.isPrimaryTarget;
+      if (keyword.position !== null && (existing.position === null || keyword.position < existing.position)) {
+        existing.position = keyword.position;
+      }
+      if (!existing.phrase && keyword.phrase) existing.phrase = keyword.phrase;
+      return;
+    }
+    keywords.set(keyword.keywordId, { ...keyword });
+  };
+
+  const inWindow = input.positions.filter((snapshot) => snapshot.date >= cutoff);
+  const series = new Map<string, PositionSnapshot>();
+  for (const snapshot of inWindow) {
+    const key = seriesKey(snapshot);
+    const current = series.get(key);
+    if (!current || snapshot.date > current.date) series.set(key, snapshot);
+  }
+  for (const snapshot of series.values()) {
+    if (snapshot.ourUrls.length === 0) continue;
+    if (snapshot.organicPosition === null || snapshot.organicPosition > topDepth) continue;
+    for (const url of new Set(snapshot.ourUrls)) {
+      put(url, {
+        keywordId: snapshot.keywordId,
+        phrase: snapshot.phrase,
+        position: snapshot.organicPosition,
+        inSerpTop: true,
+        isTarget: false,
+        isPrimaryTarget: false,
+      });
+    }
+  }
+
+  for (const target of input.targets ?? []) {
+    put(target.url, {
+      keywordId: target.keywordId,
+      phrase: "",
+      position: null,
+      inSerpTop: false,
+      isTarget: true,
+      isPrimaryTarget: target.isPrimary,
+    });
+  }
+
+  // Фразы для target-only записей: из любого среза того же keywordId в окне.
+  const phraseByKeyword = new Map<string, string>();
+  for (const snapshot of inWindow) {
+    if (!phraseByKeyword.has(snapshot.keywordId)) phraseByKeyword.set(snapshot.keywordId, snapshot.phrase);
+  }
+
+  const entries: KeymapEntry[] = [...byUrl.entries()]
+    .map(([url, keywords]) => ({
+      url,
+      keywords: [...keywords.values()]
+        .map((keyword) =>
+          keyword.phrase
+            ? keyword
+            : { ...keyword, phrase: phraseByKeyword.get(keyword.keywordId) ?? "" },
+        )
+        .sort((a, b) => a.phrase.localeCompare(b.phrase, "ru") || a.keywordId.localeCompare(b.keywordId)),
+    }))
+    .filter((entry) => entry.keywords.length > 0)
+    .sort((a, b) => a.url.localeCompare(b.url));
+
+  return {
+    entries,
+    keywordsMapped: new Set(entries.flatMap((entry) => entry.keywords.map((k) => k.keywordId))).size,
+    pagesMapped: entries.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // §17.16: перелинковка — PageRank, orphans и анкоры.
 // ---------------------------------------------------------------------------
 

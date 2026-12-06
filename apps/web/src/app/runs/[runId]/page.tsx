@@ -152,6 +152,8 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
   const parserCanary = asRecord(manifest.parserCanary);
   const aiBotLogs = asRecord(manifest.aiBotLogs);
   const sessionHealth = asRecord(manifest.neuroSessionHealth);
+  const cannibalization = asRecord(manifest.cannibalization);
+  const pageDrift = asRecord(manifest.pageDrift);
   const degradations = stringList(run.degradations);
 
   const duration =
@@ -347,6 +349,136 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
           <div className="mt-2">
             <Notes items={stringList(aiBotLogs.notes)} />
           </div>
+        </Section>
+      )}
+
+      {cannibalization !== null && (
+        <Section
+          title="Каннибализация и keymap"
+          subtitle="Конфликты URL по запросам + реестр «страница ↔ ключи» из позиций и target-назначений."
+        >
+          <p className="text-sm text-zinc-700">
+            Фраз в окне: {typeof cannibalization.keywordsScanned === "number" ? cannibalization.keywordsScanned : "?"} ·
+            с конфликтами: {typeof cannibalization.keywordsWithConflicts === "number" ? cannibalization.keywordsWithConflicts : "?"} ·
+            задач в TO DO: {isObject(cannibalization.todo) && typeof cannibalization.todo.persisted === "number" ? cannibalization.todo.persisted : "?"}
+          </p>
+          {asArray(cannibalization.conflicts).length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm text-zinc-600">
+              {asArray(cannibalization.conflicts)
+                .map((item) => asRecord(item))
+                .filter((item): item is Record<string, unknown> => item !== null)
+                .slice(0, 20)
+                .map((conflict, index) => (
+                  <li key={index}>
+                    <span className="font-medium text-zinc-800">
+                      {typeof conflict.phrase === "string" && conflict.phrase !== ""
+                        ? `«${conflict.phrase}»`
+                        : "?"}
+                    </span>{" "}
+                    <span className="text-xs text-zinc-500">
+                      {conflict.kind === "multi_url"
+                        ? "несколько URL в ТОП"
+                        : conflict.kind === "ranking_switch"
+                          ? "смена лидера"
+                          : conflict.kind === "multi_target"
+                            ? "конфликт target"
+                            : String(conflict.kind ?? "")}
+                    </span>
+                    {typeof conflict.detail === "string" && conflict.detail !== "" && (
+                      <span className="text-zinc-500"> — {conflict.detail}</span>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          )}
+          {isObject(cannibalization.keymap) && asArray(cannibalization.keymap.entries).length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs font-medium uppercase text-zinc-500">
+                Keymap: страниц {typeof cannibalization.keymap.pagesMapped === "number" ? cannibalization.keymap.pagesMapped : "?"} ·
+                ключей {typeof cannibalization.keymap.keywordsMapped === "number" ? cannibalization.keymap.keywordsMapped : "?"}
+              </p>
+              <table className="mt-2 w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
+                    <th className="py-2 pr-4">Страница</th>
+                    <th className="py-2">Ключи</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {asArray(cannibalization.keymap.entries)
+                    .map((item) => asRecord(item))
+                    .filter((item): item is Record<string, unknown> => item !== null)
+                    .slice(0, 50)
+                    .map((entry, index) => (
+                      <tr key={index} className="border-b border-zinc-100 align-top">
+                        <td className="max-w-[280px] truncate py-1.5 pr-4 text-zinc-800" title={typeof entry.url === "string" ? entry.url : ""}>
+                          {typeof entry.url === "string" ? entry.url : "?"}
+                        </td>
+                        <td className="py-1.5 text-xs text-zinc-600">
+                          {asArray(entry.keywords)
+                            .map((keyword) => asRecord(keyword))
+                            .filter((keyword): keyword is Record<string, unknown> => keyword !== null)
+                            .map((keyword) => {
+                              const phrase = typeof keyword.phrase === "string" ? keyword.phrase : "?";
+                              const position = typeof keyword.position === "number" ? keyword.position : null;
+                              const marks = [
+                                keyword.inSerpTop === true ? "SERP" : null,
+                                keyword.isPrimaryTarget === true ? "primary" : keyword.isTarget === true ? "target" : null,
+                              ].filter(Boolean).join("+");
+                              return `${phrase}${position !== null ? ` (#${position})` : ""}${marks ? ` [${marks}]` : ""}`;
+                            })
+                            .join("; ")}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="mt-2">
+            <Notes items={stringList(cannibalization.notes)} />
+          </div>
+        </Section>
+      )}
+
+      {pageDrift !== null && (
+        <Section
+          title="Дрифт страниц"
+          subtitle="Сравнение живых страниц с baseline-снимком публикации: title, canonical, H1, объём, noindex."
+        >
+          <p className="text-sm text-zinc-700">
+            Проверено: {typeof pageDrift.checked === "number" ? pageDrift.checked : "?"} ·
+            без baseline: {typeof pageDrift.skipped === "number" ? pageDrift.skipped : "?"} ·
+            с изменениями: {typeof pageDrift.drifted === "number" ? pageDrift.drifted : "?"}
+          </p>
+          {asArray(pageDrift.pages)
+            .map((item) => asRecord(item))
+            .filter((item): item is Record<string, unknown> => item !== null)
+            .filter((page) => asArray(page.changes).length > 0 || typeof page.error === "string")
+            .slice(0, 30)
+            .map((page, index) => (
+              <div key={index} className="mt-3 border-t border-zinc-100 pt-2 text-sm">
+                <p className="font-medium text-zinc-800">
+                  {typeof page.slug === "string" && page.slug !== "" ? page.slug : typeof page.url === "string" ? page.url : "?"}
+                </p>
+                {typeof page.error === "string" && page.error !== "" && (
+                  <p className="text-xs text-amber-700">{page.error}</p>
+                )}
+                <ul className="mt-1 space-y-0.5 text-xs text-zinc-600">
+                  {asArray(page.changes)
+                    .map((item) => asRecord(item))
+                    .filter((item): item is Record<string, unknown> => item !== null)
+                    .map((change, changeIndex) => (
+                      <li key={changeIndex}>
+                        {typeof change.field === "string" ? change.field : "?"}:{" "}
+                        <span className="text-zinc-500">{String(change.was ?? "").slice(0, 80)}</span>
+                        {" → "}
+                        <span className="text-zinc-800">{String(change.now ?? "").slice(0, 80)}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
         </Section>
       )}
     </AppShell>

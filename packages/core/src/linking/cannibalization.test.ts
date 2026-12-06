@@ -4,6 +4,7 @@ import {
   LINKING_DEFAULTS,
   analyzeLinkGraph,
   anchorFor,
+  buildKeywordKeymap,
   countRankingSwitches,
   detectCannibalization,
   type PositionSnapshot,
@@ -273,5 +274,78 @@ describe("analyzeLinkGraph (§17.16)", () => {
     });
     expect(report.recommendations).toHaveLength(2);
     expect(LINKING_DEFAULTS.donorsPerTarget).toBe(2);
+  });
+});
+
+describe("buildKeywordKeymap", () => {
+  it("собирает SERP-факт и target-назначения по URL", () => {
+    const keymap = buildKeywordKeymap({
+      positions: [
+        snapshot({ ourUrls: ["https://example.com/a", "https://example.com/b"], organicPosition: 4 }),
+        snapshot({ keywordId: "kw-2", phrase: "монтаж котла", ourUrls: ["https://example.com/a"], organicPosition: 7 }),
+      ],
+      targets: [
+        { keywordId: "kw-3", url: "https://example.com/c", isPrimary: true },
+        { keywordId: "kw-2", url: "https://example.com/a", isPrimary: true },
+      ],
+      windowDays: 28,
+      now: NOW,
+    });
+    const a = keymap.entries.find((entry) => entry.url === "https://example.com/a");
+    expect(a?.keywords).toHaveLength(2);
+    expect(a?.keywords.find((k) => k.keywordId === "kw-1")).toMatchObject({
+      inSerpTop: true,
+      position: 4,
+      isTarget: false,
+    });
+    expect(a?.keywords.find((k) => k.keywordId === "kw-2")).toMatchObject({
+      inSerpTop: true,
+      position: 7,
+      isTarget: true,
+      isPrimaryTarget: true,
+    });
+    const c = keymap.entries.find((entry) => entry.url === "https://example.com/c");
+    expect(c?.keywords[0]).toMatchObject({ keywordId: "kw-3", position: null, isPrimaryTarget: true });
+    expect(keymap.pagesMapped).toBe(3);
+    expect(keymap.keywordsMapped).toBe(3);
+  });
+
+  it("берёт последний срез серии, а не первый", () => {
+    const keymap = buildKeywordKeymap({
+      positions: [
+        snapshot({ date: "2026-11-10", ourUrls: ["https://example.com/old"], organicPosition: 2 }),
+        snapshot({ date: "2026-11-19", ourUrls: ["https://example.com/new"], organicPosition: 5 }),
+      ],
+      windowDays: 28,
+      now: NOW,
+    });
+    expect(keymap.entries.map((entry) => entry.url)).toEqual(["https://example.com/new"]);
+  });
+
+  it("игнорирует срезы вне окна и URL вне ТОП", () => {
+    const keymap = buildKeywordKeymap({
+      positions: [
+        snapshot({ date: "2026-10-01", ourUrls: ["https://example.com/stale"], organicPosition: 1 }),
+        snapshot({ date: "2026-11-19", ourUrls: ["https://example.com/deep"], organicPosition: 30 }),
+        snapshot({ date: "2026-11-19", keywordId: "kw-9", phrase: "пусто", ourUrls: [], organicPosition: null }),
+      ],
+      targets: [],
+      windowDays: 28,
+      now: NOW,
+    });
+    expect(keymap.entries).toEqual([]);
+    expect(keymap.pagesMapped).toBe(0);
+  });
+
+  it("target-only ключ получает фразу из срезов окна", () => {
+    const keymap = buildKeywordKeymap({
+      positions: [
+        snapshot({ keywordId: "kw-7", phrase: "фраза из выдачи", ourUrls: [], organicPosition: null, rankingUrl: null }),
+      ],
+      targets: [{ keywordId: "kw-7", url: "https://example.com/t", isPrimary: false }],
+      windowDays: 28,
+      now: NOW,
+    });
+    expect(keymap.entries[0]?.keywords[0]?.phrase).toBe("фраза из выдачи");
   });
 });

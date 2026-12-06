@@ -2,9 +2,11 @@ import { JobError } from "@seo/shared";
 import {
   aggregateTodoTasks,
   analyzeLinkGraph,
+  buildKeywordKeymap,
   detectCannibalization,
   type CannibalizationConflict,
   type CannibalizationKind,
+  type KeywordKeymap,
   type LinkGraphReport,
   type TodoCandidate,
   type TodoTaskDraft,
@@ -67,6 +69,8 @@ export interface CannibalizationReport {
   conflicts: CannibalizationConflict[];
   counts: { multiUrl: number; rankingSwitch: number; multiTarget: number };
   todo: { total: number; persisted: number; tasks: TodoTaskDraft[] };
+  /** Реестр «страница ↔ ключи»: SERP-факт и target-назначения вместе. */
+  keymap: KeywordKeymap;
   linking: LinkGraphReport | null;
   linkingRunId: string | null;
   notes: string[];
@@ -235,6 +239,14 @@ export function createCannibalizationHandler(
         }
       }
 
+      const keymap = buildKeywordKeymap({
+        positions,
+        targets,
+        windowDays,
+        topDepth,
+        now,
+      });
+
       const report: CannibalizationReport = {
         checkedAt: now.toISOString(),
         windowDays,
@@ -246,6 +258,7 @@ export function createCannibalizationHandler(
         conflicts: detection.conflicts,
         counts: countKinds(detection.conflicts),
         todo: { total: drafts.length, persisted, tasks: drafts },
+        keymap,
         linking,
         linkingRunId,
         notes,
