@@ -72,7 +72,7 @@ export default async function RunsPage() {
                 <th className="px-4 py-3">Инструмент</th>
                 <th className="px-4 py-3">Тип</th>
                 <th className="px-4 py-3">Статус</th>
-                <th className="px-4 py-3">Кредиты (spent/reserved)</th>
+                <th className="px-4 py-3">Кредиты (израсходовано/резерв)</th>
                 <th className="px-4 py-3">Деградации</th>
               </tr>
             </thead>

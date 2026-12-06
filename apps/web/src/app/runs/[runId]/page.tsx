@@ -287,7 +287,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
 
       <Section
         title="SERP: источники результатов"
-        subtitle="Патч v3.8.1 §6: internal_cache — результат собран другим проектом workspace, повторного сбора не было."
+        subtitle="Результат из кэша не расходует кредиты: internal_cache — данные собраны другим проектом workspace."
       >
         {serpItems.length === 0 ? (
           <Empty>Позиции не собирались (или инструмент другой).</Empty>
@@ -351,7 +351,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       {neuroChecks.length > 0 && (
         <Section
           title="Нейро-проверки"
-          subtitle="Патч v3.8.1 §2: citation_quality — эвристика + LLM-уровень по квоте. Серия повторов — доля попаданий + интервал Уилсона."
+          subtitle="Качество цитирования: эвристика плюс LLM-оценка по квоте. При серии повторов — доля попаданий с доверительным интервалом."
         >
           {neuroChecks.map((report, index) => (
             <div key={index} className={index > 0 ? "mt-4 border-t border-border pt-3" : ""}>
@@ -372,7 +372,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       {neuroMetrics !== null && (
         <Section
           title="Нейро-агрегат"
-          subtitle="Патч v3.8.1 §3: при checks < 12 агрегат честно помечает холодный старт."
+          subtitle="При малом числе проверок агрегат помечает холодный старт — выводы преждевременны."
         >
           <Notes items={stringList(neuroMetrics.notes)} />
         </Section>
@@ -381,7 +381,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       {parserCanary !== null && (
         <Section
           title="Canary парсеров"
-          subtitle="Патч v3.8.1 §4: отклонение структуры ответа > 20% ставит парсер на паузу."
+          subtitle="Отклонение структуры ответа провайдера более чем на 20% ставит парсер на паузу."
         >
           {asArray(parserCanary.drifted).length > 0 ? (
             <p className="text-sm text-danger">
@@ -398,7 +398,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       )}
 
       {sessionHealth !== null && (
-        <Section title="Health-check сессий" subtitle="§13.2: живость сессий движков.">
+        <Section title="Health-check сессий" subtitle="Живость сессий движков нейро-проверок.">
           <p className="text-sm text-foreground/80">
             Проверено: {typeof sessionHealth.checked === "number" ? sessionHealth.checked : "?"} ·
             OK: {typeof sessionHealth.ok === "number" ? sessionHealth.ok : "?"}
@@ -412,7 +412,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       {aiBotLogs !== null && (
         <Section
           title="AI-боты в логах"
-          subtitle="Патч v3.8.1 §5: сканирование access-лога, 0 кредитов."
+          subtitle="Сканирование access-лога на визиты AI-ботов, без расхода кредитов."
         >
           <p className="text-sm text-foreground/80">
             Строк: {typeof aiBotLogs.totalLines === "number" ? aiBotLogs.totalLines : "?"} ·

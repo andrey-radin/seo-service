@@ -86,7 +86,7 @@ export default async function InboxPage() {
     openActions.sort((a, b) => b.priority - a.priority);
     reviewItems.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     failedRuns.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    return { reviewItems, failedRuns: failedRuns.slice(0, 20), openActions: openActions.slice(0, 15), projectsScanned: projects.length };
+    return { reviewItems, failedRuns: failedRuns.slice(0, 20), openActions: openActions.slice(0, 50), projectsScanned: projects.length };
   });
 
   const empty = data.reviewItems.length === 0 && data.failedRuns.length === 0 && data.openActions.length === 0;
@@ -156,7 +156,7 @@ export default async function InboxPage() {
           {data.openActions.length > 0 && (
             <section className="rounded-lg border border-border bg-card">
               <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-foreground/80">
-                Открытые задачи ({data.openActions.length}{data.openActions.length === 15 ? "+" : ""})
+                Открытые задачи ({data.openActions.length}{data.openActions.length === 50 ? "+" : ""})
               </h2>
               <ul className="divide-y divide-border">
                 {data.openActions.map((action) => (

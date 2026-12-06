@@ -110,6 +110,14 @@ export default async function AdminOverviewPage() {
   ];
 
   const activeWorkers = workers.filter((w) => !w.stale).length;
+  // Мёртвые heartbeat-записи копятся вечно — показываем только свежие (24ч)
+  // и активные, остальные прячем за счётчиком.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const visibleWorkers = workers.filter(
+    (w) => !w.stale || now - w.lastSeenAt.getTime() < DAY_MS,
+  );
+  const hiddenWorkers = workers.length - visibleWorkers.length;
   const integrationsOn = integrationStatus.filter((i) => i.enabled).length;
   const deadJobs = queue.dead;
   const kpis = [
@@ -161,9 +169,14 @@ export default async function AdminOverviewPage() {
             Воркеры не подключены. Запустите процесс, который шлёт heartbeat
             (worker), и он появится здесь.
           </p>
+        ) : visibleWorkers.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Активных воркеров нет{hiddenWorkers > 0 ? ` · скрыто старых записей: ${hiddenWorkers}` : ""}.
+          </p>
         ) : (
+          <>
           <ul className="mt-3 divide-y divide-border">
-            {workers.map((worker) => (
+            {visibleWorkers.map((worker) => (
               <li key={worker.workerId} className="flex items-center justify-between py-2 text-sm">
                 <div>
                   <span className="font-mono text-foreground/90">{worker.workerId}</span>
@@ -177,6 +190,12 @@ export default async function AdminOverviewPage() {
               </li>
             ))}
           </ul>
+          {hiddenWorkers > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Скрыто старых записей (нет сигнала &gt;24ч): {hiddenWorkers}
+            </p>
+          )}
+          </>
         )}
       </section>
 

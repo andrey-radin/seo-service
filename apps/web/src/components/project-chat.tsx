@@ -22,6 +22,14 @@ import { Card } from "@/components/ui/card";
 const POLL_INTERVAL_MS = 2_000;
 const POLL_ATTEMPTS = 90;
 
+/** Стартовые подсказки для пустого чата — по типовым задачам SEO-спеца. */
+const SUGGESTIONS = [
+  "Какие критичные находки у сайта и что чинить в первую очередь?",
+  "Какие страницы дают больше всего трафика и где просадки?",
+  "Что в TO DO открыто и кому назначено?",
+  "Какие промпты нейросетей упоминают наш бренд?",
+];
+
 function isoStamp(value: string | null): string {
   if (!value) return "—";
   const parsed = new Date(value);
@@ -195,9 +203,24 @@ export default function ProjectChat({
   }
 
   const busy = pendingRunId !== null;
+  const showSuggestions = chats.length === 0 && !busy;
 
   return (
     <div>
+      {showSuggestions && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => setQuestion(suggestion)}
+              className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-success/40 hover:text-success"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
       <form onSubmit={onSubmit} className="mt-4">
         <label className="block text-sm font-medium text-foreground/80" htmlFor="chat-question">
           Вопрос по данным проекта

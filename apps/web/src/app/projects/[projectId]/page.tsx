@@ -674,7 +674,7 @@ export default async function ProjectPage({
 
       <Section
         id="neuro" title="Нейро-метрики"
-        subtitle="Последняя дата по каждому движку. Полоса — качество упоминаний (патч v3.8.1 §2)."
+        subtitle="Последняя дата по каждому движку. Полоса — качество упоминаний."
       >
         {latestNeuro.size === 0 ? (
           <EmptyState>
