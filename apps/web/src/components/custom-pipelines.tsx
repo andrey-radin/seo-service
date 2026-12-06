@@ -1,8 +1,14 @@
 ﻿"use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui/card";
+import PipelineStepBuilder, {
+  draftsToSpec,
+  emptyStepDraft,
+  specToDrafts,
+  type StepDraft,
+} from "@/components/pipeline-step-builder";
 
 /**
  * UI пользовательских пайплайнов (спека pipeline-formalization):
@@ -29,17 +35,6 @@ const labelClass = "text-sm text-foreground/80";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
 const secondaryClass = "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 
-const EXAMPLE_SPEC = JSON.stringify(
-  {
-    steps: [
-      { id: "audit", ref: "quick_audit", input: { url: "https://{{project.domain}}/", region: "{{ctx.region}}" } },
-      { id: "report", ref: "project_report", dependsOn: ["audit"] },
-    ],
-  },
-  null,
-  2,
-);
-
 export default function CustomPipelines({
   projectId,
   initialPipelines,
@@ -55,6 +50,7 @@ export default function CustomPipelines({
   const [detail, setDetail] = useState<PipelineDetail | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [drafts, setDrafts] = useState<StepDraft[]>(() => [emptyStepDraft(refs)]);
   const [specText, setSpecText] = useState("");
   const [runInputText, setRunInputText] = useState("{}");
   const [runVersion, setRunVersion] = useState("");
@@ -101,11 +97,9 @@ export default function CustomPipelines({
     setSaving(true);
     setError(null);
     setNotice(null);
-    let spec: unknown;
-    try {
-      spec = JSON.parse(specText || EXAMPLE_SPEC);
-    } catch {
-      setError("Описание сценария — невалидный JSON");
+    const { spec, issues } = draftsToSpec(drafts);
+    if (spec === null) {
+      setError(issues.map((issue) => `шаг ${issue.index + 1}: ${issue.message}`).join("; "));
       setSaving(false);
       return;
     }
@@ -122,24 +116,16 @@ export default function CustomPipelines({
     setPipelines((current) => [...current, pipeline]);
     setName("");
     setDescription("");
-    setSpecText("");
+    setDrafts([emptyStepDraft(refs)]);
     setNotice(`Создан сценарий «${pipeline.name}» (v${pipeline.currentVersion})`);
     router.refresh();
   }
 
-  async function saveSpec(): Promise<void> {
+  async function saveSpec(spec: unknown): Promise<void> {
     if (!detail) return;
     setSaving(true);
     setError(null);
     setNotice(null);
-    let spec: unknown;
-    try {
-      spec = JSON.parse(specText);
-    } catch {
-      setError("Описание сценария — невалидный JSON");
-      setSaving(false);
-      return;
-    }
     const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${detail.pipeline.id}`, {
       method: "PATCH",
       body: JSON.stringify({ spec }),
@@ -256,19 +242,14 @@ export default function CustomPipelines({
             <input className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
           </label>
         </div>
-        <label className={`${labelClass} mt-3 block`}>Описание сценария (JSON)
-          <textarea
-            className={`${inputClass} h-48`}
-            value={specText}
-            onChange={(e) => setSpecText(e.target.value)}
-            placeholder={EXAMPLE_SPEC}
-            spellCheck={false}
-          />
-        </label>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Шаг описывается так: {"{ id, ref, kind?, input, dependsOn, condition? }"} — ref это
-          идентификатор из списка выше, dependsOn задаёт порядок, condition — условие запуска.
-          Пустое поле = пример заполненного сценария.
+        <h3 className="font-semibold text-foreground">Шаги сценария</h3>
+        <div className="mt-3">
+          <PipelineStepBuilder drafts={drafts} onChange={setDrafts} refs={refs} />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Порядок шагов и dependsOn задают последовательность; condition — условие запуска
+          (путь вида input.region, project.domain, ctx.region). JSON сценария собирается
+          автоматически и проверяется сервером при сохранении.
         </p>
         <button className={`${primaryClass} mt-3`} type="submit" disabled={saving}>
           Создать сценарий
@@ -292,13 +273,14 @@ export default function CustomPipelines({
                 detail={openId === pipeline.id ? detail : null}
                 specText={specText}
                 setSpecText={setSpecText}
+                refs={refs}
                 runInputText={runInputText}
                 setRunInputText={setRunInputText}
                 runVersion={runVersion}
                 setRunVersion={setRunVersion}
                 saving={saving}
                 onToggle={() => void toggle(pipeline.id)}
-                onSaveSpec={() => void saveSpec()}
+                onSaveSpec={(spec) => void saveSpec(spec)}
                 onRun={() => void run()}
                 onStatus={(status) => void setStatus(pipeline, status)}
                 onDelete={() => void remove(pipeline)}
@@ -320,6 +302,7 @@ function PipelineRow({
   detail,
   specText,
   setSpecText,
+  refs,
   runInputText,
   setRunInputText,
   runVersion,
@@ -336,17 +319,43 @@ function PipelineRow({
   detail: PipelineDetail | null;
   specText: string;
   setSpecText: (value: string) => void;
+  refs: Array<{ id: string; kind: "tool" | "pipeline"; titleRu: string }>;
   runInputText: string;
   setRunInputText: (value: string) => void;
   runVersion: string;
   setRunVersion: (value: string) => void;
   saving: boolean;
   onToggle: () => void;
-  onSaveSpec: () => void;
+  onSaveSpec: (spec: unknown) => void;
   onRun: () => void;
   onStatus: (status: "active" | "disabled") => void;
   onDelete: () => void;
 }) {
+  const [drafts, setDrafts] = useState<StepDraft[] | null>(null);
+  const [draftIssues, setDraftIssues] = useState<string[]>([]);
+
+  useEffect(() => {
+    setDrafts(detail ? specToDrafts(detail.spec) : null);
+    setDraftIssues([]);
+  }, [detail]);
+
+  function handleSaveSpec(): void {
+    if (drafts !== null) {
+      const { spec, issues } = draftsToSpec(drafts);
+      if (spec === null) {
+        setDraftIssues(issues.map((issue) => `шаг ${issue.index + 1}: ${issue.message}`));
+        return;
+      }
+      setDraftIssues([]);
+      onSaveSpec(spec);
+      return;
+    }
+    try {
+      onSaveSpec(JSON.parse(specText));
+    } catch {
+      setDraftIssues(["JSON сценария невалиден — исправьте текст или пересоздайте сценарий"]);
+    }
+  }
   return (
     <>
       <tr className="border-t border-border">
@@ -373,10 +382,24 @@ function PipelineRow({
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="text-sm text-foreground/80">Сценарий, версия {detail.version}
-                    <textarea className={`${inputClass} h-64`} value={specText} onChange={(e) => setSpecText(e.target.value)} spellCheck={false} />
-                  </label>
-                  <button className={`${secondaryClass} mt-2`} disabled={saving} onClick={onSaveSpec}>
+                  {drafts !== null ? (
+                    <>
+                      <span className="text-sm text-foreground/80">Шаги сценария, версия {detail.version}</span>
+                      <div className="mt-2">
+                        <PipelineStepBuilder drafts={drafts} onChange={setDrafts} refs={refs} />
+                      </div>
+                    </>
+                  ) : (
+                    <label className="text-sm text-foreground/80">Сценарий, версия {detail.version} (JSON)
+                      <textarea className={`${inputClass} h-64`} value={specText} onChange={(e) => setSpecText(e.target.value)} spellCheck={false} />
+                    </label>
+                  )}
+                  {draftIssues.length > 0 && (
+                    <ul className="mt-2 list-disc pl-5 text-xs text-danger">
+                      {draftIssues.map((issue) => <li key={issue}>{issue}</li>)}
+                    </ul>
+                  )}
+                  <button className={`${secondaryClass} mt-2`} disabled={saving} onClick={handleSaveSpec}>
                     Сохранить как новую версию
                   </button>
                   {detail.versions.length > 0 && (
