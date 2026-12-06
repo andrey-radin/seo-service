@@ -16,9 +16,9 @@ const SEVERITY_LABELS: Record<string, string> = {
   info: "информационные",
 };
 const SEVERITY_STYLES: Record<string, string> = {
-  critical: "bg-red-100 text-red-700",
-  warning: "bg-amber-100 text-amber-800",
-  info: "bg-zinc-100 text-zinc-600",
+  critical: "bg-red-500/10 text-red-400",
+  warning: "bg-amber-500/10 text-amber-300",
+  info: "bg-muted text-muted-foreground",
 };
 
 type Filter = "all" | (typeof SEVERITY_ORDER)[number];
@@ -62,9 +62,9 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
         }}
         className={`rounded px-2 py-0.5 text-xs transition ${
           active
-            ? "ring-2 ring-emerald-500 ring-offset-1"
-            : "ring-1 ring-transparent hover:ring-zinc-300"
-        } ${SEVERITY_STYLES[key] ?? "bg-zinc-100 text-zinc-600"}`}
+            ? "ring-2 ring-emerald-400 ring-offset-1"
+            : "ring-1 ring-transparent hover:ring-border"
+        } ${SEVERITY_STYLES[key] ?? "bg-muted text-muted-foreground"}`}
       >
         {label}
       </button>
@@ -79,22 +79,22 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
       </div>
 
       {filtered.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-500">Находок с этой важностью нет.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Находок с этой важностью нет.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-zinc-100">
+        <ul className="mt-3 divide-y divide-border">
           {visible.map((finding) => (
             <li key={finding.id} className="flex items-start justify-between gap-4 py-2">
               <div>
-                <div className="text-sm text-zinc-800">
+                <div className="text-sm text-foreground/90">
                   {RULE_LABELS[finding.ruleId] ?? finding.ruleId}
                 </div>
                 {finding.url && (
-                  <div className="mt-1 break-all text-xs text-zinc-400">{finding.url}</div>
+                  <div className="mt-1 break-all text-xs text-muted-foreground">{finding.url}</div>
                 )}
               </div>
               <span
                 className={`shrink-0 rounded px-2 py-0.5 text-xs ${
-                  SEVERITY_STYLES[finding.severity] ?? "bg-zinc-100 text-zinc-600"
+                  SEVERITY_STYLES[finding.severity] ?? "bg-muted text-muted-foreground"
                 }`}
               >
                 {SEVERITY_LABELS[finding.severity] ?? finding.severity}
@@ -108,7 +108,7 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
         <button
           type="button"
           onClick={() => setShowAll((value) => !value)}
-          className="mt-2 text-xs font-medium text-emerald-700 hover:underline"
+          className="mt-2 text-xs font-medium text-emerald-400 hover:underline"
         >
           {showAll
             ? `Свернуть (первый 15)`

@@ -1,26 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-  --background: #ffffff;
-  --card: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --border: #e4e4e7;
-  --brand: #0f766e;
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --chart-6: oklch(0.541 0.281 293.009);
-  --chart-7: oklch(0.627 0.194 149.214);
-  --chart-8: oklch(0.577 0.245 27.325);
+  color-scheme: dark;
+  --background: #0b0b0e;
+  --card: #121216;
+  --muted: #1b1b21;
+  --muted-foreground: #9d9da8;
+  --border: #26262c;
+  --foreground: #f4f4f5;
+  --brand: #10b981;
+  --chart-1: oklch(0.72 0.19 45);
+  --chart-2: oklch(0.72 0.12 195);
+  --chart-3: oklch(0.7 0.13 250);
+  --chart-4: oklch(0.82 0.15 90);
+  --chart-5: oklch(0.78 0.15 70);
+  --chart-6: oklch(0.7 0.2 300);
+  --chart-7: oklch(0.75 0.17 155);
+  --chart-8: oklch(0.7 0.2 25);
+}
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: #052e1f;
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
 }
 
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 a {
@@ -30,13 +53,19 @@ a {
 
 /* Спека design-pass: видимый фокус для клавиатурной навигации. */
 :focus-visible {
-  outline: 2px solid #059669;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
 h1,
 h2 {
   text-wrap: balance;
+}
+
+/* Приборная панель: табличные цифры в таблицах и KPI. */
+td,
+th {
+  font-variant-numeric: tabular-nums;
 }
 
 html {

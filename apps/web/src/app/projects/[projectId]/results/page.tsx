@@ -65,8 +65,8 @@ export default async function ProjectResultsPage({
 
   return (
     <>
-      <h2 className="text-lg font-semibold text-zinc-900">Результаты проекта</h2>
-      <p className="mt-1 text-sm text-zinc-500">Запуски и готовые файлы в одном месте: поиск, тип и статус.</p>
+      <h2 className="text-lg font-semibold text-foreground">Результаты проекта</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Запуски и готовые файлы в одном месте: поиск, тип и статус.</p>
       <ProjectReportActions projectId={projectId} />
       <div className="mt-5">
         <ProjectResults

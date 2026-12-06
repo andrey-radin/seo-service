@@ -49,10 +49,10 @@ const SESSION_STATUS_LABELS: Record<string, string> = {
 };
 
 const CREDENTIAL_STATUS_COLOR: Record<string, string> = {
-  valid: "text-emerald-600",
-  expired: "text-amber-600",
-  revoked: "text-red-600",
-  unknown: "text-zinc-400",
+  valid: "text-emerald-400",
+  expired: "text-amber-400",
+  revoked: "text-red-400",
+  unknown: "text-muted-foreground",
 };
 
 export function IntegrationsAdminPanel({
@@ -135,46 +135,46 @@ export function IntegrationsAdminPanel({
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-900">Интеграции</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Интеграции</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Хранилище учётных записей внешних сервисов (маскированное — секреты
         не отображаются) и браузерные сессии, статус которых проставляет админ.
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>
+        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
       )}
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Учётные записи</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Учётные записи</h2>
         {initialCredentials.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-muted-foreground">
             Учётные записи интеграций не добавлены. Ключи шифруются при хранении;
             здесь виден только статус.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {initialCredentials.map((cred) => (
               <li key={cred.id} className="flex items-start justify-between gap-3 py-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-zinc-900">{cred.provider}</span>
-                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                    <span className="text-sm font-medium text-foreground">{cred.provider}</span>
+                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                       {cred.kind === "oauth" ? "OAuth" : "статика"}
                     </span>
-                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                       {cred.scope === "project" ? "проект" : "workspace"}
                     </span>
                     {cred.scope === "project" && cred.projectId && (
-                      <span className="font-mono text-xs text-zinc-400">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {cred.projectId.slice(0, 8)}…
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     создана: {new Date(cred.createdAt).toLocaleString("ru-RU")}
                     {cred.lastCheckedAt
                       ? ` · проверена: ${new Date(cred.lastCheckedAt).toLocaleString("ru-RU")}`
@@ -196,19 +196,19 @@ export function IntegrationsAdminPanel({
         )}
       </section>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Браузерные сессии</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Браузерные сессии</h2>
 
         <form
           onSubmit={(event) => void createSession(event)}
-          className="mt-3 grid gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 sm:grid-cols-2"
+          className="mt-3 grid gap-2 rounded-md border border-border bg-muted p-3 sm:grid-cols-2"
         >
-          <label className="text-xs text-zinc-600">
+          <label className="text-xs text-muted-foreground">
             Назначение
             <select
               value={purpose}
               onChange={(event) => setPurpose(event.target.value)}
-              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 text-sm"
+              className="mt-1 w-full rounded-md border border-border px-2 py-1 text-sm"
             >
               <option value="serp">serp — выдача</option>
               <option value="wordstat">wordstat — Вордстат</option>
@@ -217,45 +217,45 @@ export function IntegrationsAdminPanel({
             </select>
           </label>
           {purpose === "neuro" && (
-            <label className="text-xs text-zinc-600">
+            <label className="text-xs text-muted-foreground">
               Движок (обязателен для neuro)
               <input
                 value={engine}
                 onChange={(event) => setEngine(event.target.value)}
                 placeholder="chrome"
                 required
-                className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+                className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
               />
             </label>
           )}
-          <label className="text-xs text-zinc-600">
+          <label className="text-xs text-muted-foreground">
             Проект (uuid, необязательно — session уровня workspace)
             <input
               value={projectId}
               onChange={(event) => setProjectId(event.target.value)}
               placeholder="00000000-0000-0000-0000-000000000000"
-              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+              className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
             />
           </label>
-          <label className="text-xs text-zinc-600 sm:col-span-2">
+          <label className="text-xs text-muted-foreground sm:col-span-2">
             Путь к профилю браузера (на шифрованном томе)
             <input
               value={profilePath}
               onChange={(event) => setProfilePath(event.target.value)}
               placeholder="D:/browser-profiles/serp"
               required
-              className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1 font-mono text-sm"
+              className="mt-1 w-full rounded-md border border-border px-2 py-1 font-mono text-sm"
             />
           </label>
           <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={creating}
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50"
+              className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               {creating ? "Создание…" : "Создать сессию"}
             </button>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-muted-foreground">
               Новая сессия получает статус «неизвестно»: активным её делает только
               живой прогон. Флаг шифрования тома берётся из окружения.
             </p>
@@ -263,39 +263,39 @@ export function IntegrationsAdminPanel({
         </form>
 
         {initialSessions.length === 0 ? (
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Сессии создаются формой выше (§13.2: создание и обновление статуса — только через Admin UI).
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {initialSessions.map((session) => (
               <li key={session.id} className="py-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-zinc-900">
+                      <span className="text-sm font-medium text-foreground">
                         {session.purpose}
                         {session.engine ? ` · ${session.engine}` : ""}
                       </span>
                       <span
                         className={
                           session.status === "active"
-                            ? "rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800"
+                            ? "rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-300"
                             : session.status === "captcha"
-                              ? "rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800"
-                              : "rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600"
+                              ? "rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300"
+                              : "rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                         }
                       >
                         {SESSION_STATUS_LABELS[session.status] ?? session.status}
                       </span>
                       {!session.volumeEncrypted && (
-                        <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                        <span className="rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300">
                           нешифрованный том
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 font-mono text-xs text-zinc-500">{session.profilePath}</p>
-                    <p className="mt-0.5 text-xs text-zinc-500">
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">{session.profilePath}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {session.projectId
                         ? `проект ${session.projectId.slice(0, 8)}…`
                         : "workspace"}
@@ -309,7 +309,7 @@ export function IntegrationsAdminPanel({
                     value={session.status}
                     onChange={(event) => void updateSessionStatus(session, event.target.value)}
                     disabled={pending !== null}
-                    className="rounded-md border border-zinc-300 px-2 py-1 text-xs"
+                    className="rounded-md border border-border px-2 py-1 text-xs"
                   >
                     {Object.entries(SESSION_STATUS_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>

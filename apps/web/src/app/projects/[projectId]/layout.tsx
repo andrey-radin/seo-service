@@ -33,14 +33,14 @@ export default async function ProjectLayout({
   return (
     <AppShell>
       <div>
-        <Link href="/projects" className="text-sm text-zinc-500 hover:text-zinc-700">
+        <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground/80">
           ← Проекты
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-zinc-900">{project.name}</h1>
-            <p className="mt-1 text-sm text-zinc-600">{project.domain}</p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{project.name}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{project.domain}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
               Регион: {project.settings.region?.join(", ") ?? "не задан"} · Устройство:{" "}
               {project.settings.deviceDefault ?? "desktop"} · Метод SERP:{" "}
               {project.settings.serpMethodDefault?.yandex ?? "auto"}
@@ -48,7 +48,7 @@ export default async function ProjectLayout({
           </div>
           <Link
             href={`/projects/${projectId}/settings` as Route}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
+            className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted"
           >
             Настройки проекта
           </Link>

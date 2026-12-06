@@ -17,8 +17,8 @@ export default async function LlmAdminPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-zinc-900">LLM: каталог моделей</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">LLM: каталог моделей</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Синхронизируйте каталог с провайдером и выберите модели для задач.
         Лимиты стоимости настраиваются отдельно.
       </p>

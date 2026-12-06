@@ -79,7 +79,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="project-name" className="block text-sm font-medium text-zinc-700">
+        <label htmlFor="project-name" className="block text-sm font-medium text-foreground/80">
           Название
         </label>
         <input
@@ -88,12 +88,12 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={160}
-          className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+          className="mt-1 w-full rounded-md border border-border px-3 py-2"
           placeholder="Мой сайт"
         />
       </div>
       <div>
-        <label htmlFor="project-domain" className="block text-sm font-medium text-zinc-700">
+        <label htmlFor="project-domain" className="block text-sm font-medium text-foreground/80">
           Домен
         </label>
         <input
@@ -102,39 +102,39 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           onChange={(event) => setDomain(event.target.value)}
           required
           maxLength={253}
-          className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+          className="mt-1 w-full rounded-md border border-border px-3 py-2"
           placeholder="example.ru"
         />
-        <p className="mt-1 text-xs text-zinc-500">Можно указать адрес страницы — сохраним только домен.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Можно указать адрес страницы — сохраним только домен.</p>
       </div>
       <div>
-        <label htmlFor="project-region" className="block text-sm font-medium text-zinc-700">
+        <label htmlFor="project-region" className="block text-sm font-medium text-foreground/80">
           Регионы Яндекса (ID через запятую)
         </label>
         <input
           id="project-region"
           value={region}
           onChange={(event) => setRegion(event.target.value)}
-          className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+          className="mt-1 w-full rounded-md border border-border px-3 py-2"
           placeholder="213, 2"
         />
       </div>
       <div>
-        <label htmlFor="project-device" className="block text-sm font-medium text-zinc-700">
+        <label htmlFor="project-device" className="block text-sm font-medium text-foreground/80">
           Устройство по умолчанию
         </label>
         <select
           id="project-device"
           value={deviceDefault}
           onChange={(event) => setDeviceDefault(event.target.value as DeviceDefault)}
-          className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+          className="mt-1 w-full rounded-md border border-border px-3 py-2"
         >
           <option value="desktop">Компьютер</option>
           <option value="mobile">Телефон</option>
           <option value="tablet">Планшет</option>
         </select>
       </div>
-      <label className="flex items-center gap-2 text-sm text-zinc-700">
+      <label className="flex items-center gap-2 text-sm text-foreground/80">
         <input
           type="checkbox"
           checked={renderJs}
@@ -142,8 +142,8 @@ export default function ProjectForm({ project }: ProjectFormProps) {
         />
         Рендерить JavaScript при проверке
       </label>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {saved && <p role="status" className="text-sm text-emerald-700">Изменения сохранены</p>}
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {saved && <p role="status" className="text-sm text-emerald-400">Изменения сохранены</p>}
       <button
         type="submit"
         disabled={loading}

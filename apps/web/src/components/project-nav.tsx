@@ -19,7 +19,7 @@ export default function ProjectNav({ projectId }: { projectId: string }) {
   const base = `/projects/${projectId}`;
 
   return (
-    <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-zinc-200" aria-label="Разделы проекта">
+    <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-border" aria-label="Разделы проекта">
       {TABS.map((tab) => {
         const href = tab.slug ? `${base}/${tab.slug}` : base;
         const active = tab.slug
@@ -31,8 +31,8 @@ export default function ProjectNav({ projectId }: { projectId: string }) {
             href={href as Route}
             className={
               active
-                ? "whitespace-nowrap border-b-2 border-emerald-600 px-3 py-2 text-sm font-medium text-emerald-800"
-                : "whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-zinc-500 hover:text-zinc-800"
+                ? "whitespace-nowrap border-b-2 border-emerald-500/40 px-3 py-2 text-sm font-medium text-emerald-300"
+                : "whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground/90"
             }
           >
             {tab.label}

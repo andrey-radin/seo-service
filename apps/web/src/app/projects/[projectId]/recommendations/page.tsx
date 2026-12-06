@@ -27,8 +27,8 @@ export default async function ProjectRecommendationsPage({ params }: {
 
     return (
       <>
-        <h2 className="text-lg font-semibold text-zinc-900">Рекомендации проекта</h2>
-        <p className="mt-1 text-sm text-zinc-600">
+        <h2 className="text-lg font-semibold text-foreground">Рекомендации проекта</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Read-only приоритеты из сохранённого evidence. Страница не публикует контент и не тратит credits.
         </p>
         <div className="mt-5">
@@ -41,8 +41,8 @@ export default async function ProjectRecommendationsPage({ params }: {
     if (isDatabaseSchemaError(error)) {
       return (
         <>
-          <h2 className="text-lg font-semibold text-zinc-900">Рекомендации проекта</h2>
-          <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <h2 className="text-lg font-semibold text-foreground">Рекомендации проекта</h2>
+          <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
             Раздел рекомендаций требует обновления базы данных. Примените миграции проекта и обновите страницу.
           </p>
         </>

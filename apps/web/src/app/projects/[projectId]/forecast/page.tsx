@@ -34,8 +34,8 @@ export default async function ProjectForecastPage({ params }: {
     });
     return (
       <>
-        <h2 className="text-lg font-semibold text-zinc-900">SEO-прогноз</h2>
-        <p className="mt-1 text-sm text-zinc-600">Диапазоны кликов, confidence и исходные допущения. Прогноз не обещает точность и не заменяет эксперимент.</p>
+        <h2 className="text-lg font-semibold text-foreground">SEO-прогноз</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Диапазоны кликов, confidence и исходные допущения. Прогноз не обещает точность и не заменяет эксперимент.</p>
         <div className="mt-5"><ForecastPlanner projectId={projectId} options={options} /></div>
       </>
     );

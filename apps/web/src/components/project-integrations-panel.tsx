@@ -53,22 +53,22 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
 
   return (
     <div className="space-y-3">
-      <h3 className="text-base font-medium text-zinc-700">Проектные интеграции</h3>
-      {msg ? <p className="text-xs text-zinc-500">{msg}</p> : null}
+      <h3 className="text-base font-medium text-foreground/80">Проектные интеграции</h3>
+      {msg ? <p className="text-xs text-muted-foreground">{msg}</p> : null}
       {PROVIDERS.map((p) => {
         const cred = view?.credentials.find((c) => c.provider === p.id);
         const extraValue = p.id === "yandex_webmaster" ? view?.integration?.webmasterHostId : view?.integration?.metrikaCounterId;
         return (
-          <div key={p.id} className="rounded-md border border-zinc-200 p-3 text-sm">
+          <div key={p.id} className="rounded-md border border-border p-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="font-medium">{p.title}</span>
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-muted-foreground">
                 {cred?.configured ? "сохранён" : view?.envFallback[p.id] ? "ключ из настроек сервера" : "не подключено"}
               </span>
             </div>
             <input
               type="password"
-              className="mt-2 w-full rounded border border-zinc-300 px-2 py-1 text-xs"
+              className="mt-2 w-full rounded border border-border px-2 py-1 text-xs"
               placeholder={p.tokenLabel + (cred?.configured ? " (сохранён, введите новый для ротации)" : "")}
               value={forms[p.id].token}
               onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], token: e.target.value } }))}
@@ -76,40 +76,40 @@ export default function ProjectIntegrationsPanel({ projectId }: { projectId: str
             />
             <input
               type="text"
-              className="mt-2 w-full rounded border border-zinc-300 px-2 py-1 text-xs"
+              className="mt-2 w-full rounded border border-border px-2 py-1 text-xs"
               placeholder={p.extraLabel}
               value={forms[p.id].extra || extraValue || ""}
               onChange={(e) => setForms((s) => ({ ...s, [p.id]: { ...s[p.id], extra: e.target.value } }))}
             />
             <div className="mt-2 flex gap-2">
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations/test-connection`, body(p.id))}>проверить</button>
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { ...body(p.id), action: "save" })}>сохранить</button>
-              <button className="rounded border border-zinc-300 px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { provider: p.id, action: "revoke" })}>отозвать</button>
+              <button className="rounded border border-border px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations/test-connection`, body(p.id))}>проверить</button>
+              <button className="rounded border border-border px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { ...body(p.id), action: "save" })}>сохранить</button>
+              <button className="rounded border border-border px-2 py-1 text-xs" onClick={() => void post(`/api/projects/${projectId}/integrations`, { provider: p.id, action: "revoke" })}>отозвать</button>
             </div>
           </div>
         );
       })}
-      <div className="rounded-md border border-zinc-200 p-3 text-sm">
+      <div className="rounded-md border border-border p-3 text-sm">
         <div className="flex items-center justify-between">
           <span className="font-medium">Привязка региона</span>
-          <span className="text-xs text-zinc-500">{view?.regionBinding ? (REGION_STATUS[view.regionBinding.status] ?? view.regionBinding.status) : "нет данных"}</span>
+          <span className="text-xs text-muted-foreground">{view?.regionBinding ? (REGION_STATUS[view.regionBinding.status] ?? view.regionBinding.status) : "нет данных"}</span>
         </div>
         {view?.regionBinding?.region ? (
-          <p className="mt-1 text-xs text-zinc-600">
+          <p className="mt-1 text-xs text-muted-foreground">
             Регион: <span className="font-medium">{view.regionBinding.regionName ?? view.regionBinding.region}</span>
             {" "}(код {view.regionBinding.region})
             {view.regionBinding.validated ? " — подтверждён Вебмастером" : " — справочник не подтвердил"}
           </p>
         ) : null}
-        {view?.regionBinding?.reason ? <p className="mt-1 text-xs text-zinc-500">{view.regionBinding.reason}</p> : null}
+        {view?.regionBinding?.reason ? <p className="mt-1 text-xs text-muted-foreground">{view.regionBinding.reason}</p> : null}
         {view?.regionBinding && view.regionBinding.status !== "bound" && view.regionBinding.availableRegions.length > 0 ? (
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Справочник /pro/regions ({view.regionBinding.availableRegions.length}):{" "}
             {view.regionBinding.availableRegions.slice(0, 5).map((r) => `${r.name} (${r.id})`).join(", ")}
             {view.regionBinding.availableRegions.length > 5 ? "…" : ""}
           </p>
         ) : null}
-        {!view?.regionBinding ? <p className="mt-1 text-xs text-zinc-500">Общий ключ Яндекса не настроен на сервере — привязку региона проверить нельзя</p> : null}
+        {!view?.regionBinding ? <p className="mt-1 text-xs text-muted-foreground">Общий ключ Яндекса не настроен на сервере — привязку региона проверить нельзя</p> : null}
       </div>
     </div>
   );

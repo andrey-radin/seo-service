@@ -12,9 +12,9 @@ import {
 
 export { submitContentSchedule } from "@/lib/content-schedules-view";
 
-const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 disabled:bg-zinc-50";
+const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2 disabled:bg-muted";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
-const secondaryClass = "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const SCHEDULE_KIND_LABELS: Record<string, string> = {
   content_produce: "производство",
   content_release: "публикация",
@@ -24,9 +24,9 @@ const SCHEDULE_KIND_LABELS: Record<string, string> = {
 };
 
 const toneClasses = {
-  emerald: "bg-emerald-100 text-emerald-800",
-  amber: "bg-amber-100 text-amber-900",
-  zinc: "bg-zinc-100 text-zinc-700",
+  emerald: "bg-emerald-500/10 text-emerald-300",
+  amber: "bg-amber-500/10 text-amber-300",
+  zinc: "bg-muted text-foreground/80",
 };
 
 const SCHEDULE_PRESETS: Array<{ label: string; cron: string; timezone: string }> = [
@@ -111,68 +111,68 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
   }
 
   return (
-    <section className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
+    <section className="mt-8 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="font-semibold text-zinc-900">Расписания контента</h2>
-          <p className="mt-1 text-sm text-zinc-600">План замораживается при создании. Resume считает следующее запуск заново. Новые статьи создаются ручным запуском; расписание обновляет существующую версию.</p>
+          <h2 className="font-semibold text-foreground">Расписания контента</h2>
+          <p className="mt-1 text-sm text-muted-foreground">План замораживается при создании. Resume считает следующее запуск заново. Новые статьи создаются ручным запуском; расписание обновляет существующую версию.</p>
         </div>
-        <span className="text-xs text-zinc-500">Частота — из списка или свой cron</span>
+        <span className="text-xs text-muted-foreground">Частота — из списка или свой cron</span>
       </div>
 
       <form className="mt-4 grid gap-3 md:grid-cols-3" onSubmit={create}>
-        <label className="text-sm text-zinc-700">Сценарий
+        <label className="text-sm text-foreground/80">Сценарий
           <select className={inputClass} name="toolId" value={form.toolId} onChange={(event) => update("toolId", event.target.value)}>
             <option value="content_refresh">Обновление статьи</option>
             <option value="content_release">Публикация / откат</option>
           </select>
         </label>
         {producerMode && <>
-          <label className="text-sm text-zinc-700">Бренд
+          <label className="text-sm text-foreground/80">Бренд
             <input className={inputClass} name="brand" required value={form.brand} onChange={(event) => update("brand", event.target.value)} />
           </label>
-          <label className="text-sm text-zinc-700">Тема
+          <label className="text-sm text-foreground/80">Тема
             <input className={inputClass} name="topic" required value={form.topic} onChange={(event) => update("topic", event.target.value)} />
           </label>
-          <label className="text-sm text-zinc-700">Slug
+          <label className="text-sm text-foreground/80">Slug
             <input className={inputClass} name="slug" required value={form.slug} onChange={(event) => update("slug", event.target.value)} />
           </label>
-          <label className="text-sm text-zinc-700">Primary URL (необязательно)
+          <label className="text-sm text-foreground/80">Primary URL (необязательно)
             <input className={inputClass} name="primaryUrl" type="url" value={form.primaryUrl} onChange={(event) => update("primaryUrl", event.target.value)} />
           </label>
         </>}
-        {form.toolId !== "content_produce" && <label className="text-sm text-zinc-700">Статья
+        {form.toolId !== "content_produce" && <label className="text-sm text-foreground/80">Статья
           <select className={inputClass} name="contentId" required value={form.contentId} onChange={(event) => update("contentId", event.target.value)}>
             <option value="">Выберите статью</option>
             {items.map((item) => <option key={item.id} value={item.id}>{item.title ?? item.slug}</option>)}
           </select>
         </label>}
         {form.toolId === "content_refresh" && <>
-          <label className="text-sm text-zinc-700">Исходная версия (UUID)
+          <label className="text-sm text-foreground/80">Исходная версия (UUID)
             <input className={inputClass} name="refreshFromVersionId" required value={form.refreshFromVersionId} onChange={(event) => update("refreshFromVersionId", event.target.value)} />
           </label>
-          <label className="text-sm text-zinc-700">Причина обновления
+          <label className="text-sm text-foreground/80">Причина обновления
             <input className={inputClass} name="refreshReason" required value={form.refreshReason} onChange={(event) => update("refreshReason", event.target.value)} />
           </label>
         </>}
         {form.toolId === "content_release" && <>
-          <label className="text-sm text-zinc-700">Точная версия (UUID)
+          <label className="text-sm text-foreground/80">Точная версия (UUID)
             <input className={inputClass} name="versionId" required value={form.versionId} onChange={(event) => update("versionId", event.target.value)} />
           </label>
-          <label className="text-sm text-zinc-700">Цель публикации
+          <label className="text-sm text-foreground/80">Цель публикации
             <select className={inputClass} name="targetId" required value={form.targetId} onChange={(event) => update("targetId", event.target.value)}>
               <option value="">Выберите цель</option>
               {targets.filter((target) => target.enabled).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
             </select>
           </label>
-          <label className="text-sm text-zinc-700">Операция
+          <label className="text-sm text-foreground/80">Операция
             <select className={inputClass} name="operation" value={form.operation} onChange={(event) => update("operation", event.target.value)}>
               <option value="publish">Публикация</option>
               <option value="rollback">Откат</option>
             </select>
           </label>
         </>}
-        <label className="text-sm text-zinc-700">Расписание
+        <label className="text-sm text-foreground/80">Расписание
           <select
             className={inputClass}
             value=""
@@ -187,13 +187,13 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
             ))}
           </select>
         </label>
-        <label className="text-sm text-zinc-700">Cron
+        <label className="text-sm text-foreground/80">Cron
           <input className={inputClass} name="cron" required value={form.cron} onChange={(event) => update("cron", event.target.value)} />
         </label>
-        <label className="text-sm text-zinc-700">Timezone
+        <label className="text-sm text-foreground/80">Timezone
           <input className={inputClass} name="timezone" required value={form.timezone} onChange={(event) => update("timezone", event.target.value)} />
         </label>
-        <label className="text-sm text-zinc-700">Начальный статус
+        <label className="text-sm text-foreground/80">Начальный статус
           <select className={inputClass} name="status" value={form.status} onChange={(event) => update("status", event.target.value)}>
             <option value="active">Активно</option>
             <option value="paused">Приостановлено</option>
@@ -204,15 +204,15 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
         </div>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
 
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-zinc-500"><tr><th className="py-2">ID / сценарий</th><th>Расписание</th><th>Следующий запуск</th><th>Статус</th><th>Действия</th></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-2">ID / сценарий</th><th>Расписание</th><th>Следующий запуск</th><th>Статус</th><th>Действия</th></tr></thead>
           <tbody>
-            {schedules.map((schedule) => <tr key={schedule.id} className="border-t border-zinc-100">
+            {schedules.map((schedule) => <tr key={schedule.id} className="border-t border-border">
               <td className="py-3"><div className="font-mono text-xs">{schedule.id}</div><div>{SCHEDULE_KIND_LABELS[schedule.kind] ?? schedule.kind}</div></td>
-              <td><div>{schedule.cron}</div><div className="text-xs text-zinc-500">{schedule.timezone}</div></td>
+              <td><div>{schedule.cron}</div><div className="text-xs text-muted-foreground">{schedule.timezone}</div></td>
               <td>{new Date(schedule.nextRunAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
               <td><span className={`rounded-full px-2 py-1 text-xs ${toneClasses[scheduleStatusTone(schedule)]}`}>{scheduleStatusLabel(schedule)}</span></td>
               <td>
@@ -223,7 +223,7 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
                 </div>
               </td>
             </tr>)}
-            {schedules.length === 0 && <tr><td colSpan={5} className="py-4 text-zinc-500">Расписаний пока нет.</td></tr>}
+            {schedules.length === 0 && <tr><td colSpan={5} className="py-4 text-muted-foreground">Расписаний пока нет.</td></tr>}
           </tbody>
         </table>
       </div>

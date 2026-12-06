@@ -65,18 +65,18 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
     <section>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setFilter("active")}
-          className={`rounded-md px-3 py-1.5 text-sm ${filter === "active" ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-700"}`}>
+          className={`rounded-md px-3 py-1.5 text-sm ${filter === "active" ? "bg-emerald-600 text-white" : "bg-muted text-foreground/80"}`}>
           Активные
         </button>
         <button type="button" onClick={() => setFilter("all")}
-          className={`rounded-md px-3 py-1.5 text-sm ${filter === "all" ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-700"}`}>
+          className={`rounded-md px-3 py-1.5 text-sm ${filter === "all" ? "bg-emerald-600 text-white" : "bg-muted text-foreground/80"}`}>
           Все
         </button>
-        <span className="text-sm text-zinc-500">Сначала важное: приоритет, трудоёмкость, срок</span>
+        <span className="text-sm text-muted-foreground">Сначала важное: приоритет, трудоёмкость, срок</span>
       </div>
-      {error && <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {visible.length === 0 ? (
-        <p className="mt-4 rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+        <p className="mt-4 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
           Активных действий нет. Запустите аудит или «Советы по росту», чтобы собрать приоритеты.
         </p>
       ) : (
@@ -84,11 +84,11 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
           {visible.map((action) => {
             const next = nextStatus[action.status as ActionStatus];
             return (
-              <li key={action.id} className="rounded-lg border border-zinc-200 bg-white p-4">
+              <li key={action.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-medium text-zinc-900">{action.title}</h2>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <h2 className="font-medium text-foreground">{action.title}</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {action.ruleId ?? action.sourceKind} · {statusLabels[action.status] ?? action.status} · приоритет {action.priority}
                     </p>
                   </div>
@@ -103,35 +103,35 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                       <button type="button" disabled={savingId === action.id} onClick={() => {
                         const reason = window.prompt("Почему игнорируем действие?");
                         if (reason?.trim()) void patch(action.id, { status: "ignored", ignoreReason: reason.trim() });
-                      }} className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50">
+                      }} className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted">
                         Игнорировать
                       </button>
                     )}
                   </div>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-[1fr_180px_180px]">
-                  <label className="text-xs text-zinc-600">Исполнитель
+                  <label className="text-xs text-muted-foreground">Исполнитель
                     <select value={action.assigneeId ?? ""} disabled={savingId === action.id}
                       onChange={(event) => void patch(action.id, { assigneeId: event.target.value || null })}
-                      className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1.5 text-sm">
+                      className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm">
                       <option value="">Не назначен</option>
                       {assignees.map((assignee) => <option key={assignee.id} value={assignee.id}>{assignee.name}</option>)}
                     </select>
                   </label>
-                  <label className="text-xs text-zinc-600">Срок
+                  <label className="text-xs text-muted-foreground">Срок
                     <input type="date" value={action.dueDate ?? ""} disabled={savingId === action.id}
                       onChange={(event) => void patch(action.id, { dueDate: event.target.value || null })}
-                      className="mt-1 w-full rounded-md border border-zinc-300 px-2 py-1.5 text-sm" />
+                      className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm" />
                   </label>
-                  <div className="text-xs text-zinc-600">Затронуто: <span className="font-medium text-zinc-900">{action.affected.length} URL</span></div>
+                  <div className="text-xs text-muted-foreground">Затронуто: <span className="font-medium text-foreground">{action.affected.length} URL</span></div>
                 </div>
                 {action.affected.length > 0 && (
                   <details className="mt-3">
-                    <summary className="cursor-pointer text-xs font-medium text-emerald-700">Список страниц</summary>
-                    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-md bg-zinc-50 p-3">
+                    <summary className="cursor-pointer text-xs font-medium text-emerald-400">Список страниц</summary>
+                    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-md bg-muted p-3">
                       {action.affected.map((url, index) => (
-                        <li key={`${url}:${index}`} className="break-all text-xs text-zinc-600">
-                          {url.startsWith("http") ? <a href={url} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">{url}</a> : url}
+                        <li key={`${url}:${index}`} className="break-all text-xs text-muted-foreground">
+                          {url.startsWith("http") ? <a href={url} target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">{url}</a> : url}
                         </li>
                       ))}
                     </ul>

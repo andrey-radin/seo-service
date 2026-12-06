@@ -58,12 +58,12 @@ export default function ProjectReportActions({ projectId }: { projectId: string 
           title={action.hint}
           disabled={pending !== null}
           onClick={() => void run(action.id)}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50"
         >
           {pending === action.id ? "Формируем…" : action.label}
         </button>
       ))}
-      {error && <span className="text-sm text-red-600">{error}</span>}
+      {error && <span className="text-sm text-red-400">{error}</span>}
     </div>
   );
 }

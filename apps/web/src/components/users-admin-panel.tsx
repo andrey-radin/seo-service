@@ -121,63 +121,63 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-900">Пользователи</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Пользователи</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Создание, блокировка, роли и отзыв сессий в пределах вашего workspace
         ({workspaceId}). Каждое действие фиксируется в журнале аудита.
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>
+        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
       )}
 
       {/* Создание пользователя */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Новый пользователь</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Новый пользователь</h2>
         <form onSubmit={(event) => void createUser(event)} className="mt-3 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="text-zinc-600">Имя</span>
+              <span className="text-muted-foreground">Имя</span>
               <input
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
               />
             </label>
             <label className="block text-sm">
-              <span className="text-zinc-600">E-mail</span>
+              <span className="text-muted-foreground">E-mail</span>
               <input
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
               />
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="text-zinc-600">Пароль (мин. 12 символов)</span>
+              <span className="text-muted-foreground">Пароль (мин. 12 символов)</span>
               <input
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 minLength={12}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
               />
             </label>
             <label className="block text-sm">
-              <span className="text-zinc-600">Роль</span>
+              <span className="text-muted-foreground">Роль</span>
               <select
                 value={newRole}
                 onChange={(event) => setNewRole(event.target.value as AdminUserView["role"])}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-1 text-sm"
+                className="mt-1 w-full rounded-md border border-border px-3 py-1 text-sm"
               >
                 <option value="user">Пользователь</option>
                 <option value="admin">Администратор</option>
@@ -187,7 +187,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
           <button
             type="submit"
             disabled={pending !== null}
-            className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white disabled:opacity-50"
+            className="rounded-md bg-muted px-3 py-1 text-sm text-white disabled:opacity-50"
           >
             {pending === "create" ? "Создание…" : "Создать"}
           </button>
@@ -195,14 +195,14 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
       </section>
 
       {/* Список пользователей */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">
           Учётные записи ({initialUsers.length})
         </h2>
         {initialUsers.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Нет пользователей.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Нет пользователей.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {initialUsers.map((userRow) => {
               const isSelf = userRow.id === currentUserId;
               const isBlocked = userRow.blockedAt !== null;
@@ -211,24 +211,24 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-zinc-900">
+                        <span className="text-sm font-medium text-foreground">
                           {userRow.name}
                         </span>
-                        <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                        <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                           {ROLE_LABELS[userRow.role]}
                         </span>
                         {isSelf && (
-                          <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">
+                          <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-300">
                             вы
                           </span>
                         )}
                         {isBlocked && (
-                          <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">
+                          <span className="rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">
                             заблокирован
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-zinc-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {userRow.email} · сессий: {userRow.sessionCount} · создан{" "}
                         {new Date(userRow.createdAt).toLocaleString("ru-RU")}
                       </p>
@@ -244,7 +244,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                             )
                           }
                           disabled={pending !== null}
-                          className="rounded-md border border-zinc-300 px-2 py-1 text-xs"
+                          className="rounded-md border border-border px-2 py-1 text-xs"
                         >
                           <option value="user">Пользователь</option>
                           <option value="admin">Администратор</option>
@@ -257,8 +257,8 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           disabled={pending !== null}
                           className={
                             isBlocked
-                              ? "rounded-md border border-zinc-300 px-2 py-1 text-xs text-zinc-700 disabled:opacity-50"
-                              : "rounded-md border border-red-300 px-2 py-1 text-xs text-red-700 disabled:opacity-50"
+                              ? "rounded-md border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
+                              : "rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-400 disabled:opacity-50"
                           }
                         >
                           {isBlocked ? "Разблокировать" : "Заблокировать"}
@@ -269,7 +269,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           type="button"
                           onClick={() => void revokeSessions(userRow)}
                           disabled={pending !== null}
-                          className="rounded-md border border-zinc-300 px-2 py-1 text-xs text-zinc-700 disabled:opacity-50"
+                          className="rounded-md border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
                         >
                           Отозвать сессии
                         </button>

@@ -115,29 +115,29 @@ export default async function AdminOverviewPage() {
     {
       label: "Воркеры активны",
       value: `${activeWorkers}/${workers.length}`,
-      tone: activeWorkers === 0 ? "text-red-600" : "text-emerald-600",
+      tone: activeWorkers === 0 ? "text-red-400" : "text-emerald-400",
     },
     {
       label: "Мёртвых в DLQ",
       value: String(deadJobs),
-      tone: deadJobs > 0 ? "text-red-600" : "text-zinc-800",
+      tone: deadJobs > 0 ? "text-red-400" : "text-foreground/90",
     },
     {
       label: "Интеграций настроено",
       value: `${integrationsOn}/${integrationStatus.length}`,
-      tone: "text-zinc-800",
+      tone: "text-foreground/90",
     },
     {
       label: "Скоринг-конфиг",
       value: scoring ? scoring.version : "—",
-      tone: "text-zinc-800",
+      tone: "text-foreground/90",
     },
   ];
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-zinc-900">Обзор системы</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Обзор системы</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Состояние воркеров, очередей, миграций и бюджетов. Это диагностический
         экран: показываем только то, что реально есть в БД и окружении.
       </p>
@@ -145,32 +145,32 @@ export default async function AdminOverviewPage() {
       {/* KPI-плитки в стиле AutoSEO Admin */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="rounded-lg border border-zinc-200 bg-white p-4">
-            <div className="text-xs text-zinc-500">{kpi.label}</div>
+          <div key={kpi.label} className="rounded-lg border border-border bg-card p-4">
+            <div className="text-xs text-muted-foreground">{kpi.label}</div>
             <div className={`mt-1 text-2xl font-semibold ${kpi.tone}`}>{kpi.value}</div>
           </div>
         ))}
       </div>
 
       {/* Workers */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Воркеры</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Воркеры</h2>
         {workers.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-muted-foreground">
             Воркеры не подключены. Запустите процесс, который шлёт heartbeat
             (worker), и он появится здесь.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {workers.map((worker) => (
               <li key={worker.workerId} className="flex items-center justify-between py-2 text-sm">
                 <div>
-                  <span className="font-mono text-zinc-800">{worker.workerId}</span>
-                  <span className="ml-2 text-zinc-400">
+                  <span className="font-mono text-foreground/90">{worker.workerId}</span>
+                  <span className="ml-2 text-muted-foreground">
                     {worker.lane} · v{worker.version}
                   </span>
                 </div>
-                <span className={worker.stale ? "text-red-600" : "text-emerald-600"}>
+                <span className={worker.stale ? "text-red-400" : "text-emerald-400"}>
                   {worker.stale ? "нет сигнала" : `активен · ${worker.lastSeenAt.toISOString()}`}
                 </span>
               </li>
@@ -180,23 +180,23 @@ export default async function AdminOverviewPage() {
       </section>
 
       {/* Queue / DLQ */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Очередь и DLQ</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Очередь и DLQ</h2>
         {Object.keys(queue.byStatus).length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">В очереди пусто.</p>
+          <p className="mt-3 text-sm text-muted-foreground">В очереди пусто.</p>
         ) : (
           <ul className="mt-3 space-y-1">
             {Object.entries(queue.byStatus).map(([status, count]) => (
               <li key={status} className="flex items-center justify-between text-sm">
-                <span className="text-zinc-700">{JOB_STATUS_LABELS[status] ?? status}</span>
-                <span className={status === "dead" ? "font-semibold text-red-600" : "text-zinc-600"}>
+                <span className="text-foreground/80">{JOB_STATUS_LABELS[status] ?? status}</span>
+                <span className={status === "dead" ? "font-semibold text-red-400" : "text-muted-foreground"}>
                   {count}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-zinc-400">
+        <p className="mt-3 text-xs text-muted-foreground">
           Мёртвых заданий в очереди: {queue.dead} · заданий в архиве: {queue.archive}. DLQ — это
           задания в статусе «мёртвые» (исчерпаны повторы). Они не потеряны: лежат в{" "}
           <code>jobs</code> и могут быть разобраны на вкладке «Очередь», а завершённые уходят в{" "}
@@ -205,25 +205,25 @@ export default async function AdminOverviewPage() {
       </section>
 
       {/* Migrations */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Схема БД</h2>
-        <p className="mt-2 text-sm text-zinc-600">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Схема БД</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Миграции и RLS-проверки выполняются отдельным deployment-runner.
           Runtime имеет только права на данные и не читает журнал миграций.
         </p>
-        <p className="mt-3 text-sm text-zinc-700">
+        <p className="mt-3 text-sm text-foreground/80">
           Активный скоринг-конфиг:{" "}
           <span className="font-semibold">{scoring ? scoring.version : "не задан"}</span>
         </p>
       </section>
 
       {/* Budgets */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Бюджеты провайдеров</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Бюджеты провайдеров</h2>
         {budgetRows.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Бюджеты для этого workspace не заданы.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Бюджеты для этого workspace не заданы.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {budgetRows.map((budget) => {
               const percent =
                 budget.limit > 0 ? Math.round((budget.used / budget.limit) * 100) : 0;
@@ -231,10 +231,10 @@ export default async function AdminOverviewPage() {
               return (
                 <li key={`${budget.provider}-${budget.period}`} className="flex items-center justify-between py-2 text-sm">
                   <div>
-                    <span className="text-zinc-800">{budget.provider}</span>
-                    <span className="ml-2 text-zinc-400">{budget.period}</span>
+                    <span className="text-foreground/90">{budget.provider}</span>
+                    <span className="ml-2 text-muted-foreground">{budget.period}</span>
                   </div>
-                  <span className={nearLimit ? "font-semibold text-red-600" : "text-zinc-600"}>
+                  <span className={nearLimit ? "font-semibold text-red-400" : "text-muted-foreground"}>
                     {`${budget.used} / ${budget.limit} ${budget.currency} (${percent}%)`}
                     {budget.hardStop ? " · hard stop" : ""}
                   </span>
@@ -246,13 +246,13 @@ export default async function AdminOverviewPage() {
       </section>
 
       {/* Integrations (env status only) */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Интеграции (статус окружения)</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Интеграции (статус окружения)</h2>
         <ul className="mt-3 space-y-2">
           {integrationStatus.map((integration) => (
             <li key={integration.name} className="flex items-center justify-between text-sm">
-              <span className="text-zinc-700">{integration.name}</span>
-              <span className={integration.enabled ? "text-emerald-600" : "text-zinc-400"}>
+              <span className="text-foreground/80">{integration.name}</span>
+              <span className={integration.enabled ? "text-emerald-400" : "text-muted-foreground"}>
                 {integration.enabled ? "настроено" : "не настроено"}
               </span>
             </li>
@@ -261,21 +261,21 @@ export default async function AdminOverviewPage() {
       </section>
 
       {/* Recent audit */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Последние действия (журнал)</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Последние действия (журнал)</h2>
         {audit.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Журнал пуст.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Журнал пуст.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {audit.map((entry) => (
               <li key={entry.id} className="py-2 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-zinc-600">{entry.action}</span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="font-mono text-xs text-muted-foreground">{entry.action}</span>
+                  <span className="text-xs text-muted-foreground">
                     {entry.createdAt.toISOString()}
                   </span>
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-500">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   объект: {entry.target}
                   {entry.userId ? ` · пользователь: ${entry.userId}` : ""}
                 </div>

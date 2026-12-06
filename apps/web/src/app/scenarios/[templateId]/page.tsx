@@ -48,32 +48,32 @@ export default async function ScenarioRunPage({
 
   return (
     <AppShell>
-      <Link href={(contextProjectId ? `/projects/${contextProjectId}` : backHref) as Route} className="text-sm text-zinc-500 hover:text-zinc-700">
+      <Link href={(contextProjectId ? `/projects/${contextProjectId}` : backHref) as Route} className="text-sm text-muted-foreground hover:text-foreground/80">
         ← {contextProjectId ? "Проект" : backLabel}
       </Link>
-      <h1 className="mt-2 text-xl font-semibold text-zinc-900">{spec.titleRu}</h1>
-      <p className="mt-1 max-w-2xl text-sm text-zinc-600">{spec.descriptionRu}</p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{spec.titleRu}</h1>
+      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{spec.descriptionRu}</p>
 
       {steps.length > 0 && (
-        <div className="mt-4 max-w-2xl rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="text-sm font-medium text-zinc-500">Как проходит сценарий</h2>
+        <div className="mt-4 max-w-2xl rounded-lg border border-border bg-card p-4">
+          <h2 className="text-sm font-medium text-muted-foreground">Как проходит сценарий</h2>
           <ol className="mt-2 space-y-1">
             {steps.map(([stepId, title], index) => (
-              <li key={stepId} className="flex items-start gap-2 text-sm text-zinc-700">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700">
+              <li key={stepId} className="flex items-start gap-2 text-sm text-foreground/80">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-400">
                   {index + 1}
                 </span>
                 <span>{title}</span>
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs text-zinc-400">
+          <p className="mt-3 text-xs text-muted-foreground">
             Шаги выполняются автоматически; результат появится в разделе «Запуски».
           </p>
         </div>
       )}
 
-      <div className="mt-6 max-w-2xl rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="mt-6 max-w-2xl rounded-lg border border-border bg-card p-4">
         <RunForm
           spec={spec}
           projects={projects.map((project) => ({

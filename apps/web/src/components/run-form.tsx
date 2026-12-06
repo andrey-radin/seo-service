@@ -236,13 +236,13 @@ export default function RunForm({
     <form onSubmit={onSubmit} className="space-y-4">
       {spec.acceptsProject && (
         <div>
-          <label htmlFor="rf-project" className="block text-sm font-medium text-zinc-700">Проект</label>
+          <label htmlFor="rf-project" className="block text-sm font-medium text-foreground/80">Проект</label>
           <select
             id="rf-project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             disabled={Boolean(initialProjectId)}
-            className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+            className="mt-1 w-full rounded-md border border-border px-3 py-2"
           >
             <option value="">— без проекта —</option>
             {projects.map((project) => (
@@ -252,7 +252,7 @@ export default function RunForm({
             ))}
           </select>
           {activeProject && activeProject.regions.length > 0 && (
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Регион проекта по умолчанию: {activeProject.regions.join(", ")}
             </p>
           )}
@@ -268,18 +268,18 @@ export default function RunForm({
             {field.kind === "regions" || field.kind === "multiEnum" ? (
               <span
                 id={`rf-${field.name}-label`}
-                className="block text-sm font-medium text-zinc-700"
+                className="block text-sm font-medium text-foreground/80"
               >
                 {field.label}
-                {field.required && <span className="ml-1 text-red-600">*</span>}
+                {field.required && <span className="ml-1 text-red-400">*</span>}
               </span>
             ) : (
               <label
                 htmlFor={`rf-${field.name}`}
-                className="block text-sm font-medium text-zinc-700"
+                className="block text-sm font-medium text-foreground/80"
               >
                 {field.label}
-                {field.required && <span className="ml-1 text-red-600">*</span>}
+                {field.required && <span className="ml-1 text-red-400">*</span>}
               </label>
             )}
 
@@ -287,7 +287,7 @@ export default function RunForm({
               <div
                 role="group"
                 aria-labelledby={`rf-${field.name}-label`}
-                className="mt-1 rounded-md border border-zinc-300 p-3"
+                className="mt-1 rounded-md border border-border p-3"
               >
                 <div className="grid max-h-44 grid-cols-1 gap-x-4 gap-y-1 overflow-y-auto sm:grid-cols-2">
                   {regions.map((region) => {
@@ -295,13 +295,13 @@ export default function RunForm({
                     return (
                       <label
                         key={region.code}
-                        className="flex cursor-pointer items-center gap-2 text-sm text-zinc-700"
+                        className="flex cursor-pointer items-center gap-2 text-sm text-foreground/80"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleInList(field.name, region.code)}
-                          className="h-4 w-4 rounded border-zinc-300 text-emerald-600"
+                          className="h-4 w-4 rounded border-border text-emerald-400"
                         />
                         <span>{region.name}</span>
                       </label>
@@ -309,10 +309,10 @@ export default function RunForm({
                   })}
                 </div>
                 {selectedRegionCodes.length === 0 && (
-                  <p className="mt-2 text-xs text-amber-700">Выберите хотя бы один регион.</p>
+                  <p className="mt-2 text-xs text-amber-400">Выберите хотя бы один регион.</p>
                 )}
                 {selectedRegionCodes.length > 1 && (
-                  <p className="mt-2 text-xs text-emerald-700">
+                  <p className="mt-2 text-xs text-emerald-400">
                     Выбрано регионов: {selectedRegionCodes.length} — будет создано{" "}
                     {runCountWord(selectedRegionCodes.length)} по одному на каждый.
                   </p>
@@ -323,7 +323,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+                className="mt-1 w-full rounded-md border border-border px-3 py-2"
               >
                 <option value="">— не выбрано —</option>
                 {regions.map((region) => (
@@ -339,7 +339,7 @@ export default function RunForm({
                   value={values[field.name] ?? ""}
                   disabled={noProject || (field.kind === "keywordSet" ? keywordSets.length === 0 : promptSets.length === 0)}
                   onChange={(e) => onSetSelected(field, e.target.value)}
-                  className="w-full rounded-md border border-zinc-300 px-3 py-2 disabled:bg-zinc-50 disabled:text-zinc-400"
+                  className="w-full rounded-md border border-border px-3 py-2 disabled:bg-muted disabled:text-muted-foreground"
                 >
                   <option value="">— выберите набор —</option>
                   {field.kind === "keywordSet"
@@ -355,15 +355,15 @@ export default function RunForm({
                       ))}
                 </select>
                 {noProject && (
-                  <p className="mt-1 text-xs text-amber-700">Сначала выберите проект.</p>
+                  <p className="mt-1 text-xs text-amber-400">Сначала выберите проект.</p>
                 )}
                 {!noProject && field.kind === "keywordSet" && keywordSets.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-700">
+                  <p className="mt-1 text-xs text-amber-400">
                     У проекта нет наборов фраз — запустите «Семантику» или импорт.
                   </p>
                 )}
                 {!noProject && field.kind === "promptSet" && promptSets.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-700">
+                  <p className="mt-1 text-xs text-amber-400">
                     У проекта нет наборов промптов — создайте их в нейро-мониторинге.
                   </p>
                 )}
@@ -373,7 +373,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+                className="mt-1 w-full rounded-md border border-border px-3 py-2"
               >
                 {!field.required && <option value="">— по умолчанию —</option>}
                 {(field.options ?? []).map((option) => (
@@ -386,7 +386,7 @@ export default function RunForm({
               <div
                 role="group"
                 aria-labelledby={`rf-${field.name}-label`}
-                className="mt-1 rounded-md border border-zinc-300 p-3"
+                className="mt-1 rounded-md border border-border p-3"
               >
                 <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
                   {(field.options ?? []).map((option) => {
@@ -394,13 +394,13 @@ export default function RunForm({
                     return (
                       <label
                         key={option}
-                        className="flex cursor-pointer items-center gap-2 text-sm text-zinc-700"
+                        className="flex cursor-pointer items-center gap-2 text-sm text-foreground/80"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleInList(field.name, option)}
-                          className="h-4 w-4 rounded border-zinc-300 text-emerald-600"
+                          className="h-4 w-4 rounded border-border text-emerald-400"
                         />
                         <span>{field.optionLabels?.[option] ?? option}</span>
                       </label>
@@ -413,7 +413,7 @@ export default function RunForm({
                 id={`rf-${field.name}`}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+                className="mt-1 w-full rounded-md border border-border px-3 py-2"
               >
                 <option value="">— по умолчанию —</option>
                 <option value="true">Да</option>
@@ -426,7 +426,7 @@ export default function RunForm({
                 onChange={(e) => setValue(field.name, e.target.value)}
                 rows={field.kind === "json" ? 6 : 5}
                 spellCheck={false}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                className="mt-1 w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
               />
             ) : field.kind === "importFiles" ? (
               <div className="mt-1 space-y-1">
@@ -438,7 +438,7 @@ export default function RunForm({
                     const file = e.target.files?.[0];
                     if (file) void onImportFilePicked(field, file);
                   }}
-                  className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
+                  className="block w-full text-sm text-foreground/80 file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm hover:file:bg-muted"
                 />
                 <textarea
                   id={`rf-${field.name}`}
@@ -446,10 +446,10 @@ export default function RunForm({
                   onChange={(e) => setValue(field.name, e.target.value)}
                   rows={3}
                   spellCheck={false}
-                  className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs"
+                  className="w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
                 />
-                {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
-                {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}
+                {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
+                {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
               </div>
             ) : field.kind === "importFile" ? (
               <div className="mt-1 space-y-1">
@@ -461,7 +461,7 @@ export default function RunForm({
                     const file = e.target.files?.[0];
                     if (file) void onImportFilePicked(field, file);
                   }}
-                  className="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm hover:file:bg-zinc-200"
+                  className="block w-full text-sm text-foreground/80 file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm hover:file:bg-muted"
                 />
                 <input
                   id={`rf-${field.name}`}
@@ -470,10 +470,10 @@ export default function RunForm({
                   readOnly
                   placeholder="ID загруженного файла"
                   spellCheck={false}
-                  className="w-full rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs"
+                  className="w-full rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs"
                 />
-                {uploading && <p className="text-xs text-zinc-500">Загружаем файл…</p>}
-                {uploadNote && !uploading && <p className="text-xs text-emerald-600">{uploadNote}</p>}
+                {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
+                {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
               </div>
             ) : (
               <input
@@ -481,24 +481,24 @@ export default function RunForm({
                 type={field.kind === "number" ? "number" : "text"}
                 value={values[field.name] ?? ""}
                 onChange={(e) => setValue(field.name, e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
+                className="mt-1 w-full rounded-md border border-border px-3 py-2"
               />
             )}
 
-            {field.hint && <p className="mt-1 text-xs text-zinc-500">{field.hint}</p>}
+            {field.hint && <p className="mt-1 text-xs text-muted-foreground">{field.hint}</p>}
           </div>
         );
       })}
 
       <div aria-live="polite">
         {issues.length > 0 && (
-          <ul className="list-disc pl-5 text-sm text-red-600">
+          <ul className="list-disc pl-5 text-sm text-red-400">
             {issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-400">{error}</p>}
       </div>
 
       <button
@@ -512,7 +512,7 @@ export default function RunForm({
             ? `Запустить (${runCount} ${regionCountWord(runCount)})`
             : "Запустить"}
       </button>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         {runCount > 1
           ? `Будет создано ${runCountWord(runCount)} — по одному на выбранный регион.`
           : "Запуск встанет в очередь на выполнение; кредиты резервируются по оценке стоимости."}

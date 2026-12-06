@@ -16,13 +16,13 @@ export default async function HomePage() {
 
   if (needsSetup) {
     return (
-      <div className="min-h-screen bg-zinc-50">
+      <div className="min-h-screen bg-muted">
         <main className="mx-auto max-w-3xl px-6 py-12">
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-            <h1 className="text-xl font-semibold text-amber-900">
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6">
+            <h1 className="text-2xl font-semibold tracking-tight text-amber-300">
               Первый запуск: создайте администратора
             </h1>
-            <p className="mt-2 text-sm text-amber-800">
+            <p className="mt-2 text-sm text-amber-300">
               Система ещё не настроена. Регистрация закрыта — создайте admin по
               одноразовому SETUP_CODE.
             </p>
@@ -71,8 +71,8 @@ export default async function HomePage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Обзор проектов</h1>
-      <p className="mt-2 text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Обзор проектов</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
         Что требует внимания: ошибки запусков, открытые исправления и следующий шаг по каждому сайту.
       </p>
 
@@ -84,71 +84,71 @@ export default async function HomePage() {
               ["Открытых исправлений", openActions],
               ["Ошибок запусков", failedRuns],
             ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-lg border border-zinc-200 bg-white p-4">
-                <div className="text-xs text-zinc-500">{label}</div>
-                <div className="mt-1 text-2xl font-semibold text-zinc-900">{value}</div>
+              <div key={String(label)} className="rounded-lg border border-border bg-card p-4">
+                <div className="text-xs text-muted-foreground">{label}</div>
+                <div className="mt-1 text-2xl font-semibold text-foreground">{value}</div>
               </div>
             ))}
           </div>
           {projects.length === 0 ? (
-            <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-6">
-              <p className="text-sm text-zinc-500">Добавьте первый сайт: домен и параметры проверки.</p>
+            <div className="mt-6 rounded-lg border border-border bg-card p-6">
+              <p className="text-sm text-muted-foreground">Добавьте первый сайт: домен и параметры проверки.</p>
               <div className="mt-4 max-w-xl"><ProjectForm /></div>
             </div>
           ) : (
             <section className="mt-8">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-base font-semibold text-zinc-500">Требует внимания</h2>
-                <Link href="/projects" className="text-sm text-emerald-700 hover:underline">Все проекты →</Link>
+                <h2 className="text-base font-semibold text-muted-foreground">Требует внимания</h2>
+                <Link href="/projects" className="text-sm text-emerald-400 hover:underline">Все проекты →</Link>
               </div>
               <div className="mt-3 space-y-3">
                 {dashboard.map((row) => (
-                  <div key={row.project.id} className="rounded-lg border border-zinc-200 bg-white p-4">
+                  <div key={row.project.id} className="rounded-lg border border-border bg-card p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <Link href={`/projects/${row.project.id}` as Route} className="font-medium text-zinc-900 hover:text-emerald-700">{row.project.name}</Link>
-                        <div className="mt-1 text-sm text-zinc-500">{row.project.domain}</div>
+                        <Link href={`/projects/${row.project.id}` as Route} className="font-medium text-foreground hover:text-emerald-400">{row.project.name}</Link>
+                        <div className="mt-1 text-sm text-muted-foreground">{row.project.domain}</div>
                       </div>
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${row.attention > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${row.attention > 0 ? "bg-amber-500/10 text-amber-300" : "bg-emerald-500/10 text-emerald-300"}`}>
                         {row.attention > 0 ? `Задач: ${row.attention}` : "Без критичных задач"}
                       </span>
                     </div>
-                    <div className="mt-3 grid gap-2 text-sm text-zinc-600 sm:grid-cols-2">
+                    <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
                       <div>
-                        <span className="text-xs text-zinc-400">Следующее исправление</span>
+                        <span className="text-xs text-muted-foreground">Следующее исправление</span>
                         <div>{row.nextAction?.title ?? "Нет открытых исправлений"}</div>
                       </div>
                       <div>
-                        <span className="text-xs text-zinc-400">Последний запуск</span>
+                        <span className="text-xs text-muted-foreground">Последний запуск</span>
                         <div>{row.latestRun ? `${runToolLabel(row.latestRun.toolId) ?? row.latestRun.status} · ${row.latestRun.status}` : "Запусков не было"}</div>
                       </div>
                     </div>
                     <div className="mt-3 flex gap-3">
-                      <Link href={`/projects/${row.project.id}` as Route} className="text-sm text-emerald-700 hover:underline">Открыть проект →</Link>
-                      <Link href={`/projects/${row.project.id}/actions` as Route} className="text-sm text-zinc-600 hover:underline">План работ →</Link>
+                      <Link href={`/projects/${row.project.id}` as Route} className="text-sm text-emerald-400 hover:underline">Открыть проект →</Link>
+                      <Link href={`/projects/${row.project.id}/actions` as Route} className="text-sm text-muted-foreground hover:underline">План работ →</Link>
                     </div>
                   </div>
                 ))}
               </div>
             </section>
           )}
-          <section className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
-            <h2 className="text-base font-medium text-zinc-500">Быстрый старт</h2>
+          <section className="mt-8 rounded-lg border border-border bg-card p-4">
+            <h2 className="text-base font-medium text-muted-foreground">Быстрый старт</h2>
             <div className="mt-3 flex flex-wrap gap-3 text-sm">
-              <Link href="/scenarios/quick_audit" className="text-emerald-700 hover:underline">Провести быстрый аудит</Link>
-              <Link href="/scenarios/semantics" className="text-emerald-700 hover:underline">Собрать семантику</Link>
-              <Link href="/scenarios" className="text-emerald-700 hover:underline">Выбрать сценарий</Link>
+              <Link href="/scenarios/quick_audit" className="text-emerald-400 hover:underline">Провести быстрый аудит</Link>
+              <Link href="/scenarios/semantics" className="text-emerald-400 hover:underline">Собрать семантику</Link>
+              <Link href="/scenarios" className="text-emerald-400 hover:underline">Выбрать сценарий</Link>
             </div>
           </section>
         </>
       ) : (
-        <div className="mt-8 rounded-lg border border-zinc-200 bg-white p-6">
-          <p className="text-sm text-zinc-600">
+        <div className="mt-8 rounded-lg border border-border bg-card p-6">
+          <p className="text-sm text-muted-foreground">
             Войдите, чтобы увидеть проекты и инструменты.
           </p>
           <Link
             href="/login"
-            className="mt-3 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-700"
+            className="mt-3 inline-block rounded-md bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-500"
           >
             Войти
           </Link>

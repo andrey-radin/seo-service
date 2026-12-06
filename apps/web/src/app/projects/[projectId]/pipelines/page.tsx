@@ -25,8 +25,8 @@ export default async function ProjectPipelinesPage({ params }: {
     ];
     return (
       <>
-        <h2 className="text-lg font-semibold text-zinc-900">Свои сценарии</h2>
-        <p className="mt-1 text-sm text-zinc-600">
+        <h2 className="text-lg font-semibold text-foreground">Свои сценарии</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Соберите цепочку из готовых инструментов и сценариев: укажите порядок шагов,
           зависимости и условия. Каждый запуск использует сохранённую версию сценария —
           правки не ломают уже идущие проверки.

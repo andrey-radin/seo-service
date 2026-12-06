@@ -20,21 +20,21 @@ export default async function IntegrationsPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">API и MCP</h1>
-      <p className="mt-1 text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">API и MCP</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Доступ к данным проекта для скриптов, BI и AI-агентов. Для ручной работы в интерфейсе ключи не нужны.
       </p>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-700">MCP-сервер</h2>
-        <p className="mt-2 text-sm text-zinc-600">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-foreground/80">MCP-сервер</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Подключите AI-агента (Claude, Cursor и др.) к SEO-данным по протоколу MCP.
-          Эндпоинт: <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">{mcpUrl}</code>
+          Эндпоинт: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{mcpUrl}</code>
         </p>
-        <p className="mt-2 text-sm text-zinc-600">
-          Авторизация — тем же ключом <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">seo_…</code>, что и REST API:
+        <p className="mt-2 text-sm text-muted-foreground">
+          Авторизация — тем же ключом <code className="rounded bg-muted px-1.5 py-0.5 text-xs">seo_…</code>, что и REST API:
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-zinc-900 p-3 text-xs text-zinc-100">{`{
+        <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-xs text-zinc-100">{`{
   "mcpServers": {
     "seo-center": {
       "url": "${mcpUrl}",
@@ -42,7 +42,7 @@ export default async function IntegrationsPage() {
     }
   }
 }`}</pre>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-muted-foreground">
           Доступ ограничен scope ключа (read) и его лимитом запросов в минуту. Проект указывается в аргументах инструментов.
         </p>
       </section>
@@ -63,7 +63,7 @@ export default async function IntegrationsPage() {
           }))}
         />
       ) : (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+        <section className="mt-6 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           API-ключи создаёт администратор рабочего пространства.
         </section>
       )}

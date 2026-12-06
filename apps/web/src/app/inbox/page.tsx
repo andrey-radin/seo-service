@@ -7,6 +7,7 @@ import {
   listProjectRuns,
 } from "@seo/db";
 import AppShell from "@/components/app-shell";
+import { Badge } from "@/components/ui/badge";
 import { getDb, withWorkspace } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { contentVersionInfoByItem } from "@/lib/content-titles";
@@ -92,39 +93,37 @@ export default async function InboxPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Входящие</h1>
-      <p className="mt-1 text-sm text-zinc-500">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Входящие</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Что требует внимания по {data.projectsScanned} проектам: ревью контента, упавшие прогоны и открытые задачи.
       </p>
 
       {empty ? (
-        <p className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-500">
+        <p className="mt-6 rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
           Ничего не ждёт решения. Запустите аудит или производство статьи — результаты появятся здесь.
         </p>
       ) : (
         <div className="mt-6 space-y-6">
           {data.reviewItems.length > 0 && (
-            <section className="rounded-lg border border-zinc-200 bg-white">
-              <h2 className="border-b border-zinc-100 px-4 py-3 text-sm font-medium text-zinc-700">
+            <section className="rounded-lg border border-border bg-card">
+              <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-foreground/80">
                 Контент ждёт решения ({data.reviewItems.length})
               </h2>
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-border">
                 {data.reviewItems.map((item) => (
                   <li key={item.itemId} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
                     <div className="min-w-0">
                       <Link
                         href={`/projects/${item.projectId}/content/${item.itemId}` as Route}
-                        className="font-medium text-zinc-900 hover:text-emerald-700"
+                        className="font-medium text-foreground hover:text-emerald-400"
                       >
                         {item.title}
                       </Link>
-                      <span className="ml-2 text-xs text-zinc-400">{item.projectName}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{item.projectName}</span>
                     </div>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-                      item.status === "review" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700"
-                    }`}>
+                    <Badge tone={item.status === "review" ? "warning" : "danger"}>
                       {item.status === "review" ? "ревью" : item.status === "blocked" ? "блок" : "ошибка"}
-                    </span>
+                    </Badge>
                   </li>
                 ))}
               </ul>
@@ -132,20 +131,20 @@ export default async function InboxPage() {
           )}
 
           {data.failedRuns.length > 0 && (
-            <section className="rounded-lg border border-zinc-200 bg-white">
-              <h2 className="border-b border-zinc-100 px-4 py-3 text-sm font-medium text-zinc-700">
+            <section className="rounded-lg border border-border bg-card">
+              <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-foreground/80">
                 Упавшие прогоны ({data.failedRuns.length})
               </h2>
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-border">
                 {data.failedRuns.map((run) => (
                   <li key={run.runId} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
                     <div className="min-w-0">
-                      <Link href={`/runs/${run.runId}` as Route} className="font-medium text-zinc-900 hover:text-emerald-700">
+                      <Link href={`/runs/${run.runId}` as Route} className="font-medium text-foreground hover:text-emerald-400">
                         {runToolLabel(run.toolId) ?? run.kind}
                       </Link>
-                      <span className="ml-2 text-xs text-zinc-400">{run.projectName}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{run.projectName}</span>
                     </div>
-                    <span className="shrink-0 text-xs text-zinc-400">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {run.createdAt.toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}
                     </span>
                   </li>
@@ -155,23 +154,23 @@ export default async function InboxPage() {
           )}
 
           {data.openActions.length > 0 && (
-            <section className="rounded-lg border border-zinc-200 bg-white">
-              <h2 className="border-b border-zinc-100 px-4 py-3 text-sm font-medium text-zinc-700">
+            <section className="rounded-lg border border-border bg-card">
+              <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-foreground/80">
                 Открытые задачи ({data.openActions.length}{data.openActions.length === 15 ? "+" : ""})
               </h2>
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-border">
                 {data.openActions.map((action) => (
                   <li key={action.id} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
                     <div className="min-w-0">
                       <Link
                         href={`/projects/${action.projectId}/actions` as Route}
-                        className="font-medium text-zinc-900 hover:text-emerald-700"
+                        className="font-medium text-foreground hover:text-emerald-400"
                       >
                         {action.titleRu}
                       </Link>
-                      <span className="ml-2 text-xs text-zinc-400">{action.projectName}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{action.projectName}</span>
                     </div>
-                    <span className="shrink-0 text-xs text-zinc-400">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {action.status === "in_progress" ? "в работе" : "открыта"}
                       {action.dueDate ? ` · до ${action.dueDate}` : ""}
                     </span>

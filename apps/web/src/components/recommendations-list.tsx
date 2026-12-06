@@ -17,7 +17,7 @@ export default function RecommendationsList({
 }) {
   if (recommendations.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-600">
+      <div className="rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
         Открытых рекомендаций нет. Запустите «Советы по росту» в плане работ, чтобы собрать приоритеты.
       </div>
     );
@@ -26,21 +26,21 @@ export default function RecommendationsList({
   return (
     <div className="space-y-3">
       {recommendations.map((recommendation) => (
-        <article key={recommendation.id} className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <span className="rounded bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700">
+        <article key={recommendation.id} className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded bg-muted px-2 py-0.5 font-medium text-foreground/80">
               {PRIORITY_LABEL[recommendation.priority] ?? `P${recommendation.priority}`}
             </span>
             <span>{recommendation.type}</span>
             <span>· {recommendation.status}</span>
             {recommendation.expiresAt ? <span>· до {new Date(recommendation.expiresAt).toLocaleDateString("ru-RU")}</span> : null}
           </div>
-          <h2 className="mt-2 text-base font-semibold text-zinc-900">{recommendation.title}</h2>
-          <p className="mt-1 text-sm text-zinc-600">{recommendation.rationale}</p>
+          <h2 className="mt-2 text-base font-semibold text-foreground">{recommendation.title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{recommendation.rationale}</p>
           {recommendation.itemId ? (
             <Link
               href={`/projects/${projectId}/content/${recommendation.itemId}` as Route}
-              className="mt-3 inline-block text-sm text-emerald-700 hover:underline"
+              className="mt-3 inline-block text-sm text-emerald-400 hover:underline"
             >
               Открыть контент →
             </Link>

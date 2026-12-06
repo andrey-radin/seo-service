@@ -52,13 +52,13 @@ export default function NotificationsPanel() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-zinc-900">Уведомления</h1>
-        <span className={`text-xs ${connected ? "text-emerald-600" : "text-zinc-400"}`}>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Уведомления</h1>
+        <span className={`text-xs ${connected ? "text-emerald-400" : "text-muted-foreground"}`}>
           {connected ? "● на связи" : "○ нет соединения"}
         </span>
       </div>
       {items.length === 0 ? (
-        <p className="text-sm text-zinc-500">Уведомлений пока нет.</p>
+        <p className="text-sm text-muted-foreground">Уведомлений пока нет.</p>
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
@@ -66,18 +66,18 @@ export default function NotificationsPanel() {
               key={item.id}
               onClick={() => void markRead(item.id)}
               className={`cursor-pointer rounded-lg border p-3 ${
-                item.readAt ? "border-zinc-200 bg-white" : "border-zinc-300 bg-zinc-50"
+                item.readAt ? "border-border bg-card" : "border-border bg-muted"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-medium text-zinc-800">{item.titleRu}</span>
+                <span className="font-medium text-foreground/90">{item.titleRu}</span>
                 {item.actionRequired && (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+                  <span className="rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400">
                     требуется действие
                   </span>
                 )}
               </div>
-              {item.bodyRu && <p className="mt-1 text-sm text-zinc-600">{item.bodyRu}</p>}
+              {item.bodyRu && <p className="mt-1 text-sm text-muted-foreground">{item.bodyRu}</p>}
             </li>
           ))}
         </ul>

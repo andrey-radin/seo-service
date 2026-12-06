@@ -12,7 +12,7 @@ interface ForecastResult {
   priorityScore: number | null;
 }
 
-const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-2 py-1.5 text-sm";
+const inputClass = "mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm";
 
 export default function ForecastPlanner({ projectId, options }: { projectId: string; options: ForecastOption[] }) {
   const [phrase, setPhrase] = useState(options[0]?.phrase ?? "");
@@ -65,64 +65,64 @@ export default function ForecastPlanner({ projectId, options }: { projectId: str
     }
   }
 
-  if (!selected) return <p className="rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600">Нет фраз с измеренной частотностью. Сначала соберите Wordstat или query_metrics.</p>;
+  if (!selected) return <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Нет фраз с измеренной частотностью. Сначала соберите Wordstat или query_metrics.</p>;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
-      <form onSubmit={submit} className="rounded-lg border border-zinc-200 bg-white p-4">
-        <label className="block text-sm text-zinc-700">Запрос
+      <form onSubmit={submit} className="rounded-lg border border-border bg-card p-4">
+        <label className="block text-sm text-foreground/80">Запрос
           <select value={phrase} onChange={(event) => choosePhrase(event.target.value)} className={inputClass}>
             {options.map((option) => <option key={option.phrase} value={option.phrase}>{option.phrase} · {option.queryFrequency}</option>)}
           </select>
         </label>
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className="text-xs text-zinc-600">Частотность / 30д
+          <label className="text-xs text-muted-foreground">Частотность / 30д
             <input className={inputClass} value={selected.queryFrequency} readOnly />
           </label>
-          <label className="text-xs text-zinc-600">Baseline клики / 30д
+          <label className="text-xs text-muted-foreground">Baseline клики / 30д
             <input className={inputClass} type="number" min={0} value={baselineClicks} onChange={(event) => setBaselineClicks(Number(event.target.value))} required />
           </label>
-          <label className="text-xs text-zinc-600">Текущая позиция
+          <label className="text-xs text-muted-foreground">Текущая позиция
             <input className={inputClass} type="number" min={1} value={currentPosition} onChange={(event) => setCurrentPosition(Number(event.target.value))} required />
           </label>
-          <label className="text-xs text-zinc-600">Бизнес-ценность, 0–100
+          <label className="text-xs text-muted-foreground">Бизнес-ценность, 0–100
             <input className={inputClass} type="number" min={0} max={100} value={businessValue} onChange={(event) => setBusinessValue(Number(event.target.value))} required />
           </label>
-          <label className="text-xs text-zinc-600">Сила домена, 0–100
+          <label className="text-xs text-muted-foreground">Сила домена, 0–100
             <input className={inputClass} type="number" min={0} max={100} value={domainAuthority} onChange={(event) => setDomainAuthority(Number(event.target.value))} required />
           </label>
-          <label className="text-xs text-zinc-600">Конкуренты, 0–100
+          <label className="text-xs text-muted-foreground">Конкуренты, 0–100
             <input className={inputClass} type="number" min={0} max={100} value={competitorStrength} onChange={(event) => setCompetitorStrength(Number(event.target.value))} required />
           </label>
-          <label className="text-xs text-zinc-600">Трудозатраты, 1–10
+          <label className="text-xs text-muted-foreground">Трудозатраты, 1–10
             <input className={inputClass} type="number" min={1} max={10} value={effort} onChange={(event) => setEffort(Number(event.target.value))} required />
           </label>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">Baseline, сила домена и бизнес-ценность — явные допущения. Частотность и позиция взяты из сохранённых данных.</p>
-        {error && <p className="mt-3 rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+        <p className="mt-3 text-xs text-muted-foreground">Baseline, сила домена и бизнес-ценность — явные допущения. Частотность и позиция взяты из сохранённых данных.</p>
+        {error && <p className="mt-3 rounded-md bg-red-500/10 p-2 text-sm text-red-400">{error}</p>}
         <button type="submit" disabled={loading} className="mt-4 rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50">
           {loading ? "Считаю…" : "Построить прогноз"}
         </button>
       </form>
-      <section className="rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="rounded-lg border border-border bg-card p-4">
         {!result ? (
-          <p className="text-sm text-zinc-600">Прогноз появится после явного ввода baseline и допущений. Это диапазоны планирования, а не гарантия.</p>
+          <p className="text-sm text-muted-foreground">Прогноз появится после явного ввода baseline и допущений. Это диапазоны планирования, а не гарантия.</p>
         ) : (
           <>
-            <h2 className="font-medium text-zinc-900">Результат · confidence: {result.confidence}</h2>
+            <h2 className="font-medium text-foreground">Результат · confidence: {result.confidence}</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               {result.clickRanges ? Object.entries(result.clickRanges).map(([scenario, range]) => (
-                <div key={scenario} className="rounded-md bg-zinc-50 p-3">
-                  <div className="text-xs text-zinc-500">{scenario}</div>
-                  <div className="mt-1 text-lg font-semibold text-zinc-900">{range.min}–{range.max}</div>
-                  <div className="text-xs text-zinc-500">кликов / 30 дней</div>
+                <div key={scenario} className="rounded-md bg-muted p-3">
+                  <div className="text-xs text-muted-foreground">{scenario}</div>
+                  <div className="mt-1 text-lg font-semibold text-foreground">{range.min}–{range.max}</div>
+                  <div className="text-xs text-muted-foreground">кликов / 30 дней</div>
                 </div>
-              )) : <p className="text-sm text-amber-700">Диапазоны недоступны: не хватает частотности или baseline.</p>}
+              )) : <p className="text-sm text-amber-400">Диапазоны недоступны: не хватает частотности или baseline.</p>}
             </div>
-            <p className="mt-3 text-sm text-zinc-700">Priority score: {result.priorityScore ?? "н/д"}</p>
-            <h3 className="mt-4 text-sm font-medium text-zinc-900">Допущения</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-zinc-600">{result.assumptions.map((item) => <li key={item}>{item}</li>)}</ul>
-            {result.missingSignals.length > 0 && <p className="mt-3 text-xs text-amber-700">Не хватает: {result.missingSignals.join(", ")}.</p>}
+            <p className="mt-3 text-sm text-foreground/80">Priority score: {result.priorityScore ?? "н/д"}</p>
+            <h3 className="mt-4 text-sm font-medium text-foreground">Допущения</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">{result.assumptions.map((item) => <li key={item}>{item}</li>)}</ul>
+            {result.missingSignals.length > 0 && <p className="mt-3 text-xs text-amber-400">Не хватает: {result.missingSignals.join(", ")}.</p>}
           </>
         )}
       </section>

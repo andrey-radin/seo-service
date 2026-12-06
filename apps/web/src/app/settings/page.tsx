@@ -42,30 +42,30 @@ export default async function SettingsPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Настройки</h1>
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Текущие параметры системы</h2>
-        <p className="mt-1 text-xs text-zinc-400">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Настройки</h1>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Текущие параметры системы</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
           Фактические значения с учётом .env и defaults. Изменяются только в конфигурации сервера.
         </p>
         <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">APP_URL</span><span className="text-zinc-800">{env.APP_URL}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Краулер: глубина / таймаут / лимит</span><span className="text-zinc-800">{env.CRAWL_MAX_DEPTH} / {Math.round(env.CRAWL_TIMEOUT_MS / 1000)} с / {Math.round(env.CRAWL_MAX_BYTES / 1024 / 1024)} МБ</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Параллельность: crawl / llm / reports</span><span className="text-zinc-800">{env.CONCURRENCY_CRAWL} / {env.CONCURRENCY_LLM} / {env.CONCURRENCY_REPORTS}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">SERP / нейро: параллельность на движок</span><span className="text-zinc-800">{env.CONCURRENCY_SERP_PER_ENGINE} / {env.CONCURRENCY_NEURO_PER_ENGINE}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Браузерные сессии (макс)</span><span className="text-zinc-800">{env.BROWSER_SESSIONS_MAX}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">LLM: таймаут / месячный бюджет</span><span className="text-zinc-800">{Math.round(env.LLM_TIMEOUT_MS / 1000)} с / ${env.LLM_MONTHLY_BUDGET_USD}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">User-Agent краулера</span><span className="text-zinc-800">{env.CRAWL_USER_AGENT}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-zinc-600">Ключ шифрования (master key)</span><span className="text-zinc-800">{env.MASTER_KEY_PATH} v{env.MASTER_KEY_VERSION}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">APP_URL</span><span className="text-foreground/90">{env.APP_URL}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Краулер: глубина / таймаут / лимит</span><span className="text-foreground/90">{env.CRAWL_MAX_DEPTH} / {Math.round(env.CRAWL_TIMEOUT_MS / 1000)} с / {Math.round(env.CRAWL_MAX_BYTES / 1024 / 1024)} МБ</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Параллельность: crawl / llm / reports</span><span className="text-foreground/90">{env.CONCURRENCY_CRAWL} / {env.CONCURRENCY_LLM} / {env.CONCURRENCY_REPORTS}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">SERP / нейро: параллельность на движок</span><span className="text-foreground/90">{env.CONCURRENCY_SERP_PER_ENGINE} / {env.CONCURRENCY_NEURO_PER_ENGINE}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Браузерные сессии (макс)</span><span className="text-foreground/90">{env.BROWSER_SESSIONS_MAX}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">LLM: таймаут / месячный бюджет</span><span className="text-foreground/90">{Math.round(env.LLM_TIMEOUT_MS / 1000)} с / ${env.LLM_MONTHLY_BUDGET_USD}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">User-Agent краулера</span><span className="text-foreground/90">{env.CRAWL_USER_AGENT}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Ключ шифрования (master key)</span><span className="text-foreground/90">{env.MASTER_KEY_PATH} v{env.MASTER_KEY_VERSION}</span></div>
         </div>
       </section>
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Интеграции</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Интеграции</h2>
         <ul className="mt-3 space-y-2">
           {integrations.map((integration) => (
             <li key={integration.name} className="flex items-center justify-between text-sm">
-              <span className="text-zinc-700">{integration.name}</span>
-              <span className={integration.enabled ? "text-emerald-600" : "text-zinc-400"}>
+              <span className="text-foreground/80">{integration.name}</span>
+              <span className={integration.enabled ? "text-emerald-400" : "text-muted-foreground"}>
                 {integration.enabled ? "настроено" : "не настроено"}
               </span>
             </li>
@@ -73,25 +73,25 @@ export default async function SettingsPage() {
         </ul>
       </section>
       {user.role === "admin" && (
-        <section className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-          <h2 className="text-base font-medium text-emerald-900">LLM: несколько моделей</h2>
-          <p className="mt-1 text-sm text-emerald-800">Можно назначить умную модель для сложных задач и простую для метатегов/тем, а затем переопределить любую задачу отдельно.</p>
-          <Link href="/admin/llm" className="mt-3 inline-block text-sm font-medium text-emerald-800 hover:underline">Настройки LLM и моделей по задачам →</Link>
+        <section className="mt-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
+          <h2 className="text-base font-medium text-emerald-300">LLM: несколько моделей</h2>
+          <p className="mt-1 text-sm text-emerald-300">Можно назначить умную модель для сложных задач и простую для метатегов/тем, а затем переопределить любую задачу отдельно.</p>
+          <Link href="/admin/llm" className="mt-3 inline-block text-sm font-medium text-emerald-300 hover:underline">Настройки LLM и моделей по задачам →</Link>
         </section>
       )}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Учётная запись</h2>
-        <p className="mt-3 text-sm text-zinc-700">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Учётная запись</h2>
+        <p className="mt-3 text-sm text-foreground/80">
           {user.name} · {user.email} · {user.role}
         </p>
       </section>
       {user.role === "admin" && <EnvKeysPanel initialKeys={envKeyRows} />}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Доступ для интеграций</h2>
-        <p className="mt-2 text-sm text-zinc-600">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Доступ для интеграций</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           API-ключи и MCP-подключение для скриптов и AI-агентов.
         </p>
-        <Link href={"/integrations" as Route} className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
+        <Link href={"/integrations" as Route} className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline">
           Открыть API и MCP →
         </Link>
       </section>

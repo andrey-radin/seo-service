@@ -63,9 +63,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-      <h2 className="text-base font-medium text-zinc-500">{title}</h2>
-      {subtitle && <p className="mt-1 text-xs text-zinc-400">{subtitle}</p>}
+    <section className="mt-6 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-base font-medium text-muted-foreground">{title}</h2>
+      {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -90,10 +90,10 @@ function HealthRing({ value, color }: { value: number | null; color: string }) {
         strokeDasharray={`${filled} ${circumference - filled}`}
         transform="rotate(-90 60 60)"
       />
-      <text x="60" y="58" textAnchor="middle" className="fill-zinc-900 text-2xl font-semibold tabular-nums">
+      <text x="60" y="58" textAnchor="middle" className="fill-foreground text-2xl font-semibold tabular-nums">
         {value ?? "—"}
       </text>
-      <text x="60" y="76" textAnchor="middle" className="fill-zinc-400 text-[9px]">
+      <text x="60" y="76" textAnchor="middle" className="fill-muted-foreground text-[9px]">
         SITE HEALTH
       </text>
     </svg>
@@ -154,14 +154,14 @@ function QualityBar({ counts }: { counts: Record<string, number> | null }) {
   }));
   const total = entries.reduce((sum, entry) => sum + entry.value, 0);
   if (total === 0) {
-    return <span className="text-xs text-zinc-400">нет данных</span>;
+    return <span className="text-xs text-muted-foreground">нет данных</span>;
   }
   const parts = entries
     .filter((entry) => entry.value > 0)
     .map((entry) => `${entry.label}: ${entry.value}/${total}`);
   return (
     <div>
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
         {entries
           .filter((entry) => entry.value > 0)
           .map((entry) => (
@@ -175,7 +175,7 @@ function QualityBar({ counts }: { counts: Record<string, number> | null }) {
             />
           ))}
       </div>
-      <p className="mt-1 text-[11px] leading-tight text-zinc-500">{parts.join(" · ")}</p>
+      <p className="mt-1 text-[11px] leading-tight text-muted-foreground">{parts.join(" · ")}</p>
     </div>
   );
 }
@@ -309,7 +309,7 @@ export default async function ProjectPage({
               <li key={step.key} className="flex items-start gap-3">
                 <span
                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
-                    step.done ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-400"
+                    step.done ? "bg-emerald-500/10 text-emerald-400" : "bg-muted text-muted-foreground"
                   }`}
                   aria-hidden="true"
                 >
@@ -317,13 +317,13 @@ export default async function ProjectPage({
                 </span>
                 <div className="min-w-0">
                   {step.done ? (
-                    <span className="text-sm text-zinc-400 line-through">{step.title}</span>
+                    <span className="text-sm text-muted-foreground line-through">{step.title}</span>
                   ) : (
-                    <Link href={step.href as Route} className="text-sm font-medium text-emerald-700 hover:underline">
+                    <Link href={step.href as Route} className="text-sm font-medium text-emerald-400 hover:underline">
                       {step.title}
                     </Link>
                   )}
-                  <p className="text-xs text-zinc-500">{step.description}</p>
+                  <p className="text-xs text-muted-foreground">{step.description}</p>
                 </div>
               </li>
             ))}
@@ -347,10 +347,10 @@ export default async function ProjectPage({
             <Link
               key={href}
               href={`${href}${href.startsWith("/scenarios/") || href.startsWith("/tools/") ? `?project=${projectId}` : ""}` as Route}
-              className="rounded-md border border-zinc-200 p-3 hover:border-emerald-300 hover:bg-emerald-50/30"
+              className="rounded-md border border-border p-3 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
             >
-              <div className="text-sm font-medium text-zinc-800">{title}</div>
-              <p className="mt-1 text-xs text-zinc-500">{description}</p>
+              <div className="text-sm font-medium text-foreground/90">{title}</div>
+              <p className="mt-1 text-xs text-muted-foreground">{description}</p>
             </Link>
           ))}
         </div>
@@ -365,55 +365,55 @@ export default async function ProjectPage({
         const info = findingsBySeverity.get("info") ?? 0;
         const ringColor = health === null ? "#a1a1aa" : health >= 80 ? "#10b981" : health >= 50 ? "#f59e0b" : "#ef4444";
         return (
-          <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
+          <div className="mt-4 rounded-xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-center gap-8">
               <HealthRing value={health} color={ringColor} />
               <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
                 <div>
-                  <div className="text-xs text-zinc-500">Критичные</div>
-                  <div className="text-xl font-semibold tabular-nums text-red-600">{critical}</div>
+                  <div className="text-xs text-muted-foreground">Критичные</div>
+                  <div className="text-xl font-semibold tabular-nums text-red-400">{critical}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Предупреждения</div>
-                  <div className="text-xl font-semibold tabular-nums text-amber-600">{warning}</div>
+                  <div className="text-xs text-muted-foreground">Предупреждения</div>
+                  <div className="text-xl font-semibold tabular-nums text-amber-400">{warning}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Инфо</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-700">{info}</div>
+                  <div className="text-xs text-muted-foreground">Инфо</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/80">{info}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Фраз в семантике</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{keywordTotal}</div>
+                  <div className="text-xs text-muted-foreground">Фраз в семантике</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/90">{keywordTotal}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">TO DO открыто</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{todo.length}</div>
+                  <div className="text-xs text-muted-foreground">TO DO открыто</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/90">{todo.length}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Запусков (последние)</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{runs.length}</div>
+                  <div className="text-xs text-muted-foreground">Запусков (последние)</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/90">{runs.length}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Конкурентов</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{competitors.length}</div>
+                  <div className="text-xs text-muted-foreground">Конкурентов</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/90">{competitors.length}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-zinc-500">Отчётов</div>
-                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{reports.length}</div>
+                  <div className="text-xs text-muted-foreground">Отчётов</div>
+                  <div className="text-xl font-semibold tabular-nums text-foreground/90">{reports.length}</div>
                 </div>
               </div>
             </div>
             {/* Мини-полоса оценок по видам аудита */}
             {latestScores.length > 0 && (
-              <div className="mt-5 border-t border-zinc-100 pt-4">
+              <div className="mt-5 border-t border-border pt-4">
                 <div className="flex flex-wrap gap-4">
                   {latestScores.slice(0, 8).map((score) => (
                     <div key={`${score.kind}:${score.scope}:${score.url ?? ""}`} className="min-w-24">
-                      <div className="text-[11px] text-zinc-500">
+                      <div className="text-[11px] text-muted-foreground">
                         {SCORE_LABELS[score.kind] ?? score.kind}
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100">
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
                           <div
                             className="h-full rounded-full"
                             style={{
@@ -422,7 +422,7 @@ export default async function ProjectPage({
                             }}
                           />
                         </div>
-                        <span className="text-sm font-semibold tabular-nums text-zinc-800">{score.value}</span>
+                        <span className="text-sm font-semibold tabular-nums text-foreground/90">{score.value}</span>
                       </div>
                     </div>
                   ))}
@@ -438,40 +438,40 @@ export default async function ProjectPage({
         subtitle="Метрика и позиции: текущие 28 дней против предыдущих 28. Пустой источник показывается как н/д, а не ноль."
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-md border border-zinc-200 p-3">
-            <div className="text-xs text-zinc-500">Визиты Метрики</div>
-            <div className="mt-1 text-xl font-semibold text-zinc-900">{metric(kpi.traffic.currentSessions)}</div>
-            <div className="mt-1 text-xs text-zinc-500">
+          <div className="rounded-md border border-border p-3">
+            <div className="text-xs text-muted-foreground">Визиты Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">{metric(kpi.traffic.currentSessions)}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
               {kpi.traffic.sessionsDeltaPct === null ? "сравнение н/д" : `${kpi.traffic.sessionsDeltaPct > 0 ? "+" : ""}${metric(kpi.traffic.sessionsDeltaPct, 1)}% к прошлому окну`}
             </div>
           </div>
-          <div className="rounded-md border border-zinc-200 p-3">
-            <div className="text-xs text-zinc-500">Пользователи Метрики</div>
-            <div className="mt-1 text-xl font-semibold text-zinc-900">{metric(kpi.traffic.currentUsers)}</div>
-            <div className="mt-1 text-xs text-zinc-500">
+          <div className="rounded-md border border-border p-3">
+            <div className="text-xs text-muted-foreground">Пользователи Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">{metric(kpi.traffic.currentUsers)}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
               {kpi.traffic.usersDeltaPct === null ? "сравнение н/д" : `${kpi.traffic.usersDeltaPct > 0 ? "+" : ""}${metric(kpi.traffic.usersDeltaPct, 1)}% к прошлому окну`}
             </div>
           </div>
-          <div className="rounded-md border border-zinc-200 p-3">
-            <div className="text-xs text-zinc-500">Цели Метрики</div>
-            <div className="mt-1 text-xl font-semibold text-zinc-900">
+          <div className="rounded-md border border-border p-3">
+            <div className="text-xs text-muted-foreground">Цели Метрики</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">
               {Object.keys(kpi.traffic.goals).length === 0 ? "н/д" : metric(Object.values(kpi.traffic.goals).reduce((total, value) => total + value, 0))}
             </div>
-            <div className="mt-1 text-xs text-zinc-500">
+            <div className="mt-1 text-xs text-muted-foreground">
               {Object.entries(kpi.traffic.goals).slice(0, 3).map(([goal, count]) => `${goal}: ${count}`).join(" · ") || "цели не сохранены"}
             </div>
           </div>
-          <div className="rounded-md border border-zinc-200 p-3">
-            <div className="text-xs text-zinc-500">Запросы в ТОП-10</div>
-            <div className="mt-1 text-xl font-semibold text-zinc-900">
+          <div className="rounded-md border border-border p-3">
+            <div className="text-xs text-muted-foreground">Запросы в ТОП-10</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">
               {kpi.positions.top10 === null || kpi.positions.tracked === null ? "н/д" : `${kpi.positions.top10} / ${kpi.positions.tracked}`}
             </div>
-            <div className="mt-1 text-xs text-zinc-500">
+            <div className="mt-1 text-xs text-muted-foreground">
               средняя позиция {metric(kpi.positions.averagePosition, 1)} · рост {metric(kpi.positions.improved)} · падение {metric(kpi.positions.declined)}
             </div>
           </div>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">{kpi.notes.join(" ")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{kpi.notes.join(" ")}</p>
       </Section>
 
       <Section
@@ -489,13 +489,13 @@ export default async function ProjectPage({
             {latestScores.map((score) => (
               <div
                 key={`${score.kind}:${score.scope}:${score.url ?? ""}`}
-                className="rounded-md border border-zinc-200 px-3 py-2"
+                className="rounded-md border border-border px-3 py-2"
               >
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-muted-foreground">
                   {SCORE_LABELS[score.kind] ?? score.kind}
                   {score.scope === "page" && score.url ? ` · ${score.url}` : ""}
                 </div>
-                <div className="text-lg font-semibold text-zinc-800">{score.value}</div>
+                <div className="text-lg font-semibold text-foreground/90">{score.value}</div>
               </div>
             ))}
           </div>
@@ -509,35 +509,35 @@ export default async function ProjectPage({
         {todo.length === 0 ? (
           <EmptyState>Открытых задач нет — либо аудит не проводился, либо всё закрыто.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-border">
             {todo.slice(0, 20).map((task) => (
               <li key={task.id} className="py-2">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <div className="text-sm text-zinc-800">{task.titleRu}</div>
-                    <div className="mt-1 text-xs text-zinc-400">
+                    <div className="text-sm text-foreground/90">{task.titleRu}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
                       {task.ruleId ?? task.scope} · затронуто: {task.affected.length} ·{" "}
                       {TODO_STATUS_LABELS[task.status] ?? task.status}
                     </div>
                   </div>
-                  <span className="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                  <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     приоритет {task.priority}
                   </span>
                 </div>
                 {task.affected.length > 0 && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-xs font-medium text-emerald-700 hover:underline">
+                    <summary className="cursor-pointer text-xs font-medium text-emerald-400 hover:underline">
                       Список страниц ({task.affected.length})
                     </summary>
-                    <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-100 bg-zinc-50 p-3">
+                    <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-md border border-border bg-muted p-3">
                       {task.affected.map((url, index) => (
-                        <li key={index} className="break-all text-xs text-zinc-600">
+                        <li key={index} className="break-all text-xs text-muted-foreground">
                           {url.startsWith("http") ? (
                             <a
                               href={url}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-emerald-700 hover:underline"
+                              className="text-emerald-400 hover:underline"
                             >
                               {url}
                             </a>
@@ -553,7 +553,7 @@ export default async function ProjectPage({
             ))}
           </ul>
         )}
-        <Link href={`/projects/${projectId}/actions` as Route} className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
+        <Link href={`/projects/${projectId}/actions` as Route} className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline">
           Открыть план SEO-работ →
         </Link>
       </Section>
@@ -587,16 +587,16 @@ export default async function ProjectPage({
         {keywordSets.length === 0 ? (
           <EmptyState>Наборов фраз нет: запустите «Семантику» или импорт.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-border">
             {keywordSets.map((set) => (
               <li key={set.id} className="flex items-center justify-between gap-4 py-2">
                 <div>
-                  <div className="text-sm text-zinc-800">{set.name}</div>
-                  <div className="mt-1 text-xs text-zinc-400">
+                  <div className="text-sm text-foreground/90">{set.name}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {set.source} · {isoDay(set.createdAt)}
                   </div>
                 </div>
-                <span className="shrink-0 text-xs text-zinc-600">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {phrases(set.keywordCount)}
                 </span>
               </li>
@@ -605,14 +605,14 @@ export default async function ProjectPage({
         )}
         {clusters.length > 0 && (
           <div className="mt-4">
-            <h3 className="text-xs font-medium text-zinc-500">Кластеры</h3>
-            <ul className="mt-2 divide-y divide-zinc-100">
+            <h3 className="text-xs font-medium text-muted-foreground">Кластеры</h3>
+            <ul className="mt-2 divide-y divide-border">
               {clusters.map((cluster) => (
                 <li key={cluster.id} className="flex items-center justify-between gap-4 py-2">
-                  <div className="text-sm text-zinc-800">
+                  <div className="text-sm text-foreground/90">
                     {cluster.method} · {cluster.status}
                   </div>
-                  <span className="text-xs text-zinc-600">
+                  <span className="text-xs text-muted-foreground">
                     {phrases(cluster.itemCount)} · {isoDay(cluster.createdAt)}
                   </span>
                 </li>
@@ -634,7 +634,7 @@ export default async function ProjectPage({
           <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="border-b border-zinc-200 text-zinc-500">
+              <tr className="border-b border-border text-muted-foreground">
                 <th className="py-2 pr-4">Движок</th>
                 <th className="py-2 pr-4">Дата</th>
                 <th className="py-2 pr-4">Промптов</th>
@@ -651,7 +651,7 @@ export default async function ProjectPage({
                 const coldStart =
                   row.baseSize > 0 && row.baseSize < COLD_START_MIN_CHECKS;
                 return (
-                  <tr key={row.engine} className="border-b border-zinc-100">
+                  <tr key={row.engine} className="border-b border-border">
                     <td className="py-2 pr-4">
                       <span className="inline-flex items-center gap-2">
                         {row.engine}
@@ -661,7 +661,7 @@ export default async function ProjectPage({
                               health.reason ??
                               `canary: drift ${health.driftPercent ?? "?"}% — требуется обновление селекторов парсера`
                             }
-                            className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+                            className="rounded bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400"
                           >
                             на паузе
                           </span>
@@ -669,7 +669,7 @@ export default async function ProjectPage({
                         {coldStart ? (
                           <span
                             title={`Мало проверок (${row.baseSize} < ${COLD_START_MIN_CHECKS}): метрики не репрезентативны, фокус на on-site GEO readiness`}
-                            className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                            className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
                           >
                             холодный старт
                           </span>
@@ -692,7 +692,7 @@ export default async function ProjectPage({
                             {sentiment.score > 0 ? "+" : ""}
                             {sentiment.score.toFixed(2)}
                             {sentiment.negativeShare !== null && sentiment.negativeShare > 0 ? (
-                              <span className="ml-1 text-xs text-red-600">
+                              <span className="ml-1 text-xs text-red-400">
                                 · негатив {percent(sentiment.negativeShare)}
                               </span>
                             ) : null}
@@ -719,11 +719,11 @@ export default async function ProjectPage({
         ) : (
           <div className="grid gap-6 lg:grid-cols-3">
             <div>
-              <h3 className="mb-2 text-sm font-medium text-zinc-700">Топ доменов-источников</h3>
+              <h3 className="mb-2 text-sm font-medium text-foreground/80">Топ доменов-источников</h3>
               <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-zinc-400">
+                  <tr className="text-left text-xs text-muted-foreground">
                     <th className="py-1 pr-2">Домен</th>
                     <th className="py-1 pr-2">Цит.</th>
                     <th className="py-1">Проверок</th>
@@ -731,10 +731,10 @@ export default async function ProjectPage({
                 </thead>
                 <tbody>
                   {neuroSources.domains.slice(0, 20).map((d) => (
-                    <tr key={d.domain} className="border-b border-zinc-100">
-                      <td className="py-1.5 pr-2 text-zinc-800">{d.domain}</td>
+                    <tr key={d.domain} className="border-b border-border">
+                      <td className="py-1.5 pr-2 text-foreground/90">{d.domain}</td>
                       <td className="py-1.5 pr-2">{d.citations}</td>
-                      <td className="py-1.5 text-zinc-500">{d.checks}</td>
+                      <td className="py-1.5 text-muted-foreground">{d.checks}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -742,22 +742,22 @@ export default async function ProjectPage({
               </div>
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-medium text-zinc-700">Нас цитируют</h3>
+              <h3 className="mb-2 text-sm font-medium text-foreground/80">Нас цитируют</h3>
               {neuroSources.ourCitations.length === 0 ? (
                 <EmptyState>Наш домен пока не встречается в источниках.</EmptyState>
               ) : (
                 <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
                   {neuroSources.ourCitations.slice(0, 20).map((c, i) => (
-                    <li key={`${c.url}-${i}`} className="border-b border-zinc-100 py-1.5">
+                    <li key={`${c.url}-${i}`} className="border-b border-border py-1.5">
                       <a
                         href={c.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-emerald-700 hover:underline"
+                        className="text-emerald-400 hover:underline"
                       >
                         {c.domain}
                       </a>
-                      <span className="ml-2 text-xs text-zinc-400">
+                      <span className="ml-2 text-xs text-muted-foreground">
                         {c.engine}
                         {c.position !== null ? ` · поз. ${c.position}` : ""} ·{" "}
                         {c.checkedAt.toISOString().slice(0, 10)}
@@ -768,14 +768,14 @@ export default async function ProjectPage({
               )}
             </div>
             <div>
-              <h3 className="mb-2 text-sm font-medium text-zinc-700">Пробелы — кого цитируют без нас</h3>
+              <h3 className="mb-2 text-sm font-medium text-foreground/80">Пробелы — кого цитируют без нас</h3>
               {neuroSources.gapDomains.length === 0 ? (
                 <EmptyState>Пробелов не найдено.</EmptyState>
               ) : (
                 <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-zinc-400">
+                    <tr className="text-left text-xs text-muted-foreground">
                       <th className="py-1 pr-2">Домен</th>
                       <th className="py-1 pr-2">Без нас</th>
                       <th className="py-1">Всего</th>
@@ -783,10 +783,10 @@ export default async function ProjectPage({
                   </thead>
                   <tbody>
                     {neuroSources.gapDomains.slice(0, 20).map((d) => (
-                      <tr key={d.domain} className="border-b border-zinc-100">
-                        <td className="py-1.5 pr-2 text-zinc-800">{d.domain}</td>
-                        <td className="py-1.5 pr-2 text-amber-700">{d.gapCitations}</td>
-                        <td className="py-1.5 text-zinc-500">{d.totalCitations}</td>
+                      <tr key={d.domain} className="border-b border-border">
+                        <td className="py-1.5 pr-2 text-foreground/90">{d.domain}</td>
+                        <td className="py-1.5 pr-2 text-amber-400">{d.gapCitations}</td>
+                        <td className="py-1.5 text-muted-foreground">{d.totalCitations}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -802,11 +802,11 @@ export default async function ProjectPage({
         {competitors.length === 0 ? (
           <EmptyState>Конкуренты не добавлены.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-border">
             {competitors.map((competitor) => (
               <li key={competitor.domain} className="flex items-center justify-between py-2">
-                <span className="text-sm text-zinc-800">{competitor.domain}</span>
-                <span className="text-xs text-zinc-400">
+                <span className="text-sm text-foreground/90">{competitor.domain}</span>
+                <span className="text-xs text-muted-foreground">
                   {competitor.name ?? "—"}
                   {competitor.siteType ? ` · ${competitor.siteType}` : ""}
                 </span>
@@ -822,7 +822,7 @@ export default async function ProjectPage({
       >
         <Link
           href={`/projects/${projectId}/results` as Route}
-          className="inline-block rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50"
+          className="inline-block rounded-md border border-emerald-500/30 px-3 py-1.5 text-sm text-emerald-400 hover:bg-emerald-500/10"
         >
           Открыть запуски и отчёты →
         </Link>

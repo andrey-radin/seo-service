@@ -23,10 +23,10 @@ interface PipelineDetail {
   versions: Array<{ version: number; createdAt: string }>;
 }
 
-const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-xs";
-const labelClass = "text-sm text-zinc-700";
+const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2 font-mono text-xs";
+const labelClass = "text-sm text-foreground/80";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
-const secondaryClass = "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 
 const EXAMPLE_SPEC = JSON.stringify(
   {
@@ -227,26 +227,26 @@ export default function CustomPipelines({
 
   return (
     <section className="mt-6 space-y-4">
-      <div className="rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="font-semibold text-zinc-900">Из чего собирать: инструменты и сценарии</h3>
-        <p className="mt-1 text-xs text-zinc-500">
+      <div className="rounded-lg border border-border bg-card p-4">
+        <h3 className="font-semibold text-foreground">Из чего собирать: инструменты и сценарии</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
           {refs.length} доступных шагов. В описании сценария каждый шаг ссылается на идентификатор
           из списка; тип шага (инструмент или сценарий) подставляется автоматически.
         </p>
         <details className="mt-2">
-          <summary className="cursor-pointer text-sm text-zinc-600">Показать список</summary>
-          <ul className="mt-2 grid max-h-48 gap-1 overflow-y-auto text-xs text-zinc-600 md:grid-cols-2">
+          <summary className="cursor-pointer text-sm text-muted-foreground">Показать список</summary>
+          <ul className="mt-2 grid max-h-48 gap-1 overflow-y-auto text-xs text-muted-foreground md:grid-cols-2">
             {refs.map((ref) => (
               <li key={`${ref.kind}:${ref.id}`}>
-                <code>{ref.id}</code> <span className="text-zinc-400">({ref.kind})</span> — {ref.titleRu}
+                <code>{ref.id}</code> <span className="text-muted-foreground">({ref.kind})</span> — {ref.titleRu}
               </li>
             ))}
           </ul>
         </details>
       </div>
 
-      <form className="rounded-lg border border-zinc-200 bg-white p-4" onSubmit={create}>
-        <h3 className="font-semibold text-zinc-900">Новый сценарий</h3>
+      <form className="rounded-lg border border-border bg-card p-4" onSubmit={create}>
+        <h3 className="font-semibold text-foreground">Новый сценарий</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <label className={labelClass}>Название
             <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
@@ -264,7 +264,7 @@ export default function CustomPipelines({
             spellCheck={false}
           />
         </label>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Шаг описывается так: {"{ id, ref, kind?, input, dependsOn, condition? }"} — ref это
           идентификатор из списка выше, dependsOn задаёт порядок, condition — условие запуска.
           Пустое поле = пример заполненного сценария.
@@ -274,12 +274,12 @@ export default function CustomPipelines({
         </button>
       </form>
 
-      {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      {error && <p role="alert" className="rounded-md bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
+      {notice && <p className="rounded-md bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}</p>}
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="text-zinc-500">
+          <thead className="text-muted-foreground">
             <tr><th className="p-3">Сценарий</th><th>Версия</th><th>Статус</th><th>Действия</th></tr>
           </thead>
           <tbody>
@@ -304,7 +304,7 @@ export default function CustomPipelines({
               />
             ))}
             {pipelines.length === 0 && (
-              <tr><td colSpan={4} className="p-4 text-zinc-500">Сценариев пока нет — создайте первый выше.</td></tr>
+              <tr><td colSpan={4} className="p-4 text-muted-foreground">Сценариев пока нет — создайте первый выше.</td></tr>
             )}
           </tbody>
         </table>
@@ -348,10 +348,10 @@ function PipelineRow({
 }) {
   return (
     <>
-      <tr className="border-t border-zinc-100">
+      <tr className="border-t border-border">
         <td className="p-3">
-          <div className="font-medium text-zinc-900">{pipeline.name}</div>
-          {pipeline.description && <div className="text-xs text-zinc-500">{pipeline.description}</div>}
+          <div className="font-medium text-foreground">{pipeline.name}</div>
+          {pipeline.description && <div className="text-xs text-muted-foreground">{pipeline.description}</div>}
         </td>
         <td>v{pipeline.currentVersion}</td>
         <td>{pipeline.status === "active" ? "активен" : "отключён"}</td>
@@ -365,37 +365,37 @@ function PipelineRow({
         </td>
       </tr>
       {open && (
-        <tr className="border-t border-zinc-100 bg-zinc-50">
+        <tr className="border-t border-border bg-muted">
           <td colSpan={4} className="p-4">
             {!detail ? (
-              <p className="text-sm text-zinc-500">Загрузка…</p>
+              <p className="text-sm text-muted-foreground">Загрузка…</p>
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <label className="text-sm text-zinc-700">Сценарий, версия {detail.version}
+                  <label className="text-sm text-foreground/80">Сценарий, версия {detail.version}
                     <textarea className={`${inputClass} h-64`} value={specText} onChange={(e) => setSpecText(e.target.value)} spellCheck={false} />
                   </label>
                   <button className={`${secondaryClass} mt-2`} disabled={saving} onClick={onSaveSpec}>
                     Сохранить как новую версию
                   </button>
                   {detail.versions.length > 0 && (
-                    <p className="mt-2 text-xs text-zinc-500">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       Версии: {detail.versions.map((v) => `v${v.version}`).join(", ")}
                     </p>
                   )}
                 </div>
                 <div>
-                  <label className="text-sm text-zinc-700">Версия для запуска
+                  <label className="text-sm text-foreground/80">Версия для запуска
                     <input className={inputClass} value={runVersion} onChange={(e) => setRunVersion(e.target.value)} placeholder={String(detail.version ?? "")} />
                   </label>
-                  <label className="mt-3 block text-sm text-zinc-700">Входные параметры (JSON)
+                  <label className="mt-3 block text-sm text-foreground/80">Входные параметры (JSON)
                     <textarea className={`${inputClass} h-32`} value={runInputText} onChange={(e) => setRunInputText(e.target.value)} spellCheck={false} />
                   </label>
                   <button className={`${primaryClass} mt-3`} disabled={saving || pipeline.status !== "active"} onClick={onRun}>
                     Запустить сейчас
                   </button>
                   {pipeline.status !== "active" && (
-                    <p className="mt-2 text-xs text-zinc-500">Сценарий отключён — включите, чтобы запускать.</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Сценарий отключён — включите, чтобы запускать.</p>
                   )}
                 </div>
               </div>

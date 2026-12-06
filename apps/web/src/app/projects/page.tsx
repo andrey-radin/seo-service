@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
   return (
     <AppShell>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-zinc-900">Проекты</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Проекты</h1>
         <Link
           href="/projects/new"
           className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-500"
@@ -28,9 +28,9 @@ export default async function ProjectsPage() {
         </Link>
       </div>
       {projects.length === 0 ? (
-        <div className="mt-6 max-w-xl rounded-lg border border-zinc-200 bg-white p-6">
-          <h2 className="font-medium text-zinc-800">Добавьте первый сайт</h2>
-          <p className="mt-1 text-sm text-zinc-500">
+        <div className="mt-6 max-w-xl rounded-lg border border-border bg-card p-6">
+          <h2 className="font-medium text-foreground/90">Добавьте первый сайт</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Укажите домен и параметры проверки, чтобы начать аудит и мониторинг.
           </p>
           <div className="mt-4"><ProjectForm /></div>
@@ -41,11 +41,11 @@ export default async function ProjectsPage() {
             <Link
               key={project.id}
               href={`/projects/${project.id}` as Route}
-              className="rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+              className="rounded-lg border border-border bg-card p-4 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
             >
-              <div className="font-medium text-zinc-800">{project.name}</div>
-              <div className="mt-1 text-sm text-zinc-600">{project.domain}</div>
-              <div className="mt-2 text-xs text-zinc-400">
+              <div className="font-medium text-foreground/90">{project.name}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{project.domain}</div>
+              <div className="mt-2 text-xs text-muted-foreground">
                 {project.settings.region?.[0]
                   ? `Регион: ${project.settings.region.join(", ")}`
                   : "Регион не задан"}

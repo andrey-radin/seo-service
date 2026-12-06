@@ -43,8 +43,8 @@ export default async function ProjectChatPage({
 
   return (
     <>
-      <h2 className="text-lg font-semibold text-zinc-900">Чат по проекту</h2>
-      <p className="mt-1 text-sm text-zinc-600">
+      <h2 className="text-lg font-semibold text-foreground">Чат по проекту</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
         {project.name} · {project.domain}
       </p>
       <ProjectChat projectId={projectId} initialChats={initialChats} />

@@ -85,26 +85,26 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
 
   return (
     <div className="mt-6 space-y-6">
-      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {notice && <p className="rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
-      <section className="rounded-lg border border-zinc-200 bg-white p-4">
+      {error && <p className="rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+      {notice && <p className="rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-medium text-zinc-500">Каталог моделей</h2>
+          <h2 className="text-base font-medium text-muted-foreground">Каталог моделей</h2>
           <button type="button" onClick={() => void sync()} disabled={pending !== null}
-            className="rounded-md border border-zinc-300 px-3 py-1 text-sm text-zinc-700 disabled:opacity-50">
+            className="rounded-md border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-50">
             {pending === "sync" ? "Синхронизация…" : "Синхронизировать с провайдером"}
           </button>
         </div>
         {models.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Каталог пуст. Синхронизируйте его с провайдером.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Каталог пуст. Синхронизируйте его с провайдером.</p>
         ) : (
-          <ul className="mt-4 divide-y divide-zinc-100">
+          <ul className="mt-4 divide-y divide-border">
             {models.map((model) => (
               <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <span className="font-mono text-sm text-zinc-900">{model.id}</span>
-                  {model.health === "missing" && <span className="ml-2 text-xs text-red-700">исчезла у провайдера</span>}
-                  <div className="mt-1 text-xs text-zinc-400">
+                  <span className="font-mono text-sm text-foreground">{model.id}</span>
+                  {model.health === "missing" && <span className="ml-2 text-xs text-red-400">исчезла у провайдера</span>}
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {model.enabled ? "включена" : "выключена"} · синхронизирована{" "}
                     {model.syncedAt ? new Date(model.syncedAt).toLocaleString("ru-RU") : "—"}
                   </div>
@@ -112,7 +112,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
                 <button type="button"
                   onClick={() => void call(`toggle:${model.id}`, { action: "toggle", modelId: model.id, enabled: !model.enabled })}
                   disabled={pending !== null || model.health === "missing"}
-                  className="rounded-md border border-zinc-300 px-3 py-1 text-sm text-zinc-700 disabled:opacity-40">
+                  className="rounded-md border border-border px-3 py-1 text-sm text-foreground/80 disabled:opacity-40">
                   {model.enabled ? "Выключить" : "Включить"}
                 </button>
               </li>
@@ -120,19 +120,19 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
           </ul>
         )}
       </section>
-      <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-        <h2 className="text-base font-medium text-emerald-900">Быстрый пресет: умная + простая</h2>
-        <p className="mt-2 text-sm text-emerald-800">
+      <section className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
+        <h2 className="text-base font-medium text-emerald-300">Быстрый пресет: умная + простая</h2>
+        <p className="mt-2 text-sm text-emerald-300">
           Умная модель: контент, интерпретация аудита, чат и качество цитирования. Простая: метатеги и темы. После применения можно переопределить любую задачу вручную.
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm text-emerald-900">Умная модель
-            <select value={smartModel} onChange={(event) => setSmartModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-300 px-3 py-1 text-sm">
+          <label className="text-sm text-emerald-300">Умная модель
+            <select value={smartModel} onChange={(event) => setSmartModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-500/30 px-3 py-1 text-sm">
               {enabledModels.map((model) => <option key={model.id} value={model.id}>{model.id}</option>)}
             </select>
           </label>
-          <label className="text-sm text-emerald-900">Простая модель
-            <select value={simpleModel} onChange={(event) => setSimpleModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-300 px-3 py-1 text-sm">
+          <label className="text-sm text-emerald-300">Простая модель
+            <select value={simpleModel} onChange={(event) => setSimpleModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-500/30 px-3 py-1 text-sm">
               {enabledModels.map((model) => <option key={model.id} value={model.id}>{model.id}</option>)}
             </select>
           </label>
@@ -143,9 +143,9 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
           </button>
         </div>
       </section>
-      <section className="rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Модель для задачи</h2>
-        <p className="mt-2 text-xs text-zinc-500">
+      <section className="rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Модель для задачи</h2>
+        <p className="mt-2 text-xs text-muted-foreground">
           Если модель выключена или исчезла, используется доступная замена либо модель из окружения.
         </p>
         <ul className="mt-4 space-y-3">
@@ -153,17 +153,17 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
             const setting = settingsByTask.get(option.task);
             return (
               <li key={option.task} className="flex flex-wrap items-center gap-3">
-                <span className="w-56 text-sm text-zinc-700">{option.label}</span>
+                <span className="w-56 text-sm text-foreground/80">{option.label}</span>
                 <select value={taskModel[option.task] ?? ""}
                   onChange={(event) => void saveSetting(option.task, event.target.value)}
                   disabled={pending !== null}
-                  className="min-w-64 rounded-md border border-zinc-300 px-3 py-1 text-sm">
+                  className="min-w-64 rounded-md border border-border px-3 py-1 text-sm">
                   <option value="">— из окружения —</option>
                   {models.filter((model) => model.health !== "missing").map((model) => (
                     <option key={model.id} value={model.id}>{model.id}{model.enabled ? "" : " (выключена)"}</option>
                   ))}
                 </select>
-                {setting && setting.fallback.length > 0 && <span className="text-xs text-zinc-500">замены: {setting.fallback.join(", ")}</span>}
+                {setting && setting.fallback.length > 0 && <span className="text-xs text-muted-foreground">замены: {setting.fallback.join(", ")}</span>}
               </li>
             );
           })}

@@ -33,8 +33,8 @@ export function AuditAdminPanel({ initialEntries }: Props) {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-900">Журнал аудита</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Журнал аудита</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Кто и что менял в системе: пользователи, лимиты, интеграции, очередь,
         настройки моделей. Журнал read-only — записи не редактируются и не удаляются.
         Секретов здесь нет.
@@ -46,24 +46,24 @@ export function AuditAdminPanel({ initialEntries }: Props) {
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Фильтр по действию или объекту…"
-          className="w-full rounded-md border border-zinc-300 px-3 py-1 text-sm"
+          className="w-full rounded-md border border-border px-3 py-1 text-sm"
         />
       </div>
 
-      <section className="mt-4 rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="mt-4 rounded-lg border border-border bg-card p-4">
         {filtered.length === 0 ? (
-          <p className="text-sm text-zinc-500">Записей нет.</p>
+          <p className="text-sm text-muted-foreground">Записей нет.</p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-border">
             {filtered.map((entry) => (
               <li key={entry.id} className="py-3">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-mono text-sm text-zinc-900">{entry.action}</span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="font-mono text-sm text-foreground">{entry.action}</span>
+                  <span className="text-xs text-muted-foreground">
                     {new Date(entry.createdAt).toLocaleString("ru-RU")}
                   </span>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span className="font-mono">объект: {entry.target}</span>
                   <span className="font-mono">
                     {entry.userId ? `пользователь: ${entry.userId}` : "система"}
@@ -71,7 +71,7 @@ export function AuditAdminPanel({ initialEntries }: Props) {
                   {entry.ip && <span>IP: {entry.ip}</span>}
                 </div>
                 {Object.keys(entry.meta).length > 0 && (
-                  <pre className="mt-2 overflow-x-auto rounded bg-zinc-50 p-2 text-[11px] leading-4 text-zinc-600">
+                  <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-[11px] leading-4 text-muted-foreground">
                     {JSON.stringify(entry.meta, null, 2)}
                   </pre>
                 )}

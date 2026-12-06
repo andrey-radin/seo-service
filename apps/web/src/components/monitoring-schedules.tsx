@@ -17,13 +17,13 @@ const ENGINES = [
   ["alisa", "Алиса"],
 ] as const;
 
-const inputClass = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2";
+const inputClass = "mt-1 w-full rounded-md border border-border px-3 py-2";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
-const secondaryClass = "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50";
+const secondaryClass = "rounded-md border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const toneClasses = {
-  emerald: "bg-emerald-100 text-emerald-800",
-  amber: "bg-amber-100 text-amber-900",
-  zinc: "bg-zinc-100 text-zinc-700",
+  emerald: "bg-emerald-500/10 text-emerald-300",
+  amber: "bg-amber-500/10 text-amber-300",
+  zinc: "bg-muted text-foreground/80",
 };
 
 export default function MonitoringSchedules({
@@ -115,19 +115,19 @@ export default function MonitoringSchedules({
   const neuroInvalid = templateId === "neuro_monitoring" && (!promptSetId || engines.length === 0);
 
   return (
-    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+    <section className="mt-6 rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-zinc-900">Регулярные проверки</h2>
-          <p className="mt-1 text-sm text-zinc-600">
+          <h2 className="font-semibold text-foreground">Регулярные проверки</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Расписание замораживает параметры проекта. Проверки выполняет service-worker; внешние уведомления не включены.
           </p>
         </div>
-        <span className="text-xs text-zinc-500">Фраз в семантике: {keywordCount}</span>
+        <span className="text-xs text-muted-foreground">Фраз в семантике: {keywordCount}</span>
       </div>
 
       <form className="mt-4 grid gap-3 md:grid-cols-3" onSubmit={create}>
-        <label className="text-sm text-zinc-700">Что проверять
+        <label className="text-sm text-foreground/80">Что проверять
           <select className={inputClass} value={templateId} onChange={(event) => setTemplateId(event.target.value as typeof templateId)}>
             <option value="monitoring">Мониторинг сайта</option>
             <option value="neuro_monitoring">Нейро-видимость</option>
@@ -135,29 +135,29 @@ export default function MonitoringSchedules({
           </select>
         </label>
         {templateId === "neuro_monitoring" && (
-          <label className="text-sm text-zinc-700">Набор промптов
+          <label className="text-sm text-foreground/80">Набор промптов
             <select className={inputClass} value={promptSetId} onChange={(event) => setPromptSetId(event.target.value)} required>
               <option value="">Выберите набор</option>
               {promptSets.map((set) => <option key={set.id} value={set.id}>{set.name} · {set.promptCount}</option>)}
             </select>
           </label>
         )}
-        <label className="text-sm text-zinc-700">Частота
+        <label className="text-sm text-foreground/80">Частота
           <select className={inputClass} value={templateId === "digest_weekly" ? "weekly" : frequency} disabled={templateId === "digest_weekly"} onChange={(event) => setFrequency(event.target.value as typeof frequency)}>
             <option value="daily">Ежедневно</option>
             <option value="weekly">Еженедельно</option>
             <option value="monthly">Ежемесячно</option>
           </select>
         </label>
-        <label className="text-sm text-zinc-700">Время (МСК)
+        <label className="text-sm text-foreground/80">Время (МСК)
           <input className={inputClass} type="time" value={time} onChange={(event) => setTime(event.target.value)} required />
         </label>
         {templateId === "neuro_monitoring" && (
           <fieldset className="md:col-span-3">
-            <legend className="text-sm text-zinc-700">Нейросети</legend>
+            <legend className="text-sm text-foreground/80">Нейросети</legend>
             <div className="mt-2 flex flex-wrap gap-3">
               {ENGINES.map(([engine, label]) => (
-                <label key={engine} className="flex items-center gap-2 text-sm text-zinc-600">
+                <label key={engine} className="flex items-center gap-2 text-sm text-muted-foreground">
                   <input type="checkbox" value={engine} checked={engines.includes(engine)} onChange={() => toggleEngine(engine)} />
                   {label}
                 </label>
@@ -170,16 +170,16 @@ export default function MonitoringSchedules({
         </div>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
 
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-zinc-500"><tr><th className="py-2">Сценарий</th><th>Расписание</th><th>Следующий запуск</th><th>Статус</th><th>Действия</th></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-2">Сценарий</th><th>Расписание</th><th>Следующий запуск</th><th>Статус</th><th>Действия</th></tr></thead>
           <tbody>
             {schedules.map((schedule) => (
-              <tr key={schedule.id} className="border-t border-zinc-100">
+              <tr key={schedule.id} className="border-t border-border">
                 <td className="py-3">{schedule.kind === "neuro_monitoring" ? "Нейро-видимость" : schedule.kind === "digest_weekly" ? "Еженедельный дайджест" : "Мониторинг сайта"}</td>
-                <td><div>{schedule.cron}</div><div className="text-xs text-zinc-500">{schedule.timezone}</div></td>
+                <td><div>{schedule.cron}</div><div className="text-xs text-muted-foreground">{schedule.timezone}</div></td>
                 <td>{schedule.nextRunAt}</td>
                 <td><span className={`rounded-full px-2 py-1 text-xs ${toneClasses[scheduleStatusTone(schedule)]}`}>{scheduleStatusLabel(schedule)}</span></td>
                 <td>
@@ -191,7 +191,7 @@ export default function MonitoringSchedules({
                 </td>
               </tr>
             ))}
-            {schedules.length === 0 && <tr><td colSpan={5} className="py-4 text-zinc-500">Регулярных проверок пока нет.</td></tr>}
+            {schedules.length === 0 && <tr><td colSpan={5} className="py-4 text-muted-foreground">Регулярных проверок пока нет.</td></tr>}
           </tbody>
         </table>
       </div>

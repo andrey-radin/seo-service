@@ -166,13 +166,13 @@ export const PUBLICATION_STATUS_LABELS: Record<string, string> = {
 };
 
 export function contentStatusClass(status: string): string {
-  if (["approved", "published"].includes(status)) return "bg-emerald-100 text-emerald-800";
-  if (["review"].includes(status)) return "bg-amber-100 text-amber-900";
-  if (["publishing"].includes(status)) return "bg-blue-100 text-blue-800";
-  if (["blocked", "rejected", "failed"].includes(status)) return "bg-red-100 text-red-800";
-  if (["rolled_back"].includes(status)) return "bg-violet-100 text-violet-800";
-  if (["reserved", "briefed", "drafting", "draft", "fact_check"].includes(status)) return "bg-sky-100 text-sky-800";
-  return "bg-zinc-100 text-zinc-700";
+  if (["approved", "published"].includes(status)) return "bg-emerald-500/10 text-emerald-300";
+  if (["review"].includes(status)) return "bg-amber-500/10 text-amber-300";
+  if (["publishing"].includes(status)) return "bg-blue-500/10 text-blue-300";
+  if (["blocked", "rejected", "failed"].includes(status)) return "bg-red-500/10 text-red-300";
+  if (["rolled_back"].includes(status)) return "bg-violet-500/10 text-violet-300";
+  if (["reserved", "briefed", "drafting", "draft", "fact_check"].includes(status)) return "bg-sky-500/10 text-sky-300";
+  return "bg-muted text-foreground/80";
 }
 
 const REQUIRED_GATE_ID_SET = new Set<string>(REQUIRED_BLOCKING_GATE_IDS);

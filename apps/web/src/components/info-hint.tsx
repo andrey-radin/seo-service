@@ -53,7 +53,7 @@ export default function InfoHint({
         className={
           open
             ? "inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
-            : "inline-flex h-6 w-6 items-center justify-center rounded-full border border-zinc-300 bg-white text-xs font-semibold text-zinc-500 hover:border-emerald-300 hover:text-emerald-700"
+            : "inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground hover:border-emerald-500/30 hover:text-emerald-400"
         }
       >
         ?
@@ -62,10 +62,10 @@ export default function InfoHint({
         <div
           role="tooltip"
           onClick={(event) => event.stopPropagation()}
-          className="absolute right-0 top-8 z-20 w-72 rounded-lg border border-zinc-200 bg-white p-3 shadow-lg"
+          className="absolute right-0 top-8 z-20 w-72 rounded-lg border border-border bg-card p-3 shadow-lg"
         >
-          <div className="text-sm font-semibold text-zinc-900">{title}</div>
-          <div className="mt-1 text-xs leading-relaxed text-zinc-600">
+          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {description}
           </div>
         </div>

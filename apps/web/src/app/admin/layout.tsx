@@ -49,7 +49,7 @@ export default async function AdminLayout({
         <nav className="flex w-48 shrink-0 flex-col gap-5">
           {ADMIN_TABS.map((group) => (
             <div key={group.title}>
-              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {group.title}
               </div>
               <div className="space-y-0.5">
@@ -57,7 +57,7 @@ export default async function AdminLayout({
                   <Link
                     key={tab.href}
                     href={tab.href as Route}
-                    className="block rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+                    className="block rounded-md px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted"
                   >
                     {tab.label}
                   </Link>

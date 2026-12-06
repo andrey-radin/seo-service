@@ -22,10 +22,10 @@ function ActionLink({
   return (
     <Link
       href={href as Route}
-      className="rounded-md border border-zinc-200 p-3 hover:border-emerald-300 hover:bg-emerald-50/30"
+      className="rounded-md border border-border p-3 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
     >
-      <div className="text-sm font-medium text-zinc-800">{title}</div>
-      <p className="mt-1 text-xs text-zinc-500">{description}</p>
+      <div className="text-sm font-medium text-foreground/90">{title}</div>
+      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
     </Link>
   );
 }
@@ -52,17 +52,17 @@ export default async function ProjectSettingsPage({
 
   return (
     <>
-      <h2 className="text-lg font-semibold text-zinc-900">Настройки проекта</h2>
-      <p className="mt-1 text-sm text-zinc-500">Параметры сайта, данные, интеграции и опасные действия.</p>
+      <h2 className="text-lg font-semibold text-foreground">Настройки проекта</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Параметры сайта, данные, интеграции и опасные действия.</p>
 
-      <section className="mt-5 rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="text-base font-medium text-zinc-600">Основные параметры</h3>
+      <section className="mt-5 rounded-lg border border-border bg-card p-4">
+        <h3 className="text-base font-medium text-muted-foreground">Основные параметры</h3>
         <div className="mt-3"><ProjectForm project={project} /></div>
       </section>
 
-      <section className="mt-5 rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="text-base font-medium text-zinc-600">Данные проекта</h3>
-        <p className="mt-1 text-xs text-zinc-400">Импорт и справочники остаются в контексте выбранного сайта.</p>
+      <section className="mt-5 rounded-lg border border-border bg-card p-4">
+        <h3 className="text-base font-medium text-muted-foreground">Данные проекта</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Импорт и справочники остаются в контексте выбранного сайта.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <ActionLink href={toolHref("topvisor_import")} title="Импорт TopVisor" description="Загрузить ядро, частоты и позиции из CSV/XLSX." />
           <ActionLink href={toolHref("list_import")} title="Импорт списка" description="Фразы, URL или произвольный список." />
@@ -71,8 +71,8 @@ export default async function ProjectSettingsPage({
         </div>
       </section>
 
-      <section className="mt-5 rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="text-base font-medium text-zinc-600">Интеграции и технические файлы</h3>
+      <section className="mt-5 rounded-lg border border-border bg-card p-4">
+        <h3 className="text-base font-medium text-muted-foreground">Интеграции и технические файлы</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <ActionLink href={toolHref("traffic_sync")} title="Трафик и цели" description="Синхронизировать Метрику/GSC для KPI." />
           <ActionLink href={toolHref("generators")} title="Генераторы" description="robots.txt, sitemap.xml, JSON-LD и UTM." />
@@ -80,8 +80,8 @@ export default async function ProjectSettingsPage({
         </div>
       </section>
 
-      <section className="mt-5 rounded-lg border border-zinc-200 bg-white p-4">
-        <h3 className="text-base font-medium text-zinc-600">Экспорт и удаление</h3>
+      <section className="mt-5 rounded-lg border border-border bg-card p-4">
+        <h3 className="text-base font-medium text-muted-foreground">Экспорт и удаление</h3>
         <div className="mt-3">
           <ProjectIntegrationsPanel projectId={projectId} />
           <ProjectManagementActions projectId={projectId} domain={project.domain} />

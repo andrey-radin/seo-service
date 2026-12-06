@@ -22,8 +22,8 @@ export default async function ProjectActionsPage({ params }: {
     });
     return (
       <>
-        <h2 className="text-lg font-semibold text-zinc-900">План SEO-работ</h2>
-        <p className="mt-1 max-w-3xl text-sm text-zinc-600">
+        <h2 className="text-lg font-semibold text-foreground">План SEO-работ</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           Это список исправлений для проекта. Аудит автоматически сворачивает сотни находок в несколько задач по корневой причине. Здесь назначают исполнителя и срок, отмечают выполненное и возвращаются к списку затронутых страниц.
         </p>
         <div className="mt-5">

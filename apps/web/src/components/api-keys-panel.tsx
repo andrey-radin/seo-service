@@ -102,37 +102,37 @@ export default function ApiKeysPanel({
   }
 
   return (
-    <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-      <h2 className="text-base font-medium text-zinc-500">API-ключи (REST v1)</h2>
-      <p className="mt-2 text-xs text-zinc-500">
+    <section className="mt-6 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-base font-medium text-muted-foreground">API-ключи (REST v1)</h2>
+      <p className="mt-2 text-xs text-muted-foreground">
         Нужны только для внутренних скриптов, BI и интеграций. Для ручной SEO-работы
         ключ не требуется. Он даёт read-only доступ к проектам, прогонам и находкам
         своего пользователя. Секрет показывается один раз; в базе хранится только
         sha256. Блокировка пользователя отключает его ключи.
       </p>
 
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
 
       {secret && (
-        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3">
-          <p className="text-xs font-medium text-amber-800">
+        <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
+          <p className="text-xs font-medium text-amber-300">
             Сохраните ключ сейчас — больше он не покажется:
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 break-all rounded bg-white px-2 py-1 text-xs text-zinc-800">
+            <code className="min-w-0 flex-1 break-all rounded bg-card px-2 py-1 text-xs text-foreground/90">
               {secret}
             </code>
             <button
               type="button"
               onClick={copySecret}
-              className="shrink-0 rounded-md border border-amber-400 px-2 py-1 text-xs text-amber-900 hover:bg-amber-100"
+              className="shrink-0 rounded-md border border-amber-500/40 px-2 py-1 text-xs text-amber-300 hover:bg-amber-500/10"
             >
               {copied ? "скопировано" : "копировать"}
             </button>
             <button
               type="button"
               onClick={() => setSecret(null)}
-              className="shrink-0 rounded-md px-2 py-1 text-xs text-amber-900 hover:bg-amber-100"
+              className="shrink-0 rounded-md px-2 py-1 text-xs text-amber-300 hover:bg-amber-500/10"
             >
               скрыть
             </button>
@@ -141,7 +141,7 @@ export default function ApiKeysPanel({
       )}
 
       <form onSubmit={createKey} className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="text-xs text-zinc-600">
+        <label className="text-xs text-muted-foreground">
           Название
           <input
             value={name}
@@ -149,10 +149,10 @@ export default function ApiKeysPanel({
             required
             maxLength={120}
             placeholder="CI / отчёты"
-            className="mt-1 block w-52 rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900"
+            className="mt-1 block w-52 rounded-md border border-border px-2 py-1.5 text-sm text-foreground"
           />
         </label>
-        <label className="text-xs text-zinc-600">
+        <label className="text-xs text-muted-foreground">
           Запросов в минуту
           <input
             type="number"
@@ -160,7 +160,7 @@ export default function ApiKeysPanel({
             min={1}
             max={600}
             onChange={(event) => setRateLimit(Number(event.target.value))}
-            className="mt-1 block w-28 rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900"
+            className="mt-1 block w-28 rounded-md border border-border px-2 py-1.5 text-sm text-foreground"
           />
         </label>
         <button
@@ -172,30 +172,30 @@ export default function ApiKeysPanel({
         </button>
       </form>
 
-      <ul className="mt-4 divide-y divide-zinc-100">
+      <ul className="mt-4 divide-y divide-border">
         {active.length === 0 && (
-          <li className="py-3 text-sm text-zinc-500">Активных ключей нет.</li>
+          <li className="py-3 text-sm text-muted-foreground">Активных ключей нет.</li>
         )}
         {active.map((key) => (
           <li key={key.id} className="flex items-start justify-between gap-4 py-3">
             <div>
-              <div className="text-sm font-medium text-zinc-800">
+              <div className="text-sm font-medium text-foreground/90">
                 {key.name}{" "}
-                <code className="text-xs font-normal text-zinc-500">{key.prefix}…</code>
+                <code className="text-xs font-normal text-muted-foreground">{key.prefix}…</code>
               </div>
-              <p className="mt-1 text-xs text-zinc-600">
+              <p className="mt-1 text-xs text-muted-foreground">
                 scopes: {key.scopes.join(", ")} · {key.rateLimit} запросов/мин ·
                 последнее использование: {formatDate(key.lastUsedAt)}
               </p>
               {showOwner && key.ownerEmail && (
-                <p className="mt-1 text-xs text-zinc-400">владелец: {key.ownerEmail}</p>
+                <p className="mt-1 text-xs text-muted-foreground">владелец: {key.ownerEmail}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => revokeKey(key.id)}
               disabled={pending}
-              className="shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-xs text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+              className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-foreground/80 hover:bg-muted disabled:opacity-50"
             >
               Отозвать
             </button>
@@ -205,17 +205,17 @@ export default function ApiKeysPanel({
 
       {revoked.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-zinc-500">
+          <summary className="cursor-pointer text-xs text-muted-foreground">
             Отозванные ключи ({revoked.length})
           </summary>
-          <ul className="mt-2 divide-y divide-zinc-100">
+          <ul className="mt-2 divide-y divide-border">
             {revoked.map((key) => (
               <li key={key.id} className="flex items-center justify-between gap-4 py-2">
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted-foreground">
                   {key.name} <code>{key.prefix}…</code>
                   {showOwner && key.ownerEmail ? ` · ${key.ownerEmail}` : ""}
                 </span>
-                <span className="text-xs text-zinc-400">
+                <span className="text-xs text-muted-foreground">
                   создан {formatDate(key.createdAt)}
                 </span>
               </li>

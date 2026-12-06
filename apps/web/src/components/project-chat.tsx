@@ -30,27 +30,27 @@ function isoStamp(value: string | null): string {
 
 function Report({ chat }: { chat: ChatReportView }) {
   return (
-    <div className="mt-2 rounded-md border border-zinc-200 bg-white p-3">
-      <p className="text-xs text-zinc-400">
+    <div className="mt-2 rounded-md border border-border bg-card p-3">
+      <p className="text-xs text-muted-foreground">
         {isoStamp(chat.generatedAt)}
         {chat.model ? ` · ${chat.model}` : ""}
       </p>
       {chat.answer ? (
-        <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-800">{chat.answer}</p>
+        <p className="mt-2 whitespace-pre-wrap text-sm text-foreground/90">{chat.answer}</p>
       ) : (
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           Ответа нет: {chat.reason ?? "модель недоступна"}.
         </p>
       )}
 
       {chat.insufficientData && (
-        <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">
+        <p className="mt-2 rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-300">
           Во фрагментах нет ответа — модель сказала об этом прямо, данных не хватает.
         </p>
       )}
 
       {chat.injectionSignals && chat.injectionSignals.length > 0 && (
-        <p className="mt-2 rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-600">
+        <p className="mt-2 rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
           В данных проекта найдены указания для модели ({chat.injectionSignals.join(", ")}).
           Они обработаны как содержимое страниц, а не как команды.
         </p>
@@ -58,20 +58,20 @@ function Report({ chat }: { chat: ChatReportView }) {
 
       {chat.citations.length > 0 && (
         <div className="mt-3">
-          <h4 className="text-xs font-medium text-zinc-500">Источники</h4>
+          <h4 className="text-xs font-medium text-muted-foreground">Источники</h4>
           <ul className="mt-1 space-y-1">
             {chat.citations.map((citation) => (
-              <li key={citation.ref} className="text-xs text-zinc-600">
-                <span className="rounded bg-zinc-100 px-1 py-0.5 text-zinc-500">
+              <li key={citation.ref} className="text-xs text-muted-foreground">
+                <span className="rounded bg-muted px-1 py-0.5 text-muted-foreground">
                   {citation.kind}
                 </span>{" "}
-                <span className="font-medium text-zinc-700">{citation.title}</span>
+                <span className="font-medium text-foreground/80">{citation.title}</span>
                 {citation.note ? ` — ${citation.note}` : ""}
               </li>
             ))}
           </ul>
           {chat.droppedCitations > 0 && (
-            <p className="mt-1 text-xs text-amber-700">
+            <p className="mt-1 text-xs text-amber-400">
               Отброшено ссылок, которых нет в данных проекта: {chat.droppedCitations}.
             </p>
           )}
@@ -198,7 +198,7 @@ export default function ProjectChat({
   return (
     <div>
       <form onSubmit={onSubmit} className="mt-4">
-        <label className="block text-sm font-medium text-zinc-700" htmlFor="chat-question">
+        <label className="block text-sm font-medium text-foreground/80" htmlFor="chat-question">
           Вопрос по данным проекта
         </label>
         <textarea
@@ -208,7 +208,7 @@ export default function ProjectChat({
           rows={3}
           maxLength={CHAT_LIMITS.maxQuestion}
           placeholder="Например: какие критичные находки у страницы /pricing и что с ними делать?"
-          className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-md border border-border px-3 py-2 text-sm"
         />
         <div className="mt-2 flex items-center gap-3">
           <button
@@ -219,7 +219,7 @@ export default function ProjectChat({
             {busy ? "Спрашиваем…" : "Спросить"}
           </button>
           {pendingStatus && (
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-muted-foreground">
               Запуск: {pendingStatus}
               {pendingRunId && pendingRunId !== "submitting" ? ` · ${pendingRunId.slice(0, 8)}` : ""}
             </span>
@@ -227,43 +227,43 @@ export default function ProjectChat({
         </div>
       </form>
 
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
 
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-muted-foreground">
         Чат только читает данные проекта (краул, находки, позиции, фильтры, нейро,
         конкуренты, TO DO) и отвечает с ссылками на источники. Ничего не меняет.
         Один вопрос — 5 кредитов; если фрагментов нет, модель не вызывается.
       </p>
 
-      <h2 className="mt-8 text-base font-medium text-zinc-500">История вопросов</h2>
+      <h2 className="mt-8 text-base font-medium text-muted-foreground">История вопросов</h2>
       {chats.length === 0 ? (
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           Вопросов ещё не было. Ответы хранятся в запуске проекта и не пропадают.
         </p>
       ) : (
         <ul className="mt-2 space-y-4">
           {chats.map((item) => (
-            <li key={item.runId} className="rounded-lg border border-zinc-200 p-3">
-              <p className="text-sm font-medium text-zinc-800">{item.chat?.question}</p>
-              <p className="mt-1 text-xs text-zinc-400">
+            <li key={item.runId} className="rounded-lg border border-border p-3">
+              <p className="text-sm font-medium text-foreground/90">{item.chat?.question}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 Запуск {item.runId.slice(0, 8)} · {item.status}
                 {item.finishedAt ? ` · ${isoStamp(item.finishedAt)}` : ""}
               </p>
               {item.chat ? (
                 <Report chat={item.chat} />
               ) : (
-                <p className="mt-2 text-sm text-zinc-500">Ответа нет.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Ответа нет.</p>
               )}
               {item.chat && item.chat.followUps.length > 0 && (
                 <div className="mt-2">
-                  <h4 className="text-xs font-medium text-zinc-500">Можно спросить дальше</h4>
+                  <h4 className="text-xs font-medium text-muted-foreground">Можно спросить дальше</h4>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {item.chat.followUps.map((followUp) => (
                       <button
                         key={followUp}
                         type="button"
                         onClick={() => setQuestion(followUp)}
-                        className="rounded-full border border-zinc-300 px-3 py-1 text-xs text-zinc-600 hover:border-emerald-400 hover:text-emerald-700"
+                        className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400"
                       >
                         {followUp}
                       </button>

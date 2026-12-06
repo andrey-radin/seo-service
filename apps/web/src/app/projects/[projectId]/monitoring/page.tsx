@@ -73,14 +73,14 @@ export default async function ProjectMonitoringPage({ params }: {
     });
     return (
       <>
-        <h2 className="text-lg font-semibold text-zinc-900">Инкрементальный мониторинг</h2>
-        <p className="mt-1 text-sm text-zinc-600">
+        <h2 className="text-lg font-semibold text-foreground">Инкрементальный мониторинг</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Снимков аудита: {snapshotCount}. Сравниваются два последних обхода; первый снимок становится baseline, а не выдуманным улучшением.
         </p>
         {!diff ? (
-          <p className="mt-5 rounded-md border border-zinc-200 bg-white p-4 text-sm text-zinc-600">Снимков пока нет. Запустите аудит проекта.</p>
+          <p className="mt-5 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Снимков пока нет. Запустите аудит проекта.</p>
         ) : diff.kind === "baseline" ? (
-          <div className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <div className="mt-5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
             Baseline создан: {diff.snapshot.pages.length} страниц, {diff.snapshot.findings.length} находок. Следующий аудит покажет изменения.
           </div>
         ) : (
@@ -92,68 +92,68 @@ export default async function ProjectMonitoringPage({ params }: {
                 ["Ухудшились", diff.findings.worsened.length],
                 ["Улучшились", diff.findings.improved.length],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-md border border-zinc-200 bg-white p-3">
-                  <div className="text-xs text-zinc-500">{label}</div>
-                  <div className="mt-1 text-xl font-semibold text-zinc-900">{value}</div>
+                <div key={String(label)} className="rounded-md border border-border bg-card p-3">
+                  <div className="text-xs text-muted-foreground">{label}</div>
+                  <div className="mt-1 text-xl font-semibold text-foreground">{value}</div>
                 </div>
               ))}
             </div>
-            <section className="rounded-lg border border-zinc-200 bg-white p-4">
-              <h2 className="font-medium text-zinc-900">Алерты по корневой причине</h2>
+            <section className="rounded-lg border border-border bg-card p-4">
+              <h2 className="font-medium text-foreground">Алерты по корневой причине</h2>
               {diff.rootCauseAlerts.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-600">Новых или ухудшившихся групп нет.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Новых или ухудшившихся групп нет.</p>
               ) : (
-                <ul className="mt-2 divide-y divide-zinc-100">
+                <ul className="mt-2 divide-y divide-border">
                   {diff.rootCauseAlerts.map((alert) => (
                     <li key={alert.rootCause} className="py-2 text-sm">
-                      <span className="font-medium text-zinc-900">{alert.rootCause}</span>
-                      <span className="ml-2 text-xs text-zinc-500">{alert.severity} · URL: {alert.urls.length} · новых: {alert.newFindingKeys.length} · ухудшилось: {alert.worsenedFindingKeys.length}</span>
+                      <span className="font-medium text-foreground">{alert.rootCause}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{alert.severity} · URL: {alert.urls.length} · новых: {alert.newFindingKeys.length} · ухудшилось: {alert.worsenedFindingKeys.length}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
-            <section className="rounded-lg border border-zinc-200 bg-white p-4">
-              <h2 className="font-medium text-zinc-900">Изменения страниц</h2>
+            <section className="rounded-lg border border-border bg-card p-4">
+              <h2 className="font-medium text-foreground">Изменения страниц</h2>
               {diff.changedPages.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-600">Status/title/canonical/noindex не изменились.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Status/title/canonical/noindex не изменились.</p>
               ) : (
-                <ul className="mt-2 divide-y divide-zinc-100">
+                <ul className="mt-2 divide-y divide-border">
                   {diff.changedPages.slice(0, 100).map((page) => (
                     <li key={page.url} className="py-2 text-sm">
-                      <div className="break-all text-zinc-800">{page.url}</div>
-                      <div className="mt-1 text-xs text-zinc-500">{page.changes.map((change) => `${change.field}: ${String(change.from)} → ${String(change.to)}`).join(" · ")}</div>
+                      <div className="break-all text-foreground/90">{page.url}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">{page.changes.map((change) => `${change.field}: ${String(change.from)} → ${String(change.to)}`).join(" · ")}</div>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
             {diff.sitemap && (
-              <section className="rounded-lg border border-zinc-200 bg-white p-4">
-                <h2 className="font-medium text-zinc-900">Sitemap: +{diff.sitemap.added.length} / −{diff.sitemap.removed.length}</h2>
-                <p className="mt-2 text-sm text-zinc-600">Добавлено: {diff.sitemap.added.slice(0, 10).join(", ") || "—"}. Удалено: {diff.sitemap.removed.slice(0, 10).join(", ") || "—"}.</p>
+              <section className="rounded-lg border border-border bg-card p-4">
+                <h2 className="font-medium text-foreground">Sitemap: +{diff.sitemap.added.length} / −{diff.sitemap.removed.length}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">Добавлено: {diff.sitemap.added.slice(0, 10).join(", ") || "—"}. Удалено: {diff.sitemap.removed.slice(0, 10).join(", ") || "—"}.</p>
               </section>
             )}
           </div>
         )}
         {quickWins.length > 0 && (
-          <section className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
-            <h2 className="font-medium text-zinc-900">Быстрые победы</h2>
-            <p className="mt-1 text-sm text-zinc-600">
+          <section className="mt-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10/50 p-4">
+            <h2 className="font-medium text-foreground">Быстрые победы</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               Ключи на позициях 11–30: дотянуть до ТОП-10 дешевле, чем выводить новые. Обновите title/description и докройте раздел на целевой странице.
             </p>
-            <ul className="mt-3 divide-y divide-emerald-100">
+            <ul className="mt-3 divide-y divide-emerald-500/20">
               {quickWins.map((win) => (
                 <li key={`${win.keywordId}|${win.engine}|${win.region}|${win.device}`} className="flex flex-wrap items-baseline gap-x-3 py-2 text-sm">
-                  <span className="font-medium text-zinc-900">{win.phrase}</span>
-                  <span className="text-xs text-zinc-500">
+                  <span className="font-medium text-foreground">{win.phrase}</span>
+                  <span className="text-xs text-muted-foreground">
                     #{win.position}
                     {win.previousPosition !== null && win.previousPosition !== win.position
                       ? ` (было #${win.previousPosition})`
                       : ""}
                     {" · "}{win.engine}
                   </span>
-                  <span className="break-all text-xs text-zinc-500">{win.url}</span>
+                  <span className="break-all text-xs text-muted-foreground">{win.url}</span>
                 </li>
               ))}
             </ul>
@@ -161,8 +161,8 @@ export default async function ProjectMonitoringPage({ params }: {
         )}
 
         <div className="mt-6">
-          <h2 className="text-lg font-semibold text-zinc-900">Динамика</h2>
-          <p className="mt-1 text-sm text-zinc-600">
+          <h2 className="text-lg font-semibold text-foreground">Динамика</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Графики по собранным данным: нейро-видимость, трафик, позиции и оценки.
           </p>
           <div className="mt-3">

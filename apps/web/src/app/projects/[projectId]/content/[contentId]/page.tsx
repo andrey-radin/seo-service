@@ -30,9 +30,9 @@ export default async function ContentDetailPage({ params }: {
     const { project, view } = data;
     return (
       <>
-        <Link href={`/projects/${projectId}/content` as Route} className="text-sm text-zinc-500 hover:text-zinc-700">← Контент проекта</Link>
-        <h1 className="mt-2 text-xl font-semibold text-zinc-900">Карточка статьи</h1>
-        <p className="mt-1 text-sm text-zinc-600">{project.name} · {project.domain}</p>
+        <Link href={`/projects/${projectId}/content` as Route} className="text-sm text-muted-foreground hover:text-foreground/80">← Контент проекта</Link>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">Карточка статьи</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{project.name} · {project.domain}</p>
         <ContentDetail projectId={projectId} initialDetail={view} currentUserId={user.id} />
       </>
     );

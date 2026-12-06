@@ -19,6 +19,8 @@ export const RUN_KIND_LABELS: Record<string, string> = {
   neuro: "нейро-проверка",
 };
 
+export { RUN_STATUS_LABELS } from "@/lib/run-status";
+
 export function runToolLabel(toolId: string | null | undefined): string | null {
   if (!toolId) return null;
   return PIPELINE_TITLES.get(toolId) ?? TOOL_TITLES.get(toolId) ?? toolId;

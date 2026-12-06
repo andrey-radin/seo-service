@@ -21,7 +21,7 @@ export default function MermaidDiagram({ code, label }: { code: string; label: s
   const svg = stripExternalImports(renderMermaidSVG(code, THEME));
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-zinc-200 bg-white p-4"
+      className="overflow-x-auto rounded-lg border border-border bg-card p-4"
       role="img"
       aria-label={label}
       dangerouslySetInnerHTML={{ __html: svg }}

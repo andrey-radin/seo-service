@@ -29,7 +29,7 @@ function TierBadge({ tier }: { tier: string }) {
   return (
     <span
       title={`${tier} · ${info.hint}`}
-      className="cursor-help rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500"
+      className="cursor-help rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
     >
       {info.label}
     </span>
@@ -37,8 +37,8 @@ function TierBadge({ tier }: { tier: string }) {
 }
 
 const REQUIREMENT_STYLES: Record<string, string> = {
-  yandex: "bg-amber-100 text-amber-900",
-  llm: "bg-violet-100 text-violet-800",
+  yandex: "bg-amber-500/10 text-amber-300",
+  llm: "bg-violet-500/10 text-violet-300",
 };
 
 function RequirementBadge({ toolId }: { toolId: string }) {
@@ -60,12 +60,12 @@ function RequirementBadge({ toolId }: { toolId: string }) {
 
 function TierLegend() {
   return (
-    <p className="mt-1 text-xs text-zinc-500">
+    <p className="mt-1 text-xs text-muted-foreground">
       Уровни:{" "}
       {Object.entries(TIER_INFO).map(([code, info], index) => (
         <span key={code}>
           {index > 0 ? " · " : ""}
-          <span className="font-medium text-zinc-600">{info.label}</span> — {info.hint}
+          <span className="font-medium text-muted-foreground">{info.label}</span> — {info.hint}
         </span>
       ))}
       <span className="ml-2">
@@ -79,17 +79,17 @@ function ToolCard({ tool }: { tool: ReturnType<typeof listTools>[number] }) {
   return (
     <Link
       href={`/tools/${tool.id}` as Route}
-      className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+      className="group relative rounded-lg border border-border bg-card p-4 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-zinc-800">{tool.titleRu}</span>
+        <span className="font-medium text-foreground/90">{tool.titleRu}</span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <RequirementBadge toolId={tool.id} />
           <TierBadge tier={tool.tier} />
           <InfoHint title={tool.titleRu} description={tool.descriptionRu} />
         </span>
       </div>
-      <p className="mt-1 text-sm text-zinc-600">{tool.descriptionRu}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{tool.descriptionRu}</p>
     </Link>
   );
 }
@@ -104,14 +104,14 @@ export default async function ToolsPage() {
     <AppShell>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Инструменты</h1>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Инструменты</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Отдельные операции для точечной работы. Для готовой цепочки используйте{" "}
-            <Link href="/scenarios" className="text-emerald-700 hover:underline">сценарии</Link>;
+            <Link href="/scenarios" className="text-emerald-400 hover:underline">сценарии</Link>;
             импорт, экспорт и удаление находятся внутри проекта.
           </p>
         </div>
-        <span className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-500">
+        <span className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
           {primaryCount} основных
         </span>
       </div>
@@ -120,8 +120,8 @@ export default async function ToolsPage() {
       <div className="mt-6 space-y-7">
         {catalog.groups.map((group) => (
           <section key={group.id}>
-            <h2 className="text-base font-medium text-zinc-700">{group.title}</h2>
-            <p className="mt-1 text-xs text-zinc-500">{group.description}</p>
+            <h2 className="text-base font-medium text-foreground/80">{group.title}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{group.description}</p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {group.tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}
             </div>
@@ -130,11 +130,11 @@ export default async function ToolsPage() {
       </div>
 
       {catalog.advanced.length > 0 && (
-        <details className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
-          <summary className="cursor-pointer text-sm font-medium text-zinc-700">
+        <details className="mt-8 rounded-lg border border-border bg-card p-4">
+          <summary className="cursor-pointer text-sm font-medium text-foreground/80">
             Дополнительные и служебные инструменты ({catalog.advanced.length})
           </summary>
-          <p className="mt-2 text-xs text-zinc-500">
+          <p className="mt-2 text-xs text-muted-foreground">
             Специализированный анализ текстов, кластеризация, очистка HTML, логи и новые операции. Они не нужны для большинства ежедневных задач.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

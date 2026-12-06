@@ -14,7 +14,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
   if (!user) {
     // Запасной вариант: shell без сайдбара (не должен случаться за requireUser).
     return (
-      <div className="min-h-screen bg-zinc-50">
+      <div className="min-h-screen bg-muted">
         <AppHeader />
         <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
       </div>
@@ -27,12 +27,12 @@ export default async function AppShell({ children }: { children: React.ReactNode
   );
 
   return (
-    <div className="flex min-h-screen bg-zinc-50">
+    <div className="flex min-h-screen bg-muted">
       <AppSidebar
         user={{ id: user.id, name: user.name, role: user.role }}
         projects={projects.map((p) => ({ id: p.id, name: p.name, domain: p.domain }))}
       />
-      <div className="flex min-w-0 flex-1 flex-col border-l border-zinc-200">
+      <div className="flex min-w-0 flex-1 flex-col border-l border-border">
         <AppHeader />
         <main className="flex-1 px-4 py-8 sm:px-8">{children}</main>
       </div>

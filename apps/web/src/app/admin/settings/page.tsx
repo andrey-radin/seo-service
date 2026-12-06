@@ -108,76 +108,76 @@ export default async function AdminSettingsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-zinc-900">Настройки</h1>
-      <p className="mt-2 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Настройки</h1>
+      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
         Состояние настроек workspace ({user.workspaceId}): настройки SERP/нейро/
         краулер/бренд живут в проектах, остальное — в таблицах. Показываем только
         то, что реально настроено.
       </p>
 
       {/* Per-project settings: SERP / нейро / краулер / бренд */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">
           Проекты — SERP / нейро / краулер / бренд
         </h2>
         {projects.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Нет проектов в workspace.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Нет проектов в workspace.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {projects.map((project) => (
               <li key={project.id} className="py-3 text-sm">
                 <div className="flex items-baseline justify-between">
-                  <span className="font-medium text-zinc-900">{project.name}</span>
-                  <span className="font-mono text-xs text-zinc-400">{project.domain}</span>
+                  <span className="font-medium text-foreground">{project.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{project.domain}</span>
                 </div>
                 <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Регион</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Регион</dt>
+                    <dd className="text-foreground/90">
                       {project.settings.region.length > 0
                         ? project.settings.region.join(", ")
                         : "не задан"}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Устройство</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Устройство</dt>
+                    <dd className="text-foreground/90">
                       {DEVICE_LABELS[project.settings.deviceDefault] ?? project.settings.deviceDefault}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Рендер JS</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Рендер JS</dt>
+                    <dd className="text-foreground/90">
                       {project.settings.renderJs ? "включён" : "выключен"}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">robots.txt</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">robots.txt</dt>
+                    <dd className="text-foreground/90">
                       {ROBOTS_LABELS[project.settings.robotsPolicy] ?? project.settings.robotsPolicy}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Авторизованный краулинг</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Авторизованный краулинг</dt>
+                    <dd className="text-foreground/90">
                       {project.settings.authCrawlRef ? "задан ref" : "не задан"}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Срок хранения доказательств (дн)</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Срок хранения доказательств (дн)</dt>
+                    <dd className="text-foreground/90">
                       {stateLabel(project.settings.evidenceRetentionDays)}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Нейро-проверка</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Нейро-проверка</dt>
+                    <dd className="text-foreground/90">
                       {project.settings.neuroEnabled ? "включена" : "выключена"}
                     </dd>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <dt className="text-zinc-500">Метод SERP по умолчанию</dt>
-                    <dd className="text-zinc-800">
+                    <dt className="text-muted-foreground">Метод SERP по умолчанию</dt>
+                    <dd className="text-foreground/90">
                       {Object.entries(project.settings.serpMethodDefault).length === 0
                         ? "не задан"
                         : Object.entries(project.settings.serpMethodDefault)
@@ -193,41 +193,41 @@ export default async function AdminSettingsPage() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-zinc-400">
+        <p className="mt-3 text-xs text-muted-foreground">
           Бренд-настройки (название, домен) — часть проекта; отдельной таблицы
           под них нет.
         </p>
       </section>
 
       {/* Env defaults: crawler / serp / neuro / browser */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Значения по умолчанию (окружение)</h2>
-        <ul className="mt-3 divide-y divide-zinc-100">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Значения по умолчанию (окружение)</h2>
+        <ul className="mt-3 divide-y divide-border">
           {envStatus.map((item) => (
             <li key={item.name} className="flex items-center justify-between py-1.5 text-sm">
-              <span className="text-zinc-700">{item.name}</span>
-              <span className="font-mono text-xs text-zinc-600">{item.value}</span>
+              <span className="text-foreground/80">{item.name}</span>
+              <span className="font-mono text-xs text-muted-foreground">{item.value}</span>
             </li>
           ))}
         </ul>
       </section>
 
       {/* Regions */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Регионы ({regions.length})</h2>
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Регионы ({regions.length})</h2>
         {regions.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Каталог регионов пуст.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Каталог регионов пуст.</p>
         ) : (
-          <ul className="mt-3 max-h-64 overflow-y-auto divide-y divide-zinc-100">
+          <ul className="mt-3 max-h-64 overflow-y-auto divide-y divide-border">
             {regions.map((region) => (
               <li key={region.id} className="flex items-center justify-between py-1 text-sm">
-                <span className="text-zinc-700">
+                <span className="text-foreground/80">
                   {region.nameRu}{" "}
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-muted-foreground">
                     ({region.engine} · {region.code})
                   </span>
                 </span>
-                <span className="text-xs text-zinc-400">{region.country ?? ""}</span>
+                <span className="text-xs text-muted-foreground">{region.country ?? ""}</span>
               </li>
             ))}
           </ul>
@@ -235,26 +235,26 @@ export default async function AdminSettingsPage() {
       </section>
 
       {/* TopVisor mappings */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">
           TopVisor: маппинги импорта ({mappings.length})
         </h2>
         {mappings.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Маппинги импорта не заданы.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Маппинги импорта не заданы.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {mappings.map((mapping) => (
               <li key={mapping.id} className="flex items-center justify-between py-1.5 text-sm">
                 <div>
-                  <span className="text-zinc-800">{mapping.name}</span>
-                  <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                  <span className="text-foreground/90">{mapping.name}</span>
+                  <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {mapping.kind}
                   </span>
                   {mapping.projectName && (
-                    <span className="ml-2 text-xs text-zinc-400">проект: {mapping.projectName}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">проект: {mapping.projectName}</span>
                   )}
                 </div>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted-foreground">
                   {mapping.mappingKeys} правил · обновлён{" "}
                   {mapping.updatedAt.toLocaleString("ru-RU")}
                 </span>
@@ -265,24 +265,24 @@ export default async function AdminSettingsPage() {
       </section>
 
       {/* Scoring / rules */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">Скоринг и правила</h2>
-        <p className="mt-2 text-sm text-zinc-700">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">Скоринг и правила</h2>
+        <p className="mt-2 text-sm text-foreground/80">
           Активный скоринг-конфиг:{" "}
           <span className="font-semibold">{activeScoring ? activeScoring.version : "не задан"}</span>
         </p>
-        <p className="mt-1 text-xs text-zinc-400">
+        <p className="mt-1 text-xs text-muted-foreground">
           Версий конфигов в истории: {migrationCount} (scoring: {scoringVersions.length},
           ruleset: {rulesVersions.length}).
         </p>
         {configVersions.length > 0 && (
           <ul className="mt-3 max-h-48 space-y-1 overflow-y-auto">
             {configVersions.map((version, index) => (
-              <li key={`${version.kind}-${version.version}-${index}`} className="text-xs text-zinc-600">
+              <li key={`${version.kind}-${version.version}-${index}`} className="text-xs text-muted-foreground">
                 <span className="font-mono">{version.kind}</span>{" "}
                 <span className="font-semibold">{version.version}</span>
                 {version.notes ? ` — ${version.notes}` : ""}
-                <span className="ml-2 text-zinc-400">
+                <span className="ml-2 text-muted-foreground">
                   {version.activeFrom.toLocaleString("ru-RU")}
                   {version.activeTo ? ` → ${version.activeTo.toLocaleString("ru-RU")}` : ""}
                 </span>
@@ -293,18 +293,18 @@ export default async function AdminSettingsPage() {
       </section>
 
       {/* Notifications */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="text-base font-medium text-zinc-500">
+      <section className="mt-6 rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-medium text-muted-foreground">
           Уведомления: правила ({rules.length}) и предпочтения
         </h2>
         {rules.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">Правила уведомлений не заданы.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Правила уведомлений не заданы.</p>
         ) : (
-          <ul className="mt-3 max-h-64 divide-y divide-zinc-100 overflow-y-auto">
+          <ul className="mt-3 max-h-64 divide-y divide-border overflow-y-auto">
             {rules.map((rule) => (
               <li key={rule.kind} className="flex items-center justify-between py-1 text-sm">
-                <span className="text-zinc-700">{rule.kind}</span>
-                <span className="text-xs text-zinc-500">
+                <span className="text-foreground/80">{rule.kind}</span>
+                <span className="text-xs text-muted-foreground">
                   {rule.enabled ? "вкл" : "выкл"} · {rule.severity} · дедуп{" "}
                   {rule.dedupWindowMinutes} мин
                 </span>
@@ -313,19 +313,19 @@ export default async function AdminSettingsPage() {
           </ul>
         )}
         {prefs.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-muted-foreground">
             Пользовательские предпочтения уведомлений не заданы.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-border">
             {prefs.map((pref) => (
               <li key={`${pref.userId}-${pref.projectName ?? "ws"}`} className="py-1.5 text-sm">
-                <span className="text-zinc-800">{pref.userName}</span>
-                <span className="ml-2 text-xs text-zinc-400">
+                <span className="text-foreground/90">{pref.userName}</span>
+                <span className="ml-2 text-xs text-muted-foreground">
                   {pref.userEmail}
                   {pref.projectName ? ` · проект: ${pref.projectName}` : " · workspace"}
                 </span>
-                <span className="ml-2 text-xs text-zinc-500">
+                <span className="ml-2 text-xs text-muted-foreground">
                   событий настроено: {Object.keys(pref.events).length}
                 </span>
               </li>

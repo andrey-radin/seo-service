@@ -133,10 +133,10 @@ const SYSTEMS: SystemCard[] = [
 ];
 
 const MODE_STYLES: Record<Mode, string> = {
-  "По кнопке": "bg-zinc-100 text-zinc-700",
-  "Автоматом": "bg-emerald-100 text-emerald-800",
-  "По кнопке + расписание": "bg-sky-100 text-sky-800",
-  "Нужен ключ": "bg-amber-100 text-amber-900",
+  "По кнопке": "bg-muted text-foreground/80",
+  "Автоматом": "bg-emerald-500/10 text-emerald-300",
+  "По кнопке + расписание": "bg-sky-500/10 text-sky-300",
+  "Нужен ключ": "bg-amber-500/10 text-amber-300",
 };
 
 /** Карта системы: из чего состоит SEO-центр и как части связаны. */
@@ -167,15 +167,15 @@ export default async function SystemPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Как устроена система</h1>
-      <p className="mt-1 max-w-3xl text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Как устроена система</h1>
+      <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
         SEO-центр — платформа, которая ведёт сайт от аудита до публикации и следит за результатом.
         Ниже — все системы целиком: что делает каждая, где она в интерфейсе и когда запускается.
       </p>
 
       <section className="mt-6">
-        <h2 className="text-base font-medium text-zinc-800">Общий поток данных</h2>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h2 className="text-base font-medium text-foreground/90">Общий поток данных</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Запуск ставит задачу в очередь, worker выполняет её и складывает результат в проект.
           Находки превращаются в план работ, контент проходит гейты, всё вместе мониторится и уходит в отчёты.
         </p>
@@ -185,8 +185,8 @@ export default async function SystemPage() {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-base font-medium text-zinc-800">Путь одной статьи</h2>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h2 className="text-base font-medium text-foreground/90">Путь одной статьи</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Контент — самый длинный конвейер: черновик не публикуется без проверки фактов и решения человека.
         </p>
         <div className="mt-3">
@@ -195,20 +195,20 @@ export default async function SystemPage() {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-base font-medium text-zinc-800">Системы</h2>
+        <h2 className="text-base font-medium text-foreground/90">Системы</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {SYSTEMS.map((system) => (
-            <div key={system.name} className="rounded-lg border border-zinc-200 bg-white p-4">
+            <div key={system.name} className="rounded-lg border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-sm font-medium text-zinc-900">{system.name}</h3>
+                <h3 className="text-sm font-medium text-foreground">{system.name}</h3>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${MODE_STYLES[system.mode]}`}>
                   {system.mode}
                 </span>
               </div>
-              <p className="mt-2 text-sm text-zinc-600">{system.what}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{system.what}</p>
               <Link
                 href={system.href as Route}
-                className="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline"
+                className="mt-2 inline-block text-xs font-medium text-emerald-400 hover:underline"
               >
                 {system.where} →
               </Link>
@@ -218,19 +218,19 @@ export default async function SystemPage() {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-base font-medium text-zinc-800">Ритм системы</h2>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h2 className="text-base font-medium text-foreground/90">Ритм системы</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Все активные расписания по вашим проектам: что, когда и как часто запускается.
         </p>
         {schedules.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-muted-foreground">
             Расписаний пока нет — создайте их в разделе «Мониторинг» проекта.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">Проект</th>
                   <th className="px-4 py-2.5 font-medium">Что запускает</th>
                   <th className="px-4 py-2.5 font-medium">Расписание</th>
@@ -240,31 +240,31 @@ export default async function SystemPage() {
               </thead>
               <tbody>
                 {schedules.map((schedule) => (
-                  <tr key={schedule.id} className="border-b border-zinc-100 last:border-0">
-                    <td className="px-4 py-2.5 text-zinc-800">
+                  <tr key={schedule.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-2.5 text-foreground/90">
                       {projectNames.get(schedule.projectId) ?? "Проект"}
                     </td>
-                    <td className="px-4 py-2.5 text-zinc-700">
+                    <td className="px-4 py-2.5 text-foreground/80">
                       {SCHEDULE_KIND_LABELS[schedule.kind] ?? schedule.kind}
                     </td>
-                    <td className="px-4 py-2.5 text-zinc-700">
+                    <td className="px-4 py-2.5 text-foreground/80">
                       {describeCron(schedule.cron)}
-                      <span className="block text-xs text-zinc-400">{schedule.timezone}</span>
+                      <span className="block text-xs text-muted-foreground">{schedule.timezone}</span>
                     </td>
                     <td className="px-4 py-2.5">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] ${
                           schedule.status === "active"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-500/10 text-emerald-300"
                             : schedule.status === "paused"
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-zinc-100 text-zinc-600"
+                              ? "bg-amber-500/10 text-amber-300"
+                              : "bg-muted text-muted-foreground"
                         }`}
                       >
                         {SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-zinc-700">
+                    <td className="px-4 py-2.5 text-foreground/80">
                       {new Intl.DateTimeFormat("ru-RU", {
                         day: "2-digit",
                         month: "2-digit",
@@ -282,13 +282,13 @@ export default async function SystemPage() {
         )}
       </section>
 
-      <section className="mt-8 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-        <h2 className="text-sm font-medium text-zinc-800">Что значит «режим»</h2>
-        <ul className="mt-2 space-y-1 text-sm text-zinc-600">
-          <li><span className="font-medium text-zinc-800">По кнопке</span> — запускаете сами с экрана инструмента или проекта.</li>
-          <li><span className="font-medium text-zinc-800">Автоматом</span> — ставится в очередь по расписанию или как следствие другого прогона.</li>
-          <li><span className="font-medium text-zinc-800">По кнопке + расписание</span> — можно и вручную, и по cron-расписанию проекта.</li>
-          <li><span className="font-medium text-zinc-800">Нужен ключ</span> — для части данных требуется внешний API-ключ (Wordstat, Метрика, LLM).</li>
+      <section className="mt-8 rounded-lg border border-border bg-muted p-4">
+        <h2 className="text-sm font-medium text-foreground/90">Что значит «режим»</h2>
+        <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+          <li><span className="font-medium text-foreground/90">По кнопке</span> — запускаете сами с экрана инструмента или проекта.</li>
+          <li><span className="font-medium text-foreground/90">Автоматом</span> — ставится в очередь по расписанию или как следствие другого прогона.</li>
+          <li><span className="font-medium text-foreground/90">По кнопке + расписание</span> — можно и вручную, и по cron-расписанию проекта.</li>
+          <li><span className="font-medium text-foreground/90">Нужен ключ</span> — для части данных требуется внешний API-ключ (Wordstat, Метрика, LLM).</li>
         </ul>
       </section>
     </AppShell>

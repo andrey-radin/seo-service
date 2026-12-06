@@ -14,8 +14,8 @@ export default async function ScenariosPage() {
 
   return (
     <AppShell>
-      <h1 className="text-xl font-semibold text-zinc-900">Готовые сценарии</h1>
-      <p className="mt-1 text-sm text-zinc-600">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Готовые сценарии</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Цепочки проверок и отчётов: краулер, аудит, анализ и выгрузка выполняются автоматически.
         Значок «?» объясняет, что сделает каждый сценарий. Собрать свою цепочку можно во вкладке
         «Свои сценарии» внутри проекта.
@@ -25,18 +25,18 @@ export default async function ScenariosPage() {
           <Link
             key={pipeline.id}
             href={`/scenarios/${pipeline.id}` as Route}
-            className="group relative rounded-lg border border-zinc-200 bg-white p-4 hover:border-emerald-300 hover:bg-emerald-50/30"
+            className="group relative rounded-lg border border-border bg-card p-4 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
           >
             <div className="flex items-start justify-between">
               <div>
-                <span className="font-medium text-zinc-800">{pipeline.titleRu}</span>
-                <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-500">
+                <span className="font-medium text-foreground/90">{pipeline.titleRu}</span>
+                <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                   {pipeline.stepCount} шагов
                 </span>
               </div>
               <InfoHint title={pipeline.titleRu} description={pipeline.descriptionRu} />
             </div>
-            <p className="mt-1 text-sm text-zinc-600">{pipeline.descriptionRu}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{pipeline.descriptionRu}</p>
           </Link>
         ))}
       </div>
