@@ -1,10 +1,27 @@
 import Link from "next/link";
 import type { Route } from "next";
+import { listAccessibleProjects, listContentSchedules } from "@seo/db";
 import AppShell from "@/components/app-shell";
 import MermaidDiagram from "@/components/mermaid-diagram";
+import { describeCron } from "@/lib/cron-view";
+import { getDb, withWorkspace } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+const SCHEDULE_KIND_LABELS: Record<string, string> = {
+  content_produce: "производство статьи",
+  content_release: "публикация / откат",
+  monitoring: "мониторинг проекта",
+  neuro_monitoring: "нейро-мониторинг",
+  digest_weekly: "еженедельный дайджест",
+};
+
+const SCHEDULE_STATUS_LABELS: Record<string, string> = {
+  active: "активно",
+  paused: "пауза",
+  disabled: "отключено",
+};
 
 const SYSTEM_FLOW = `graph TD
   P["Проект: домен, регион, интеграции"] --> R["Запуск: инструмент или сценарий"]
@@ -124,7 +141,29 @@ const MODE_STYLES: Record<Mode, string> = {
 
 /** Карта системы: из чего состоит SEO-центр и как части связаны. */
 export default async function SystemPage() {
-  await requireUser();
+  const user = await requireUser();
+  const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
+
+  const { schedules, projectNames } = await withWorkspace(user.workspaceId, async () => {
+    const db = getDb();
+    const projects = await listAccessibleProjects(db, actor);
+    const allowed = new Set(projects.map((project) => project.id));
+    const names = new Map(projects.map((project) => [project.id, project.name]));
+    const rows = await listContentSchedules(db, actor, { includeDisabled: true, limit: 500 });
+    const schedules = rows
+      .filter((schedule) => allowed.has(schedule.projectId))
+      .map((schedule) => ({
+        id: schedule.id,
+        projectId: schedule.projectId,
+        kind: schedule.kind,
+        cron: schedule.cron,
+        timezone: schedule.timezone,
+        status: schedule.status,
+        nextRunAt: schedule.nextRunAt,
+      }))
+      .sort((a, b) => a.nextRunAt.getTime() - b.nextRunAt.getTime());
+    return { schedules, projectNames: names };
+  });
 
   return (
     <AppShell>
@@ -176,6 +215,71 @@ export default async function SystemPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-base font-medium text-zinc-800">Ритм системы</h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          Все активные расписания по вашим проектам: что, когда и как часто запускается.
+        </p>
+        {schedules.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">
+            Расписаний пока нет — создайте их в разделе «Мониторинг» проекта.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-2.5 font-medium">Проект</th>
+                  <th className="px-4 py-2.5 font-medium">Что запускает</th>
+                  <th className="px-4 py-2.5 font-medium">Расписание</th>
+                  <th className="px-4 py-2.5 font-medium">Статус</th>
+                  <th className="px-4 py-2.5 font-medium">Следующий запуск</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedules.map((schedule) => (
+                  <tr key={schedule.id} className="border-b border-zinc-100 last:border-0">
+                    <td className="px-4 py-2.5 text-zinc-800">
+                      {projectNames.get(schedule.projectId) ?? "Проект"}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-700">
+                      {SCHEDULE_KIND_LABELS[schedule.kind] ?? schedule.kind}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-700">
+                      {describeCron(schedule.cron)}
+                      <span className="block text-xs text-zinc-400">{schedule.timezone}</span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] ${
+                          schedule.status === "active"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : schedule.status === "paused"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-700">
+                      {new Intl.DateTimeFormat("ru-RU", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        timeZone: schedule.timezone,
+                      }).format(schedule.nextRunAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="mt-8 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
