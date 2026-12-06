@@ -65,6 +65,7 @@ export default function AppSidebar({
         { href: "/", label: "Главная" },
         { href: "/inbox", label: "Входящие" },
         { href: "/projects", label: "Проекты" },
+        { href: "/system", label: "Как устроена система" },
       ],
     },
     {
