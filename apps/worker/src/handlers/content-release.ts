@@ -50,6 +50,7 @@ import {
 import { JobError, loadMasterKey, normalizeText, uuidSchema } from "@seo/shared";
 import { z } from "zod";
 import type { ContentRunContext, ContentStore } from "./content-store";
+import type { DomainStore } from "./store";
 import type { HandlerResult, JobContext, JobHandler } from "./types";
 
 const RELEASE_SCHEMA_VERSION = "content-article.v1";
@@ -91,6 +92,8 @@ export interface ContentReleaseHandlerOptions {
   /** Test/staging escape hatch; production defaults to no internal hosts. */
   internalAllowlist?: readonly string[];
   now?: () => Date;
+  /** Для записи отчётов вида drift-check в manifest запуска. */
+  store?: DomainStore;
 }
 
 export interface LiveVerificationInput {
@@ -110,6 +113,11 @@ export interface LiveVerificationResult {
   canonical: string;
   title: string;
   description: string;
+  /** H1 и объём — база для drift-мониторинга опубликованных страниц. */
+  h1: string[];
+  wordCount: number;
+  /** Все слова страницы — baseline для drift-check объёма. */
+  pageWordCount: number;
   expectedContentDigest: string;
   renderedContentDigest: string;
 }
@@ -221,7 +229,7 @@ function decodeHtmlEntities(value: string): string {
   });
 }
 
-function verifyWords(value: string): string[] {
+export function verifyWords(value: string): string[] {
   return normalizeText(decodeHtmlEntities(value)).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
@@ -237,7 +245,7 @@ function containsWords(haystack: readonly string[], needle: readonly string[]): 
   return -1;
 }
 
-function hasNoindex(headers: Record<string, string>, metaRobots: string | null): boolean {
+export function hasNoindex(headers: Record<string, string>, metaRobots: string | null): boolean {
   const values = [headers["x-robots-tag"] ?? "", metaRobots ?? ""];
   return values.some((value) => value.toLowerCase().split(/[\s,]+/).some((token) => token === "noindex" || token === "none"));
 }
@@ -342,6 +350,9 @@ export async function verifyLivePublication(input: LiveVerificationInput): Promi
       canonical: facts.canonical,
       title: facts.title!,
       description: facts.description!,
+      h1: facts.h1,
+      wordCount: renderedWords.length,
+      pageWordCount: pageWords.length,
       expectedContentDigest,
       renderedContentDigest,
     };
@@ -788,6 +799,9 @@ export function createContentVerifyHandler(options: ContentReleaseHandlerOptions
               canonical: result.canonical,
               title: result.title,
               description: result.description,
+              h1: result.h1,
+              wordCount: result.wordCount,
+              pageWordCount: result.pageWordCount,
               expectedContentDigest: result.expectedContentDigest,
               renderedContentDigest: result.renderedContentDigest,
               prHeadSha: status.headSha,

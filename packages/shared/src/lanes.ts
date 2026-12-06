@@ -36,6 +36,7 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "content_publish",
   "content_verify",
   "content_rollback",
+  "page_drift_check",
   "content_refresh",
   "near_duplicate_audit",
   "image_cover",

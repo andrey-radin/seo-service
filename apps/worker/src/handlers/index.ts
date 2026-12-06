@@ -13,6 +13,7 @@ import {
   type ContentLifecycleHandlerOptions,
 } from "./content-lifecycle";
 import { createContentReleaseHandlers, type ContentReleaseHandlerOptions } from "./content-release";
+import { createPageDriftHandler } from "./page-drift";
 import { createGrowthToolsHandlers, type GrowthToolsHandlerOptions } from "./growth-tools";
 import { createSchedulerHandler, type SchedulerHandlerDeps } from "./scheduler";
 import {
@@ -198,7 +199,12 @@ export function buildRegistry(extra: readonly JobHandler[] = [], deps?: Registry
     if (deps.contentLifecycle) {
       builtins.push(...createContentLifecycleHandlers(deps.store, deps.contentLifecycle));
     }
-    if (deps.contentRelease) builtins.push(...createContentReleaseHandlers(deps.contentRelease));
+    if (deps.contentRelease) {
+      builtins.push(
+        ...createContentReleaseHandlers(deps.contentRelease),
+        createPageDriftHandler({ ...deps.contentRelease, store: deps.store }),
+      );
+    }
     if (deps.growthTools) builtins.push(...createGrowthToolsHandlers(deps.store, deps.growthTools));
     if (deps.scheduler) builtins.push(createSchedulerHandler(deps.scheduler));
     if (deps.outbox) builtins.push(createNotificationOutboxHandler(deps.outbox));

@@ -476,6 +476,24 @@ export async function listPublications(
   )).orderBy(desc(publications.createdAt)).limit(Math.min(input.limit ?? 50, 200));
 }
 
+/** Ответ последней успешной попытки публикации — базовый снимок live-страницы для drift-check. */
+export async function getLatestPublicationAttemptResponse(
+  db: Database,
+  publicationId: string,
+): Promise<Record<string, unknown> | null> {
+  const [attempt] = await db
+    .select({ response: publicationAttempts.response })
+    .from(publicationAttempts)
+    .where(and(
+      eq(publicationAttempts.publicationId, publicationId),
+      eq(publicationAttempts.workspaceId, workspace()),
+      eq(publicationAttempts.status, "succeeded"),
+    ))
+    .orderBy(desc(publicationAttempts.attemptNo))
+    .limit(1);
+  return attempt?.response ?? null;
+}
+
 export async function restartPublication(
   db: Database,
   actor: Actor,

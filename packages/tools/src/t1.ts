@@ -645,6 +645,29 @@ export const weeklyDigest = defineTool({
   },
 });
 
+export const pageDrift = defineTool({
+  id: "page_drift",
+  specId: "F-T1-25",
+  tier: "T1",
+  titleRu: "Дрифт-мониторинг страниц",
+  descriptionRu:
+    "Сверка живых опубликованных страниц с baseline-снимком (title, canonical, description, H1, объём, noindex). Отчёт в манифесте запуска. 0 кредитов.",
+  schema: z.object({
+    projectId: uuidSchema,
+    limit: z.int().min(1).max(50).default(20),
+  }),
+  buildUnits(input) {
+    return [
+      {
+        kind: "page_drift_check" as const,
+        payload: { projectId: input.projectId, limit: input.limit },
+        laneContext: {},
+        costEstimate: 0,
+      },
+    ];
+  },
+});
+
 export const T1_TOOLS = [
   topvisorImport,
   listImport,
@@ -671,6 +694,7 @@ export const T1_TOOLS = [
   projectEvents,
   projectReport,
   weeklyDigest,
+  pageDrift,
 ] as const;
 
 export { crawl };

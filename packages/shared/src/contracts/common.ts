@@ -116,6 +116,7 @@ export const JOB_KINDS = [
   "parser_canary",
   "project_export",
   "project_delete",
+  "page_drift_check",
 ] as const;
 export const jobKindSchema = z.enum(JOB_KINDS);
 export type JobKind = z.infer<typeof jobKindSchema>;
