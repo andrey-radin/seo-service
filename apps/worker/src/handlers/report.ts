@@ -13,6 +13,8 @@ import {
   buildWeeklyDigestAdvisor,
   buildWeeklyDigestDocument,
   buildXlsx,
+  renderMermaidPng,
+  WEEKLY_DIGEST_LOOP_MERMAID,
   type ProjectSummaryNeuroEngine,
   type ProjectSummaryScore,
   type WeeklyDigestAuditDelta,
@@ -1029,6 +1031,9 @@ async function renderWeeklyDigestReport(
       .map((engine) => engine.engine),
   });
 
+  // Схема цикла в шапке дайджеста; при сбое рендера отчёт выходит без неё.
+  const loopDiagram = await renderMermaidPng(WEEKLY_DIGEST_LOOP_MERMAID);
+
   const document = buildWeeklyDigestDocument({
     projectName: domain,
     domain,
@@ -1041,6 +1046,7 @@ async function renderWeeklyDigestReport(
     actions,
     advisor,
     openTodoCount: todos.length,
+    loopDiagram: loopDiagram ?? undefined,
   });
 
   const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);

@@ -1,10 +1,19 @@
-import type { DocxBlock, DocxDocument } from "./docx";
+import type { DocxBlock, DocxDocument, DocxImage } from "./docx";
 
 /**
  * Спека weekly-digest: еженедельный DOCX-дайджест дельт проекта.
  * Без LLM — структурированные факты: diff аудита, позиции, нейро-метрики,
  * открытые действия. Первый дайджест — baseline (снапшота для сравнения нет).
  */
+
+/** Цикл SEO/GEO-работ — схема в шапке дайджеста (спека docx-mermaid). */
+export const WEEKLY_DIGEST_LOOP_MERMAID = `graph LR
+  A[Семантика] --> B[Контент]
+  B --> C[Гейты качества]
+  C --> D[Публикация]
+  D --> E[Мониторинг]
+  E --> F[Этот дайджест]
+  F --> A`;
 
 export interface WeeklyDigestAuditDelta {
   /** null — baseline (нет предыдущего снапшота). */
@@ -48,6 +57,8 @@ export interface WeeklyDigestInput {
   /** «Советник»: приоритеты недели, собранные правилами из тех же фактов. */
   advisor: readonly string[];
   openTodoCount: number;
+  /** PNG схемы цикла работ (renderMermaidPng), если рендер удался. */
+  loopDiagram?: DocxImage;
 }
 
 export interface WeeklyDigestAdvisorInput {
@@ -103,6 +114,9 @@ export function buildWeeklyDigestDocument(input: WeeklyDigestInput): DocxDocumen
       type: "paragraph",
       text: `Домен: ${input.domain} · Сформирован: ${input.generatedAt.slice(0, 10)} · Период: ${input.periodLabel}`,
     },
+    ...(input.loopDiagram
+      ? [{ type: "image" as const, ...input.loopDiagram, alt: "Цикл SEO/GEO-работ" }]
+      : []),
   ];
 
   // 1. Аудит

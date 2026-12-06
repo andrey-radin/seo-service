@@ -147,3 +147,45 @@ describe("buildDocx", () => {
     expect(parts.size).toBe(5);
   });
 });
+
+describe("buildDocx с изображениями (спека docx-mermaid)", () => {
+  // 1×1 PNG.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const doc = {
+    blocks: [
+      { type: "heading" as const, level: 1 as const, text: "Отчёт" },
+      { type: "image" as const, png, widthPx: 100, heightPx: 50, alt: "Схема" },
+    ],
+  };
+
+  it("image-блок → media-часть, drawing-разметка и rels", () => {
+    const parts = readZip(buildDocx(doc));
+    expect(parts.has("word/media/image1.png")).toBe(true);
+    expect(parts.get("word/media/image1.png")!.data.equals(png)).toBe(true);
+
+    const xml = parts.get("word/document.xml")!.data.toString("utf8");
+    expect(xml).toContain("<w:drawing>");
+    expect(xml).toContain('r:embed="rId2"');
+    expect(xml).toContain('cx="952500"'); // 100px × 9525 EMU
+    expect(xml).toContain('cy="476250"');
+    expect(xml).toContain('name="Схема"');
+
+    const rels = parts.get("word/_rels/document.xml.rels")!.data.toString("utf8");
+    expect(rels).toContain('Target="media/image1.png"');
+    expect(rels).toContain('Id="rId2"');
+
+    const types = parts.get("[Content_Types].xml")!.data.toString("utf8");
+    expect(types).toContain('Extension="png"');
+    expect(types).toContain("image/png");
+  });
+
+  it("без изображений выход байт-в-байт прежний", () => {
+    const parts = readZip(buildDocx(document));
+    expect([...parts.keys()].some((name) => name.includes("media"))).toBe(false);
+    const types = parts.get("[Content_Types].xml")!.data.toString("utf8");
+    expect(types).not.toContain('Extension="png"');
+  });
+});

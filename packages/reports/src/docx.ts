@@ -23,6 +23,14 @@ export interface DocxRun {
   italic?: boolean;
 }
 
+export interface DocxImage {
+  /** Готовый PNG-буфер (уже отрендеренный, например из mermaid.ts). */
+  png: Buffer;
+  widthPx: number;
+  heightPx: number;
+  alt?: string;
+}
+
 export type DocxBlock =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
   | { type: "paragraph"; text?: string; runs?: readonly DocxRun[] }
@@ -31,7 +39,8 @@ export type DocxBlock =
       type: "table";
       header: readonly string[];
       rows: readonly (readonly string[])[];
-    };
+    }
+  | ({ type: "image" } & DocxImage);
 
 export interface DocxDocument {
   blocks: readonly DocxBlock[];
@@ -96,7 +105,44 @@ function tableXml(header: readonly string[], rows: readonly (readonly string[])[
   );
 }
 
-function blockXml(block: DocxBlock): string {
+/** px → EMU при 96 dpi (914400 / 96 = 9525). */
+const PX_TO_EMU = 9525;
+
+function imageXml(image: DocxImage, ordinal: number): string {
+  const cx = Math.round(image.widthPx * PX_TO_EMU);
+  const cy = Math.round(image.heightPx * PX_TO_EMU);
+  const name = escapeXml(image.alt ?? `image${ordinal}`);
+  return (
+    "<w:p><w:r><w:drawing>" +
+    '<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+    'distT="0" distB="0" distL="0" distR="0">' +
+    `<wp:extent cx="${cx}" cy="${cy}"/>` +
+    `<wp:docPr id="${ordinal}" name="${name}"/>` +
+    '<wp:cNvGraphicFramePr/>' +
+    '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+    '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:nvPicPr>' +
+    `<pic:cNvPr id="${ordinal}" name="${name}"/>` +
+    "<pic:cNvPicPr/>" +
+    "</pic:nvPicPr>" +
+    '<pic:blipFill>' +
+    '<a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+    `r:embed="rId${ordinal + 1}"/>` +
+    "<a:stretch><a:fillRect/></a:stretch>" +
+    "</pic:blipFill>" +
+    '<pic:spPr>' +
+    '<a:xfrm><a:off x="0" y="0"/>' +
+    `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+    "</pic:spPr>" +
+    "</pic:pic>" +
+    "</a:graphicData></a:graphic>" +
+    "</wp:inline></w:drawing></w:r></w:p>"
+  );
+}
+
+function blockXml(block: DocxBlock, imageOrdinal?: number): string {
   switch (block.type) {
     case "heading":
       return paragraphXml([{ text: block.text }], HEADING_STYLE[block.level]);
@@ -106,15 +152,25 @@ function blockXml(block: DocxBlock): string {
       return paragraphXml([{ text: block.text }], "Bullet");
     case "table":
       return tableXml(block.header, block.rows);
+    case "image":
+      return imageXml(block, imageOrdinal ?? 1);
   }
 }
 
 export function buildDocumentXml(document: DocxDocument): string {
+  let imageCount = 0;
+  const body = document.blocks
+    .map((block) => {
+      if (block.type !== "image") return blockXml(block);
+      imageCount += 1;
+      return imageXml(block, imageCount);
+    })
+    .join("");
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     "<w:body>" +
-    document.blocks.map(blockXml).join("") +
+    body +
     '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
     '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" ' +
     'w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>' +
@@ -122,11 +178,12 @@ export function buildDocumentXml(document: DocxDocument): string {
   );
 }
 
-const CONTENT_TYPES_XML =
+const contentTypesXml = (hasImages: boolean): string =>
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
   '<Default Extension="xml" ContentType="application/xml"/>' +
+  (hasImages ? '<Default Extension="png" ContentType="image/png"/>' : "") +
   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
   "</Types>";
@@ -137,10 +194,17 @@ const ROOT_RELS_XML =
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
   "</Relationships>";
 
-const DOCUMENT_RELS_XML =
+const documentRelsXml = (imageCount: number): string =>
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+  Array.from(
+    { length: imageCount },
+    (_, index) =>
+      `<Relationship Id="rId${index + 2}" ` +
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" ' +
+      `Target="media/image${index + 1}.png"/>`,
+  ).join("") +
   "</Relationships>";
 
 const STYLES_XML =
@@ -177,14 +241,24 @@ const STYLES_XML =
 
 /** Собирает `.docx` из модели блоков. */
 export function buildDocx(document: DocxDocument): Buffer {
+  const images = document.blocks.filter(
+    (block): block is { type: "image" } & DocxImage => block.type === "image",
+  );
   return buildZip([
-    { name: "[Content_Types].xml", data: Buffer.from(CONTENT_TYPES_XML, "utf8") },
+    {
+      name: "[Content_Types].xml",
+      data: Buffer.from(contentTypesXml(images.length > 0), "utf8"),
+    },
     { name: "_rels/.rels", data: Buffer.from(ROOT_RELS_XML, "utf8") },
     { name: "word/document.xml", data: Buffer.from(buildDocumentXml(document), "utf8") },
     {
       name: "word/_rels/document.xml.rels",
-      data: Buffer.from(DOCUMENT_RELS_XML, "utf8"),
+      data: Buffer.from(documentRelsXml(images.length), "utf8"),
     },
     { name: "word/styles.xml", data: Buffer.from(STYLES_XML, "utf8") },
+    ...images.map((image, index) => ({
+      name: `word/media/image${index + 1}.png`,
+      data: image.png,
+    })),
   ]);
 }

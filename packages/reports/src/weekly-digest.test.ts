@@ -69,6 +69,20 @@ describe("buildWeeklyDigestDocument (спека weekly-digest)", () => {
     expect(xml).toContain("Данных для рекомендаций недостаточно");
   });
 
+  it("loopDiagram → image-блок в начале документа (спека docx-mermaid)", () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const xml = buildDocumentXml(
+      buildWeeklyDigestDocument(
+        fixture({ loopDiagram: { png, widthPx: 200, heightPx: 60 } }),
+      ),
+    );
+    expect(xml).toContain("<w:drawing>");
+    expect(xml).toContain('r:embed="rId2"');
+  });
+
   it("пустые данные — валидный документ с заглушками", () => {
     const xml = buildDocumentXml(
       buildWeeklyDigestDocument(

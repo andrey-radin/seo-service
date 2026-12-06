@@ -7,5 +7,6 @@ export * from "./generators";
 export * from "./project-summary";
 export * from "./weekly-digest";
 export * from "./docx";
+export * from "./mermaid";
 export * from "./xlsx";
 export * from "./zip";
