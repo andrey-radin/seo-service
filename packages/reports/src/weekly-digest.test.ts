@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildDocumentXml } from "./docx";
-import { buildWeeklyDigestDocument, type WeeklyDigestInput } from "./weekly-digest";
+import {
+  buildWeeklyDigestAdvisor,
+  buildWeeklyDigestDocument,
+  type WeeklyDigestInput,
+} from "./weekly-digest";
 
 /** Спека weekly-digest: модель дайджеста и docx-разметка. */
 
@@ -29,6 +33,7 @@ function fixture(overrides: Partial<WeeklyDigestInput> = {}): WeeklyDigestInput 
       },
     ],
     actions: ["Добавить title на 3 страницах", "Проверить canonical"],
+    advisor: ["Дожать до ТОП-10: 4 ключей на позициях 11–30."],
     openTodoCount: 7,
     ...overrides,
   };
@@ -53,6 +58,17 @@ describe("buildWeeklyDigestDocument (спека weekly-digest)", () => {
     expect(xml).toContain("Открытых задач в TO DO: 7");
   });
 
+  it("советник: секция «Приоритеты недели» с рекомендациями", () => {
+    const xml = buildDocumentXml(buildWeeklyDigestDocument(fixture()));
+    expect(xml).toContain("Приоритеты недели");
+    expect(xml).toContain("Дожать до ТОП-10");
+  });
+
+  it("советник пуст — честная заглушка", () => {
+    const xml = buildDocumentXml(buildWeeklyDigestDocument(fixture({ advisor: [] })));
+    expect(xml).toContain("Данных для рекомендаций недостаточно");
+  });
+
   it("пустые данные — валидный документ с заглушками", () => {
     const xml = buildDocumentXml(
       buildWeeklyDigestDocument(
@@ -67,5 +83,54 @@ describe("buildWeeklyDigestDocument (спека weekly-digest)", () => {
     );
     expect(xml).toContain("Данных по позициям за неделю нет");
     expect(xml).toContain("Критичных действий не выявлено");
+  });
+});
+
+describe("buildWeeklyDigestAdvisor (спека weekly-digest-advisor)", () => {
+  const empty = {
+    quickWinsTotal: 0,
+    criticalNewCount: 0,
+    citationDropEngines: [] as string[],
+  };
+
+  it("пустые данные → пустой список", () => {
+    expect(buildWeeklyDigestAdvisor(empty)).toEqual([]);
+  });
+
+  it("критичные находки — первая рекомендация", () => {
+    const lines = buildWeeklyDigestAdvisor({ ...empty, criticalNewCount: 3 });
+    expect(lines[0]).toContain("3 критичных новых находок");
+  });
+
+  it("quick wins с примером ближайшего ключа", () => {
+    const lines = buildWeeklyDigestAdvisor({
+      ...empty,
+      quickWinsTotal: 4,
+      quickWinExample: { phrase: "котёл для дома", position: 12 },
+    });
+    expect(lines[0]).toContain("4 ключ");
+    expect(lines[0]).toContain("«котёл для дома»");
+    expect(lines[0]).toContain("#12");
+  });
+
+  it("просадка позиций и падение цитирования", () => {
+    const lines = buildWeeklyDigestAdvisor({
+      ...empty,
+      topLoser: { phrase: "аудит сайта", before: 5, after: 9 },
+      citationDropEngines: ["yandex", "gpt"],
+    });
+    expect(lines.join("\n")).toContain("«аудит сайта»");
+    expect(lines.join("\n")).toContain("yandex, gpt");
+  });
+
+  it("не больше 5 строк", () => {
+    const lines = buildWeeklyDigestAdvisor({
+      quickWinsTotal: 9,
+      quickWinExample: { phrase: "x", position: 15 },
+      criticalNewCount: 2,
+      topLoser: { phrase: "y", before: 3, after: 8 },
+      citationDropEngines: ["z"],
+    });
+    expect(lines.length).toBeLessThanOrEqual(5);
   });
 });

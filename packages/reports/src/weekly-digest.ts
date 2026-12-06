@@ -45,7 +45,47 @@ export interface WeeklyDigestInput {
   neuroEngines: readonly WeeklyDigestNeuroEngine[];
   /** Топ открытых TO DO + критичные новые находки. */
   actions: readonly string[];
+  /** «Советник»: приоритеты недели, собранные правилами из тех же фактов. */
+  advisor: readonly string[];
   openTodoCount: number;
+}
+
+export interface WeeklyDigestAdvisorInput {
+  /** Ключи в зоне 11–30 позиций (быстрые победы). */
+  quickWinsTotal: number;
+  /** Ближайший к ТОП-10 ключ — для конкретики примера. */
+  quickWinExample?: { phrase: string; position: number } | null;
+  criticalNewCount: number;
+  topLoser?: { phrase: string; before: number | null; after: number | null } | null;
+  /** Движки ИИ-поиска с отрицательной дельтой цитирования за неделю. */
+  citationDropEngines: readonly string[];
+}
+
+/**
+ * Детерминированный «советник» дайджеста (спека weekly-digest-advisor):
+ * до 5 строк приоритетов из фактов отчёта, без LLM и без новых данных.
+ */
+export function buildWeeklyDigestAdvisor(input: WeeklyDigestAdvisorInput): string[] {
+  const lines: string[] = [];
+  if (input.criticalNewCount > 0) {
+    lines.push(`Разобрать ${input.criticalNewCount} критичных новых находок аудита.`);
+  }
+  if (input.quickWinsTotal > 0) {
+    const example = input.quickWinExample;
+    const tail = example ? `, ближайший: «${example.phrase}» — #${example.position}` : "";
+    lines.push(`Дожать до ТОП-10: ${input.quickWinsTotal} ключей на позициях 11–30${tail}.`);
+  }
+  if (input.topLoser && input.topLoser.before !== null && input.topLoser.after !== null) {
+    lines.push(
+      `Просадка «${input.topLoser.phrase}»: #${input.topLoser.before} → #${input.topLoser.after} — проверить SERP и каннибализацию.`,
+    );
+  }
+  if (input.citationDropEngines.length > 0) {
+    lines.push(
+      `Падение цитирования в ИИ-поиске (${input.citationDropEngines.join(", ")}) — обновить и дополнить контент.`,
+    );
+  }
+  return lines.slice(0, 5);
 }
 
 const pctDelta = (value: number | null): string => {
@@ -137,6 +177,16 @@ export function buildWeeklyDigestDocument(input: WeeklyDigestInput): DocxDocumen
     });
     for (const action of input.actions.slice(0, 5)) {
       blocks.push({ type: "bullet", text: action });
+    }
+  }
+
+  // 5. Советник: приоритеты недели
+  blocks.push({ type: "heading", level: 2, text: "Приоритеты недели" });
+  if (input.advisor.length === 0) {
+    blocks.push({ type: "paragraph", text: "Данных для рекомендаций недостаточно." });
+  } else {
+    for (const line of input.advisor.slice(0, 5)) {
+      blocks.push({ type: "bullet", text: line });
     }
   }
 

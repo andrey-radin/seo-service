@@ -10,6 +10,7 @@ import {
 import {
   buildDocx,
   buildProjectSummaryDocument,
+  buildWeeklyDigestAdvisor,
   buildWeeklyDigestDocument,
   buildXlsx,
   type ProjectSummaryNeuroEngine,
@@ -21,7 +22,7 @@ import {
   type XlsxSheet,
 } from "@seo/reports";
 import { aggregateNeuroSources } from "@seo/neuro";
-import { diffAuditSnapshots, type AuditSnapshot } from "@seo/core";
+import { buildQuickWins, diffAuditSnapshots, type AuditSnapshot } from "@seo/core";
 import { JobError } from "@seo/shared";
 import type { DomainStore } from "./store";
 import { buildQuickAuditInsights, type QuickAuditInsights } from "./quick-audit-insights";
@@ -930,9 +931,11 @@ async function renderWeeklyDigestReport(
   }
 
   // 2. Позиции: movers за последние 7 дней против окна 7–14 дней назад.
+  // Окно 56 дней — для «быстрых побед» (зона 11–30); выборки movers идут
+  // по порогам дат и от расширения окна не меняются (спека weekly-digest-advisor).
   const positions = await store.listPositionSnapshots({
     projectId,
-    windowDays: 14,
+    windowDays: 56,
     now: generated,
   });
   const moversByPhrase = new Map<
@@ -1006,6 +1009,26 @@ async function renderWeeklyDigestReport(
     .slice(0, 5)
     .map((todo) => todo.titleRu);
 
+  // 5. Советник: приоритеты недели из уже собранных фактов (без LLM).
+  const quickWins = buildQuickWins(positions, { now: generated });
+  const firstWin = quickWins.wins[0];
+  const advisor = buildWeeklyDigestAdvisor({
+    quickWinsTotal: quickWins.total,
+    quickWinExample: firstWin ? { phrase: firstWin.phrase, position: firstWin.position } : null,
+    criticalNewCount: audit?.criticalNew.length ?? 0,
+    topLoser:
+      positionLosers[0] !== undefined
+        ? {
+            phrase: positionLosers[0].phrase,
+            before: positionLosers[0].before,
+            after: positionLosers[0].after,
+          }
+        : null,
+    citationDropEngines: [...neuroByEngine.values()]
+      .filter((engine) => engine.citationRateDelta !== null && engine.citationRateDelta < 0)
+      .map((engine) => engine.engine),
+  });
+
   const document = buildWeeklyDigestDocument({
     projectName: domain,
     domain,
@@ -1016,6 +1039,7 @@ async function renderWeeklyDigestReport(
     positionLosers,
     neuroEngines: [...neuroByEngine.values()].sort((a, b) => a.engine.localeCompare(b.engine)),
     actions,
+    advisor,
     openTodoCount: todos.length,
   });
 
