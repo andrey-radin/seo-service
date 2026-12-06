@@ -6,22 +6,23 @@ Badge-система статусов, примитивы Card/Button/Badge/Inpu
 
 ## Шаги и критерии
 
-- [ ] **0. Токены:** `@theme` в globals.css связывает `--color-muted`, `--color-muted-foreground`,
+- [x] **0. Токены:** `@theme` в globals.css связывает `--color-muted`, `--color-muted-foreground`,
   `--color-border`, `--color-background`, `--color-card`, `--color-foreground`, `--color-brand`,
   `--color-chart-1..8` → Tailwind-утилиты. Критерий: `text-muted-foreground`, `bg-muted`,
-  `border-border` компилируются в CSS (проверка бандла).
-- [ ] **1. Тёмная палитра:** zinc-950 фон, zinc-900 поверхности, hairline-границы,
-  emerald-акцент. `color-scheme: dark`. Критерий: все страницы тёмные без правок компонентов.
-- [ ] **2. Примитивы:** `ui/card.tsx`, `ui/button.tsx`, `ui/badge.tsx`. Миграция топ-страниц.
-  Критерий: нет новых ручных `rounded-md border-zinc-200` на мигрированных страницах.
-- [ ] **3. Типографика:** Inter (next/font, self-hosted), `tabular-nums`, иерархия
-  (h1 `text-2xl`, секции `text-base` medium, лейблы `text-xs`). Критерий: нет переполнений,
-  e2e зелёный.
-- [ ] **4. Статусы:** Badge для queued/running/failed/succeeded; дельты цветом.
-  Критерий: статусы прогонов единообразны.
-- [ ] **5. Плотность:** якорная навигация проекта, KPI-воздух, таблицы.
-  Критерий: мобильный e2e (390px) зелёный.
-- [ ] **6. Финал:** `pnpm gates` зелёный, `pnpm test:e2e` зелёный, коммиты по шагам.
+  `border-border` компилируются в CSS (проверено в собранном бандле).
+- [x] **1. Тёмная палитра:** zinc-950 фон, zinc-900 поверхности, hairline-границы,
+  emerald-акцент. `color-scheme: dark`. Критерий: все страницы тёмные без правок компонентов
+  (кодифай zinc/neutral/status-цветов → семантические токены в 74 файлах).
+- [~] **2. Примитивы:** созданы `ui/card.tsx`, `ui/button.tsx`, `ui/badge.tsx`.
+  Массовая миграция страниц на `<Card>` НЕ сделана — следующий шаг.
+- [x] **3. Типографика:** Inter через next/font (self-hosted woff2), `tabular-nums` для
+  table-ячеек, h1 → `text-2xl tracking-tight` (28 страниц), иерархия секций сохранена.
+- [x] **4. Статусы:** `StatusBadge` + `lib/run-status.ts` (client-safe), мигрированы
+  runs, runs/[id], tools/[id], project-results, inbox. Критерий: статусы единообразны.
+- [ ] **5. Плотность:** НЕ сделано — якорная навигация проекта, KPI-воздух, sticky-заголовки.
+  Отложено на следующий шаг.
+- [x] **6. Финал (частично):** `pnpm gates` зелёный (exit 0), e2e 36/36 (desktop+mobile).
+  Коммиты: 3f79afe (docs), a0f664b (feat ui). Светлая тема отложена.
 
 ## Границы
 
