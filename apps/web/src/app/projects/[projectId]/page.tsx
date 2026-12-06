@@ -54,22 +54,38 @@ const TODO_STATUS_LABELS: Record<string, string> = {
 };
 
 function Section({
+  id,
   title,
   subtitle,
   children,
 }: {
+  id?: string;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded-lg border border-border bg-card p-4">
+    <section id={id} className="mt-6 scroll-mt-20 rounded-lg border border-border bg-card p-4">
       <h2 className="text-base font-medium text-muted-foreground">{title}</h2>
       {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
 }
+
+/** Якоря разделов обзора проекта — липкая строка-чипы для длинной страницы. */
+const PROJECT_SECTIONS = [
+  { id: "actions", label: "Действия" },
+  { id: "kpi", label: "KPI" },
+  { id: "scores", label: "Оценки" },
+  { id: "todo", label: "TO DO" },
+  { id: "findings", label: "Находки" },
+  { id: "semantics", label: "Семантика" },
+  { id: "neuro", label: "Нейро" },
+  { id: "sources", label: "Источники" },
+  { id: "competitors", label: "Конкуренты" },
+  { id: "results", label: "Результаты" },
+] as const;
 
 /** Кольцо health-score в стиле AutoSEO: SVG circle с процентной обводкой. */
 function HealthRing({ value, color }: { value: number | null; color: string }) {
@@ -78,7 +94,7 @@ function HealthRing({ value, color }: { value: number | null; color: string }) {
   const filled = value === null ? 0 : (Math.max(0, Math.min(100, value)) / 100) * circumference;
   return (
     <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0">
-      <circle cx="60" cy="60" r={radius} fill="none" stroke="#e4e4e7" strokeWidth="10" />
+      <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--muted)" strokeWidth="10" />
       <circle
         cx="60"
         cy="60"
@@ -299,6 +315,20 @@ export default async function ProjectPage({
 
   return (
     <>
+      <nav
+        aria-label="Разделы обзора"
+        className="sticky top-2 z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-lg border border-border bg-background/90 px-1 py-1.5 backdrop-blur"
+      >
+        {PROJECT_SECTIONS.map((section) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            className="shrink-0 rounded-md px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            {section.label}
+          </a>
+        ))}
+      </nav>
       {onboardingDone < onboardingSteps.length && (
         <Section
           title="Запуск проекта"
@@ -331,7 +361,7 @@ export default async function ProjectPage({
         </Section>
       )}
 
-      <Section title="Быстрые действия" subtitle="Запустите готовую цепочку или откройте рабочий раздел проекта.">
+      <Section id="actions" title="Быстрые действия" subtitle="Запустите готовую цепочку или откройте рабочий раздел проекта.">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {([
             ["/scenarios/quick_audit", "Быстрый аудит", "Первичная оценка сайта и список проблем."],
@@ -434,7 +464,7 @@ export default async function ProjectPage({
       })()}
 
       <Section
-        title="Бизнес-KPI и поиск"
+        id="kpi" title="Бизнес-KPI и поиск"
         subtitle="Метрика и позиции: текущие 28 дней против предыдущих 28. Пустой источник показывается как н/д, а не ноль."
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -475,7 +505,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Оценки"
+        id="scores" title="Оценки"
         subtitle={
           scoresRun
             ? `Запуск ${scoresRun.toolId ?? scoresRun.kind} · ${isoDay(scoresRun.finishedAt ?? scoresRun.createdAt)}`
@@ -503,7 +533,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="TO DO"
+        id="todo" title="TO DO"
         subtitle={`Открытых задач: ${todo.length}. Сортировка по приоритету. Клик по задаче — список затронутых страниц.`}
       >
         {todo.length === 0 ? (
@@ -559,7 +589,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Находки"
+        id="findings" title="Находки"
         subtitle={
           findingsRun
             ? `Запуск ${findingsRun.id.slice(0, 8)} · ${isoDay(findingsRun.createdAt)}`
@@ -581,7 +611,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Семантика"
+        id="semantics" title="Семантика"
         subtitle={`Наборов: ${keywordSets.length}, фраз: ${keywordTotal}.`}
       >
         {keywordSets.length === 0 ? (
@@ -623,7 +653,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Нейро-метрики"
+        id="neuro" title="Нейро-метрики"
         subtitle="Последняя дата по каждому движку. Полоса — качество упоминаний (патч v3.8.1 §2)."
       >
         {latestNeuro.size === 0 ? (
@@ -711,7 +741,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Источники цитирований"
+        id="sources" title="Источники цитирований"
         subtitle={`Кого цитируют ИИ-движки по нашим промптам: ${neuroSources.checksTotal} ok-замеров, нас цитировали в ${neuroSources.ourChecks}.`}
       >
         {neuroSources.checksTotal === 0 ? (
@@ -798,7 +828,7 @@ export default async function ProjectPage({
         )}
       </Section>
 
-      <Section title="Конкуренты">
+      <Section id="competitors" title="Конкуренты">
         {competitors.length === 0 ? (
           <EmptyState>Конкуренты не добавлены.</EmptyState>
         ) : (
@@ -817,7 +847,7 @@ export default async function ProjectPage({
       </Section>
 
       <Section
-        title="Результаты"
+        id="results" title="Результаты"
         subtitle={`${runs.length} последних запусков и ${reports.length} отчётов. Все файлы и история — в одном разделе.`}
       >
         <Link

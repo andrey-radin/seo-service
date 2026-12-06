@@ -19,8 +19,9 @@ Badge-система статусов, примитивы Card/Button/Badge/Inpu
   table-ячеек, h1 → `text-2xl tracking-tight` (28 страниц), иерархия секций сохранена.
 - [x] **4. Статусы:** `StatusBadge` + `lib/run-status.ts` (client-safe), мигрированы
   runs, runs/[id], tools/[id], project-results, inbox. Критерий: статусы единообразны.
-- [ ] **5. Плотность:** НЕ сделано — якорная навигация проекта, KPI-воздух, sticky-заголовки.
-  Отложено на следующий шаг.
+- [x] **5. Плотность (частично):** якорная навигация разделов на странице проекта
+  (sticky chip-nav + scroll-mt), фикс track-кольца HealthRing под тёмную тему.
+  KPI-воздух и sticky-заголовки таблиц — не делались.
 - [x] **6. Финал (частично):** `pnpm gates` зелёный (exit 0), e2e 36/36 (desktop+mobile).
   Коммиты: 3f79afe (docs), a0f664b (feat ui). Светлая тема отложена.
 
