@@ -18,6 +18,7 @@ import {
   listProjectKeywordSets,
   listProjectReports,
   listProjectRuns,
+  listContentSchedules,
   listRunScores,
   listTodoTasks,
 } from "@seo/db";
@@ -25,6 +26,7 @@ import { requireUser } from "@/lib/session";
 import { aggregateNeuroSources } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildProjectKpiSummary } from "@/lib/project-kpi";
+import { buildOnboardingSteps } from "@/lib/onboarding";
 import FindingsPanel from "@/components/findings-panel";
 
 export const dynamic = "force-dynamic";
@@ -237,6 +239,15 @@ export default async function ProjectPage({
       const from = isoDay(new Date(now.getTime() - 56 * 86_400_000));
       const traffic = await listTrafficDaily(db, projectId, { from, to, source: "metrika" });
       const positions = await listPositionSnapshots(db, { projectId, windowDays: 56, now });
+      const onboardingSchedules = await listContentSchedules(db, {
+        userId: user.id,
+        workspaceId: user.workspaceId,
+        role: user.role,
+      }, {
+        projectId,
+        kinds: ["monitoring", "neuro_monitoring", "digest_weekly"],
+        limit: 100,
+      });
       const monitoringRun = runs.find((run) => run.toolId === "monitoring" && ["done", "partial"].includes(run.status));
       const monitoringContext = monitoringRun ? await getRunJobContext(db, monitoringRun.id) : null;
       const trafficSync = monitoringContext?.manifest.trafficSync as { goals?: Record<string, number> | null } | undefined;
@@ -245,6 +256,7 @@ export default async function ProjectPage({
         neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions,
         monitoringGoals: trafficSync?.goals ?? null,
         neuroSources,
+        onboardingSchedules,
       };
     });
   } catch (error) {
@@ -254,9 +266,20 @@ export default async function ProjectPage({
   const {
     runs, keywordSets, clusters, todo, reports, competitors, neuro,
     neuroHealth, findingsRun, scoresRun, findings, latestScores, traffic, positions, monitoringGoals,
-    neuroSources,
+    neuroSources, onboardingSchedules,
   } = data;
   const kpi = buildProjectKpiSummary({ traffic, positions, now: new Date() });
+  const onboardingSteps = buildOnboardingSteps(
+    {
+      hasAudit: scoresRun !== null || findingsRun !== null,
+      keywordCount: keywordSets.reduce((sum, set) => sum + set.keywordCount, 0),
+      hasNeuro: neuro.length > 0,
+      hasPositions: positions.length > 0,
+      activeScheduleKinds: onboardingSchedules.map((schedule) => schedule.kind),
+    },
+    projectId,
+  );
+  const onboardingDone = onboardingSteps.filter((step) => step.done).length;
   if (monitoringGoals) kpi.traffic.goals = monitoringGoals;
 
   // Находки и оценки — из последних прогонов, где они реально есть: последним
@@ -279,6 +302,38 @@ export default async function ProjectPage({
 
   return (
     <>
+      {onboardingDone < onboardingSteps.length && (
+        <Section
+          title="Запуск проекта"
+          subtitle={`Проект настроен на ${Math.round((onboardingDone / onboardingSteps.length) * 100)}% — пройдено ${onboardingDone} из ${onboardingSteps.length} шагов.`}
+        >
+          <ol className="space-y-2">
+            {onboardingSteps.map((step, index) => (
+              <li key={step.key} className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
+                    step.done ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-400"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {step.done ? "✓" : index + 1}
+                </span>
+                <div className="min-w-0">
+                  {step.done ? (
+                    <span className="text-sm text-zinc-400 line-through">{step.title}</span>
+                  ) : (
+                    <Link href={step.href as Route} className="text-sm font-medium text-emerald-700 hover:underline">
+                      {step.title}
+                    </Link>
+                  )}
+                  <p className="text-xs text-zinc-500">{step.description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
+
       <Section title="Быстрые действия" subtitle="Запустите готовую цепочку или откройте рабочий раздел проекта.">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {([
