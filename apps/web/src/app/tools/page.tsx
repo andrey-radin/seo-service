@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/session";
 import AppShell from "@/components/app-shell";
 import InfoHint from "@/components/info-hint";
 import { listTools } from "@seo/tools";
-import { buildToolCatalog } from "@/lib/tool-catalog";
+import { buildToolCatalog, REQUIREMENT_LABELS, toolRequirement } from "@/lib/tool-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +36,28 @@ function TierBadge({ tier }: { tier: string }) {
   );
 }
 
+const REQUIREMENT_STYLES: Record<string, string> = {
+  yandex: "bg-amber-100 text-amber-900",
+  llm: "bg-violet-100 text-violet-800",
+};
+
+function RequirementBadge({ toolId }: { toolId: string }) {
+  const requirement = toolRequirement(toolId);
+  if (!requirement) return null;
+  return (
+    <span
+      title={
+        requirement === "yandex"
+          ? "Для запуска нужен OAuth-токен Яндекса в настройках проекта"
+          : "Для запуска нужна настроенная LLM-модель"
+      }
+      className={`cursor-help rounded px-2 py-0.5 text-[11px] ${REQUIREMENT_STYLES[requirement]}`}
+    >
+      {REQUIREMENT_LABELS[requirement]}
+    </span>
+  );
+}
+
 function TierLegend() {
   return (
     <p className="mt-1 text-xs text-zinc-500">
@@ -46,6 +68,9 @@ function TierLegend() {
           <span className="font-medium text-zinc-600">{info.label}</span> — {info.hint}
         </span>
       ))}
+      <span className="ml-2">
+        Бейдж «Нужен ключ» — для запуска потребуется подключение Яндекса или LLM-модель.
+      </span>
     </p>
   );
 }
@@ -58,7 +83,8 @@ function ToolCard({ tool }: { tool: ReturnType<typeof listTools>[number] }) {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-zinc-800">{tool.titleRu}</span>
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          <RequirementBadge toolId={tool.id} />
           <TierBadge tier={tool.tier} />
           <InfoHint title={tool.titleRu} description={tool.descriptionRu} />
         </span>

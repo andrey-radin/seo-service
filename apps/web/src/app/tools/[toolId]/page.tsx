@@ -6,6 +6,7 @@ import { ToolNotFoundError } from "@seo/tools";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import { toolFormSpec } from "@/lib/tool-form";
+import { toolRequirement } from "@/lib/tool-catalog";
 import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
 import RunForm from "@/components/run-form";
@@ -93,6 +94,13 @@ export default async function ToolRunPage({
       </Link>
       <h1 className="mt-2 text-xl font-semibold text-zinc-900">{spec.titleRu}</h1>
       <p className="mt-1 text-sm text-zinc-600">{spec.descriptionRu}</p>
+      {toolRequirement(spec.id) && (
+        <p className="mt-2 inline-block rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+          {toolRequirement(spec.id) === "yandex"
+            ? "Для запуска нужен OAuth-токен Яндекса — подключите его в настройках проекта."
+            : "Для запуска нужна настроенная LLM-модель."}
+        </p>
+      )}
 
       <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="w-full max-w-2xl rounded-lg border border-zinc-200 bg-white p-4 lg:w-2/3">

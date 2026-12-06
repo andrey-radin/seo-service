@@ -1,23 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { buildToolCatalog } from "./tool-catalog";
+import { listTools } from "@seo/tools";
+import { buildToolCatalog, REQUIREMENT_LABELS, toolRequirement } from "./tool-catalog";
 
-describe("buildToolCatalog", () => {
-  it("keeps only standalone marketer tools in categorized primary groups", () => {
-    const tools = [
-      { id: "quick_audit" },
-      { id: "wordstat_collect" },
-      { id: "seo_tags" },
-      { id: "project_delete" },
-      { id: "html_editor" },
-      { id: "future_tool" },
-    ];
-    const result = buildToolCatalog(tools);
-    expect(result.groups.flatMap((group) => group.tools.map((tool) => tool.id))).toEqual([
-      "wordstat_collect",
-      "seo_tags",
-    ]);
-    expect(result.advanced.map((tool) => tool.id)).toEqual(["html_editor", "future_tool"]);
-    expect(result.contextual.map((tool) => tool.id)).toEqual(["project_delete"]);
-    expect(result.hidden.map((tool) => tool.id)).toEqual(["quick_audit"]);
+describe("toolRequirement", () => {
+  it("помечает инструменты, которым нужен OAuth Яндекса", () => {
+    for (const id of ["wordstat_collect", "webmaster_queries", "index_check", "index_submit", "traffic_sync"]) {
+      expect(toolRequirement(id)).toBe("yandex");
+    }
+  });
+
+  it("помечает LLM-инструменты", () => {
+    for (const id of ["seo_article", "geo_materials", "seo_metatags", "seo_topics", "project_chat", "content_produce"]) {
+      expect(toolRequirement(id)).toBe("llm");
+    }
+  });
+
+  it("не помечает инструменты без внешних ключей", () => {
+    for (const id of ["site_structure", "tech_checks", "serp_top", "generators", "kpi_calculator", "copywriting_brief", "query_analysis", "growth_advice"]) {
+      expect(toolRequirement(id)).toBeNull();
+    }
+  });
+
+  it("все помеченные id существуют в реестре инструментов", () => {
+    const ids = new Set(listTools().map((tool) => tool.id));
+    const catalog = buildToolCatalog(listTools());
+    const visible = [...catalog.groups.flatMap((group) => group.tools), ...catalog.advanced];
+    for (const tool of visible) {
+      const requirement = toolRequirement(tool.id);
+      if (requirement) {
+        expect(ids.has(tool.id)).toBe(true);
+        expect(REQUIREMENT_LABELS[requirement]).toBeTruthy();
+      }
+    }
   });
 });

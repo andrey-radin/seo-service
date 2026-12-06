@@ -104,6 +104,38 @@ const GROUP_DEFINITIONS = [
   },
 ] as const;
 
+/**
+ * Внешние зависимости инструмента: без них запуск упадёт или вернёт пустой
+ * результат. Каталог показывает это бейджем, чтобы не было сюрпризов.
+ */
+export type ToolRequirement = "yandex" | "llm";
+
+const TOOL_REQUIREMENTS: Record<string, ToolRequirement> = {
+  // API Яндекса: Wordstat (Директ), Вебмастер, Метрика — OAuth в настройках проекта.
+  wordstat_collect: "yandex",
+  webmaster_queries: "yandex",
+  index_check: "yandex",
+  index_submit: "yandex",
+  traffic_sync: "yandex",
+  // Генерация текста через LLM — нужна настроенная модель.
+  seo_article: "llm",
+  geo_materials: "llm",
+  seo_metatags: "llm",
+  seo_topics: "llm",
+  project_chat: "llm",
+  content_produce: "llm",
+  content_refresh: "llm",
+};
+
+export function toolRequirement(toolId: string): ToolRequirement | null {
+  return TOOL_REQUIREMENTS[toolId] ?? null;
+}
+
+export const REQUIREMENT_LABELS: Record<ToolRequirement, string> = {
+  yandex: "Нужен ключ Яндекса",
+  llm: "Нужна LLM-модель",
+};
+
 export interface ToolCatalogGroup<T> {
   id: string;
   title: string;
