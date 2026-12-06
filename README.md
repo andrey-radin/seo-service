@@ -48,8 +48,21 @@ pnpm worker:dev             # очередь, lane service
 
 ```bash
 pnpm gates      # typecheck, lint, тесты, gitleaks, license, import-graph, rules-manifest
-pnpm test:e2e   # playwright-смоук UI (нужен поднятый `pnpm web:dev` и QA-пользователь)
+pnpm test:e2e   # playwright-смоук UI (см. ниже)
 ```
+
+**E2E (Playwright).** Смоук всего интерфейса: логин, все страницы, проектные
+вкладки, мобильный вид (390px) и сбор console/HTTP-ошибок. Требования:
+
+```bash
+pnpm web:dev    # dev-сервер на :3000
+pnpm qa:user    # один раз: QA-учётка qa-audit@test.local (admin, тестовый пароль)
+pnpm test:e2e   # desktop + mobile прогоны
+```
+
+Email/пароль QA-учётки переопределяются env `E2E_QA_EMAIL` / `E2E_QA_PASSWORD`.
+Тесты используют системный Chrome (`channel: "chrome"` в `playwright.config.ts`);
+для CI без Chrome — `pnpm exec playwright install chromium` и убрать `channel`.
 
 ## Развёртывание
 

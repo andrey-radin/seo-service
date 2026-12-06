@@ -1,7 +1,9 @@
 import { expect, test as setup } from "@playwright/test";
 
-const EMAIL = "qa-audit@test.local";
-const PASSWORD = "Qa-Audit-2026!";
+// Учётка создаётся `pnpm qa:user` (packages/db/qa-user.mts); email/пароль
+// можно переопределить env E2E_QA_EMAIL / E2E_QA_PASSWORD.
+const EMAIL = process.env.E2E_QA_EMAIL ?? "qa-audit@test.local";
+const PASSWORD = process.env.E2E_QA_PASSWORD ?? "Qa-Audit-2026!";
 
 /**
  * Один логин на весь прогон: better-auth ставит cookie сессии,

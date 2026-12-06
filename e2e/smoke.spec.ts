@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const EMAIL = "qa-audit@test.local";
-const PASSWORD = "Qa-Audit-2026!";
+// Учётка создаётся `pnpm qa:user`; email/пароль — env E2E_QA_EMAIL / E2E_QA_PASSWORD.
+const EMAIL = process.env.E2E_QA_EMAIL ?? "qa-audit@test.local";
+const PASSWORD = process.env.E2E_QA_PASSWORD ?? "Qa-Audit-2026!";
 
 /** Публичные страницы без авторизации. */
 const PUBLIC_PAGES = ["/login"];

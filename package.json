@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "qa:user": "tsx packages/db/qa-user.mts",
     "gates": "pnpm typecheck && pnpm lint && pnpm test && pnpm gate:gitleaks && pnpm gate:license && pnpm gate:import-graph && pnpm gate:rules",
     "gate:gitleaks": "node scripts/gitleaks.mjs",
     "gate:license": "node scripts/license-check.mjs",
