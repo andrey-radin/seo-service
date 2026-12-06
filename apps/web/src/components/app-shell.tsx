@@ -34,7 +34,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
       />
       <div className="flex min-w-0 flex-1 flex-col border-l border-zinc-200">
         <AppHeader />
-        <main className="flex-1 px-8 py-8">{children}</main>
+        <main className="flex-1 px-4 py-8 sm:px-8">{children}</main>
       </div>
     </div>
   );

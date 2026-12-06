@@ -27,6 +27,7 @@ import { aggregateNeuroSources } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import { buildOnboardingSteps } from "@/lib/onboarding";
+import EmptyState from "@/components/empty-state";
 import FindingsPanel from "@/components/findings-panel";
 
 export const dynamic = "force-dynamic";
@@ -70,10 +71,6 @@ function Section({
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-zinc-500">{children}</p>;
-}
-
 /** Кольцо health-score в стиле AutoSEO: SVG circle с процентной обводкой. */
 function HealthRing({ value, color }: { value: number | null; color: string }) {
   const radius = 52;
@@ -93,7 +90,7 @@ function HealthRing({ value, color }: { value: number | null; color: string }) {
         strokeDasharray={`${filled} ${circumference - filled}`}
         transform="rotate(-90 60 60)"
       />
-      <text x="60" y="58" textAnchor="middle" className="fill-zinc-900 text-2xl font-semibold">
+      <text x="60" y="58" textAnchor="middle" className="fill-zinc-900 text-2xl font-semibold tabular-nums">
         {value ?? "—"}
       </text>
       <text x="60" y="76" textAnchor="middle" className="fill-zinc-400 text-[9px]">
@@ -374,35 +371,35 @@ export default async function ProjectPage({
               <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
                 <div>
                   <div className="text-xs text-zinc-500">Критичные</div>
-                  <div className="text-xl font-semibold text-red-600">{critical}</div>
+                  <div className="text-xl font-semibold tabular-nums text-red-600">{critical}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Предупреждения</div>
-                  <div className="text-xl font-semibold text-amber-600">{warning}</div>
+                  <div className="text-xl font-semibold tabular-nums text-amber-600">{warning}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Инфо</div>
-                  <div className="text-xl font-semibold text-zinc-700">{info}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-700">{info}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Фраз в семантике</div>
-                  <div className="text-xl font-semibold text-zinc-800">{keywordTotal}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{keywordTotal}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">TO DO открыто</div>
-                  <div className="text-xl font-semibold text-zinc-800">{todo.length}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{todo.length}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Запусков (последние)</div>
-                  <div className="text-xl font-semibold text-zinc-800">{runs.length}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{runs.length}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Конкурентов</div>
-                  <div className="text-xl font-semibold text-zinc-800">{competitors.length}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{competitors.length}</div>
                 </div>
                 <div>
                   <div className="text-xs text-zinc-500">Отчётов</div>
-                  <div className="text-xl font-semibold text-zinc-800">{reports.length}</div>
+                  <div className="text-xl font-semibold tabular-nums text-zinc-800">{reports.length}</div>
                 </div>
               </div>
             </div>
@@ -425,7 +422,7 @@ export default async function ProjectPage({
                             }}
                           />
                         </div>
-                        <span className="text-sm font-semibold text-zinc-800">{score.value}</span>
+                        <span className="text-sm font-semibold tabular-nums text-zinc-800">{score.value}</span>
                       </div>
                     </div>
                   ))}
@@ -486,7 +483,7 @@ export default async function ProjectPage({
         }
       >
         {latestScores.length === 0 ? (
-          <Empty>Оценок нет: нужен завершённый аудит проекта.</Empty>
+          <EmptyState>Оценок нет: нужен завершённый аудит проекта.</EmptyState>
         ) : (
           <div className="flex flex-wrap gap-3">
             {latestScores.map((score) => (
@@ -510,7 +507,7 @@ export default async function ProjectPage({
         subtitle={`Открытых задач: ${todo.length}. Сортировка по приоритету. Клик по задаче — список затронутых страниц.`}
       >
         {todo.length === 0 ? (
-          <Empty>Открытых задач нет — либо аудит не проводился, либо всё закрыто.</Empty>
+          <EmptyState>Открытых задач нет — либо аудит не проводился, либо всё закрыто.</EmptyState>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {todo.slice(0, 20).map((task) => (
@@ -570,7 +567,7 @@ export default async function ProjectPage({
         }
       >
         {findings.length === 0 ? (
-          <Empty>Находок нет: либо не было завершённого запуска, либо проверки ничего не нашли.</Empty>
+          <EmptyState>Находок нет: либо не было завершённого запуска, либо проверки ничего не нашли.</EmptyState>
         ) : (
           <FindingsPanel
             findings={sortedFindings.map((finding) => ({
@@ -588,7 +585,7 @@ export default async function ProjectPage({
         subtitle={`Наборов: ${keywordSets.length}, фраз: ${keywordTotal}.`}
       >
         {keywordSets.length === 0 ? (
-          <Empty>Наборов фраз нет: запустите «Семантику» или импорт.</Empty>
+          <EmptyState>Наборов фраз нет: запустите «Семантику» или импорт.</EmptyState>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {keywordSets.map((set) => (
@@ -630,11 +627,12 @@ export default async function ProjectPage({
         subtitle="Последняя дата по каждому движку. Полоса — качество упоминаний (патч v3.8.1 §2)."
       >
         {latestNeuro.size === 0 ? (
-          <Empty>
+          <EmptyState>
             Данных нет: нейро-мониторинг не запускался (или браузерный движок недоступен).
-          </Empty>
+          </EmptyState>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-zinc-500">
                 <th className="py-2 pr-4">Движок</th>
@@ -708,6 +706,7 @@ export default async function ProjectPage({
               })}
             </tbody>
           </table>
+          </div>
         )}
       </Section>
 
@@ -716,11 +715,12 @@ export default async function ProjectPage({
         subtitle={`Кого цитируют ИИ-движки по нашим промптам: ${neuroSources.checksTotal} ok-замеров, нас цитировали в ${neuroSources.ourChecks}.`}
       >
         {neuroSources.checksTotal === 0 ? (
-          <Empty>Пока нет успешных нейро-проверок — источники появятся после neuro_check.</Empty>
+          <EmptyState>Пока нет успешных нейро-проверок — источники появятся после neuro_check.</EmptyState>
         ) : (
           <div className="grid gap-6 lg:grid-cols-3">
             <div>
               <h3 className="mb-2 text-sm font-medium text-zinc-700">Топ доменов-источников</h3>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-zinc-400">
@@ -739,11 +739,12 @@ export default async function ProjectPage({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
             <div>
               <h3 className="mb-2 text-sm font-medium text-zinc-700">Нас цитируют</h3>
               {neuroSources.ourCitations.length === 0 ? (
-                <Empty>Наш домен пока не встречается в источниках.</Empty>
+                <EmptyState>Наш домен пока не встречается в источниках.</EmptyState>
               ) : (
                 <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
                   {neuroSources.ourCitations.slice(0, 20).map((c, i) => (
@@ -769,8 +770,9 @@ export default async function ProjectPage({
             <div>
               <h3 className="mb-2 text-sm font-medium text-zinc-700">Пробелы — кого цитируют без нас</h3>
               {neuroSources.gapDomains.length === 0 ? (
-                <Empty>Пробелов не найдено.</Empty>
+                <EmptyState>Пробелов не найдено.</EmptyState>
               ) : (
+                <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-zinc-400">
@@ -789,6 +791,7 @@ export default async function ProjectPage({
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           </div>
@@ -797,7 +800,7 @@ export default async function ProjectPage({
 
       <Section title="Конкуренты">
         {competitors.length === 0 ? (
-          <Empty>Конкуренты не добавлены.</Empty>
+          <EmptyState>Конкуренты не добавлены.</EmptyState>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {competitors.map((competitor) => (

@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import EmptyState from "@/components/empty-state";
 import Link from "next/link";
 import type { Route } from "next";
 import { runs } from "@seo/db";
@@ -69,12 +70,12 @@ export default async function RunsPage() {
         Последние 50 прогонов пользователя {user.email}
       </p>
       {rows.length === 0 ? (
-        <p className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-500">
+        <EmptyState>
           Запусков пока нет. Запустите инструмент из раздела «Инструменты» или на карточке проекта.
-        </p>
+        </EmptyState>
       ) : (
-        <div className="mt-6 rounded-lg border border-zinc-200 bg-white">
-          <table className="w-full text-left text-sm">
+        <div className="mt-6 overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+          <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
                 <th className="px-4 py-3">Дата</th>

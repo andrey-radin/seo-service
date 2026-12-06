@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import EmptyState from "@/components/empty-state";
 import { useEffect, useState } from "react";
 import {
   CONTENT_STATUS_GUIDANCE,
@@ -33,7 +34,7 @@ interface TargetForm {
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-zinc-500">{children}</p>;
+  return <EmptyState>{children}</EmptyState>;
 }
 
 interface GeoCitabilityView {

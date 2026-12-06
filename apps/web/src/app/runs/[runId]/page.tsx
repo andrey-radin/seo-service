@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
+import EmptyState from "@/components/empty-state";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +83,7 @@ function Section({
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-zinc-500">{children}</p>;
+  return <EmptyState>{children}</EmptyState>;
 }
 
 function Notes({ items }: { items: string[] }) {
@@ -223,7 +224,8 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                 </li>
               ))}
             </ul>
-            <table className="mt-3 w-full text-left text-sm">
+            <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                   <th className="py-2 pr-4">Запрос</th>
@@ -257,6 +259,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </Section>
@@ -397,7 +400,8 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                 Keymap: страниц {typeof cannibalization.keymap.pagesMapped === "number" ? cannibalization.keymap.pagesMapped : "?"} ·
                 ключей {typeof cannibalization.keymap.keywordsMapped === "number" ? cannibalization.keymap.keywordsMapped : "?"}
               </p>
-              <table className="mt-2 w-full text-left text-sm">
+              <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                     <th className="py-2 pr-4">Страница</th>
@@ -433,6 +437,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                     ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
           <div className="mt-2">

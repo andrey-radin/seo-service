@@ -21,9 +21,14 @@ export default function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as { error?: string; message?: string };
       if (!response.ok) {
-        setError(data.error ?? "Не удалось войти");
+        const raw = data.error ?? data.message ?? "Не удалось войти";
+        setError(
+          /invalid|incorrect|password|credentials/i.test(raw)
+            ? "Неверный email или пароль"
+            : raw,
+        );
         setLoading(false);
         return;
       }

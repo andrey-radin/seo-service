@@ -3,12 +3,16 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Menu, X } from "lucide-react";
 
 /**
  * Левая навигация в стиле двухколоночного shell (§ UI): группы инструментов,
  * переключатель проекта сверху, активный пункт по pathname. Клиентский
  * компонент — нужен usePathname и раскрытие групп.
+ *
+ * Спека design-pass: на <md сайдбар — выдвижная панель поверх контента
+ * (бургер в левом верхнем углу, backdrop, закрытие по ссылке/фону).
  */
 
 export interface SidebarProject {
@@ -33,14 +37,23 @@ interface NavGroup {
   items: NavItem[];
 }
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function NavLink({
+  item,
+  active,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <Link
       href={item.href as Route}
+      onClick={onNavigate}
       className={
         active
-          ? "block rounded-md bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800"
-          : "block rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+          ? "block rounded-md bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
+          : "block rounded-md px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
       }
     >
       {item.label}
@@ -57,6 +70,12 @@ export default function AppSidebar({
 }) {
   const pathname = usePathname();
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Переход по ссылке внутри панели закрывает её (мобильный сценарий).
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   const groups: NavGroup[] = [
     {
@@ -94,84 +113,129 @@ export default function AppSidebar({
   }
 
   const activeProject = projects.find((p) => pathname.includes(p.id));
+  const closeMobile = () => setMobileOpen(false);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white">
-      <div className="border-b border-zinc-200 px-4 py-3">
-        <Link href="/" className="font-semibold text-zinc-900">
-          SEO-центр
-        </Link>
-        <div className="mt-2 text-xs text-zinc-500">{user.name}</div>
-      </div>
+    <>
+      <button
+        type="button"
+        aria-label={mobileOpen ? "Закрыть меню" : "Открыть меню"}
+        aria-expanded={mobileOpen}
+        onClick={() => setMobileOpen((open) => !open)}
+        className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 shadow-sm md:hidden"
+      >
+        {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </button>
 
-      <div className="border-b border-zinc-200 px-4 py-3">
-        <button
-          type="button"
-          onClick={() => setProjectsOpen((open) => !open)}
-          className="flex w-full items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-left text-sm hover:bg-zinc-50"
-        >
-          <span className="min-w-0">
-            <span className="block truncate font-medium text-zinc-800">
-              {activeProject ? activeProject.name : "Проекты"}
-            </span>
-            <span className="block truncate text-xs text-zinc-500">
-              {activeProject ? activeProject.domain : `${projects.length} шт.`}
-            </span>
-          </span>
-          <span className="text-zinc-400">{projectsOpen ? "▲" : "▼"}</span>
-        </button>
-        {projectsOpen && (
-          <div className="mt-2 max-h-60 space-y-1 overflow-y-auto">
-            {projects.length === 0 && (
-              <p className="px-3 py-1 text-xs text-zinc-500">Проектов нет</p>
-            )}
-            {projects.map((project) => (
-              <Link
-                key={project.id}
-                href={`/projects/${project.id}` as Route}
-                onClick={() => setProjectsOpen(false)}
-                className={
-                  activeProject?.id === project.id
-                    ? "block truncate rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800"
-                    : "block truncate rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
-                }
-              >
-                {project.name}
-              </Link>
-            ))}
-            <Link
-              href="/projects"
-              onClick={() => setProjectsOpen(false)}
-              className="block rounded-md px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100"
-            >
-              Все проекты…
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/30 md:hidden"
+          onClick={closeMobile}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-200 bg-white transition-transform duration-200 md:static md:z-auto md:w-60 md:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-start justify-between border-b border-zinc-200 px-4 py-3">
+          <div>
+            <Link href="/" className="font-semibold text-zinc-900" onClick={closeMobile}>
+              SEO-центр
             </Link>
+            <div className="mt-2 text-xs text-zinc-500">{user.name}</div>
           </div>
-        )}
-      </div>
+          <button
+            type="button"
+            aria-label="Закрыть меню"
+            onClick={closeMobile}
+            className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 md:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {groups.map((group) => (
-          <div key={group.title} className="mt-2">
-            <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-              {group.title}
-            </div>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.href}
-                  item={item}
-                  active={
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href)
+        <div className="border-b border-zinc-200 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setProjectsOpen((open) => !open)}
+            aria-expanded={projectsOpen}
+            className="flex w-full items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-left text-sm hover:bg-zinc-50"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-zinc-800">
+                {activeProject ? activeProject.name : "Проекты"}
+              </span>
+              <span className="block truncate text-xs text-zinc-500">
+                {activeProject ? activeProject.domain : `${projects.length} шт.`}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${projectsOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {projectsOpen && (
+            <div className="mt-2 max-h-60 space-y-1 overflow-y-auto">
+              {projects.length === 0 && (
+                <p className="px-3 py-1 text-xs text-zinc-500">Проектов нет</p>
+              )}
+              {projects.map((project) => (
+                <Link
+                  key={project.id}
+                  href={`/projects/${project.id}` as Route}
+                  onClick={() => {
+                    setProjectsOpen(false);
+                    closeMobile();
+                  }}
+                  className={
+                    activeProject?.id === project.id
+                      ? "block truncate rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800"
+                      : "block truncate rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
                   }
-                />
+                >
+                  {project.name}
+                </Link>
               ))}
+              <Link
+                href="/projects"
+                onClick={() => {
+                  setProjectsOpen(false);
+                  closeMobile();
+                }}
+                className="block rounded-md px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100"
+              >
+                Все проекты…
+              </Link>
             </div>
-          </div>
-        ))}
-      </nav>
-    </aside>
+          )}
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {groups.map((group) => (
+            <div key={group.title} className="mt-2">
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                {group.title}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    item={item}
+                    active={
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname.startsWith(item.href)
+                    }
+                    onNavigate={closeMobile}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </aside>
+    </>
   );
 }
