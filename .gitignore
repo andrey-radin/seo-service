@@ -42,4 +42,9 @@ Thumbs.db
 .serena/memories
 .serena
 
+# e2e
+/test-results/
+/playwright-report/
+/e2e/.auth/
+
 .local-admin.txt

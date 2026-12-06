@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "gates": "pnpm typecheck && pnpm lint && pnpm test && pnpm gate:gitleaks && pnpm gate:license && pnpm gate:import-graph && pnpm gate:rules",
     "gate:gitleaks": "node scripts/gitleaks.mjs",
     "gate:license": "node scripts/license-check.mjs",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "^22.20.5",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
