@@ -65,7 +65,7 @@ export default async function SettingsPage() {
           {integrations.map((integration) => (
             <li key={integration.name} className="flex items-center justify-between text-sm">
               <span className="text-foreground/80">{integration.name}</span>
-              <span className={integration.enabled ? "text-emerald-400" : "text-muted-foreground"}>
+              <span className={integration.enabled ? "text-success" : "text-muted-foreground"}>
                 {integration.enabled ? "настроено" : "не настроено"}
               </span>
             </li>
@@ -73,10 +73,10 @@ export default async function SettingsPage() {
         </ul>
       </section>
       {user.role === "admin" && (
-        <section className="mt-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
-          <h2 className="text-base font-medium text-emerald-300">LLM: несколько моделей</h2>
-          <p className="mt-1 text-sm text-emerald-300">Можно назначить умную модель для сложных задач и простую для метатегов/тем, а затем переопределить любую задачу отдельно.</p>
-          <Link href="/admin/llm" className="mt-3 inline-block text-sm font-medium text-emerald-300 hover:underline">Настройки LLM и моделей по задачам →</Link>
+        <section className="mt-6 rounded-lg border border-success/30 bg-success/10 p-4">
+          <h2 className="text-base font-medium text-success">LLM: несколько моделей</h2>
+          <p className="mt-1 text-sm text-success">Можно назначить умную модель для сложных задач и простую для метатегов/тем, а затем переопределить любую задачу отдельно.</p>
+          <Link href="/admin/llm" className="mt-3 inline-block text-sm font-medium text-success hover:underline">Настройки LLM и моделей по задачам →</Link>
         </section>
       )}
       <section className="mt-6 rounded-lg border border-border bg-card p-4">
@@ -91,7 +91,7 @@ export default async function SettingsPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           API-ключи и MCP-подключение для скриптов и AI-агентов.
         </p>
-        <Link href={"/integrations" as Route} className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline">
+        <Link href={"/integrations" as Route} className="mt-3 inline-block text-sm font-medium text-success hover:underline">
           Открыть API и MCP →
         </Link>
       </section>

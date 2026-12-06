@@ -48,11 +48,11 @@ const STATUS_LABELS: Record<string, string> = {
 
 const STATUS_COLOR: Record<string, string> = {
   queued: "text-muted-foreground",
-  running: "text-blue-400",
+  running: "text-info",
   paused: "text-muted-foreground",
-  done: "text-emerald-400",
-  failed: "text-red-400",
-  dead: "text-red-400 font-semibold",
+  done: "text-success",
+  failed: "text-danger",
+  dead: "text-danger font-semibold",
   cancelled: "text-muted-foreground",
 };
 
@@ -98,10 +98,10 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+        <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
       )}
 
       <section className="mt-6 rounded-lg border border-border bg-card p-4">
@@ -133,7 +133,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
                       job {job.id.slice(0, 8)}… · run {job.runId.slice(0, 8)}…
                     </p>
                     {job.lastError && (
-                      <p className="mt-1 text-xs text-red-400">{job.lastError}</p>
+                      <p className="mt-1 text-xs text-danger">{job.lastError}</p>
                     )}
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       обновлено: {new Date(job.updatedAt).toLocaleString("ru-RU")}
@@ -155,7 +155,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
                         type="button"
                         onClick={() => void act("discard", job)}
                         disabled={pending !== null}
-                        className="rounded-md border border-red-500/30 px-3 py-1 text-sm text-red-400 disabled:opacity-50"
+                        className="rounded-md border border-danger/30 px-3 py-1 text-sm text-danger disabled:opacity-50"
                       >
                         Отменить
                       </button>

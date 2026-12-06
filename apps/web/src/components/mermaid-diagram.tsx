@@ -1,14 +1,14 @@
 import { renderMermaidSVG } from "beautiful-mermaid";
 
-/** SVG-диаграмма Mermaid в теме интерфейса (zinc + emerald). Серверный рендер. */
+/** SVG-диаграмма Mermaid в теме cockpit (тёмная — основная тема продукта). Серверный рендер. */
 const THEME = {
-  bg: "#ffffff",
-  fg: "#27272a",
-  accent: "#059669",
-  muted: "#71717a",
-  line: "#d4d4d8",
-  surface: "#f4f4f5",
-  border: "#e4e4e7",
+  bg: "#121216",
+  fg: "#f4f4f5",
+  accent: "#34d399",
+  muted: "#9d9da8",
+  line: "#3f3f46",
+  surface: "#1b1b21",
+  border: "#27272a",
 };
 
 /** Убирает @import внешних шрифтов: CSP не пускает fonts.googleapis.com,

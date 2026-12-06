@@ -156,7 +156,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                 {" · "}
                 <Link
                   href={`/projects/${run.projectId}` as Route}
-                  className="text-emerald-400 hover:underline"
+                  className="text-success hover:underline"
                 >
                   проект
                 </Link>
@@ -168,7 +168,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
       </div>
 
       {degradations.length > 0 && (
-        <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">
+        <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
           Деградации: {degradations.join(", ")}
         </p>
       )}
@@ -184,7 +184,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
             <p className="text-sm text-foreground/80">
               Запросов: {serpItems.length}
               {fromCache > 0 && (
-                <span className="ml-2 rounded bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400">
+                <span className="ml-2 rounded bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                   экономия кредитов: {fromCache} из кэша
                 </span>
               )}
@@ -218,9 +218,9 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                       <span
                         className={`rounded px-1.5 py-0.5 ${
                           item.cacheSource === "internal_cache"
-                            ? "bg-emerald-500/10 text-emerald-400"
+                            ? "bg-success/10 text-success"
                             : item.cacheSource === "project"
-                              ? "bg-blue-500/10 text-blue-400"
+                              ? "bg-info/10 text-info"
                               : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -272,12 +272,12 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
           subtitle="Патч v3.8.1 §4: отклонение структуры ответа > 20% ставит парсер на паузу."
         >
           {asArray(parserCanary.drifted).length > 0 ? (
-            <p className="text-sm text-red-400">
+            <p className="text-sm text-danger">
               Дрейф парсеров: {asArray(parserCanary.drifted).join(", ")} — новые проверки на
               паузе до обновления селекторов.
             </p>
           ) : (
-            <p className="text-sm text-emerald-400">Отклонений не найдено: парсеры в порядке.</p>
+            <p className="text-sm text-success">Отклонений не найдено: парсеры в порядке.</p>
           )}
           <div className="mt-2">
             <Notes items={stringList(parserCanary.notes)} />
@@ -439,7 +439,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
                   {typeof page.slug === "string" && page.slug !== "" ? page.slug : typeof page.url === "string" ? page.url : "?"}
                 </p>
                 {typeof page.error === "string" && page.error !== "" && (
-                  <p className="text-xs text-amber-400">{page.error}</p>
+                  <p className="text-xs text-warning">{page.error}</p>
                 )}
                 <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                   {asArray(page.changes)

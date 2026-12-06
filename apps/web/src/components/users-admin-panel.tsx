@@ -128,10 +128,10 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+        <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
       )}
 
       {/* Создание пользователя */}
@@ -218,12 +218,12 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           {ROLE_LABELS[userRow.role]}
                         </span>
                         {isSelf && (
-                          <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-300">
+                          <span className="rounded bg-success/10 px-2 py-0.5 text-xs text-success">
                             вы
                           </span>
                         )}
                         {isBlocked && (
-                          <span className="rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">
+                          <span className="rounded bg-danger/10 px-2 py-0.5 text-xs text-danger">
                             заблокирован
                           </span>
                         )}
@@ -258,7 +258,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                           className={
                             isBlocked
                               ? "rounded-lg border border-border px-2 py-1 text-xs text-foreground/80 disabled:opacity-50"
-                              : "rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-400 disabled:opacity-50"
+                              : "rounded-md border border-danger/30 px-2 py-1 text-xs text-danger disabled:opacity-50"
                           }
                         >
                           {isBlocked ? "Разблокировать" : "Заблокировать"}

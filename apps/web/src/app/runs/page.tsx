@@ -8,6 +8,7 @@ import type { Route } from "next";
 import { runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
 import { RUN_KIND_LABELS, runToolLabel } from "@/lib/tool-titles";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function RunsPage() {
           Запусков пока нет. Запустите инструмент из раздела «Инструменты» или на карточке проекта.
         </EmptyState>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
+        <Card className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
@@ -74,7 +75,7 @@ export default async function RunsPage() {
                     <td className="px-4 py-3 font-medium text-foreground/90">
                       <Link
                         href={`/runs/${run.id}` as Route}
-                        className="hover:text-emerald-400 hover:underline"
+                        className="hover:text-success hover:underline"
                       >
                         {runToolLabel(run.toolId) ?? "—"}
                       </Link>
@@ -86,7 +87,7 @@ export default async function RunsPage() {
                     <td className="px-4 py-3 text-muted-foreground">
                       {run.creditsUsed}/{run.creditsReserved}
                     </td>
-                    <td className="px-4 py-3 text-xs text-amber-400">
+                    <td className="px-4 py-3 text-xs text-warning">
                       {run.degradations.length > 0 ? run.degradations.join(", ") : "—"}
                     </td>
                   </tr>
@@ -94,7 +95,7 @@ export default async function RunsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </AppShell>
   );

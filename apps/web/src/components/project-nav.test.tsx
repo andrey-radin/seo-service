@@ -25,7 +25,7 @@ describe("ProjectNav", () => {
   it("marks the current project section active", async () => {
     await act(async () => root.render(createElement(ProjectNav, { projectId: "p1" })));
     const active = container.querySelector('a[href="/projects/p1/actions"]');
-    expect(active?.className).toContain("border-emerald-500/40");
+    expect(active?.className).toContain("border-success/40");
     expect(container.querySelector('a[href="/projects/p1/results"]')).not.toBeNull();
     expect(container.querySelector('a[href="/projects/p1/settings"]')).not.toBeNull();
   });

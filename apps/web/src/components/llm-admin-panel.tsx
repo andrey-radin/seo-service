@@ -85,8 +85,8 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
 
   return (
     <div className="mt-6 space-y-6">
-      {error && <p className="rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
-      {notice && <p className="rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
+      {error && <p className="rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      {notice && <p className="rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>}
       <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-medium text-muted-foreground">Каталог моделей</h2>
@@ -103,7 +103,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
               <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <span className="font-mono text-sm text-foreground">{model.id}</span>
-                  {model.health === "missing" && <span className="ml-2 text-xs text-red-400">исчезла у провайдера</span>}
+                  {model.health === "missing" && <span className="ml-2 text-xs text-danger">исчезла у провайдера</span>}
                   <div className="mt-1 text-xs text-muted-foreground">
                     {model.enabled ? "включена" : "выключена"} · синхронизирована{" "}
                     {model.syncedAt ? new Date(model.syncedAt).toLocaleString("ru-RU") : "—"}
@@ -120,25 +120,25 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
           </ul>
         )}
       </section>
-      <section className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
-        <h2 className="text-base font-medium text-emerald-300">Быстрый пресет: умная + простая</h2>
-        <p className="mt-2 text-sm text-emerald-300">
+      <section className="rounded-lg border border-success/30 bg-success/10 p-4">
+        <h2 className="text-base font-medium text-success">Быстрый пресет: умная + простая</h2>
+        <p className="mt-2 text-sm text-success">
           Умная модель: контент, интерпретация аудита, чат и качество цитирования. Простая: метатеги и темы. После применения можно переопределить любую задачу вручную.
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm text-emerald-300">Умная модель
-            <select value={smartModel} onChange={(event) => setSmartModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-500/30 px-3 py-1 text-sm">
+          <label className="text-sm text-success">Умная модель
+            <select value={smartModel} onChange={(event) => setSmartModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-success/30 px-3 py-1 text-sm">
               {enabledModels.map((model) => <option key={model.id} value={model.id}>{model.id}</option>)}
             </select>
           </label>
-          <label className="text-sm text-emerald-300">Простая модель
-            <select value={simpleModel} onChange={(event) => setSimpleModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-emerald-500/30 px-3 py-1 text-sm">
+          <label className="text-sm text-success">Простая модель
+            <select value={simpleModel} onChange={(event) => setSimpleModel(event.target.value)} className="mt-1 block min-w-64 rounded-md border border-success/30 px-3 py-1 text-sm">
               {enabledModels.map((model) => <option key={model.id} value={model.id}>{model.id}</option>)}
             </select>
           </label>
           <button type="button" disabled={pending !== null || !smartModel || !simpleModel}
             onClick={() => void call("preset", { action: "preset", complexModel: smartModel, simpleModel: simpleModel })}
-            className="rounded-md bg-emerald-700 px-3 py-2 text-sm text-white hover:bg-emerald-600 disabled:opacity-50">
+            className="rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-600 disabled:opacity-50">
             {pending === "preset" ? "Применяю…" : "Применить к задачам"}
           </button>
         </div>

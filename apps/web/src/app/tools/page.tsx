@@ -37,8 +37,8 @@ function TierBadge({ tier }: { tier: string }) {
 }
 
 const REQUIREMENT_STYLES: Record<string, string> = {
-  yandex: "bg-amber-500/10 text-amber-300",
-  llm: "bg-violet-500/10 text-violet-300",
+  yandex: "bg-warning/10 text-warning",
+  llm: "bg-info/10 text-info",
 };
 
 function RequirementBadge({ toolId }: { toolId: string }) {
@@ -79,7 +79,7 @@ function ToolCard({ tool }: { tool: ReturnType<typeof listTools>[number] }) {
   return (
     <Link
       href={`/tools/${tool.id}` as Route}
-      className="group relative rounded-lg border border-border bg-card p-4 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
+      className="group relative rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-emerald-500/10/30"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-foreground/90">{tool.titleRu}</span>
@@ -107,7 +107,7 @@ export default async function ToolsPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Инструменты</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Отдельные операции для точечной работы. Для готовой цепочки используйте{" "}
-            <Link href="/scenarios" className="text-emerald-400 hover:underline">сценарии</Link>;
+            <Link href="/scenarios" className="text-success hover:underline">сценарии</Link>;
             импорт, экспорт и удаление находятся внутри проекта.
           </p>
         </div>

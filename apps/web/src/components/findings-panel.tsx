@@ -16,8 +16,8 @@ const SEVERITY_LABELS: Record<string, string> = {
   info: "информационные",
 };
 const SEVERITY_STYLES: Record<string, string> = {
-  critical: "bg-red-500/10 text-red-400",
-  warning: "bg-amber-500/10 text-amber-300",
+  critical: "bg-danger/10 text-danger",
+  warning: "bg-warning/10 text-warning",
   info: "bg-muted text-muted-foreground",
 };
 
@@ -62,7 +62,7 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
         }}
         className={`rounded px-2 py-0.5 text-xs transition ${
           active
-            ? "ring-2 ring-emerald-400 ring-offset-1"
+            ? "ring-2 ring-success ring-offset-1"
             : "ring-1 ring-transparent hover:ring-border"
         } ${SEVERITY_STYLES[key] ?? "bg-muted text-muted-foreground"}`}
       >
@@ -108,7 +108,7 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
         <button
           type="button"
           onClick={() => setShowAll((value) => !value)}
-          className="mt-2 text-xs font-medium text-emerald-400 hover:underline"
+          className="mt-2 text-xs font-medium text-success hover:underline"
         >
           {showAll
             ? `Свернуть (первый 15)`

@@ -36,7 +36,7 @@ const primaryClass =
 const secondaryClass =
   "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const dangerClass =
-  "rounded-md border border-red-500/30 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50";
+  "rounded-md border border-danger/30 px-3 py-1.5 text-xs text-danger hover:bg-danger/10 disabled:opacity-50";
 
 function linesToPrompts(text: string): { text: string }[] {
   return text
@@ -216,8 +216,8 @@ export default function NeuroPromptSets({
         </button>
       </div>
 
-      {error && <p className="border-b border-red-500/20 bg-red-500/10 px-4 py-2 text-sm text-red-400">{error}</p>}
-      {notice && <p className="border-b border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">{notice}</p>}
+      {error && <p className="border-b border-danger/20 bg-danger/10 px-4 py-2 text-sm text-danger">{error}</p>}
+      {notice && <p className="border-b border-success/20 bg-success/10 px-4 py-2 text-sm text-success">{notice}</p>}
 
       {createOpen && (
         <div className="border-b border-border bg-muted px-4 py-4">
@@ -272,7 +272,7 @@ export default function NeuroPromptSets({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="text-sm font-medium text-foreground hover:text-emerald-400"
+                    className="text-sm font-medium text-foreground hover:text-success"
                     onClick={() => setExpanded(open ? null : set.id)}
                     aria-expanded={open}
                   >
@@ -381,7 +381,7 @@ export default function NeuroPromptSets({
                               )}
                               <button
                                 type="button"
-                                className="shrink-0 text-xs text-red-400 opacity-0 hover:underline group-hover:opacity-100"
+                                className="shrink-0 text-xs text-danger opacity-0 hover:underline group-hover:opacity-100"
                                 disabled={saving}
                                 onClick={() => removePrompt(set.id, prompt.id)}
                                 aria-label={`Удалить промпт: ${prompt.text}`}

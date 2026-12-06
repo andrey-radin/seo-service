@@ -8,6 +8,7 @@ import {
   type ChatReportView,
   type ChatRunView,
 } from "@/lib/chat-spec";
+import { Card } from "@/components/ui/card";
 
 /**
  * Чат по проекту (UI-04). Read-only: вопрос ставит обычный `project_chat`
@@ -30,7 +31,7 @@ function isoStamp(value: string | null): string {
 
 function Report({ chat }: { chat: ChatReportView }) {
   return (
-    <div className="mt-2 rounded-lg border border-border bg-card p-3">
+    <Card className="mt-2 rounded-lg border border-border bg-card p-3">
       <p className="text-xs text-muted-foreground">
         {isoStamp(chat.generatedAt)}
         {chat.model ? ` · ${chat.model}` : ""}
@@ -44,7 +45,7 @@ function Report({ chat }: { chat: ChatReportView }) {
       )}
 
       {chat.insufficientData && (
-        <p className="mt-2 rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-300">
+        <p className="mt-2 rounded bg-warning/10 px-2 py-1 text-xs text-warning">
           Во фрагментах нет ответа — модель сказала об этом прямо, данных не хватает.
         </p>
       )}
@@ -71,13 +72,13 @@ function Report({ chat }: { chat: ChatReportView }) {
             ))}
           </ul>
           {chat.droppedCitations > 0 && (
-            <p className="mt-1 text-xs text-amber-400">
+            <p className="mt-1 text-xs text-warning">
               Отброшено ссылок, которых нет в данных проекта: {chat.droppedCitations}.
             </p>
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -227,7 +228,7 @@ export default function ProjectChat({
         </div>
       </form>
 
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
       <p className="mt-2 text-xs text-muted-foreground">
         Чат только читает данные проекта (краул, находки, позиции, фильтры, нейро,
@@ -263,7 +264,7 @@ export default function ProjectChat({
                         key={followUp}
                         type="button"
                         onClick={() => setQuestion(followUp)}
-                        className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400"
+                        className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-success/40 hover:text-success"
                       >
                         {followUp}
                       </button>

@@ -63,7 +63,7 @@ export default function ProjectReportActions({ projectId }: { projectId: string 
           {pending === action.id ? "Формируем…" : action.label}
         </button>
       ))}
-      {error && <span className="text-sm text-red-400">{error}</span>}
+      {error && <span className="text-sm text-danger">{error}</span>}
     </div>
   );
 }

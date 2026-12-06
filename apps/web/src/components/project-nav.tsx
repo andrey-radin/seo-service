@@ -31,7 +31,7 @@ export default function ProjectNav({ projectId }: { projectId: string }) {
             href={href as Route}
             className={
               active
-                ? "whitespace-nowrap border-b-2 border-emerald-500/40 px-3 py-2 text-sm font-medium text-emerald-300"
+                ? "whitespace-nowrap border-b-2 border-success/40 px-3 py-2 text-sm font-medium text-success"
                 : "whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground/90"
             }
           >

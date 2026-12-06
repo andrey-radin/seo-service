@@ -9,6 +9,7 @@ import { pipelineFormSpec } from "@/lib/tool-form";
 import { loadRunFormOptions } from "@/lib/run-form-data";
 import AppShell from "@/components/app-shell";
 import RunForm from "@/components/run-form";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -55,12 +56,12 @@ export default async function ScenarioRunPage({
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{spec.descriptionRu}</p>
 
       {steps.length > 0 && (
-        <div className="mt-4 max-w-2xl rounded-lg border border-border bg-card p-4">
+        <Card className="mt-4 max-w-2xl rounded-lg border border-border bg-card p-4">
           <h2 className="text-sm font-medium text-muted-foreground">Как проходит сценарий</h2>
           <ol className="mt-2 space-y-1">
             {steps.map(([stepId, title], index) => (
               <li key={stepId} className="flex items-start gap-2 text-sm text-foreground/80">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-400">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/10 text-xs font-semibold text-success">
                   {index + 1}
                 </span>
                 <span>{title}</span>
@@ -70,10 +71,10 @@ export default async function ScenarioRunPage({
           <p className="mt-3 text-xs text-muted-foreground">
             Шаги выполняются автоматически; результат появится в разделе «Запуски».
           </p>
-        </div>
+        </Card>
       )}
 
-      <div className="mt-6 max-w-2xl rounded-lg border border-border bg-card p-4">
+      <Card className="mt-6 max-w-2xl rounded-lg border border-border bg-card p-4">
         <RunForm
           spec={spec}
           projects={projects.map((project) => ({
@@ -88,7 +89,7 @@ export default async function ScenarioRunPage({
           initialProjectId={contextProjectId}
           redirectTo={contextProjectId ? `/projects/${contextProjectId}/results` : undefined}
         />
-      </div>
+      </Card>
     </AppShell>
   );
 }

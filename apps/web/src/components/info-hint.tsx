@@ -53,7 +53,7 @@ export default function InfoHint({
         className={
           open
             ? "inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
-            : "inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground hover:border-emerald-500/30 hover:text-emerald-400"
+            : "inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground hover:border-success/30 hover:text-success"
         }
       >
         ?

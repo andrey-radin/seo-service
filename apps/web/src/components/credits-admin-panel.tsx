@@ -96,10 +96,10 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+        <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
       )}
 
       {/* Прайс */}
@@ -141,7 +141,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                           {row.role === "admin" ? "админ" : "пользователь"}
                         </span>
                         {isBlocked && (
-                          <span className="rounded bg-red-500/10 px-2 py-0.5 text-xs text-red-400">
+                          <span className="rounded bg-danger/10 px-2 py-0.5 text-xs text-danger">
                             заблокирован
                           </span>
                         )}
@@ -157,7 +157,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                           <p
                             className={
                               row.today.available <= 0
-                                ? "font-semibold text-red-400"
+                                ? "font-semibold text-danger"
                                 : "text-muted-foreground"
                             }
                           >
@@ -242,7 +242,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                 <div className="text-right">
                   <span
                     className={
-                      entry.delta >= 0 ? "text-emerald-400" : "text-red-400"
+                      entry.delta >= 0 ? "text-success" : "text-danger"
                     }
                   >
                     {entry.delta >= 0 ? "+" : ""}

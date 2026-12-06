@@ -53,7 +53,7 @@ export default function NotificationsPanel() {
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Уведомления</h1>
-        <span className={`text-xs ${connected ? "text-emerald-400" : "text-muted-foreground"}`}>
+        <span className={`text-xs ${connected ? "text-success" : "text-muted-foreground"}`}>
           {connected ? "● на связи" : "○ нет соединения"}
         </span>
       </div>
@@ -72,7 +72,7 @@ export default function NotificationsPanel() {
               <div className="flex items-center justify-between">
                 <span className="font-medium text-foreground/90">{item.titleRu}</span>
                 {item.actionRequired && (
-                  <span className="rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400">
+                  <span className="rounded bg-warning/10 px-2 py-0.5 text-xs text-warning">
                     требуется действие
                   </span>
                 )}

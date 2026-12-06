@@ -115,7 +115,7 @@ export default async function InboxPage() {
                     <div className="min-w-0">
                       <Link
                         href={`/projects/${item.projectId}/content/${item.itemId}` as Route}
-                        className="font-medium text-foreground hover:text-emerald-400"
+                        className="font-medium text-foreground hover:text-success"
                       >
                         {item.title}
                       </Link>
@@ -139,7 +139,7 @@ export default async function InboxPage() {
                 {data.failedRuns.map((run) => (
                   <li key={run.runId} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
                     <div className="min-w-0">
-                      <Link href={`/runs/${run.runId}` as Route} className="font-medium text-foreground hover:text-emerald-400">
+                      <Link href={`/runs/${run.runId}` as Route} className="font-medium text-foreground hover:text-success">
                         {runToolLabel(run.toolId) ?? run.kind}
                       </Link>
                       <span className="ml-2 text-xs text-muted-foreground">{run.projectName}</span>
@@ -164,7 +164,7 @@ export default async function InboxPage() {
                     <div className="min-w-0">
                       <Link
                         href={`/projects/${action.projectId}/actions` as Route}
-                        className="font-medium text-foreground hover:text-emerald-400"
+                        className="font-medium text-foreground hover:text-success"
                       >
                         {action.titleRu}
                       </Link>

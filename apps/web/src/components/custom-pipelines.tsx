@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Card } from "@/components/ui/card";
 
 /**
  * UI пользовательских пайплайнов (спека pipeline-formalization):
@@ -227,7 +228,7 @@ export default function CustomPipelines({
 
   return (
     <section className="mt-6 space-y-4">
-      <div className="rounded-lg border border-border bg-card p-4">
+      <Card className="rounded-lg border border-border bg-card p-4">
         <h3 className="font-semibold text-foreground">Из чего собирать: инструменты и сценарии</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           {refs.length} доступных шагов. В описании сценария каждый шаг ссылается на идентификатор
@@ -243,7 +244,7 @@ export default function CustomPipelines({
             ))}
           </ul>
         </details>
-      </div>
+      </Card>
 
       <form className="rounded-lg border border-border bg-card p-4" onSubmit={create}>
         <h3 className="font-semibold text-foreground">Новый сценарий</h3>
@@ -274,10 +275,10 @@ export default function CustomPipelines({
         </button>
       </form>
 
-      {error && <p role="alert" className="rounded-md bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
-      {notice && <p className="rounded-md bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+      {notice && <p className="rounded-md bg-success/10 p-3 text-sm text-success">{notice}</p>}
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <Card className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left text-sm">
           <thead className="text-muted-foreground">
             <tr><th className="p-3">Сценарий</th><th>Версия</th><th>Статус</th><th>Действия</th></tr>
@@ -308,7 +309,7 @@ export default function CustomPipelines({
             )}
           </tbody>
         </table>
-      </div>
+      </Card>
     </section>
   );
 }

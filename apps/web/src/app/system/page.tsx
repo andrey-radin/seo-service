@@ -6,6 +6,7 @@ import MermaidDiagram from "@/components/mermaid-diagram";
 import { describeCron } from "@/lib/cron-view";
 import { getDb, withWorkspace } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -134,9 +135,9 @@ const SYSTEMS: SystemCard[] = [
 
 const MODE_STYLES: Record<Mode, string> = {
   "По кнопке": "bg-muted text-foreground/80",
-  "Автоматом": "bg-emerald-500/10 text-emerald-300",
-  "По кнопке + расписание": "bg-sky-500/10 text-sky-300",
-  "Нужен ключ": "bg-amber-500/10 text-amber-300",
+  "Автоматом": "bg-success/10 text-success",
+  "По кнопке + расписание": "bg-info/10 text-info",
+  "Нужен ключ": "bg-warning/10 text-warning",
 };
 
 /** Карта системы: из чего состоит SEO-центр и как части связаны. */
@@ -198,7 +199,7 @@ export default async function SystemPage() {
         <h2 className="text-base font-medium text-foreground/90">Системы</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {SYSTEMS.map((system) => (
-            <div key={system.name} className="rounded-lg border border-border bg-card p-4">
+            <Card key={system.name} className="rounded-lg border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-sm font-medium text-foreground">{system.name}</h3>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${MODE_STYLES[system.mode]}`}>
@@ -208,11 +209,11 @@ export default async function SystemPage() {
               <p className="mt-2 text-sm text-muted-foreground">{system.what}</p>
               <Link
                 href={system.href as Route}
-                className="mt-2 inline-block text-xs font-medium text-emerald-400 hover:underline"
+                className="mt-2 inline-block text-xs font-medium text-success hover:underline"
               >
                 {system.where} →
               </Link>
-            </div>
+            </Card>
           ))}
         </div>
       </section>
@@ -227,7 +228,7 @@ export default async function SystemPage() {
             Расписаний пока нет — создайте их в разделе «Мониторинг» проекта.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
+          <Card className="mt-3 overflow-x-auto rounded-lg border border-border bg-card">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -255,9 +256,9 @@ export default async function SystemPage() {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] ${
                           schedule.status === "active"
-                            ? "bg-emerald-500/10 text-emerald-300"
+                            ? "bg-success/10 text-success"
                             : schedule.status === "paused"
-                              ? "bg-amber-500/10 text-amber-300"
+                              ? "bg-warning/10 text-warning"
                               : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -278,7 +279,7 @@ export default async function SystemPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Card>
         )}
       </section>
 

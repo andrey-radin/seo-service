@@ -9,6 +9,7 @@ import { loadMonitoringCharts } from "@/lib/monitoring-charts";
 import { parseAuditSnapshot } from "@/lib/audit-snapshot";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,7 @@ export default async function ProjectMonitoringPage({ params }: {
         {!diff ? (
           <p className="mt-5 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Снимков пока нет. Запустите аудит проекта.</p>
         ) : diff.kind === "baseline" ? (
-          <div className="mt-5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+          <div className="mt-5 rounded-md border border-success/30 bg-success/10 p-4 text-sm text-success">
             Baseline создан: {diff.snapshot.pages.length} страниц, {diff.snapshot.findings.length} находок. Следующий аудит покажет изменения.
           </div>
         ) : (
@@ -92,10 +93,10 @@ export default async function ProjectMonitoringPage({ params }: {
                 ["Ухудшились", diff.findings.worsened.length],
                 ["Улучшились", diff.findings.improved.length],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-lg border border-border bg-card p-3">
+                <Card key={String(label)} className="rounded-lg border border-border bg-card p-3">
                   <div className="text-xs text-muted-foreground">{label}</div>
                   <div className="mt-1 text-xl font-semibold text-foreground">{value}</div>
-                </div>
+                </Card>
               ))}
             </div>
             <section className="rounded-lg border border-border bg-card p-4">
@@ -137,12 +138,12 @@ export default async function ProjectMonitoringPage({ params }: {
           </div>
         )}
         {quickWins.length > 0 && (
-          <section className="mt-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10/50 p-4">
+          <section className="mt-6 rounded-lg border border-success/30 bg-success/10/50 p-4">
             <h2 className="font-medium text-foreground">Быстрые победы</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Ключи на позициях 11–30: дотянуть до ТОП-10 дешевле, чем выводить новые. Обновите title/description и докройте раздел на целевой странице.
             </p>
-            <ul className="mt-3 divide-y divide-emerald-500/20">
+            <ul className="mt-3 divide-y divide-success/20">
               {quickWins.map((win) => (
                 <li key={`${win.keywordId}|${win.engine}|${win.region}|${win.device}`} className="flex flex-wrap items-baseline gap-x-3 py-2 text-sm">
                   <span className="font-medium text-foreground">{win.phrase}</span>

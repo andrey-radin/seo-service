@@ -24,8 +24,8 @@ const SCHEDULE_KIND_LABELS: Record<string, string> = {
 };
 
 const toneClasses = {
-  emerald: "bg-emerald-500/10 text-emerald-300",
-  amber: "bg-amber-500/10 text-amber-300",
+  emerald: "bg-success/10 text-success",
+  amber: "bg-warning/10 text-warning",
   zinc: "bg-muted text-foreground/80",
 };
 
@@ -204,7 +204,7 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
         </div>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
 
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-left text-sm">

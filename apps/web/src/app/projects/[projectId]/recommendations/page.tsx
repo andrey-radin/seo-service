@@ -42,7 +42,7 @@ export default async function ProjectRecommendationsPage({ params }: {
       return (
         <>
           <h2 className="text-lg font-semibold text-foreground">Рекомендации проекта</h2>
-          <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
+          <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
             Раздел рекомендаций требует обновления базы данных. Примените миграции проекта и обновите страницу.
           </p>
         </>

@@ -96,11 +96,11 @@ export default function SetupForm() {
           Одноразовый код из SETUP_CODE в .env сервера.
         </p>
       </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-amber-600 py-2 text-white hover:bg-amber-500 disabled:opacity-50"
+        className="w-full rounded-md bg-amber-600 py-2 text-white hover:bg-warning disabled:opacity-50"
       >
         {loading ? "Создание…" : "Создать администратора"}
       </button>

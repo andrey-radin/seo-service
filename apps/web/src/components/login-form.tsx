@@ -62,7 +62,7 @@ export default function LoginForm() {
           className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <button
         type="submit"
         disabled={loading}

@@ -29,6 +29,7 @@ import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import { buildOnboardingSteps } from "@/lib/onboarding";
 import EmptyState from "@/components/empty-state";
 import FindingsPanel from "@/components/findings-panel";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -84,18 +85,18 @@ function KpiCard({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/30 p-4">
+    <Card className="rounded-lg border border-border bg-muted/30 p-4">
       <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-2 text-3xl font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
       <div className="mt-2 text-xs text-muted-foreground">{children}</div>
-    </div>
+    </Card>
   );
 }
 
 /** Дельта к прошлому окну: рост — зелёный, падение — красный, ноль/н/д — нейтрально. */
 function Delta({ value }: { value: number | null }) {
   if (value === null) return <>сравнение н/д</>;
-  const cls = value > 0 ? "text-emerald-400" : value < 0 ? "text-red-400" : "";
+  const cls = value > 0 ? "text-success" : value < 0 ? "text-danger" : "";
   return (
     <span className={cls}>
       {value > 0 ? "+" : ""}
@@ -370,7 +371,7 @@ export default async function ProjectPage({
               <li key={step.key} className="flex items-start gap-3">
                 <span
                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
-                    step.done ? "bg-emerald-500/10 text-emerald-400" : "bg-muted text-muted-foreground"
+                    step.done ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
                   }`}
                   aria-hidden="true"
                 >
@@ -380,7 +381,7 @@ export default async function ProjectPage({
                   {step.done ? (
                     <span className="text-sm text-muted-foreground line-through">{step.title}</span>
                   ) : (
-                    <Link href={step.href as Route} className="text-sm font-medium text-emerald-400 hover:underline">
+                    <Link href={step.href as Route} className="text-sm font-medium text-success hover:underline">
                       {step.title}
                     </Link>
                   )}
@@ -408,7 +409,7 @@ export default async function ProjectPage({
             <Link
               key={href}
               href={`${href}${href.startsWith("/scenarios/") || href.startsWith("/tools/") ? `?project=${projectId}` : ""}` as Route}
-              className="rounded-lg border border-border p-3 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
+              className="rounded-lg border border-border p-3 hover:border-success/30 hover:bg-emerald-500/10/30"
             >
               <div className="text-sm font-medium text-foreground/90">{title}</div>
               <p className="mt-1 text-xs text-muted-foreground">{description}</p>
@@ -426,17 +427,17 @@ export default async function ProjectPage({
         const info = findingsBySeverity.get("info") ?? 0;
         const ringColor = health === null ? "#a1a1aa" : health >= 80 ? "#10b981" : health >= 50 ? "#f59e0b" : "#ef4444";
         return (
-          <div className="mt-4 rounded-lg border border-border bg-card p-5">
+          <Card className="mt-4 rounded-lg border border-border bg-card p-5">
             <div className="flex flex-wrap items-center gap-8">
               <HealthRing value={health} color={ringColor} />
               <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
                 <div>
                   <div className="text-xs text-muted-foreground">Критичные</div>
-                  <div className="text-xl font-semibold tabular-nums text-red-400">{critical}</div>
+                  <div className="text-xl font-semibold tabular-nums text-danger">{critical}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">Предупреждения</div>
-                  <div className="text-xl font-semibold tabular-nums text-amber-400">{warning}</div>
+                  <div className="text-xl font-semibold tabular-nums text-warning">{warning}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">Инфо</div>
@@ -490,7 +491,7 @@ export default async function ProjectPage({
                 </div>
               </div>
             )}
-          </div>
+          </Card>
         );
       })()}
 
@@ -516,8 +517,8 @@ export default async function ProjectPage({
             value={kpi.positions.top10 === null || kpi.positions.tracked === null ? "н/д" : `${kpi.positions.top10} / ${kpi.positions.tracked}`}
           >
             средняя позиция {metric(kpi.positions.averagePosition, 1)} · рост{" "}
-            <span className="text-emerald-400">{metric(kpi.positions.improved)}</span> · падение{" "}
-            <span className="text-red-400">{metric(kpi.positions.declined)}</span>
+            <span className="text-success">{metric(kpi.positions.improved)}</span> · падение{" "}
+            <span className="text-danger">{metric(kpi.positions.declined)}</span>
           </KpiCard>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">{kpi.notes.join(" ")}</p>
@@ -575,7 +576,7 @@ export default async function ProjectPage({
                 </div>
                 {task.affected.length > 0 && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-xs font-medium text-emerald-400 hover:underline">
+                    <summary className="cursor-pointer text-xs font-medium text-success hover:underline">
                       Список страниц ({task.affected.length})
                     </summary>
                     <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted p-3">
@@ -586,7 +587,7 @@ export default async function ProjectPage({
                               href={url}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-emerald-400 hover:underline"
+                              className="text-success hover:underline"
                             >
                               {url}
                             </a>
@@ -602,7 +603,7 @@ export default async function ProjectPage({
             ))}
           </ul>
         )}
-        <Link href={`/projects/${projectId}/actions` as Route} className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline">
+        <Link href={`/projects/${projectId}/actions` as Route} className="mt-3 inline-block text-sm font-medium text-success hover:underline">
           Открыть план SEO-работ →
         </Link>
       </Section>
@@ -710,7 +711,7 @@ export default async function ProjectPage({
                               health.reason ??
                               `canary: drift ${health.driftPercent ?? "?"}% — требуется обновление селекторов парсера`
                             }
-                            className="rounded bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400"
+                            className="rounded bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium text-danger"
                           >
                             на паузе
                           </span>
@@ -718,7 +719,7 @@ export default async function ProjectPage({
                         {coldStart ? (
                           <span
                             title={`Мало проверок (${row.baseSize} < ${COLD_START_MIN_CHECKS}): метрики не репрезентативны, фокус на on-site GEO readiness`}
-                            className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
+                            className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning"
                           >
                             холодный старт
                           </span>
@@ -741,7 +742,7 @@ export default async function ProjectPage({
                             {sentiment.score > 0 ? "+" : ""}
                             {sentiment.score.toFixed(2)}
                             {sentiment.negativeShare !== null && sentiment.negativeShare > 0 ? (
-                              <span className="ml-1 text-xs text-red-400">
+                              <span className="ml-1 text-xs text-danger">
                                 · негатив {percent(sentiment.negativeShare)}
                               </span>
                             ) : null}
@@ -802,7 +803,7 @@ export default async function ProjectPage({
                         href={c.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-emerald-400 hover:underline"
+                        className="text-success hover:underline"
                       >
                         {c.domain}
                       </a>
@@ -834,7 +835,7 @@ export default async function ProjectPage({
                     {neuroSources.gapDomains.slice(0, 20).map((d) => (
                       <tr key={d.domain} className="border-b border-border">
                         <td className="py-1.5 pr-2 text-foreground/90">{d.domain}</td>
-                        <td className="py-1.5 pr-2 text-amber-400">{d.gapCitations}</td>
+                        <td className="py-1.5 pr-2 text-warning">{d.gapCitations}</td>
                         <td className="py-1.5 text-muted-foreground">{d.totalCitations}</td>
                       </tr>
                     ))}
@@ -871,7 +872,7 @@ export default async function ProjectPage({
       >
         <Link
           href={`/projects/${projectId}/results` as Route}
-          className="inline-block rounded-md border border-emerald-500/30 px-3 py-1.5 text-sm text-emerald-400 hover:bg-emerald-500/10"
+          className="inline-block rounded-md border border-success/30 px-3 py-1.5 text-sm text-success hover:bg-emerald-500/10"
         >
           Открыть запуски и отчёты →
         </Link>

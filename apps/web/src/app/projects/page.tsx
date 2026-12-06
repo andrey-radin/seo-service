@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
 import ProjectForm from "@/components/project-form";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -28,20 +29,20 @@ export default async function ProjectsPage() {
         </Link>
       </div>
       {projects.length === 0 ? (
-        <div className="mt-6 max-w-xl rounded-lg border border-border bg-card p-6">
+        <Card className="mt-6 max-w-xl rounded-lg border border-border bg-card p-6">
           <h2 className="font-medium text-foreground/90">Добавьте первый сайт</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Укажите домен и параметры проверки, чтобы начать аудит и мониторинг.
           </p>
           <div className="mt-4"><ProjectForm /></div>
-        </div>
+        </Card>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {projects.map((project) => (
             <Link
               key={project.id}
               href={`/projects/${project.id}` as Route}
-              className="rounded-lg border border-border bg-card p-4 hover:border-emerald-500/30 hover:bg-emerald-500/10/30"
+              className="rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-emerald-500/10/30"
             >
               <div className="font-medium text-foreground/90">{project.name}</div>
               <div className="mt-1 text-sm text-muted-foreground">{project.domain}</div>

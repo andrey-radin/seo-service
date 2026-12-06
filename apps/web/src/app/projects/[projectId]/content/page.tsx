@@ -39,7 +39,7 @@ export default async function ProjectContentPage({ params }: {
       <>
         <h2 className="text-lg font-semibold text-foreground">Контент проекта</h2>
         <p className="mt-1 text-sm text-muted-foreground">{project.name} · {project.domain}</p>
-        <Link href={`/projects/${projectId}/content/calendar` as Route} className="mt-3 inline-block text-sm font-medium text-emerald-400 hover:underline">
+        <Link href={`/projects/${projectId}/content/calendar` as Route} className="mt-3 inline-block text-sm font-medium text-success hover:underline">
           Редакционный календарь →
         </Link>
         <ContentList projectId={projectId} initialItems={items} />
@@ -57,7 +57,7 @@ export default async function ProjectContentPage({ params }: {
       return (
         <>
           <h2 className="text-lg font-semibold text-foreground">Контент проекта</h2>
-          <p className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
+          <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
             Раздел контента требует обновления базы данных. Примените миграции проекта и обновите страницу.
           </p>
         </>

@@ -49,9 +49,9 @@ const SESSION_STATUS_LABELS: Record<string, string> = {
 };
 
 const CREDENTIAL_STATUS_COLOR: Record<string, string> = {
-  valid: "text-emerald-400",
-  expired: "text-amber-400",
-  revoked: "text-red-400",
+  valid: "text-success",
+  expired: "text-warning",
+  revoked: "text-danger",
   unknown: "text-muted-foreground",
 };
 
@@ -142,10 +142,10 @@ export function IntegrationsAdminPanel({
       </p>
 
       {error && (
-        <p className="mt-4 rounded bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+        <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>
+        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
       )}
 
       <section className="mt-6 rounded-lg border border-border bg-card p-4">
@@ -280,16 +280,16 @@ export function IntegrationsAdminPanel({
                       <span
                         className={
                           session.status === "active"
-                            ? "rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-300"
+                            ? "rounded bg-success/10 px-2 py-0.5 text-xs text-success"
                             : session.status === "captcha"
-                              ? "rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300"
+                              ? "rounded bg-warning/10 px-2 py-0.5 text-xs text-warning"
                               : "rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                         }
                       >
                         {SESSION_STATUS_LABELS[session.status] ?? session.status}
                       </span>
                       {!session.volumeEncrypted && (
-                        <span className="rounded bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300">
+                        <span className="rounded bg-warning/10 px-2 py-0.5 text-xs text-warning">
                           нешифрованный том
                         </span>
                       )}

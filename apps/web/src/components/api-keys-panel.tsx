@@ -111,11 +111,11 @@ export default function ApiKeysPanel({
         sha256. Блокировка пользователя отключает его ключи.
       </p>
 
-      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
 
       {secret && (
-        <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
-          <p className="text-xs font-medium text-amber-300">
+        <div className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3">
+          <p className="text-xs font-medium text-warning">
             Сохраните ключ сейчас — больше он не покажется:
           </p>
           <div className="mt-2 flex items-center gap-2">
@@ -125,14 +125,14 @@ export default function ApiKeysPanel({
             <button
               type="button"
               onClick={copySecret}
-              className="shrink-0 rounded-md border border-amber-500/40 px-2 py-1 text-xs text-amber-300 hover:bg-amber-500/10"
+              className="shrink-0 rounded-md border border-warning/40 px-2 py-1 text-xs text-warning hover:bg-warning/10"
             >
               {copied ? "скопировано" : "копировать"}
             </button>
             <button
               type="button"
               onClick={() => setSecret(null)}
-              className="shrink-0 rounded-md px-2 py-1 text-xs text-amber-300 hover:bg-amber-500/10"
+              className="shrink-0 rounded-md px-2 py-1 text-xs text-warning hover:bg-warning/10"
             >
               скрыть
             </button>

@@ -271,7 +271,7 @@ export default function RunForm({
                 className="block text-sm font-medium text-foreground/80"
               >
                 {field.label}
-                {field.required && <span className="ml-1 text-red-400">*</span>}
+                {field.required && <span className="ml-1 text-danger">*</span>}
               </span>
             ) : (
               <label
@@ -279,7 +279,7 @@ export default function RunForm({
                 className="block text-sm font-medium text-foreground/80"
               >
                 {field.label}
-                {field.required && <span className="ml-1 text-red-400">*</span>}
+                {field.required && <span className="ml-1 text-danger">*</span>}
               </label>
             )}
 
@@ -301,7 +301,7 @@ export default function RunForm({
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleInList(field.name, region.code)}
-                          className="h-4 w-4 rounded border-border text-emerald-400"
+                          className="h-4 w-4 rounded border-border text-success"
                         />
                         <span>{region.name}</span>
                       </label>
@@ -309,10 +309,10 @@ export default function RunForm({
                   })}
                 </div>
                 {selectedRegionCodes.length === 0 && (
-                  <p className="mt-2 text-xs text-amber-400">Выберите хотя бы один регион.</p>
+                  <p className="mt-2 text-xs text-warning">Выберите хотя бы один регион.</p>
                 )}
                 {selectedRegionCodes.length > 1 && (
-                  <p className="mt-2 text-xs text-emerald-400">
+                  <p className="mt-2 text-xs text-success">
                     Выбрано регионов: {selectedRegionCodes.length} — будет создано{" "}
                     {runCountWord(selectedRegionCodes.length)} по одному на каждый.
                   </p>
@@ -355,15 +355,15 @@ export default function RunForm({
                       ))}
                 </select>
                 {noProject && (
-                  <p className="mt-1 text-xs text-amber-400">Сначала выберите проект.</p>
+                  <p className="mt-1 text-xs text-warning">Сначала выберите проект.</p>
                 )}
                 {!noProject && field.kind === "keywordSet" && keywordSets.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-400">
+                  <p className="mt-1 text-xs text-warning">
                     У проекта нет наборов фраз — запустите «Семантику» или импорт.
                   </p>
                 )}
                 {!noProject && field.kind === "promptSet" && promptSets.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-400">
+                  <p className="mt-1 text-xs text-warning">
                     У проекта нет наборов промптов — создайте их в нейро-мониторинге.
                   </p>
                 )}
@@ -400,7 +400,7 @@ export default function RunForm({
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleInList(field.name, option)}
-                          className="h-4 w-4 rounded border-border text-emerald-400"
+                          className="h-4 w-4 rounded border-border text-success"
                         />
                         <span>{field.optionLabels?.[option] ?? option}</span>
                       </label>
@@ -449,7 +449,7 @@ export default function RunForm({
                   className="w-full rounded-lg border border-border px-3 py-2 font-mono text-xs"
                 />
                 {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
-                {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
+                {uploadNote && !uploading && <p className="text-xs text-success">{uploadNote}</p>}
               </div>
             ) : field.kind === "importFile" ? (
               <div className="mt-1 space-y-1">
@@ -473,7 +473,7 @@ export default function RunForm({
                   className="w-full rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs"
                 />
                 {uploading && <p className="text-xs text-muted-foreground">Загружаем файл…</p>}
-                {uploadNote && !uploading && <p className="text-xs text-emerald-400">{uploadNote}</p>}
+                {uploadNote && !uploading && <p className="text-xs text-success">{uploadNote}</p>}
               </div>
             ) : (
               <input
@@ -492,13 +492,13 @@ export default function RunForm({
 
       <div aria-live="polite">
         {issues.length > 0 && (
-          <ul className="list-disc pl-5 text-sm text-red-400">
+          <ul className="list-disc pl-5 text-sm text-danger">
             {issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         )}
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
       </div>
 
       <button

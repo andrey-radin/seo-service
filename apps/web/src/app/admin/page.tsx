@@ -11,6 +11,7 @@ import {
   listWorkerHeartbeats,
   providerBudgets,
 } from "@seo/db";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -115,12 +116,12 @@ export default async function AdminOverviewPage() {
     {
       label: "Воркеры активны",
       value: `${activeWorkers}/${workers.length}`,
-      tone: activeWorkers === 0 ? "text-red-400" : "text-emerald-400",
+      tone: activeWorkers === 0 ? "text-danger" : "text-success",
     },
     {
       label: "Мёртвых в DLQ",
       value: String(deadJobs),
-      tone: deadJobs > 0 ? "text-red-400" : "text-foreground/90",
+      tone: deadJobs > 0 ? "text-danger" : "text-foreground/90",
     },
     {
       label: "Интеграций настроено",
@@ -145,10 +146,10 @@ export default async function AdminOverviewPage() {
       {/* KPI-плитки в стиле AutoSEO Admin */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="rounded-lg border border-border bg-card p-4">
+          <Card key={kpi.label} className="rounded-lg border border-border bg-card p-4">
             <div className="text-xs text-muted-foreground">{kpi.label}</div>
             <div className={`mt-1 text-2xl font-semibold ${kpi.tone}`}>{kpi.value}</div>
-          </div>
+          </Card>
         ))}
       </div>
 
@@ -170,7 +171,7 @@ export default async function AdminOverviewPage() {
                     {worker.lane} · v{worker.version}
                   </span>
                 </div>
-                <span className={worker.stale ? "text-red-400" : "text-emerald-400"}>
+                <span className={worker.stale ? "text-danger" : "text-success"}>
                   {worker.stale ? "нет сигнала" : `активен · ${worker.lastSeenAt.toISOString()}`}
                 </span>
               </li>
@@ -189,7 +190,7 @@ export default async function AdminOverviewPage() {
             {Object.entries(queue.byStatus).map(([status, count]) => (
               <li key={status} className="flex items-center justify-between text-sm">
                 <span className="text-foreground/80">{JOB_STATUS_LABELS[status] ?? status}</span>
-                <span className={status === "dead" ? "font-semibold text-red-400" : "text-muted-foreground"}>
+                <span className={status === "dead" ? "font-semibold text-danger" : "text-muted-foreground"}>
                   {count}
                 </span>
               </li>
@@ -234,7 +235,7 @@ export default async function AdminOverviewPage() {
                     <span className="text-foreground/90">{budget.provider}</span>
                     <span className="ml-2 text-muted-foreground">{budget.period}</span>
                   </div>
-                  <span className={nearLimit ? "font-semibold text-red-400" : "text-muted-foreground"}>
+                  <span className={nearLimit ? "font-semibold text-danger" : "text-muted-foreground"}>
                     {`${budget.used} / ${budget.limit} ${budget.currency} (${percent}%)`}
                     {budget.hardStop ? " · hard stop" : ""}
                   </span>
@@ -252,7 +253,7 @@ export default async function AdminOverviewPage() {
           {integrationStatus.map((integration) => (
             <li key={integration.name} className="flex items-center justify-between text-sm">
               <span className="text-foreground/80">{integration.name}</span>
-              <span className={integration.enabled ? "text-emerald-400" : "text-muted-foreground"}>
+              <span className={integration.enabled ? "text-success" : "text-muted-foreground"}>
                 {integration.enabled ? "настроено" : "не настроено"}
               </span>
             </li>

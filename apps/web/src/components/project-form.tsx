@@ -142,8 +142,8 @@ export default function ProjectForm({ project }: ProjectFormProps) {
         />
         Рендерить JavaScript при проверке
       </label>
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      {saved && <p role="status" className="text-sm text-emerald-400">Изменения сохранены</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {saved && <p role="status" className="text-sm text-success">Изменения сохранены</p>}
       <button
         type="submit"
         disabled={loading}

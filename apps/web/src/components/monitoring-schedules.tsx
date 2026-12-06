@@ -21,8 +21,8 @@ const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
 const secondaryClass = "rounded-lg border border-border px-3 py-2 text-sm text-foreground/80 hover:bg-muted disabled:opacity-50";
 const toneClasses = {
-  emerald: "bg-emerald-500/10 text-emerald-300",
-  amber: "bg-amber-500/10 text-amber-300",
+  emerald: "bg-success/10 text-success",
+  amber: "bg-warning/10 text-warning",
   zinc: "bg-muted text-foreground/80",
 };
 
@@ -170,7 +170,7 @@ export default function MonitoringSchedules({
         </div>
       </form>
 
-      {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
 
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-left text-sm">

@@ -40,7 +40,7 @@ export default function RecommendationsList({
           {recommendation.itemId ? (
             <Link
               href={`/projects/${projectId}/content/${recommendation.itemId}` as Route}
-              className="mt-3 inline-block text-sm text-emerald-400 hover:underline"
+              className="mt-3 inline-block text-sm text-success hover:underline"
             >
               Открыть контент →
             </Link>

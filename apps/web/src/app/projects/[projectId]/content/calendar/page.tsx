@@ -11,6 +11,7 @@ import {
 import { buildEditorialCalendar } from "@/lib/editorial-calendar";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export default async function EditorialCalendarPage({ params }: {
         <p className="mt-1 text-sm text-muted-foreground">
           {project.name}: материалы, ответственные и ближайшие запуски. Материалы без расписания явно помечены «Без срока».
         </p>
-        <div className="mt-5 overflow-x-auto rounded-lg border border-border bg-card">
+        <Card className="mt-5 overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted text-xs text-muted-foreground">
               <tr><th className="px-3 py-2">Дата</th><th className="px-3 py-2">Материал</th><th className="px-3 py-2">Статус</th><th className="px-3 py-2">Ответственный</th><th className="px-3 py-2">План</th></tr>
@@ -64,17 +65,17 @@ export default async function EditorialCalendarPage({ params }: {
                 <tr key={`${row.itemId ?? row.scheduleId}:${index}`}>
                   <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{row.date ?? "—"}</td>
                   <td className="px-3 py-2">
-                    {row.itemId ? <Link href={`/projects/${projectId}/content/${row.itemId}` as Route} className="text-emerald-400 hover:underline">{row.title}</Link> : row.title}
+                    {row.itemId ? <Link href={`/projects/${projectId}/content/${row.itemId}` as Route} className="text-success hover:underline">{row.title}</Link> : row.title}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{row.status}</td>
                   <td className="px-3 py-2 text-muted-foreground">{row.owner}</td>
-                  <td className="px-3 py-2"><span className={row.state === "Запланировано" ? "text-emerald-400" : "text-muted-foreground"}>{row.state}</span></td>
+                  <td className="px-3 py-2"><span className={row.state === "Запланировано" ? "text-success" : "text-muted-foreground"}>{row.state}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
           {rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">Материалов и расписаний пока нет.</p>}
-        </div>
+        </Card>
       </>
     );
   } catch (error) {

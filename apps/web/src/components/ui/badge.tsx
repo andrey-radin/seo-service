@@ -5,11 +5,11 @@ export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | 
 
 const tones: Record<BadgeTone, string> = {
   neutral: "border-border bg-muted text-muted-foreground",
-  success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-  warning: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-  danger: "border-red-500/30 bg-red-500/10 text-red-400",
-  info: "border-sky-500/30 bg-sky-500/10 text-sky-400",
-  brand: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  success: "border-success/30 bg-success/10 text-success",
+  warning: "border-warning/30 bg-warning/10 text-warning",
+  danger: "border-danger/30 bg-danger/10 text-danger",
+  info: "border-info/30 bg-info/10 text-info",
+  brand: "border-success/40 bg-success/15 text-success",
 };
 
 export function Badge({

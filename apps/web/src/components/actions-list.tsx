@@ -74,7 +74,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
         </button>
         <span className="text-sm text-muted-foreground">Сначала важное: приоритет, трудоёмкость, срок</span>
       </div>
-      {error && <p className="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 rounded-md bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       {visible.length === 0 ? (
         <p className="mt-4 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           Активных действий нет. Запустите аудит или «Советы по росту», чтобы собрать приоритеты.
@@ -127,11 +127,11 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                 </div>
                 {action.affected.length > 0 && (
                   <details className="mt-3">
-                    <summary className="cursor-pointer text-xs font-medium text-emerald-400">Список страниц</summary>
+                    <summary className="cursor-pointer text-xs font-medium text-success">Список страниц</summary>
                     <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-md bg-muted p-3">
                       {action.affected.map((url, index) => (
                         <li key={`${url}:${index}`} className="break-all text-xs text-muted-foreground">
-                          {url.startsWith("http") ? <a href={url} target="_blank" rel="noreferrer" className="text-emerald-400 hover:underline">{url}</a> : url}
+                          {url.startsWith("http") ? <a href={url} target="_blank" rel="noreferrer" className="text-success hover:underline">{url}</a> : url}
                         </li>
                       ))}
                     </ul>

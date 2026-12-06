@@ -94,7 +94,7 @@ export default function EnvKeysPanel({ initialKeys }: { initialKeys: EnvKeyView[
                 <code>{key.name}</code>
                 {" · "}
                 {key.configured ? (
-                  <span className="text-emerald-400">настроено ({key.masked})</span>
+                  <span className="text-success">настроено ({key.masked})</span>
                 ) : (
                   <span className="text-muted-foreground">не задано</span>
                 )}
@@ -106,13 +106,13 @@ export default function EnvKeysPanel({ initialKeys }: { initialKeys: EnvKeyView[
               value={drafts[key.name] ?? ""}
               onChange={(event) => setDraft(key.name, event.target.value)}
               placeholder={key.configured ? "•••• (не менять)" : "ввести значение"}
-              className="w-full rounded-lg border border-border px-3 py-1.5 text-sm focus:border-emerald-500/40 focus:outline-none"
+              className="w-full rounded-lg border border-border px-3 py-1.5 text-sm focus:border-success/40 focus:outline-none"
             />
           </div>
         ))}
       </div>
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      {notice && <p className="mt-3 text-sm text-emerald-400">{notice}</p>}
+      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {notice && <p className="mt-3 text-sm text-success">{notice}</p>}
       <button
         type="button"
         onClick={save}

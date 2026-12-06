@@ -12,6 +12,7 @@ import {
   type ContentDetailView,
   type ContentItemView,
 } from "@/lib/content-view";
+import { Card } from "@/components/ui/card";
 
 interface SourceDraft {
   id: string;
@@ -209,9 +210,9 @@ export default function ContentList({ projectId, initialItems }: {
       <p className="text-xs text-muted-foreground">
         План, производство и refresh ставятся в очередь через общий run API. Production останавливается перед ручным ревью; релиз выполняется отдельно.
       </p>
-      {error && <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
       {runId && (
-        <p role="status" className="rounded-md bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+        <p role="status" className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">
           Запуск поставлен в очередь. <Link href={`/runs/${runId}` as Route} className="font-medium underline">Открыть запуск</Link>
         </p>
       )}
@@ -219,7 +220,7 @@ export default function ContentList({ projectId, initialItems }: {
         <form onSubmit={submit} className="grid gap-4 rounded-lg border border-border bg-card p-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <h2 className="font-medium text-foreground">{formTitle}</h2>
-            {action === "plan" && <p className="mt-1 text-xs text-amber-400">Будет сохранена только plan-версия. Производство нужно запустить отдельно после завершения плана.</p>}
+            {action === "plan" && <p className="mt-1 text-xs text-warning">Будет сохранена только plan-версия. Производство нужно запустить отдельно после завершения плана.</p>}
             {action === "refresh" && <p className="mt-1 text-xs text-muted-foreground">Refresh создаёт новую candidate-версию с точной lineage; текущая live-версия сохраняется до успешного релиза.</p>}
           </div>
           {!editingItemId && (
@@ -265,7 +266,7 @@ export default function ContentList({ projectId, initialItems }: {
           <div className="md:col-span-2">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-foreground/80">Исходные источники</h3>
-              <button type="button" className="text-sm text-emerald-400 hover:underline" onClick={() => setSources((current) => [...current, { id: crypto.randomUUID(), url: "", title: "", excerpt: "" }])}>Добавить источник</button>
+              <button type="button" className="text-sm text-success hover:underline" onClick={() => setSources((current) => [...current, { id: crypto.randomUUID(), url: "", title: "", excerpt: "" }])}>Добавить источник</button>
             </div>
             {sources.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Можно начать без источников; факты без подтверждения не пройдут gate.</p>}
             {sources.map((source, index) => (
@@ -283,7 +284,7 @@ export default function ContentList({ projectId, initialItems }: {
                   <label htmlFor={`source-excerpt-${index}`} className="text-xs text-muted-foreground">Цитата / факт</label>
                   <input id={`source-excerpt-${index}`} className={inputClass} value={source.excerpt} onChange={(event) => setSources((current) => current.map((item, i) => i === index ? { ...item, excerpt: event.target.value } : item))} />
                 </div>
-                <button type="button" className="text-left text-xs text-red-400 hover:underline" onClick={() => setSources((current) => current.filter((_, i) => i !== index))}>Удалить источник</button>
+                <button type="button" className="text-left text-xs text-danger hover:underline" onClick={() => setSources((current) => current.filter((_, i) => i !== index))}>Удалить источник</button>
               </fieldset>
             ))}
           </div>
@@ -296,24 +297,24 @@ export default function ContentList({ projectId, initialItems }: {
       {items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">Статей пока нет. Создайте первую — после worker она появится здесь.</div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <Card className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground"><tr><th className="px-4 py-3">Статья</th><th className="px-4 py-3">Статус</th><th className="px-4 py-3">Обновлена</th><th className="px-4 py-3">Версия</th><th className="px-4 py-3">Действия</th></tr></thead>
             <tbody className="divide-y divide-border">
               {items.map((item) => (
                 <tr key={item.id}>
                   <td className="px-4 py-3">
-                    <Link href={`/projects/${projectId}/content/${item.id}` as Route} className="font-medium text-foreground hover:text-emerald-400">{item.title ?? item.slug}</Link>
+                    <Link href={`/projects/${projectId}/content/${item.id}` as Route} className="font-medium text-foreground hover:text-success">{item.title ?? item.slug}</Link>
                     {item.title && <div className="text-xs text-muted-foreground">{item.slug}</div>}
                     {item.geoScore !== null && (
                       <span
                         title="Оценка цитируемости для ИИ (0–100): структура, FAQ, списки, источники, свежесть"
                         className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${
                           item.geoScore >= 75
-                            ? "bg-emerald-500/10 text-emerald-300"
+                            ? "bg-success/10 text-success"
                             : item.geoScore >= 50
-                              ? "bg-amber-500/10 text-amber-300"
-                              : "bg-red-500/10 text-red-300"
+                              ? "bg-warning/10 text-warning"
+                              : "bg-danger/10 text-danger"
                         }`}
                       >
                         ИИ-цитируемость {item.geoScore}
@@ -334,7 +335,7 @@ export default function ContentList({ projectId, initialItems }: {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </div>
   );

@@ -49,7 +49,7 @@ export default function ProjectManagementActions({
 
   return (
     <div className="space-y-4">
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
         <div>
           <div className="text-sm font-medium text-foreground/90">Экспорт данных проекта</div>
@@ -65,28 +65,28 @@ export default function ProjectManagementActions({
         </button>
       </div>
 
-      <details className="rounded-md border border-red-500/30 bg-red-500/10/40 p-3">
-        <summary className="cursor-pointer text-sm font-medium text-red-300">Удалить проект</summary>
-        <p className="mt-2 text-xs text-red-400">
+      <details className="rounded-md border border-danger/30 bg-danger/10/40 p-3">
+        <summary className="cursor-pointer text-sm font-medium text-danger">Удалить проект</summary>
+        <p className="mt-2 text-xs text-danger">
           Будут удалены данные проекта: краул, находки, семантика, позиции, контент и история.
           Для подтверждения введите домен <code>{domain}</code>.
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="text-xs text-red-300">
+          <label className="text-xs text-danger">
             Домен проекта
             <input
               value={confirmDomain}
               onChange={(event) => setConfirmDomain(event.target.value)}
               placeholder={domain}
               autoComplete="off"
-              className="mt-1 block w-56 rounded-md border border-red-500/30 bg-card px-2 py-1.5 text-sm text-foreground"
+              className="mt-1 block w-56 rounded-md border border-danger/30 bg-card px-2 py-1.5 text-sm text-foreground"
             />
           </label>
           <button
             type="button"
             disabled={pending !== null || confirmDomain !== domain}
             onClick={() => void run("delete")}
-            className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-500 disabled:opacity-50"
+            className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-danger disabled:opacity-50"
           >
             {pending === "delete" ? "Ставим в очередь…" : "Удалить проект"}
           </button>

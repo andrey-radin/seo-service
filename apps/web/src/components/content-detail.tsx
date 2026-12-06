@@ -18,6 +18,7 @@ import {
   type CredentialChoice,
   type PublicationTargetView,
 } from "@/lib/content-view";
+import { Card } from "@/components/ui/card";
 
 const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2 disabled:bg-muted";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
@@ -69,9 +70,9 @@ function geoCitabilityOf(metadata: Record<string, unknown>): GeoCitabilityView |
 }
 
 function GeoCitabilityBlock({ value }: { value: GeoCitabilityView }) {
-  const tone = value.score >= 75 ? "text-emerald-400" : value.score >= 50 ? "text-amber-400" : "text-red-400";
+  const tone = value.score >= 75 ? "text-success" : value.score >= 50 ? "text-warning" : "text-danger";
   return (
-    <div className="mt-2 rounded-lg border border-border bg-muted p-2.5">
+    <Card className="mt-2 rounded-lg border border-border bg-muted p-2.5">
       <p className="text-xs font-medium text-foreground/80">
         Цитируемость для ИИ: <span className={tone}>{value.score}/100</span>
       </p>
@@ -88,7 +89,7 @@ function GeoCitabilityBlock({ value }: { value: GeoCitabilityView }) {
           {value.hints.slice(0, 4).map((hint) => <li key={hint}>{hint}</li>)}
         </ul>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -278,20 +279,20 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
           <button type="button" className={secondaryClass} disabled={pending !== null} onClick={() => void refreshDetail()}>Обновить</button>
         </div>
       </div>
-      <div className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground/80">
+      <Card className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground/80">
         {CONTENT_STATUS_GUIDANCE[item.status] ?? "Состояние требует проверки."}
         {item.status === "blocked" && detail.gates.some((gate) => isBlockingContentGate(gate) && gate.status !== "pass") && (
-          <p className="mt-1 text-xs text-red-400">Блокирующие проверки: {detail.gates.filter((gate) => isBlockingContentGate(gate) && gate.status !== "pass").map((gate) => `${gate.gateId} (${gate.status})`).join(", ")}.</p>
+          <p className="mt-1 text-xs text-danger">Блокирующие проверки: {detail.gates.filter((gate) => isBlockingContentGate(gate) && gate.status !== "pass").map((gate) => `${gate.gateId} (${gate.status})`).join(", ")}.</p>
         )}
         {item.status === "failed" && detail.publications.find((publication) => publication.status === "failed")?.error && (
-          <p className="mt-1 text-xs text-red-400">Последняя ошибка релиза: {detail.publications.find((publication) => publication.status === "failed")?.error}</p>
+          <p className="mt-1 text-xs text-danger">Последняя ошибка релиза: {detail.publications.find((publication) => publication.status === "failed")?.error}</p>
         )}
-      </div>
-      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+      </Card>
+      <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
         Публикация создаёт отдельную ветку и pull request, а не push в основную ветку. PR нужно слить и развернуть внешним процессом; статус «published» появляется только после проверки живой страницы.
       </p>
-      {error && <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
-      {notice && <p role="status" className="rounded-md bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      {notice && <p role="status" className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>}
 
       <section className={cardClass}>
         <h3 className="font-medium text-foreground">Неизменяемые версии</h3>
@@ -302,13 +303,13 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
               <details key={version.id} className="rounded-lg border border-border" open={version.id === item.draftVersionId}>
                 <summary className="cursor-pointer px-3 py-2 text-sm">
                   <span className="font-medium text-foreground/90">Версия {version.versionNo} · {version.stage}</span>
-                  {version.id === item.draftVersionId && <span className="ml-2 rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-400">текущая</span>}
-                  {version.id === item.liveVersionId && <span className="ml-2 rounded bg-blue-500/10 px-2 py-0.5 text-xs text-blue-400">live</span>}
+                  {version.id === item.draftVersionId && <span className="ml-2 rounded bg-success/10 px-2 py-0.5 text-xs text-success">текущая</span>}
+                  {version.id === item.liveVersionId && <span className="ml-2 rounded bg-info/10 px-2 py-0.5 text-xs text-info">live</span>}
                   <span className="ml-2 text-xs text-muted-foreground">{formatDate(version.createdAt)}</span>
                 </summary>
                 <div className="border-t border-border px-3 py-2">
                   <p className="break-all font-mono text-[11px] text-muted-foreground">SHA-256: {version.contentHash}</p>
-                  {version.runId && <Link href={`/runs/${version.runId}` as Route} className="text-xs text-emerald-400 hover:underline">Запуск версии</Link>}
+                  {version.runId && <Link href={`/runs/${version.runId}` as Route} className="text-xs text-success hover:underline">Запуск версии</Link>}
                   {(() => {
                     const geo = geoCitabilityOf(version.metadata);
                     return geo ? <GeoCitabilityBlock value={geo} /> : null;
@@ -328,7 +329,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
             <ul className="mt-3 divide-y divide-border">
               {detail.gates.map((gate) => (
                 <li key={gate.id} className="py-2">
-                  <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium text-foreground/80">{gate.gateId}</span><span className={gate.status === "pass" ? "text-emerald-400" : gate.status === "warn" || gate.status === "skip" ? "text-amber-400" : "text-red-400"}>{gate.status}{isBlockingContentGate(gate) ? " · обязательный" : ""}</span></div>
+                  <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium text-foreground/80">{gate.gateId}</span><span className={gate.status === "pass" ? "text-success" : gate.status === "warn" || gate.status === "skip" ? "text-warning" : "text-danger"}>{gate.status}{isBlockingContentGate(gate) ? " · обязательный" : ""}</span></div>
                   {Object.keys(gate.details).length > 0 && <pre className="mt-1 max-h-24 overflow-auto text-[11px] text-muted-foreground">{jsonData(gate.details)}</pre>}
                 </li>
               ))}
@@ -341,7 +342,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
             <ul className="mt-3 divide-y divide-border">
               {detail.sources.map((source) => (
                 <li key={source.id} className="py-2 text-sm">
-                  <a href={source.url} target="_blank" rel="noreferrer" className="font-medium text-emerald-400 hover:underline">{source.title}</a>
+                  <a href={source.url} target="_blank" rel="noreferrer" className="font-medium text-success hover:underline">{source.title}</a>
                   <p className="mt-1 text-xs text-muted-foreground">{source.excerpt}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{source.verificationStatus} · проверен {formatDate(source.checkedAt)}{source.failureReason ? ` · ${source.failureReason}` : ""}</p>
                 </li>
@@ -360,9 +361,9 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={!canReview || !approvalGatesReady || pending !== null} onClick={() => void review("approve")}>Утвердить точную версию</button>
           <button type="button" className={secondaryClass} disabled={!canReview || !comment.trim() || pending !== null} onClick={() => void review("request_changes")}>Запросить правки</button>
-          <button type="button" className="rounded-md border border-red-500/30 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50" disabled={!canReview || !comment.trim() || pending !== null} onClick={() => void review("reject")}>Отклонить</button>
+          <button type="button" className="rounded-md border border-danger/30 px-3 py-2 text-sm text-danger hover:bg-danger/10 disabled:opacity-50" disabled={!canReview || !comment.trim() || pending !== null} onClick={() => void review("reject")}>Отклонить</button>
         </div>
-        {canReview && !approvalGatesReady && <p className="mt-2 text-xs text-red-400">Утверждение заблокировано: все обязательные gates должны присутствовать и иметь статус pass.</p>}
+        {canReview && !approvalGatesReady && <p className="mt-2 text-xs text-danger">Утверждение заблокировано: все обязательные gates должны присутствовать и иметь статус pass.</p>}
         {detail.reviews.length > 0 && (
           <ul className="mt-4 divide-y divide-border border-t border-border pt-2">
             {detail.reviews.map((review) => <li key={review.id} className="py-2 text-sm"><span className="font-medium text-foreground/80">{review.decision}</span> · версия {review.versionId.slice(0, 8)} · {formatDate(review.createdAt)}{review.reviewerId === currentUserId ? " · вы" : ""}{review.comment ? <p className="mt-1 text-xs text-muted-foreground">{review.comment}</p> : null}</li>)}
@@ -374,7 +375,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         <h3 className="font-medium text-foreground">Релиз и откат</h3>
         <p className="mt-1 text-xs text-muted-foreground">Релиз запускает отдельный content_release. Внешний эффект идемпотентен; живая страница проверяется после PR.</p>
         {activePublications.length > 0 && (
-          <p className="mt-2 rounded-md bg-blue-500/10 px-3 py-2 text-xs text-blue-300">
+          <p className="mt-2 rounded-md bg-info/10 px-3 py-2 text-xs text-info">
             Активная публикация: {activePublications.map((publication) => PUBLICATION_STATUS_LABELS[publication.status] ?? publication.status).join(", ")}. До завершения новые релизы недоступны.
           </p>
         )}
@@ -386,13 +387,13 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
           <div>
             <label htmlFor="release-target" className="text-sm font-medium text-foreground/80">Цель GitHub PR</label>
             <select id="release-target" className={inputClass} value={targetId} onChange={(event) => { setTargetId(event.target.value); setRollbackVersionId(""); }} disabled={enabledTargets.length === 0}><option value="">— выберите цель —</option>{enabledTargets.map((target) => <option key={target.id} value={target.id}>{target.name} · {target.repository}</option>)}</select>
-            {enabledTargets.length === 0 && <p className="mt-1 text-xs text-amber-400">Сначала создайте и включите цель публикации.</p>}
+            {enabledTargets.length === 0 && <p className="mt-1 text-xs text-warning">Сначала создайте и включите цель публикации.</p>}
           </div>
           {operation === "rollback" && (
             <div className="md:col-span-2">
               <label htmlFor="rollback-version" className="text-sm font-medium text-foreground/80">Версия для отката</label>
               <select id="rollback-version" className={inputClass} value={rollbackVersionId} onChange={(event) => setRollbackVersionId(event.target.value)} disabled={!targetId || rollbackVersions.length === 0}><option value="">— выберите проверенную версию —</option>{rollbackVersions.map((version) => <option key={version.id} value={version.id}>Версия {version.versionNo} · fact_checked · live подтверждён</option>)}</select>
-              {targetId && rollbackVersions.length === 0 && <p className="mt-1 text-xs text-amber-400">Нет fact_checked-версий, ранее подтверждённых на выбранной цели.</p>}
+              {targetId && rollbackVersions.length === 0 && <p className="mt-1 text-xs text-warning">Нет fact_checked-версий, ранее подтверждённых на выбранной цели.</p>}
             </div>
           )}
         </div>
@@ -406,11 +407,11 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         <div className="mt-3 space-y-2">
           {detail.targets.map((target) => (
             <div key={target.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
-              <div><p className="text-sm font-medium text-foreground/90">{target.name} {!target.enabled && <span className="text-xs text-muted-foreground">· отключена</span>}</p><p className="text-xs text-muted-foreground">{target.repository} · {target.baseBranch} · {target.contentPath}</p><a href={target.liveUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-400 hover:underline">{target.liveUrl}</a></div>
+              <div><p className="text-sm font-medium text-foreground/90">{target.name} {!target.enabled && <span className="text-xs text-muted-foreground">· отключена</span>}</p><p className="text-xs text-muted-foreground">{target.repository} · {target.baseBranch} · {target.contentPath}</p><a href={target.liveUrl} target="_blank" rel="noreferrer" className="text-xs text-success hover:underline">{target.liveUrl}</a></div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={secondaryClass} disabled={pending !== null} onClick={() => editTarget(target)}>Изменить</button>
                 <button type="button" className={secondaryClass} disabled={pending !== null} onClick={() => void toggleTarget(target)}>{target.enabled ? "Отключить" : "Включить"}</button>
-                <button type="button" className="rounded-md border border-red-500/30 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50" disabled={pending !== null} onClick={() => void deleteTarget(target)}>Удалить</button>
+                <button type="button" className="rounded-md border border-danger/30 px-3 py-2 text-sm text-danger hover:bg-danger/10 disabled:opacity-50" disabled={pending !== null} onClick={() => void deleteTarget(target)}>Удалить</button>
               </div>
             </div>
           ))}
@@ -419,7 +420,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
         <form onSubmit={saveTarget} className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2">
           <div className="md:col-span-2"><h3 className="text-sm font-medium text-foreground/80">{editingTargetId ? "Редактирование цели" : "Новая цель"}</h3></div>
           <div><label htmlFor="target-name" className="text-sm font-medium text-foreground/80">Название</label><input id="target-name" className={inputClass} required maxLength={200} value={targetForm.name} onChange={(event) => setTargetForm((value) => ({ ...value, name: event.target.value }))} /></div>
-          <div><label htmlFor="target-credential" className="text-sm font-medium text-foreground/80">Учётная запись</label><select id="target-credential" className={inputClass} required value={targetForm.credentialId} onChange={(event) => setTargetForm((value) => ({ ...value, credentialId: event.target.value }))}><option value="">— выберите —</option>{!detail.credentials.some((credential) => credential.id === targetForm.credentialId) && targetForm.credentialId && <option value={targetForm.credentialId}>Текущая запись недоступна или невалидна</option>}{detail.credentials.map((credential) => <option key={credential.id} value={credential.id}>{credential.provider} · {credential.kind} · {credential.scope} · {credential.id.slice(0, 8)}</option>)}</select>{detail.credentials.length === 0 && <p className="mt-1 text-xs text-amber-400">Нет валидных GitHub static-учётных записей проекта или workspace.</p>}</div>
+          <div><label htmlFor="target-credential" className="text-sm font-medium text-foreground/80">Учётная запись</label><select id="target-credential" className={inputClass} required value={targetForm.credentialId} onChange={(event) => setTargetForm((value) => ({ ...value, credentialId: event.target.value }))}><option value="">— выберите —</option>{!detail.credentials.some((credential) => credential.id === targetForm.credentialId) && targetForm.credentialId && <option value={targetForm.credentialId}>Текущая запись недоступна или невалидна</option>}{detail.credentials.map((credential) => <option key={credential.id} value={credential.id}>{credential.provider} · {credential.kind} · {credential.scope} · {credential.id.slice(0, 8)}</option>)}</select>{detail.credentials.length === 0 && <p className="mt-1 text-xs text-warning">Нет валидных GitHub static-учётных записей проекта или workspace.</p>}</div>
           <div><label htmlFor="target-repository" className="text-sm font-medium text-foreground/80">Репозиторий</label><input id="target-repository" className={inputClass} required pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" placeholder="org/site" value={targetForm.repository} onChange={(event) => setTargetForm((value) => ({ ...value, repository: event.target.value }))} /></div>
           <div><label htmlFor="target-branch" className="text-sm font-medium text-foreground/80">Базовая ветка</label><input id="target-branch" className={inputClass} required maxLength={200} value={targetForm.baseBranch} onChange={(event) => setTargetForm((value) => ({ ...value, baseBranch: event.target.value }))} /></div>
           <div><label htmlFor="target-path" className="text-sm font-medium text-foreground/80">Каталог контента</label><input id="target-path" className={inputClass} required maxLength={500} placeholder="content/articles" value={targetForm.contentPath} onChange={(event) => setTargetForm((value) => ({ ...value, contentPath: event.target.value }))} /></div>
@@ -436,11 +437,11 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
               <li key={publication.id} className="py-2 text-sm">
                 <span className="font-medium text-foreground/80">{publication.operation} · {PUBLICATION_STATUS_LABELS[publication.status] ?? publication.status}</span>
                 <span className="ml-2 text-xs text-muted-foreground">{formatDate(publication.createdAt)}</span>
-                {publication.prUrl && <a href={publication.prUrl} target="_blank" rel="noreferrer" className="ml-3 text-xs text-emerald-400 hover:underline">Открыть PR</a>}
+                {publication.prUrl && <a href={publication.prUrl} target="_blank" rel="noreferrer" className="ml-3 text-xs text-success hover:underline">Открыть PR</a>}
                 <p className="mt-1 text-xs text-muted-foreground">Версия {publication.versionId.slice(0, 8)} · live проверка: {formatDate(publication.liveVerifiedAt)}{publication.error ? ` · ${publication.error}` : ""}</p>
-                {publication.status === "pr_open" && <p className="mt-1 text-xs text-amber-400">PR открыт, но статья ещё не опубликована: нужен внешний merge/deploy.</p>}
-                {publication.status === "verifying" && <p className="mt-1 text-xs text-blue-400">Идёт проверка живой страницы; published пока не установлен.</p>}
-                {publication.status === "published" && <p className="mt-1 text-xs text-emerald-400">Живая страница подтверждена {formatDate(publication.liveVerifiedAt)}.</p>}
+                {publication.status === "pr_open" && <p className="mt-1 text-xs text-warning">PR открыт, но статья ещё не опубликована: нужен внешний merge/deploy.</p>}
+                {publication.status === "verifying" && <p className="mt-1 text-xs text-info">Идёт проверка живой страницы; published пока не установлен.</p>}
+                {publication.status === "published" && <p className="mt-1 text-xs text-success">Живая страница подтверждена {formatDate(publication.liveVerifiedAt)}.</p>}
               </li>
             ))}
           </ul>

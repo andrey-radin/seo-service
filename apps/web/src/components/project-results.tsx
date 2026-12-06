@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useMemo, useState } from "react";
 import { StatusBadge } from "@/components/status-badge";
+import { Card } from "@/components/ui/card";
 
 export interface ProjectResultRun {
   id: string;
@@ -63,7 +64,7 @@ export default function ProjectResults({
 
   return (
     <div>
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
+      <Card className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <label className="min-w-56 flex-1 text-xs text-muted-foreground">
           Поиск
           <input
@@ -100,7 +101,7 @@ export default function ProjectResults({
             <option value="failed">Ошибка</option>
           </select>
         </label>
-      </div>
+      </Card>
 
       {(type === "all" || type === "reports") && (
         <section className="mt-5 rounded-lg border border-border bg-card p-4">
@@ -116,7 +117,7 @@ export default function ProjectResults({
                     {report.path ? (
                       <Link
                         href={`/api/reports/${report.id}/download` as Route}
-                        className="mt-1 inline-block text-xs text-emerald-400 hover:underline"
+                        className="mt-1 inline-block text-xs text-success hover:underline"
                       >
                         Скачать {fileName(report.path)}
                       </Link>
@@ -147,7 +148,7 @@ export default function ProjectResults({
                   <div>
                     <Link
                       href={`/runs/${run.id}` as Route}
-                      className="text-sm font-medium text-foreground/90 hover:text-emerald-400 hover:underline"
+                      className="text-sm font-medium text-foreground/90 hover:text-success hover:underline"
                     >
                       {run.title}
                     </Link>

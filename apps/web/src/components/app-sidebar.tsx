@@ -52,7 +52,7 @@ function NavLink({
       onClick={onNavigate}
       className={
         active
-          ? "block rounded-md bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-300"
+          ? "block rounded-md bg-success/10 px-3 py-2 text-sm font-medium text-success"
           : "block rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
       }
     >
@@ -191,7 +191,7 @@ export default function AppSidebar({
                   }}
                   className={
                     activeProject?.id === project.id
-                      ? "block truncate rounded-md bg-emerald-500/10 px-3 py-1.5 text-sm text-emerald-300"
+                      ? "block truncate rounded-md bg-success/10 px-3 py-1.5 text-sm text-success"
                       : "block truncate rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
                   }
                 >

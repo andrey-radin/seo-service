@@ -81,7 +81,7 @@ export default async function ToolRunPage({
       <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{spec.titleRu}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{spec.descriptionRu}</p>
       {toolRequirement(spec.id) && (
-        <p className="mt-2 inline-block rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-300">
+        <p className="mt-2 inline-block rounded bg-warning/10 px-2 py-1 text-xs text-warning">
           {toolRequirement(spec.id) === "yandex"
             ? "Для запуска нужен OAuth-токен Яндекса — подключите его в настройках проекта."
             : "Для запуска нужна настроенная LLM-модель."}

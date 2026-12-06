@@ -99,7 +99,7 @@ export default function ForecastPlanner({ projectId, options }: { projectId: str
           </label>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">Baseline, сила домена и бизнес-ценность — явные допущения. Частотность и позиция взяты из сохранённых данных.</p>
-        {error && <p className="mt-3 rounded-md bg-red-500/10 p-2 text-sm text-red-400">{error}</p>}
+        {error && <p className="mt-3 rounded-md bg-danger/10 p-2 text-sm text-danger">{error}</p>}
         <button type="submit" disabled={loading} className="mt-4 rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50">
           {loading ? "Считаю…" : "Построить прогноз"}
         </button>
@@ -117,12 +117,12 @@ export default function ForecastPlanner({ projectId, options }: { projectId: str
                   <div className="mt-1 text-lg font-semibold text-foreground">{range.min}–{range.max}</div>
                   <div className="text-xs text-muted-foreground">кликов / 30 дней</div>
                 </div>
-              )) : <p className="text-sm text-amber-400">Диапазоны недоступны: не хватает частотности или baseline.</p>}
+              )) : <p className="text-sm text-warning">Диапазоны недоступны: не хватает частотности или baseline.</p>}
             </div>
             <p className="mt-3 text-sm text-foreground/80">Priority score: {result.priorityScore ?? "н/д"}</p>
             <h3 className="mt-4 text-sm font-medium text-foreground">Допущения</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">{result.assumptions.map((item) => <li key={item}>{item}</li>)}</ul>
-            {result.missingSignals.length > 0 && <p className="mt-3 text-xs text-amber-400">Не хватает: {result.missingSignals.join(", ")}.</p>}
+            {result.missingSignals.length > 0 && <p className="mt-3 text-xs text-warning">Не хватает: {result.missingSignals.join(", ")}.</p>}
           </>
         )}
       </section>
