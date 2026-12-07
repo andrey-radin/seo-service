@@ -10,3 +10,4 @@ export * from "./sentiment";
 export * from "./sources";
 export * from "./canary";
 export * from "./stats";
+export * from "./dashboard";

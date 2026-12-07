@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
 import { keywordSets, keywords, queryMetrics, wordstatResults } from "../schema/index";
@@ -246,4 +246,45 @@ export async function saveWordstatFrequencies(
     .onConflictDoNothing()
     .returning({ id: wordstatResults.id });
   return inserted.length;
+}
+
+/** Строка частот wordstat по нормализованному ключу фразы (все регионы). */
+export interface WordstatPhraseRow {
+  phraseKey: string;
+  region: string;
+  freqType: string;
+  shows: number;
+  collectedAt: Date;
+}
+
+/**
+ * Частоты для произвольных фраз (напр. текстов нейро-промптов). Кэш
+ * глобальный — фильтра по проекту нет, как в остальных чтениях
+ * wordstat_results. Нормализация на стороне SQL зеркалит
+ * normalizePhraseKey из @seo/neuro: lower + схлопывание пробелов.
+ */
+export async function getWordstatPhraseRows(
+  db: Database,
+  phraseKeys: readonly string[],
+): Promise<WordstatPhraseRow[]> {
+  if (phraseKeys.length === 0) return [];
+  // sql.join: drizzle разворачивает массив-параметр в row-конструктор,
+  // поэтому список фраз собираем как отдельные bind-параметры.
+  const keyList: SQL[] = phraseKeys.map((key) => sql`${key}`);
+  const result = await db.execute(sql`
+    SELECT regexp_replace(lower(w.phrase), '\s+', ' ', 'g') AS "phraseKey",
+           w.region,
+           w.freq_type AS "freqType",
+           w.shows,
+           w.collected_at AS "collectedAt"
+    FROM wordstat_results w
+    WHERE regexp_replace(lower(w.phrase), '\s+', ' ', 'g') IN (${sql.join(keyList, sql`, `)})
+  `);
+  return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+    phraseKey: row.phraseKey as string,
+    region: row.region as string,
+    freqType: row.freqType as string,
+    shows: Number(row.shows),
+    collectedAt: new Date(row.collectedAt as string | Date),
+  }));
 }

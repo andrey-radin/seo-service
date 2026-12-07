@@ -8,6 +8,8 @@ import MonitoringSchedules from "@/components/monitoring-schedules";
 import NeuroPromptSets from "@/components/neuro-prompt-sets";
 import { contentScheduleView } from "@/lib/content-dto";
 import { loadMonitoringCharts } from "@/lib/monitoring-charts";
+import { loadNeuroDashboard } from "@/lib/neuro-dashboard";
+import NeuroDashboard from "@/components/neuro-dashboard";
 import { parseAuditSnapshot } from "@/lib/audit-snapshot";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
@@ -22,7 +24,7 @@ export default async function ProjectMonitoringPage({ params }: {
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { diff, snapshotCount, schedules, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins } = await withWorkspace(user.workspaceId, async () => {
+    const { diff, snapshotCount, schedules, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins, neuroDashboard } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       const region = project.settings.region?.[0] ?? "213";
@@ -54,10 +56,11 @@ export default async function ProjectMonitoringPage({ params }: {
         .filter((entry) => entry.label === "Audit snapshot");
       const current = snapshots[0] ? parseAuditSnapshot(snapshots[0].data) : null;
       const previous = snapshots[1] ? parseAuditSnapshot(snapshots[1].data) : null;
-      const [charts, projectDomain, positionRows] = await Promise.all([
+      const [charts, projectDomain, positionRows, neuroDashboard] = await Promise.all([
         loadMonitoringCharts(db, projectId),
         getProjectDomain(db, projectId),
         listPositionSnapshots(db, { projectId, windowDays: 56 }),
+        loadNeuroDashboard(db, { projectId, projectRegion: project.settings.region?.[0] ?? null }),
       ]);
       const quickWins = buildQuickWins(positionRows, { windowDays: 56 }).wins.slice(0, 15);
       return {
@@ -72,6 +75,7 @@ export default async function ProjectMonitoringPage({ params }: {
         device,
         projectDomain: projectDomain ?? "",
         quickWins,
+        neuroDashboard,
       };
     });
     return (
@@ -170,6 +174,8 @@ export default async function ProjectMonitoringPage({ params }: {
             </ul>
           </section>
         )}
+
+        <NeuroDashboard model={neuroDashboard} />
 
         <div className="mt-6">
           <h2 className="text-lg font-semibold text-foreground">Динамика</h2>

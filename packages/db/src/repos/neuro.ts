@@ -672,3 +672,105 @@ export async function upsertNeuroEngineHealth(db: Database, record: {
       },
     });
 }
+
+// --- GEO dashboard (docs/specs/neuro-dashboard.md) ---
+
+export interface LatestNeuroPromptCheckRow {
+  promptId: string;
+  setId: string;
+  promptText: string;
+  engine: string;
+  status: string;
+  brandMentions: Record<string, unknown>;
+  competitorMentions: Record<string, unknown>;
+  siteCited: boolean;
+  sentimentScore: number | null;
+}
+
+/**
+ * Последняя ok-проверка на пару (промпт, движок) за последние `days` дней.
+ * DISTINCT ON гарантирует ровно одну строку на движок — дашборд не должен
+ * видеть смесь старых и новых ответов.
+ */
+export async function listLatestNeuroPromptChecks(
+  db: Database,
+  input: { projectId: string; days?: number },
+): Promise<LatestNeuroPromptCheckRow[]> {
+  const days = Math.max(1, Math.min(365, input.days ?? 90));
+  const result = await db.execute(sql`
+    SELECT DISTINCT ON (np.id, c.engine)
+           np.id AS "promptId",
+           np.set_id AS "setId",
+           np.text AS "promptText",
+           c.engine,
+           c.status,
+           c.brand_mentions AS "brandMentions",
+           c.competitor_mentions AS "competitorMentions",
+           c.site_cited AS "siteCited",
+           c.sentiment_score AS "sentimentScore"
+    FROM ai_checks c
+    JOIN neuro_prompts np ON np.id = c.prompt_id
+    JOIN neuro_prompt_sets s ON s.id = np.set_id
+    WHERE s.project_id = ${input.projectId}
+      AND c.status = 'ok'
+      AND c.checked_at >= now() - make_interval(days => ${days})
+    ORDER BY np.id, c.engine, c.checked_at DESC
+  `);
+  return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+    promptId: row.promptId as string,
+    setId: row.setId as string,
+    promptText: row.promptText as string,
+    engine: row.engine as string,
+    status: row.status as string,
+    brandMentions: (row.brandMentions ?? {}) as Record<string, unknown>,
+    competitorMentions: (row.competitorMentions ?? {}) as Record<string, unknown>,
+    siteCited: Boolean(row.siteCited),
+    sentimentScore: row.sentimentScore === null ? null : Number(row.sentimentScore),
+  }));
+}
+
+export interface NeuroPromptWindowAgg {
+  promptId: string;
+  ok: number;
+  mentioned: number;
+  cited: number;
+}
+
+/**
+ * Окно [from, to): сколько ok-проверок было у каждого промпта и сколько
+ * из них с упоминанием бренда / цитатой сайта. Для тренда видимости.
+ */
+export async function aggregateNeuroPromptWindows(
+  db: Database,
+  input: { projectId: string; from: Date; to: Date },
+): Promise<NeuroPromptWindowAgg[]> {
+  const result = await db.execute(sql`
+    SELECT np.id AS "promptId",
+           count(*) FILTER (WHERE c.status = 'ok')::int AS ok,
+           count(*) FILTER (
+             WHERE c.status = 'ok'
+               AND COALESCE((c.brand_mentions->>'count')::int, 0) > 0
+           )::int AS mentioned,
+           count(*) FILTER (WHERE c.status = 'ok' AND c.site_cited)::int AS cited
+    FROM ai_checks c
+    JOIN neuro_prompts np ON np.id = c.prompt_id
+    JOIN neuro_prompt_sets s ON s.id = np.set_id
+    WHERE s.project_id = ${input.projectId}
+      AND c.checked_at >= ${input.from}
+      AND c.checked_at < ${input.to}
+    GROUP BY np.id
+  `);
+  return (
+    result.rows as Array<{
+      promptId: string;
+      ok: string | number;
+      mentioned: string | number;
+      cited: string | number;
+    }>
+  ).map((row) => ({
+    promptId: row.promptId,
+    ok: Number(row.ok),
+    mentioned: Number(row.mentioned),
+    cited: Number(row.cited),
+  }));
+}
