@@ -18,6 +18,7 @@ export * from "./serp";
 export * from "./scoring";
 export * from "./settings";
 export * from "./runs";
+export * from "./run-progress";
 export * from "./notifications";
 export * from "./projects";
 export * from "./queue";
