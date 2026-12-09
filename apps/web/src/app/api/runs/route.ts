@@ -25,6 +25,7 @@ import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { dailyCreditLimitFor } from "@/lib/credits";
 import { isDatabaseSchemaError } from "@/lib/db-errors";
+import { uiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
       : {};
   const projectId = typeof body?.projectId === "string" && body.projectId ? body.projectId : null;
 
+  try {
   return await withWorkspace(user.workspaceId, async () => {
   const db = getDb();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
@@ -172,4 +174,7 @@ export async function POST(request: Request) {
     throw error;
   }
   });
+  } catch (error) {
+    return uiApiError(error, { route: "POST /api/runs", request });
+  }
 }

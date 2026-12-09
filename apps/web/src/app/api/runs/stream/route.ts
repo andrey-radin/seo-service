@@ -3,6 +3,8 @@ import { listActiveRunProgress } from "@seo/db";
 import { getCurrentUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildRunEventsSignature } from "@/lib/run-events";
+import { uiApiError } from "@/lib/api-error";
+import { webLogger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +16,11 @@ const HEARTBEAT_MS = 25_000;
  * NOTIFY для runs/jobs нет, поэтому сервер сам опрашивает БД раз в 2 с
  * и шлёт data:-событие только при смене сигнатуры снимка.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
+  try {
   let closed = false;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -55,8 +58,12 @@ export async function GET() {
             lastSignature = signature;
             send({ runs: rows });
           }
-        } catch {
-          /* транзиентная ошибка БД — ждём следующий тик */
+        } catch (error) {
+          // Транзиентная ошибка БД — ждём следующий тик; debug, чтобы не спамить.
+          webLogger().debug("run stream tick failed", {
+            requestId: request?.headers.get("x-request-id") ?? undefined,
+            errorMessage: error instanceof Error ? error.message : String(error),
+          });
         }
       };
 
@@ -78,4 +85,7 @@ export async function GET() {
       "X-Accel-Buffering": "no",
     },
   });
+  } catch (error) {
+    return uiApiError(error, { route: "GET /api/runs/stream", request });
+  }
 }

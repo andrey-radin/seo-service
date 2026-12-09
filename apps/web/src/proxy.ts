@@ -61,13 +61,19 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-function withCsp(request: NextRequest): NextResponse {
+function nextWith(request: NextRequest, isDocument: boolean): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  // Сквозной request-id для structured-логов route handler'ов.
+  requestHeaders.set("x-request-id", crypto.randomUUID());
+
+  if (!isDocument) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce);
-  const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
-
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   return response;
@@ -81,7 +87,7 @@ export function proxy(request: NextRequest) {
 
   if (isPublic(pathname)) {
     // Публичные страницы (/login, /setup) тоже dynamic — nonce доезжает.
-    return isDocument ? withCsp(request) : NextResponse.next();
+    return nextWith(request, isDocument);
   }
 
   const sessionCookie = getSessionCookie(request, {
@@ -94,7 +100,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return isDocument ? withCsp(request) : NextResponse.next();
+  return nextWith(request, isDocument);
 }
 
 export const config = {
