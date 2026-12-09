@@ -1,6 +1,6 @@
 import { LlmError, type LlmProvider, type StructuredInput } from "@seo/llm";
 import { describe, expect, it } from "vitest";
-import { createChatHandler } from "./chat";
+import { createChatHandler, loadDigest } from "./chat";
 import { createMemoryStore, createTestContext } from "./test-support";
 import type { MemoryStoreState } from "./test-support";
 
@@ -8,6 +8,8 @@ import type { MemoryStoreState } from "./test-support";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const CRAWL_RUN = "22222222-2222-4222-8222-222222222222";
+/** Запуск с находками, у которого нет краул-графа. */
+const AUDIT_RUN = "33333333-3333-4333-8333-333333333333";
 
 function seed(state: MemoryStoreState): void {
   state.projectDomains.set(PROJECT, "example.com");
@@ -159,7 +161,7 @@ describe("createChatHandler", () => {
     const retrieval = report.retrieval as { docs: number; hits: number; byKind: Record<string, number> };
     expect(retrieval.docs).toBeGreaterThan(0);
     expect(retrieval.hits).toBeGreaterThan(0);
-    expect(retrieval.byKind.finding).toBe(1);
+    expect(retrieval.byKind.finding).toBe(2);
   });
 
   it("отбрасывает выдуманный ref и считает его в droppedCitations", async () => {
@@ -374,5 +376,134 @@ describe("createChatHandler", () => {
     };
     const handler = createChatHandler(store);
     await expect(handler.handle(ctx)).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("берёт находки из последнего запуска с находками, а не из краул-графа", async () => {
+    const { store, state } = createMemoryStore();
+    seed(state);
+    state.findingsRunId = AUDIT_RUN;
+    const { ctx, job } = createTestContext({
+      kind: "project_chat",
+      payload: payload("Сколько критичных находок в проекте?"),
+    });
+    let promptText = "";
+    const handler = createChatHandler(store, {
+      providerFactory: () => ({
+        name: "test",
+        listModels: async () => [],
+        complete: async () => {
+          throw new Error("unused");
+        },
+        completeStructured: async <T>(input: StructuredInput<T>) => {
+          promptText = input.messages.map((message) => message.content).join("\n");
+          const value = {
+            answer: "Одна критичная находка.",
+            citations: [{ ref: "findings:summary", note: "счётчики находок" }],
+            insufficientData: false,
+            followUps: [],
+          };
+          return {
+            value: input.schema.parse(value),
+            completion: {
+              text: JSON.stringify(value),
+              model: "test-model",
+              usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+              costUsd: 0,
+              finishReason: "stop",
+            },
+            retries: 0,
+          };
+        },
+      }),
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+    expect(promptText).toContain("ref=findings:summary");
+    expect(promptText).toContain("критичных 1");
+    const report = chatReport(state, job.runId);
+    expect(report.insufficientData).toBe(false);
+    expect(report.droppedCitations).toBe(0);
+  });
+
+  it("не подмешивает находки из снимка мониторинга", async () => {
+    const { store, state } = createMemoryStore();
+    state.projectDomains.set(PROJECT, "example.com");
+    await store.saveAuditSnapshot({
+      runId: CRAWL_RUN,
+      projectId: PROJECT,
+      data: {
+        findings: [
+          {
+            ruleId: "h1_missing",
+            severity: "warning",
+            url: "https://example.com/a",
+            message: "Нет H1",
+          },
+        ],
+      },
+    });
+    const { ctx, job } = createTestContext({
+      kind: "project_chat",
+      payload: payload("Сколько находок?"),
+    });
+    const calls = { count: 0 };
+    const handler = createChatHandler(store, {
+      providerFactory: () => fakeProvider({ answer: "не должно вызываться" }, calls),
+    });
+
+    const result = await handler.handle(ctx);
+    expect(result?.completeness).toBe(1);
+    expect(calls.count).toBe(0);
+    const report = chatReport(state, job.runId);
+    expect(report.insufficientData).toBe(true);
+    expect((report.retrieval as { docs: number }).docs).toBe(0);
+  });
+});
+
+describe("loadDigest", () => {
+  it("считает находки по важности из последнего запуска с находками", async () => {
+    const { store, state } = createMemoryStore();
+    seed(state);
+    state.findingsRunId = AUDIT_RUN;
+    state.findings = [
+      {
+        id: "f1",
+        ruleId: "title_missing",
+        severity: "info",
+        url: "https://example.com/a",
+        evidenceRefs: [],
+        data: {},
+      },
+      {
+        id: "f2",
+        ruleId: "title_missing",
+        severity: "critical",
+        url: "https://example.com/b",
+        evidenceRefs: [],
+        data: {},
+      },
+      {
+        id: "f3",
+        ruleId: "h1_missing",
+        severity: "warning",
+        url: "https://example.com/c",
+        evidenceRefs: [],
+        data: {},
+      },
+    ];
+
+    const digest = await loadDigest(store, PROJECT);
+    expect(digest.findingsSummary).toEqual({ total: 3, critical: 1, warning: 1, info: 1 });
+    const title = digest.findings.find((finding) => finding.ruleId === "title_missing");
+    expect(title?.severity).toBe("critical");
+    expect(title?.count).toBe(2);
+  });
+
+  it("без находок сводка пустая", async () => {
+    const { store } = createMemoryStore();
+    const digest = await loadDigest(store, PROJECT);
+    expect(digest.findingsSummary).toBeNull();
+    expect(digest.findings).toEqual([]);
   });
 });

@@ -68,6 +68,8 @@ export interface MemoryStoreState {
   pages: Map<string, CrawlPageRow & { runId: string | null }>;
   links: CrawlLinkRecord[];
   findings: FindingRow[];
+  /** Запуск, которому принадлежат `findings` (null — не привязаны). */
+  findingsRunId: string | null;
   scores: ScoreRow[];
   reports: Array<ReportRecord & { runId: string }>;
   manifests: Map<string, Record<string, unknown>>;
@@ -205,6 +207,7 @@ export function createMemoryStore(
     pages: new Map(),
     links: [],
     findings: overrides.findings ?? [],
+    findingsRunId: null,
     scores: overrides.scores ?? [],
     reports: [],
     manifests: new Map(),
@@ -397,8 +400,13 @@ export function createMemoryStore(
       }
       return latest;
     },
-    async listFindings() {
+    async listFindings(runId) {
+      if (state.findingsRunId !== null && runId !== state.findingsRunId) return [];
       return state.findings;
+    },
+    async getLatestRunWithFindings() {
+      if (state.findings.length === 0) return null;
+      return { runId: state.findingsRunId ?? state.crawlGraph?.runId ?? "findings-run" };
     },
     async getScore(_runId, kind = "seo") {
       return state.scores.find((score) => score.kind === kind) ?? null;

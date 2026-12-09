@@ -11,6 +11,7 @@ import {
   type ChatCitationResolved,
   type ChatReport,
   type DigestFinding,
+  type DigestFindingsSummary,
   type ProjectDigest,
 } from "@seo/retrieval";
 import { LlmError, createEmbeddingProvider, selectEvidence, type EmbeddingProvider, type LlmProvider } from "@seo/llm";
@@ -49,46 +50,35 @@ const MAX_FILTERS = 20;
 const MAX_NEURO = 30;
 const MAX_TODOS = 50;
 
-/** Дедуп находок: снапшот аудита и findings рана описывают одни и те же страницы. */
-function findingKey(finding: {
-  ruleId: string;
-  url: string | null;
-  data?: Record<string, unknown>;
-}): string {
-  const message = typeof finding.data?.message === "string" ? finding.data.message : "";
-  return `${finding.ruleId}|${finding.url ?? ""}|${message}`;
-}
-
-interface SnapshotFindingLike {
-  ruleId: string;
-  severity: string;
-  url: string | null;
-  message?: string;
-}
-
-/** Находки из последнего audit-снапшота проекта (мониторинг), если он есть. */
-function snapshotFindings(data: Record<string, unknown>): SnapshotFindingLike[] {
-  const findings = data.findings;
-  if (!Array.isArray(findings)) return [];
-  const out: SnapshotFindingLike[] = [];
-  for (const entry of findings) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const row = entry as Record<string, unknown>;
-    if (typeof row.ruleId !== "string") continue;
-    const severity = row.severity === "critical" || row.severity === "warning" ? row.severity : "info";
-    out.push({
-      ruleId: row.ruleId,
-      severity,
-      url: typeof row.url === "string" ? row.url : null,
-      ...(typeof row.message === "string" ? { message: row.message } : {}),
-    });
-  }
-  return out;
-}
+const SEVERITY_RANK: Record<string, number> = { critical: 3, warning: 2, info: 1 };
 
 function reasonOf(error: unknown): string {
   if (error instanceof LlmError) return `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Важность правила — максимальная среди его находок, как в обзоре проекта. */
+function maxSeverity(left: string, right: string): string {
+  return (SEVERITY_RANK[right] ?? 0) > (SEVERITY_RANK[left] ?? 0) ? right : left;
+}
+
+/** Счётчики по важности из всех строк находок; находок нет — сводки нет. */
+function summarizeFindings(
+  findings: readonly { severity: string }[],
+): DigestFindingsSummary | null {
+  if (findings.length === 0) return null;
+  const summary: DigestFindingsSummary = {
+    total: findings.length,
+    critical: 0,
+    warning: 0,
+    info: 0,
+  };
+  for (const finding of findings) {
+    if (finding.severity === "critical") summary.critical += 1;
+    else if (finding.severity === "warning") summary.warning += 1;
+    else if (finding.severity === "info") summary.info += 1;
+  }
+  return summary;
 }
 
 function aggregateFindings(
@@ -119,6 +109,7 @@ function aggregateFindings(
       continue;
     }
     entry.count += 1;
+    entry.severity = maxSeverity(entry.severity, finding.severity);
     if (finding.url && entry.urls.length < 3 && !entry.urls.includes(finding.url)) {
       entry.urls.push(finding.url);
     }
@@ -154,38 +145,22 @@ function aggregateFindings(
 }
 
 export async function loadDigest(store: DomainStore, projectId: string): Promise<ProjectDigest> {
-  const [domain, crawlGraph, positions, filters, neuro, competitors, todos, auditSnapshots] =
+  const [domain, crawlGraph, findingsRun, positions, filters, neuro, competitors, todos] =
     await Promise.all([
       store.getProjectDomain(projectId),
       store.getLatestCrawlGraph(projectId),
+      store.getLatestRunWithFindings(projectId),
       store.listPositionSnapshots({ projectId, windowDays: POSITION_WINDOW_DAYS }),
       store.listFilterChecks(projectId),
       store.listNeuroMetricsDaily({ projectId, limit: MAX_NEURO }),
       store.listProjectCompetitors(projectId),
       store.listTodoTasks(projectId),
-      store.listAuditSnapshots(projectId, 1),
     ]);
 
-  // Находки живут в run-е краула, а не в проекте: берём последний краул.
-  // Плюс находки последнего audit-снапшота — мониторинг пересчитывает их
-  // по актуальному состоянию, и без них чат не видит «текущие» проблемы,
-  // если свежего краула ещё не было.
-  const findings = crawlGraph ? await store.listFindings(crawlGraph.runId) : [];
-  const seen = new Set(findings.map(findingKey));
-  const snapshotRows = (auditSnapshots[0]?.data ? snapshotFindings(auditSnapshots[0].data) : [])
-    .filter((finding) => {
-      const key = `${finding.ruleId}|${finding.url ?? ""}|${finding.message ?? ""}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .map((finding) => ({
-      ruleId: finding.ruleId,
-      severity: finding.severity,
-      url: finding.url,
-      data: { message: finding.message ?? "" },
-    }));
-  const allFindings = [...findings, ...snapshotRows];
+  // Находки — из последнего запуска, где они есть, тем же способом, что и в
+  // обзоре проекта: иначе цифры чата и обзора расходятся. Последним прогоном
+  // может оказаться чат, а последний краул может быть без находок.
+  const findings = findingsRun ? await store.listFindings(findingsRun.runId) : [];
 
   return {
     domain,
@@ -196,7 +171,8 @@ export async function loadDigest(store: DomainStore, projectId: string): Promise
           links: crawlGraph.links.length,
         }
       : null,
-    findings: aggregateFindings(allFindings),
+    findingsSummary: summarizeFindings(findings),
+    findings: aggregateFindings(findings),
     positions: positions.slice(0, MAX_POSITIONS).map((row) => ({
       phrase: row.phrase,
       engine: row.engine,

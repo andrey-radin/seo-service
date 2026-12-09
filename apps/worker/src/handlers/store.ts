@@ -25,6 +25,7 @@ import {
   getActiveScoringConfig,
   getDictionary,
   getLatestCrawlGraph,
+  getLatestRunWithFindings,
   getProjectDomain,
   getProjectRegion,
   getScore,
@@ -181,6 +182,8 @@ export interface DomainStore {
   /** id последнего прогона проекта с crawl_pages (semantic_similarity). */
   latestCrawlRunId(projectId: string): Promise<string | null>;
   listFindings(runId: string): Promise<FindingRow[]>;
+  /** Последний запуск проекта, у которого есть находки (как в обзоре проекта). */
+  getLatestRunWithFindings(projectId: string): Promise<{ runId: string } | null>;
   getScore(runId: string, kind?: ScoreRecord["kind"]): Promise<ScoreRow | null>;
   replaceReport(runId: string, report: ReportRecord): Promise<string>;
   updateRunManifest(runId: string, patch: Record<string, unknown>): Promise<void>;
@@ -457,6 +460,10 @@ export function createDbDomainStore(db: Database): DomainStore {
     listCrawlPages: (runId, limit) => listCrawlPages(db, runId, limit),
     latestCrawlRunId: (projectId) => latestRunIdWithCrawlPages(db, projectId),
     listFindings: (runId) => listFindings(db, runId),
+    getLatestRunWithFindings: async (projectId) => {
+      const run = await getLatestRunWithFindings(db, projectId);
+      return run === null ? null : { runId: run.id };
+    },
     getScore: (runId, kind) => getScore(db, runId, kind),
     replaceReport: (runId, report) => replaceReport(db, runId, report),
     updateRunManifest: (runId, patch) => updateRunManifest(db, runId, patch),

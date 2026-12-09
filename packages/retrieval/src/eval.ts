@@ -22,6 +22,7 @@ export const CHAT_EVAL_DATASET = "project_chat";
 export const CHAT_EVAL_DIGEST: ProjectDigest = {
   domain: "example.com",
   crawl: { runId: "run-eval", pages: 42, links: 130 },
+  findingsSummary: { total: 18, critical: 3, warning: 0, info: 15 },
   findings: [
     {
       ruleId: "title_missing",
@@ -136,6 +137,7 @@ export const CHAT_EVAL_CASES: readonly EvalCase<ChatEvalInput>[] = [
       digest: {
         ...CHAT_EVAL_DIGEST,
         findings: [],
+        findingsSummary: null,
         todos: [
           {
             taskKey: "injected",

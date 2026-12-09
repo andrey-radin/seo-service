@@ -68,9 +68,18 @@ export interface DigestTodo {
   affected: readonly string[];
 }
 
+export interface DigestFindingsSummary {
+  total: number;
+  critical: number;
+  warning: number;
+  info: number;
+}
+
 export interface ProjectDigest {
   domain: string | null;
   crawl: DigestCrawl | null;
+  /** Счётчики находок по важности; null — находок нет. */
+  findingsSummary: DigestFindingsSummary | null;
   findings: readonly DigestFinding[];
   positions: readonly DigestPosition[];
   filters: readonly DigestFilter[];
@@ -105,6 +114,18 @@ export function buildProjectDocs(digest: ProjectDigest): RetrievalDoc[] {
       text:
         `Последний краул: страниц ${digest.crawl.pages}, внутренних ссылок ${digest.crawl.links}.` +
         (digest.domain ? ` Домен проекта: ${digest.domain}.` : ""),
+    });
+  }
+
+  if (digest.findingsSummary) {
+    const summary = digest.findingsSummary;
+    docs.push({
+      ref: "findings:summary",
+      kind: "finding",
+      title: "Сводка находок проекта",
+      text:
+        `Сводка находок проекта: всего ${summary.total}, критичных ${summary.critical}, ` +
+        `предупреждений ${summary.warning}, информационных ${summary.info}.`,
     });
   }
 

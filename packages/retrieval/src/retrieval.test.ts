@@ -18,6 +18,7 @@ import {
 const DIGEST: ProjectDigest = {
   domain: "example.com",
   crawl: { runId: "run-1", pages: 42, links: 130 },
+  findingsSummary: { total: 10, critical: 3, warning: 7, info: 0 },
   findings: [
     { ruleId: "title_missing", severity: "critical", count: 3, sampleUrls: ["https://example.com/a"], sampleMessages: ["Отсутствует title"] },
     { ruleId: "h1_missing", severity: "warning", count: 7, sampleUrls: [], sampleMessages: ["Отсутствует H1"] },
@@ -122,9 +123,23 @@ describe("buildProjectDocs", () => {
     expect(doc?.text).toContain("Сообщения: Отсутствует title");
   });
 
+  it("сводка находок содержит счётчики по важности", () => {
+    const summary = buildProjectDocs(DIGEST).find((doc) => doc.ref === "findings:summary");
+    expect(summary?.kind).toBe("finding");
+    expect(summary?.text).toContain("всего 10");
+    expect(summary?.text).toContain("критичных 3");
+    expect(summary?.text).toContain("предупреждений 7");
+    expect(summary?.text).toContain("информационных 0");
+  });
+
+  it("без находок сводного фрагмента нет", () => {
+    const docs = buildProjectDocs({ ...DIGEST, findings: [], findingsSummary: null });
+    expect(docs.some((doc) => doc.ref === "findings:summary")).toBe(false);
+  });
+
   it("считает фрагменты по видам", () => {
     const counts = countByKind(buildProjectDocs(DIGEST));
-    expect(counts.finding).toBe(2);
+    expect(counts.finding).toBe(3);
     expect(counts.position).toBe(2);
   });
 });
@@ -143,6 +158,12 @@ describe("retrieve", () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]?.kind).toBe("position");
     expect(hits[0]?.score).toBeGreaterThan(0);
+  });
+
+  it("вопрос о количестве критичных находок находит сводку", () => {
+    const docs = buildProjectDocs(DIGEST);
+    const hits = retrieve(docs, "Сколько критичных находок в проекте?", { topK: 5 });
+    expect(hits.map((hit) => hit.ref)).toContain("findings:summary");
   });
 
   it("возвращает пусто, если совпадений нет", () => {
