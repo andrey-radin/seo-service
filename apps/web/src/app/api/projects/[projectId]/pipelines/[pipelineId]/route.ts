@@ -11,6 +11,7 @@ import {
 import { customPipelineSpecSchema } from "@seo/tools";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ const patchBodySchema = z
   .strict();
 
 /** Пайплайн: head + текущая spec-версия + история версий. */
-export async function GET(_request: Request, { params }: Context) {
+async function GETImpl(_request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, pipelineId } = await params;
@@ -60,7 +61,7 @@ export async function GET(_request: Request, { params }: Context) {
  * Обновить head-поля и/или spec. Новая spec → новая immutable-версия
  * (currentVersion+1); старые runs хранят свою версию в frozen plan.
  */
-export async function PATCH(request: Request, { params }: Context) {
+async function PATCHImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, pipelineId } = await params;
@@ -115,7 +116,7 @@ export async function PATCH(request: Request, { params }: Context) {
   });
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+async function DELETEImpl(_request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, pipelineId } = await params;
@@ -135,3 +136,7 @@ export async function DELETE(_request: Request, { params }: Context) {
     }
   });
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/pipelines/[pipelineId]", GETImpl);
+export const PATCH = withUiApiError("PATCH /api/projects/[projectId]/pipelines/[pipelineId]", PATCHImpl);
+export const DELETE = withUiApiError("DELETE /api/projects/[projectId]/pipelines/[pipelineId]", DELETEImpl);

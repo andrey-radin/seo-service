@@ -3,12 +3,13 @@ import { getDb, withWorkspace } from "../../../../../../lib/db";
 import { contentDetailView } from "../../../../../../lib/content-dto";
 import { listContentCredentialChoices, listContentPublicationTargets } from "../../../../../../lib/content-publication-targets";
 import { contentError, contentJson, requireContentItem } from "../../../../../../lib/content-api";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string; contentId: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+async function GETImpl(_request: Request, { params }: Context) {
   const { projectId, contentId } = await params;
   try {
     const scope = await requireContentItem(projectId, contentId);
@@ -28,3 +29,5 @@ export async function GET(_request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/content/[contentId]", GETImpl);

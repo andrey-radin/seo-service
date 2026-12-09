@@ -5,6 +5,7 @@ import { uuidSchema } from "@seo/shared";
 import { NotFoundError, assertProjectAccess, getReportWithProject } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Пути — только те, что записаны воркером в REPORTS_DIR (раскомментировано
  * внутри; валидность проверяется фактом существования файла).
  */
-export async function GET(
+async function GETImpl(
   _request: Request,
   { params }: { params: Promise<{ reportId: string }> },
 ) {
@@ -75,3 +76,5 @@ export async function GET(
   const stream = createReadStream(resolved);
   return new Response(stream as unknown as BodyInit, { headers });
 }
+
+export const GET = withUiApiError("GET /api/reports/[reportId]/download", GETImpl);

@@ -17,6 +17,7 @@ import {
 import { getDb, withWorkspace } from "@/lib/db";
 import { serverEnv } from "@/lib/server-env";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ function clientIp(request: Request): string | null {
   return forwarded ? forwarded.split(",")[0]?.trim() ?? null : null;
 }
 
-export async function GET() {
+async function GETImpl() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -50,7 +51,7 @@ export async function GET() {
   return NextResponse.json({ models });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -177,3 +178,6 @@ export async function POST(request: Request) {
     }
   });
 }
+
+export const GET = withUiApiError("GET /api/admin/llm", GETImpl);
+export const POST = withUiApiError("POST /api/admin/llm", POSTImpl);

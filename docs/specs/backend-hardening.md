@@ -26,12 +26,17 @@ request)` — вытаскивает `x-request-id`, method, path, имя/код
 - `ForbiddenError` → 403 `{ error: "forbidden" }`
 - `isDatabaseSchemaError` → 503 `{ error: "db_schema_drift" }`
 - `ZodError` → 400 `{ error: "validation", issues }`
+- handler вернул undefined → 500 (через `withUiApiError`)
 - прочее → `logRequestError` + 500 `{ error: "internal" }`
 
-Возвращает `NextResponse | null`-стиль как `contentError`: null = проброс
-наверх не нужен, всегда Response. Миграция роутов — постепенная; в этом
-изменении подключаем к `/api/runs` (POST) и `/api/runs/stream` как
-референс. `contentError` не трогаем — у него доменные ошибки контента.
+**Миграция завершена (09.12):** добавлен HOF `withUiApiError(route, handler)`
+— codemod обернул все UI route handlers (40 файлов, ~60 методов):
+`export async function GET` → `async function GETImpl` +
+`export const GET = withUiApiError("GET /api/…", GETImpl)`.
+Не тронуты: `/api/v1/*` (свой контракт `apiErrorResponse`),
+`/api/auth`, `/api/mcp`, `healthz`, `readyz`, `/api/runs` и
+`/api/runs/stream` (уже с uiApiError внутри). `contentError` в
+content-api.ts остаётся — доменные ошибки контента маппятся раньше.
 
 ## 4. Rate-limit — РЕШЕНИЕ: остаётся in-memory (вариант б, 09.12)
 
@@ -39,6 +44,12 @@ DB-backed счётчик требует новую таблицу = миграц
 single-instance текущий in-memory достаточен и уже задокументирован
 в docs/api.md («на экземпляр», нужен общий счётчик для мульти-инстансов).
 Пересмотр — при SaaS-упаковке или горизонтальном масштабировании.
+
+## 5. `GET /api/runs` (09.12)
+
+JSON-список последних 50 прогонов пользователя для UI/интеграций:
+repo `listUserRecentRuns` (те же поля, что на странице /runs) + тонкий
+handler с uiApiError. Для внешних клиентов остаётся `/api/v1`.
 
 ## Тесты
 

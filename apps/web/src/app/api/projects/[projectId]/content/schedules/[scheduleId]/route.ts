@@ -8,12 +8,13 @@ import {
 } from "../../../../../../../lib/content-api";
 import { getDb, withWorkspace } from "../../../../../../../lib/db";
 import { contentSchedulePatchSchema } from "../../../../../../../lib/content-schedules";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string; scheduleId: string }> };
 
-export async function PATCH(request: Request, { params }: Context) {
+async function PATCHImpl(request: Request, { params }: Context) {
   const { projectId, scheduleId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -32,3 +33,5 @@ export async function PATCH(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const PATCH = withUiApiError("PATCH /api/projects/[projectId]/content/schedules/[scheduleId]", PATCHImpl);

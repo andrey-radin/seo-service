@@ -16,12 +16,13 @@ import {
   requireContentVersion,
 } from "../../../../../lib/content-api";
 import { POST as enqueueRun } from "../../../runs/route";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string }> };
 
-export async function GET(request: Request, { params }: Context) {
+async function GETImpl(request: Request, { params }: Context) {
   const { projectId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -48,7 +49,7 @@ export async function GET(request: Request, { params }: Context) {
 }
 
 /** Long-running work always enters through the existing frozen pipeline plan. */
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const { projectId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -92,3 +93,6 @@ export async function POST(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/content", GETImpl);
+export const POST = withUiApiError("POST /api/projects/[projectId]/content", POSTImpl);

@@ -11,6 +11,7 @@ import {
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-export async function GET(request: Request) {
+async function GETImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ date: today, credits, ledger, costs });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -84,3 +85,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "internal", detail: message }, { status: 500 });
   }
 }
+
+export const GET = withUiApiError("GET /api/admin/credits", GETImpl);
+export const POST = withUiApiError("POST /api/admin/credits", POSTImpl);

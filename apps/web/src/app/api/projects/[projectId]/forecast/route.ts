@@ -3,6 +3,7 @@ import { computeSeoForecast } from "@seo/core";
 import { forecastRequestSchema } from "@/lib/forecast";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ function json(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return json({ error: "unauthorized" }, 401);
   const { projectId } = await params;
@@ -32,3 +33,5 @@ export async function POST(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const POST = withUiApiError("POST /api/projects/[projectId]/forecast", POSTImpl);

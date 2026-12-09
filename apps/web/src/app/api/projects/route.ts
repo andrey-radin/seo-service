@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createProject, ProjectDomainConflictError } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ const projectInputSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -47,3 +48,5 @@ export async function POST(request: Request) {
     throw error;
   }
 }
+
+export const POST = withUiApiError("POST /api/projects", POSTImpl);

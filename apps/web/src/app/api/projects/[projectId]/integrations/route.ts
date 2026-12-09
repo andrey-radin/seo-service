@@ -19,6 +19,7 @@ import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { clientIpFromHeader } from "@/lib/client-ip";
 import { buildRegionBinding, testProjectConnection } from "@/lib/project-integrations";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ function masterKey() {
   return loadMasterKey(env.MASTER_KEY_PATH, env.MASTER_KEY_VERSION);
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+async function GETImpl(_request: Request, context: RouteContext) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId } = await context.params;
@@ -95,7 +96,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 }
 
-export async function POST(request: Request, context: RouteContext) {
+async function POSTImpl(request: Request, context: RouteContext) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId } = await context.params;
@@ -151,3 +152,6 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "internal", detail: message }, { status: 500 });
   }
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/integrations", GETImpl);
+export const POST = withUiApiError("POST /api/projects/[projectId]/integrations", POSTImpl);

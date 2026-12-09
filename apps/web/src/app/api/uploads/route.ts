@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ function badRequest(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -57,3 +58,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ path: target, size: file.size });
 }
+
+export const POST = withUiApiError("POST /api/uploads", POSTImpl);

@@ -2,17 +2,18 @@ import { NextResponse } from "next/server";
 import { hasAnyUser, bootstrapAdmin, BootstrapError } from "@seo/db";
 import { getDb, withSystem } from "@/lib/db";
 import { serverEnv } from "@/lib/server-env";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 /** First-run bootstrap (§25): создать admin один раз, регистрация закрыта. */
 
-export async function GET() {
+async function GETImpl() {
   const hasUser = await withSystem(() => hasAnyUser(getDb()));
   return NextResponse.json({ needed: !hasUser, setupConfigured: Boolean(serverEnv().SETUP_CODE) });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   if (await withSystem(() => hasAnyUser(getDb()))) {
     return NextResponse.json({ error: "Bootstrap уже выполнен, регистрация закрыта" }, { status: 409 });
   }
@@ -53,3 +54,6 @@ export async function POST(request: Request) {
     throw error;
   }
 }
+
+export const GET = withUiApiError("GET /api/setup", GETImpl);
+export const POST = withUiApiError("POST /api/setup", POSTImpl);

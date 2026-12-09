@@ -8,12 +8,13 @@ import {
   publicationTargetPatchSchema,
   requireContentProject,
 } from "../../../../../../../lib/content-api";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string; targetId: string }> };
 
-export async function PATCH(request: Request, { params }: Context) {
+async function PATCHImpl(request: Request, { params }: Context) {
   const { projectId, targetId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -30,7 +31,7 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+async function DELETEImpl(_request: Request, { params }: Context) {
   const { projectId, targetId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -44,3 +45,6 @@ export async function DELETE(_request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const PATCH = withUiApiError("PATCH /api/projects/[projectId]/content/publication-targets/[targetId]", PATCHImpl);
+export const DELETE = withUiApiError("DELETE /api/projects/[projectId]/content/publication-targets/[targetId]", DELETEImpl);

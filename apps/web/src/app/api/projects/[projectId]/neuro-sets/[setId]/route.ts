@@ -13,6 +13,7 @@ import {
 import type { Database } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ async function loadSet(db: Database, setId: string, projectId: string) {
 }
 
 /** Метаданные набора + добавление/удаление промптов. */
-export async function PATCH(request: Request, { params }: Context) {
+async function PATCHImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, setId } = await params;
@@ -94,7 +95,7 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 /** Удаление набора целиком (промпты, история проверок и агрегаты — каскадом). */
-export async function DELETE(_request: Request, { params }: Context) {
+async function DELETEImpl(_request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, setId } = await params;
@@ -118,3 +119,6 @@ export async function DELETE(_request: Request, { params }: Context) {
     }
   });
 }
+
+export const PATCH = withUiApiError("PATCH /api/projects/[projectId]/neuro-sets/[setId]", PATCHImpl);
+export const DELETE = withUiApiError("DELETE /api/projects/[projectId]/neuro-sets/[setId]", DELETEImpl);

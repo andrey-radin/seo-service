@@ -8,6 +8,7 @@ import {
 } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ const projectInputSchema = z.object({
 
 type RouteContext = { params: Promise<{ projectId: string }> };
 
-export async function PATCH(request: Request, context: RouteContext) {
+async function PATCHImpl(request: Request, context: RouteContext) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -61,7 +62,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+async function GETImpl(_request: Request, context: RouteContext) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -79,3 +80,6 @@ export async function GET(_request: Request, context: RouteContext) {
     throw error;
   }
 }
+
+export const PATCH = withUiApiError("PATCH /api/projects/[projectId]", PATCHImpl);
+export const GET = withUiApiError("GET /api/projects/[projectId]", GETImpl);

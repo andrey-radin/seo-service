@@ -9,6 +9,7 @@ import {
 import { customPipelineSpecSchema } from "@seo/tools";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ const createBodySchema = z
   .strict();
 
 /** Список пользовательских пайплайнов проекта (спека pipeline-formalization). */
-export async function GET(_request: Request, { params }: Context) {
+async function GETImpl(_request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId } = await params;
@@ -45,7 +46,7 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 /** Создать пайплайн: spec валидируется zod-схемой до записи (версия 1). */
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId } = await params;
@@ -84,3 +85,6 @@ export async function POST(request: Request, { params }: Context) {
     }
   });
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/pipelines", GETImpl);
+export const POST = withUiApiError("POST /api/projects/[projectId]/pipelines", POSTImpl);

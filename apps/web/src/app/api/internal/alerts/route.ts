@@ -3,6 +3,7 @@ import { z } from "zod";
 import { emitNotification, listAdminUsers } from "@seo/db";
 import { getDb, withSystem, withWorkspace } from "@/lib/db";
 import { serverEnv } from "@/lib/server-env";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ function secretMatches(provided: string | null, expected: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export async function POST(request: Request): Promise<Response> {
+async function POSTImpl(request: Request): Promise<Response> {
   const env = serverEnv();
   if (!secretMatches(request.headers.get("X-Internal-Secret"), env.INTERNAL_WEBHOOK_SECRET ?? "")) {
     return json({ error: "unauthorized" }, 401);
@@ -48,3 +49,5 @@ export async function POST(request: Request): Promise<Response> {
   }
   return json({ accepted: true, delivered }, 202);
 }
+
+export const POST = withUiApiError("POST /api/internal/alerts", POSTImpl);

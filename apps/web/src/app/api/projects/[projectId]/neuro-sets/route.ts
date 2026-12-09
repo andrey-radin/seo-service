@@ -11,6 +11,7 @@ import {
 } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ async function authorize() {
 }
 
 /** Наборы GEO-промптов проекта со списком промптов в каждом. */
-export async function GET(_request: Request, { params }: Context) {
+async function GETImpl(_request: Request, { params }: Context) {
   const auth = await authorize();
   if ("error" in auth) return auth.error;
   const { projectId } = await params;
@@ -69,7 +70,7 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 /** Создать именованный набор: бренд, конкуренты и стартовые промпты. */
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const auth = await authorize();
   if ("error" in auth) return auth.error;
   const { projectId } = await params;
@@ -116,3 +117,6 @@ export async function POST(request: Request, { params }: Context) {
     }
   });
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/neuro-sets", GETImpl);
+export const POST = withUiApiError("POST /api/projects/[projectId]/neuro-sets", POSTImpl);

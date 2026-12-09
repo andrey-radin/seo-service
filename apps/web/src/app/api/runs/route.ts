@@ -7,6 +7,7 @@ import {
   enqueueRun,
   listKeywordsBySet,
   listNeuroPrompts,
+  listUserRecentRuns,
 } from "@seo/db";
 import {
   PipelineInputError,
@@ -39,6 +40,20 @@ interface RunBody {
   id?: unknown;
   projectId?: unknown;
   input?: unknown;
+}
+
+/** JSON-список последних прогонов пользователя — для UI и внешних интеграций. */
+export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  try {
+    const runs = await withWorkspace(user.workspaceId, () =>
+      listUserRecentRuns(getDb(), user.id, 50),
+    );
+    return NextResponse.json({ runs });
+  } catch (error) {
+    return uiApiError(error, { route: "GET /api/runs", request });
+  }
 }
 
 function badRequest(error: string, issues: string[] = []) {

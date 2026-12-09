@@ -20,6 +20,7 @@ import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { dailyCreditLimitFor } from "@/lib/credits";
 import { isDatabaseSchemaError } from "@/lib/db-errors";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ const runBodySchema = z
  * Spec → frozen plan → обычный tool-run с единственным pipeline_orchestrator
  * unit: дальше исполняет штатный orchestrator (units, dependsOn, кредиты).
  */
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { projectId, pipelineId } = await params;
@@ -163,3 +164,5 @@ export async function POST(request: Request, { params }: Context) {
     }
   });
 }
+
+export const POST = withUiApiError("POST /api/projects/[projectId]/pipelines/[pipelineId]/run", POSTImpl);

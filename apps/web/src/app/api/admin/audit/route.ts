@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { listAuditLog } from "@seo/db";
 import { getDb, withSystem } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * Только `admin`. Read-only: журнал нельзя чистить/править из UI — это
  * целостность аудита. Секретов в журнале нет (он туда и не пишется).
  */
-export async function GET(request: Request) {
+async function GETImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -36,3 +37,5 @@ export async function GET(request: Request) {
     })),
   });
 }
+
+export const GET = withUiApiError("GET /api/admin/audit", GETImpl);

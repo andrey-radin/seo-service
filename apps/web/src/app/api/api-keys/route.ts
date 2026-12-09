@@ -13,6 +13,7 @@ import {
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ const revokeSchema = z.object({
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function GET() {
+async function GETImpl() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -56,7 +57,7 @@ export async function GET() {
   return NextResponse.json({ keys }, { headers: NO_STORE });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
   );
 }
 
-export async function DELETE(request: Request) {
+async function DELETEImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -131,3 +132,7 @@ export async function DELETE(request: Request) {
 
   return NextResponse.json({ ok: true, key: revoked }, { headers: NO_STORE });
 }
+
+export const GET = withUiApiError("GET /api/api-keys", GETImpl);
+export const POST = withUiApiError("POST /api/api-keys", POSTImpl);
+export const DELETE = withUiApiError("DELETE /api/api-keys", DELETEImpl);

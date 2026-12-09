@@ -9,12 +9,13 @@ import {
   invalidBody,
   requireContentVersion,
 } from "../../../../../../../lib/content-api";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string; contentId: string }> };
 
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const { projectId, contentId } = await params;
   try {
     const parsed = contentReviewBodySchema.safeParse(await request.json().catch(() => null));
@@ -58,3 +59,5 @@ export async function POST(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const POST = withUiApiError("POST /api/projects/[projectId]/content/[contentId]/review", POSTImpl);

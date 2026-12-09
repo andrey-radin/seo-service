@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NotFoundError, ForbiddenError } from "@seo/db";
 import { z } from "zod";
-import { uiApiError } from "./api-error";
+import { uiApiError, withUiApiError } from "./api-error";
 
 vi.mock("./logger", () => ({
   logRequestError: vi.fn(),
@@ -40,5 +40,40 @@ describe("uiApiError", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "internal" });
     expect(logRequestError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("withUiApiError", () => {
+  it("пробрасывает успешный ответ handler'а", async () => {
+    const handler = withUiApiError("GET /x", async () =>
+      Response.json({ ok: true }),
+    );
+    const res = await handler(new Request("http://localhost/x"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("ловит исключение handler'а → 500 internal + лог", async () => {
+    const handler = withUiApiError("GET /x", async () => {
+      throw new Error("boom");
+    });
+    const res = await handler(new Request("http://localhost/x"));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "internal" });
+    expect(logRequestError).toHaveBeenCalled();
+  });
+
+  it("сохраняет второй аргумент (params context)", async () => {
+    const handler = withUiApiError(
+      "GET /x/[id]",
+      async (_request: Request, ctx: { params: Promise<{ id: string }> }) => {
+        const { id } = await ctx.params;
+        return Response.json({ id });
+      },
+    );
+    const res = await handler(new Request("http://localhost/x/1"), {
+      params: Promise.resolve({ id: "1" }),
+    });
+    expect(await res.json()).toEqual({ id: "1" });
   });
 });

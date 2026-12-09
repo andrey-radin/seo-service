@@ -2,6 +2,7 @@ import { assertProjectAccess, getProjectDomain, listAiChecks, NotFoundError } fr
 import { aggregateNeuroSources } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ const MAX_CHECKS = 2000;
  * Спека neuro-sources-screen: read-only агрегаты цитируемых доменов/URL
  * из `ai_checks` за окно. Фильтры: engine, from/to (YYYY-MM-DD, UTC).
  */
-export async function GET(request: Request, { params }: Context) {
+async function GETImpl(request: Request, { params }: Context) {
   const user = await getCurrentUser();
   if (!user) return json({ error: "unauthorized" }, 401);
   const { projectId } = await params;
@@ -70,3 +71,5 @@ export async function GET(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/neuro-sources", GETImpl);

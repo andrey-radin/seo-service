@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { writeAuditLog } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { clientIpFromHeader } from "@/lib/client-ip";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ function writeEnvMap(path: string, map: Map<string, string>): void {
   writeFileSync(path, [...rest, ...lines].join("\n") + "\n", "utf8");
 }
 
-export async function GET() {
+async function GETImpl() {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -89,7 +90,7 @@ export async function GET() {
   return NextResponse.json({ keys, envPath: path || "(.env не найден)" });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -123,3 +124,6 @@ export async function POST(request: Request) {
   })).catch(() => undefined);
   return NextResponse.json({ ok: true, changed, restartRequired: true });
 }
+
+export const GET = withUiApiError("GET /api/admin/env-keys", GETImpl);
+export const POST = withUiApiError("POST /api/admin/env-keys", POSTImpl);

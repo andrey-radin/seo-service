@@ -3,6 +3,7 @@ import { uuidSchema } from "@seo/shared";
 import { NotFoundError, assertProjectAccess, getProjectChatRun } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * Статус и отчёт запуска чата (UI-04). Отдаём только `manifest.chat`, а не
  * манифест целиком: в нём лежат входные параметры других инструментов.
  */
-export async function GET(
+async function GETImpl(
   _request: Request,
   { params }: { params: Promise<{ runId: string }> },
 ) {
@@ -51,3 +52,5 @@ export async function GET(
   });
   });
 }
+
+export const GET = withUiApiError("GET /api/runs/[runId]", GETImpl);

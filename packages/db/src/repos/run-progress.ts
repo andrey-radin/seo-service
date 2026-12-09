@@ -64,3 +64,62 @@ export async function listActiveRunProgress(
       row.runningCompleteness === null ? null : Number(row.runningCompleteness),
   }));
 }
+
+export interface UserRunListItem {
+  id: string;
+  toolId: string | null;
+  kind: string;
+  status: string;
+  createdAt: Date;
+  finishedAt: Date | null;
+  creditsUsed: number;
+  creditsReserved: number;
+  degradations: string[];
+}
+
+type RawUserRunRow = {
+  id: string;
+  toolId: string | null;
+  kind: string;
+  status: string;
+  createdAt: Date;
+  finishedAt: Date | null;
+  creditsUsed: string | number;
+  creditsReserved: string | number;
+  degradations: string[] | null;
+};
+
+/** Последние прогоны пользователя — тот же набор полей, что на странице /runs. */
+export async function listUserRecentRuns(
+  db: Database,
+  userId: string,
+  limit = 50,
+): Promise<UserRunListItem[]> {
+  const result = await db.execute<RawUserRunRow>(sql`
+    SELECT
+      r.id,
+      r.tool_id AS "toolId",
+      r.kind,
+      r.status,
+      r.created_at AS "createdAt",
+      r.finished_at AS "finishedAt",
+      r.credits_used AS "creditsUsed",
+      r.credits_reserved AS "creditsReserved",
+      r.degradations
+    FROM runs r
+    WHERE r.initiated_by = ${userId}
+    ORDER BY r.created_at DESC
+    LIMIT ${limit}
+  `);
+  return result.rows.map((row) => ({
+    id: row.id,
+    toolId: row.toolId,
+    kind: row.kind,
+    status: row.status,
+    createdAt: row.createdAt,
+    finishedAt: row.finishedAt,
+    creditsUsed: Number(row.creditsUsed),
+    creditsReserved: Number(row.creditsReserved),
+    degradations: row.degradations ?? [],
+  }));
+}

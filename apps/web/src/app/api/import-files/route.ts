@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { assertProjectAccess, createImportFile, NotFoundError } from "@seo/db";
 import { getDb, withWorkspace } from "@/lib/db";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ function bad(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return bad("unauthorized", 401);
 
@@ -75,3 +76,5 @@ export async function POST(request: Request) {
   );
   return NextResponse.json({ importFileId, originalName: file.name, size: file.size });
 }
+
+export const POST = withUiApiError("POST /api/import-files", POSTImpl);

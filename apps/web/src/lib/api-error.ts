@@ -34,3 +34,30 @@ export function uiApiError(
   logRequestError(context.route, error, context.request);
   return NextResponse.json({ error: "internal" }, { status: 500 });
 }
+
+/**
+ * Обёртка route handler'а: всё, что не поймали доменные мапперы внутри,
+ * уходит в uiApiError — structured-лог + JSON 500 вместо дефолтного
+ * HTML-падения Next.js. Сигнатура сохраняется (params-контекст и т.п.).
+ */
+export function withUiApiError<A extends unknown[]>(
+  route: string,
+  handler: (request: Request, ...args: A) => Promise<Response | undefined>,
+): (request: Request, ...args: A) => Promise<Response> {
+  return async (request: Request, ...args: A): Promise<Response> => {
+    try {
+      const response = await handler(request, ...args);
+      // Некоторые legacy-хендлеры могут «провалиться» без return —
+      // для Next.js это ошибка, отдаём честный 500 вместо undefined.
+      if (response === undefined) {
+        return uiApiError(new Error("Route handler returned no response"), {
+          route,
+          request,
+        });
+      }
+      return response;
+    } catch (error) {
+      return uiApiError(error, { route, request });
+    }
+  };
+}

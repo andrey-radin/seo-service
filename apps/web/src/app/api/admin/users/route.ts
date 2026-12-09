@@ -13,6 +13,7 @@ import {
 import { getDb, withWorkspace } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { clientIpFromHeader } from "@/lib/client-ip";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ type Body = z.infer<typeof bodySchema>;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET() {
+async function GETImpl() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -120,7 +121,7 @@ async function countActiveAdmins(
   return rows[0]?.count ?? 0;
 }
 
-export async function POST(request: Request) {
+async function POSTImpl(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -324,3 +325,6 @@ export async function POST(request: Request) {
   }
   });
 }
+
+export const GET = withUiApiError("GET /api/admin/users", GETImpl);
+export const POST = withUiApiError("POST /api/admin/users", POSTImpl);

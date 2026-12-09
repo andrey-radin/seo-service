@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "../client";
 import * as schema from "../schema/index";
-import { listActiveRunProgress } from "./run-progress";
+import { listActiveRunProgress, listUserRecentRuns } from "./run-progress";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -82,5 +82,55 @@ describe("listActiveRunProgress", () => {
   it("пустой ответ → пустой массив", async () => {
     const { db } = captureDb();
     await expect(listActiveRunProgress(db, USER_ID)).resolves.toEqual([]);
+  });
+});
+
+describe("listUserRecentRuns", () => {
+  it("возвращает последние прогоны пользователя с маппингом полей", async () => {
+    const { db, queries } = captureDb([
+      {
+        id: "r1",
+        toolId: "site_audit",
+        kind: "tool",
+        status: "done",
+        createdAt: new Date("2026-12-01T10:00:00Z"),
+        finishedAt: new Date("2026-12-01T10:05:00Z"),
+        creditsUsed: "12.5",
+        creditsReserved: "20",
+        degradations: ["cloud_serp"],
+      },
+    ]);
+    const rows = await listUserRecentRuns(db, USER_ID, 50);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: "r1",
+      toolId: "site_audit",
+      creditsUsed: 12.5,
+      creditsReserved: 20,
+      degradations: ["cloud_serp"],
+    });
+    const sqlText = queries[0]!.text.replace(/\s+/g, " ");
+    expect(sqlText).toContain("initiated_by");
+    expect(sqlText).toContain("ORDER BY");
+    expect(queries[0]!.values).toContain(USER_ID);
+    expect(queries[0]!.values).toContain(50);
+  });
+
+  it("null-поля → безопасные значения", async () => {
+    const { db } = captureDb([
+      {
+        id: "r2",
+        toolId: null,
+        kind: "audit",
+        status: "queued",
+        createdAt: new Date(),
+        finishedAt: null,
+        creditsUsed: "0",
+        creditsReserved: "0",
+        degradations: null,
+      },
+    ]);
+    const rows = await listUserRecentRuns(db, USER_ID);
+    expect(rows[0]).toMatchObject({ toolId: null, degradations: [], creditsUsed: 0 });
   });
 });

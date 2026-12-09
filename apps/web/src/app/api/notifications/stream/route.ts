@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { getDatabase } from "@/lib/db";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Каждый запрос открывает собственный pg-клиент на LISTEN 'notifications'.
  */
 
-export async function GET() {
+async function GETImpl() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -68,3 +69,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = withUiApiError("GET /api/notifications/stream", GETImpl);

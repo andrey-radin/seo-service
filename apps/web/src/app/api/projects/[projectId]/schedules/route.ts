@@ -19,12 +19,13 @@ import {
   projectScheduleBodySchema,
 } from "../../../../../lib/content-schedules";
 import { getDb, withWorkspace } from "../../../../../lib/db";
+import { withUiApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ projectId: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+async function GETImpl(_request: Request, { params }: Context) {
   const { projectId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -42,7 +43,7 @@ export async function GET(_request: Request, { params }: Context) {
   }
 }
 
-export async function POST(request: Request, { params }: Context) {
+async function POSTImpl(request: Request, { params }: Context) {
   const { projectId } = await params;
   try {
     const scope = await requireContentProject(projectId);
@@ -114,3 +115,6 @@ export async function POST(request: Request, { params }: Context) {
     throw error;
   }
 }
+
+export const GET = withUiApiError("GET /api/projects/[projectId]/schedules", GETImpl);
+export const POST = withUiApiError("POST /api/projects/[projectId]/schedules", POSTImpl);
