@@ -23,13 +23,59 @@ const SEVERITY_STYLES: Record<string, string> = {
 
 type Filter = "all" | (typeof SEVERITY_ORDER)[number];
 
+const MAX_URLS_PER_GROUP = 20;
+
+interface FindingGroup {
+  ruleId: string;
+  label: string;
+  /** Максимальная важность среди находок правила. */
+  severity: string;
+  /** Сколько находок (строк) в группе. */
+  count: number;
+  urls: string[];
+}
+
+function severityIndex(severity: string): number {
+  const index = SEVERITY_ORDER.indexOf(severity as never);
+  return index === -1 ? SEVERITY_ORDER.length : index;
+}
+
+function groupFindings(findings: readonly FindingsPanelItem[]): FindingGroup[] {
+  const byRule = new Map<string, FindingGroup>();
+  for (const finding of findings) {
+    const group = byRule.get(finding.ruleId);
+    if (group === undefined) {
+      byRule.set(finding.ruleId, {
+        ruleId: finding.ruleId,
+        label: RULE_LABELS[finding.ruleId] ?? finding.ruleId,
+        severity: finding.severity,
+        count: 1,
+        urls: finding.url ? [finding.url] : [],
+      });
+      continue;
+    }
+    group.count += 1;
+    if (severityIndex(finding.severity) < severityIndex(group.severity)) {
+      group.severity = finding.severity;
+    }
+    if (finding.url && !group.urls.includes(finding.url)) group.urls.push(finding.url);
+  }
+  return [...byRule.values()].sort(
+    (left, right) =>
+      severityIndex(left.severity) - severityIndex(right.severity) ||
+      right.count - left.count ||
+      left.label.localeCompare(right.label),
+  );
+}
+
 /**
- * Список находок с фильтром по важности (клик по счётчику) и полным списком.
- * «Показать все» раскрывает все находки вместо первых 15.
+ * Находки, сгруппированные по правилу: одна строка на правило со счётчиком
+ * затронутых страниц и важностью, список страниц раскрывается по клику.
+ * Фильтр по важности работает по находкам, счётчики чипов — по всем находкам.
  */
 export default function FindingsPanel({ findings }: { findings: FindingsPanelItem[] }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 
   const counts = useMemo(() => {
     const result: Record<string, number> = { all: findings.length };
@@ -39,15 +85,19 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
     return result;
   }, [findings]);
 
-  const filtered = useMemo(() => {
+  const groups = useMemo(() => {
     const list = filter === "all" ? findings : findings.filter((f) => f.severity === filter);
-    return [...list].sort(
-      (a, b) =>
-        SEVERITY_ORDER.indexOf(a.severity as never) - SEVERITY_ORDER.indexOf(b.severity as never),
-    );
+    return groupFindings(list);
   }, [findings, filter]);
 
-  const visible = showAll ? filtered : filtered.slice(0, 15);
+  const toggle = (ruleId: string) => {
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (next.has(ruleId)) next.delete(ruleId);
+      else next.add(ruleId);
+      return next;
+    });
+  };
 
   const chip = (key: Filter) => {
     const active = filter === key;
@@ -56,10 +106,7 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
       <button
         type="button"
         key={key}
-        onClick={() => {
-          setFilter(key);
-          setShowAll(false);
-        }}
+        onClick={() => setFilter(key)}
         className={`rounded px-2 py-0.5 text-xs transition ${
           active
             ? "ring-2 ring-success ring-offset-1"
@@ -78,42 +125,53 @@ export default function FindingsPanel({ findings }: { findings: FindingsPanelIte
         {SEVERITY_ORDER.map((severity) => chip(severity))}
       </div>
 
-      {filtered.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">Находок с этой важностью нет.</p>
       ) : (
         <ul className="mt-3 divide-y divide-border">
-          {visible.map((finding) => (
-            <li key={finding.id} className="flex items-start justify-between gap-4 py-2">
-              <div>
-                <div className="text-sm text-foreground/90">
-                  {RULE_LABELS[finding.ruleId] ?? finding.ruleId}
-                </div>
-                {finding.url && (
-                  <div className="mt-1 break-all text-xs text-muted-foreground">{finding.url}</div>
+          {groups.map((group) => {
+            const open = expanded.has(group.ruleId);
+            const hidden = group.urls.length - MAX_URLS_PER_GROUP;
+            return (
+              <li key={group.ruleId} className="py-2">
+                <button
+                  type="button"
+                  onClick={() => toggle(group.ruleId)}
+                  aria-expanded={open}
+                  className="flex w-full items-start justify-between gap-4 text-left"
+                >
+                  <span className="text-sm text-foreground/90">
+                    {group.label}
+                    <span className="ml-2 text-xs text-muted-foreground">{group.count} стр.</span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded px-2 py-0.5 text-xs ${
+                      SEVERITY_STYLES[group.severity] ?? "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {SEVERITY_LABELS[group.severity] ?? group.severity}
+                  </span>
+                </button>
+                {open && (
+                  <>
+                    <ul className="mt-1 space-y-1 pl-4">
+                      {group.urls.slice(0, MAX_URLS_PER_GROUP).map((url) => (
+                        <li key={url} className="break-all text-xs text-muted-foreground">
+                          {url}
+                        </li>
+                      ))}
+                    </ul>
+                    {hidden > 0 && (
+                      <p className="mt-1 pl-4 text-xs text-muted-foreground">
+                        и ещё {hidden} — полный список в отчёте запуска
+                      </p>
+                    )}
+                  </>
                 )}
-              </div>
-              <span
-                className={`shrink-0 rounded px-2 py-0.5 text-xs ${
-                  SEVERITY_STYLES[finding.severity] ?? "bg-muted text-muted-foreground"
-                }`}
-              >
-                {SEVERITY_LABELS[finding.severity] ?? finding.severity}
-              </span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
-      )}
-
-      {filtered.length > 15 && (
-        <button
-          type="button"
-          onClick={() => setShowAll((value) => !value)}
-          className="mt-2 text-xs font-medium text-success hover:underline"
-        >
-          {showAll
-            ? `Свернуть (первый 15)`
-            : `Показать все ${filtered.length}${filter === "all" ? "" : ` · ${SEVERITY_LABELS[filter]}`}`}
-        </button>
       )}
     </div>
   );
