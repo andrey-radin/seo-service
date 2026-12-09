@@ -8,6 +8,7 @@ import { getDb, withWorkspace } from "@/lib/db";
 import { toolFormSpec } from "@/lib/tool-form";
 import { toolRequirement } from "@/lib/tool-catalog";
 import { loadRunFormOptions } from "@/lib/run-form-data";
+import { formatMskDateTime } from "@/lib/datetime";
 import AppShell from "@/components/app-shell";
 import RunForm from "@/components/run-form";
 import { StatusBadge } from "@/components/status-badge";
@@ -135,7 +136,7 @@ export default async function ToolRunPage({
                       <StatusBadge status={run.status} />
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      {run.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                      {formatMskDateTime(run.createdAt)}
                       {duration !== null && duration >= 0 ? ` · ${duration}с` : ""} · кредиты{" "}
                       {run.creditsUsed}
                       {run.degradations.length > 0 ? ` · ⚠ ${run.degradations.length}` : ""}

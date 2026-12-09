@@ -9,6 +9,7 @@ import type { Route } from "next";
 import { listWorkerHeartbeats, runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
 import { RUN_KIND_LABELS, runToolLabel } from "@/lib/tool-titles";
+import { formatMskDateTime } from "@/lib/datetime";
 import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +86,7 @@ export default async function RunsPage() {
                 return (
                   <tr key={run.id} className="border-b border-border last:border-0 hover:bg-muted">
                     <td className="px-4 py-3 text-muted-foreground">
-                      {run.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                      {formatMskDateTime(run.createdAt)}
                       {duration !== null && duration >= 0 && (
                         <span className="ml-1 text-xs text-muted-foreground">· {duration}с</span>
                       )}

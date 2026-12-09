@@ -14,6 +14,7 @@ import {
 import { asc, count, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
+import { formatMskDateTime } from "@/lib/datetime";
 import AppShell from "@/components/app-shell";
 import AutoRefresh from "@/components/auto-refresh";
 import EmptyState from "@/components/empty-state";
@@ -193,7 +194,7 @@ export default async function RunDetailPage({ params }: { params: Promise<{ runI
             {run.toolId ?? run.kind} · запуск
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {run.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+            {formatMskDateTime(run.createdAt)}
             {duration !== null && duration >= 0 ? ` · ${duration}с` : ""} · кредиты{" "}
             {run.creditsUsed}/{run.creditsReserved}
             {run.projectId !== null && (

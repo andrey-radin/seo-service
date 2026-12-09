@@ -8,6 +8,7 @@ import {
   type ChatReportView,
   type ChatRunView,
 } from "@/lib/chat-spec";
+import { formatMskDateTime } from "@/lib/datetime";
 import { Card } from "@/components/ui/card";
 
 /**
@@ -34,7 +35,7 @@ function isoStamp(value: string | null): string {
   if (!value) return "—";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toISOString().slice(0, 16).replace("T", " ");
+  return formatMskDateTime(parsed);
 }
 
 function Report({ chat }: { chat: ChatReportView }) {

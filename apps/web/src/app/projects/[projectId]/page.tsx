@@ -27,6 +27,7 @@ import { aggregateNeuroSources } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import { buildOnboardingSteps } from "@/lib/onboarding";
+import { formatMskDate } from "@/lib/datetime";
 import EmptyState from "@/components/empty-state";
 import FindingsPanel from "@/components/findings-panel";
 import { Card } from "@/components/ui/card";
@@ -612,7 +613,7 @@ export default async function ProjectPage({
         id="findings" title="Находки"
         subtitle={
           findingsRun
-            ? `Запуск ${findingsRun.id.slice(0, 8)} · ${isoDay(findingsRun.createdAt)}`
+            ? `Запуск ${findingsRun.id.slice(0, 8)} · ${formatMskDate(findingsRun.createdAt)}`
             : undefined
         }
       >
