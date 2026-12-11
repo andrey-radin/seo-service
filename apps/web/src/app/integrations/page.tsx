@@ -34,7 +34,7 @@ export default async function IntegrationsPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Авторизация — тем же ключом <code className="rounded bg-muted px-1.5 py-0.5 text-xs">seo_…</code>, что и REST API:
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-xs text-zinc-100">{`{
+        <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-xs text-foreground">{`{
   "mcpServers": {
     "seo-center": {
       "url": "${mcpUrl}",

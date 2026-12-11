@@ -84,6 +84,9 @@ export default async function SettingsPage() {
         <p className="mt-3 text-sm text-foreground/80">
           {user.name} · {user.email} · {user.role}
         </p>
+        <Link href={"/change-password" as Route} className="mt-3 inline-block text-sm font-medium text-success hover:underline">
+          Изменить пароль →
+        </Link>
       </section>
       {user.role === "admin" && <EnvKeysPanel initialKeys={envKeyRows} />}
       <section className="mt-6 rounded-lg border border-border bg-card p-4">

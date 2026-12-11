@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFeedback } from "@/components/ui/feedback";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /**
  * §25 «Users»: список пользователей и действия администратора.
@@ -35,8 +37,8 @@ const ROLE_LABELS: Record<AdminUserView["role"], string> = {
 
 export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Props) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
 
   // Форма создания
@@ -48,7 +50,6 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
   async function call(action: string, payload: Record<string, unknown>): Promise<boolean> {
     setPending(action);
     setError(null);
-    setNotice(null);
     try {
       const response = await fetch("/api/admin/users", {
         method: "POST",
@@ -60,7 +61,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
         setError(data.error ?? "Не удалось выполнить действие.");
         return false;
       }
-      setNotice("Выполнено.");
+      feedback.toast("Выполнено", "success");
       router.refresh();
       return true;
     } catch {
@@ -90,9 +91,12 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
   async function toggleBlock(userRow: AdminUserView): Promise<void> {
     const action = userRow.blockedAt ? "unblock" : "block";
     if (action === "block") {
-      const confirmed = window.confirm(
-        `Заблокировать ${userRow.name} (${userRow.email})? Блокировка завершит все сессии.`,
-      );
+      const confirmed = await feedback.confirm({
+        title: `Заблокировать ${userRow.name}?`,
+        description: `${userRow.email}. Блокировка завершит все сессии.`,
+        confirmLabel: "Заблокировать",
+        tone: "danger",
+      });
       if (!confirmed) return;
     }
     await call(action, { userId: userRow.id });
@@ -112,9 +116,12 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
       setError("Нельзя отозвать сессии текущей учётной записи.");
       return;
     }
-    const confirmed = window.confirm(
-      `Завершить ${userRow.sessionCount} сессий ${userRow.name}?`,
-    );
+    const confirmed = await feedback.confirm({
+      title: `Завершить ${userRow.sessionCount} сессий?`,
+      description: `Все сессии пользователя ${userRow.name} будут завершены.`,
+      confirmLabel: "Завершить",
+      tone: "danger",
+    });
     if (!confirmed) return;
     await call("revoke.sessions", { userId: userRow.id });
   }
@@ -129,9 +136,6 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
 
       {error && (
         <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
-      )}
-      {notice && (
-        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
       )}
 
       {/* Создание пользователя */}
@@ -230,7 +234,7 @@ export function UsersAdminPanel({ currentUserId, initialUsers, workspaceId }: Pr
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {userRow.email} · сессий: {userRow.sessionCount} · создан{" "}
-                        {new Date(userRow.createdAt).toLocaleString("ru-RU")}
+                        {formatMskDateTime(userRow.createdAt)}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

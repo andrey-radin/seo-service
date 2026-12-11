@@ -1,6 +1,7 @@
 import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
+import { formatMskDateTime } from "@/lib/datetime";
 import {
   getActiveScoringConfig,
   listConfigVersions,
@@ -256,7 +257,7 @@ export default async function AdminSettingsPage() {
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {mapping.mappingKeys} правил · обновлён{" "}
-                  {mapping.updatedAt.toLocaleString("ru-RU")}
+                  {formatMskDateTime(mapping.updatedAt)}
                 </span>
               </li>
             ))}
@@ -283,8 +284,8 @@ export default async function AdminSettingsPage() {
                 <span className="font-semibold">{version.version}</span>
                 {version.notes ? ` — ${version.notes}` : ""}
                 <span className="ml-2 text-muted-foreground">
-                  {version.activeFrom.toLocaleString("ru-RU")}
-                  {version.activeTo ? ` → ${version.activeTo.toLocaleString("ru-RU")}` : ""}
+                  {formatMskDateTime(version.activeFrom)}
+                  {version.activeTo ? ` → ${formatMskDateTime(version.activeTo)}` : ""}
                 </span>
               </li>
             ))}

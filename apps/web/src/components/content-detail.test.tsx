@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ContentDetailView } from "../lib/content-view";
 import ContentDetail from "./content-detail";
+import { FeedbackProvider } from "./ui/feedback";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -78,11 +79,11 @@ function reviewDetail(factsEvidenceStatus: "pass" | "warn" = "pass"): ContentDet
 
 async function renderDetail(detail: ContentDetailView): Promise<void> {
   await act(async () => {
-    root.render(createElement(ContentDetail, {
+    root.render(createElement(FeedbackProvider, null, createElement(ContentDetail, {
       projectId: detail.item.projectId,
       initialDetail: detail,
       currentUserId: "33333333-3333-4333-8333-333333333333",
-    }));
+    })));
   });
 }
 

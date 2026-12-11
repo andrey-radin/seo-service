@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /**
  * §25 «Credits»: лимиты пользователей и история операций.
@@ -249,7 +250,7 @@ export function CreditsAdminPanel({ date, initialCredits, initialLedger, costs }
                     {fmt(entry.delta)} кр.
                   </span>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(entry.createdAt).toLocaleString("ru-RU")}
+                    {formatMskDateTime(entry.createdAt)}
                   </p>
                 </div>
               </li>

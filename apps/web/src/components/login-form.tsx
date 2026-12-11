@@ -43,8 +43,9 @@ export default function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-foreground/80">Email</label>
+        <label htmlFor="login-email" className="block text-sm font-medium text-foreground/80">Email</label>
         <input
+          id="login-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -53,8 +54,9 @@ export default function LoginForm() {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-foreground/80">Пароль</label>
+        <label htmlFor="login-password" className="block text-sm font-medium text-foreground/80">Пароль</label>
         <input
+          id="login-password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -62,7 +64,7 @@ export default function LoginForm() {
           className="mt-1 w-full rounded-lg border border-border px-3 py-2"
         />
       </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button
         type="submit"
         disabled={loading}

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFeedback } from "@/components/ui/feedback";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /** §26 (F6): список ключей API + создание (секрет показывается один раз). */
 export interface ApiKeyView {
@@ -18,7 +20,7 @@ export interface ApiKeyView {
 
 function formatDate(value: string | null): string {
   if (!value) return "не использовался";
-  return new Date(value).toLocaleString("ru-RU");
+  return formatMskDateTime(value);
 }
 
 export default function ApiKeysPanel({
@@ -29,6 +31,7 @@ export default function ApiKeysPanel({
   showOwner: boolean;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [name, setName] = useState("");
   const [rateLimit, setRateLimit] = useState(60);
   const [pending, setPending] = useState(false);
@@ -60,6 +63,7 @@ export default function ApiKeysPanel({
       }
       setSecret(data.token);
       setName("");
+      feedback.toast("Ключ создан", "success");
       router.refresh();
     } catch {
       setError("Ошибка сети");
@@ -69,7 +73,13 @@ export default function ApiKeysPanel({
   }
 
   async function revokeKey(id: string) {
-    if (!window.confirm("Отозвать ключ? Интеграции с ним перестанут работать.")) return;
+    const confirmed = await feedback.confirm({
+      title: "Отозвать ключ?",
+      description: "Интеграции с ним перестанут работать. Отменить это действие нельзя.",
+      confirmLabel: "Отозвать",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setPending(true);
     setError(null);
     try {
@@ -83,6 +93,7 @@ export default function ApiKeysPanel({
         setError(data.error ?? "Не удалось отозвать ключ");
         return;
       }
+      feedback.toast("Ключ отозван", "success");
       router.refresh();
     } catch {
       setError("Ошибка сети");
@@ -96,6 +107,7 @@ export default function ApiKeysPanel({
     try {
       await navigator.clipboard.writeText(secret);
       setCopied(true);
+      feedback.toast("Ключ скопирован", "success");
     } catch {
       setError("Браузер не дал скопировать — выделите ключ вручную.");
     }

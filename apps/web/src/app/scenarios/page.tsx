@@ -25,7 +25,7 @@ export default async function ScenariosPage() {
           <Link
             key={pipeline.id}
             href={`/scenarios/${pipeline.id}` as Route}
-            className="group relative rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-emerald-500/10/30"
+            className="group relative rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-success/10"
           >
             <div className="flex items-start justify-between">
               <div>

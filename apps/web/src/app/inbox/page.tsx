@@ -12,6 +12,7 @@ import { getDb, withWorkspace } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { contentVersionInfoByItem } from "@/lib/content-titles";
 import { runToolLabel } from "@/lib/tool-titles";
+import { formatMskDateTime } from "@/lib/datetime";
 
 export const dynamic = "force-dynamic";
 
@@ -145,7 +146,7 @@ export default async function InboxPage() {
                       <span className="ml-2 text-xs text-muted-foreground">{run.projectName}</span>
                     </div>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {run.createdAt.toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}
+                      {formatMskDateTime(run.createdAt)}
                     </span>
                   </li>
                 ))}

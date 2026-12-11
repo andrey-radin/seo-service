@@ -19,6 +19,7 @@ import {
   type PublicationTargetView,
 } from "@/lib/content-view";
 import { Card } from "@/components/ui/card";
+import { useFeedback } from "@/components/ui/feedback";
 
 const inputClass = "mt-1 w-full rounded-lg border border-border px-3 py-2 disabled:bg-muted";
 const primaryClass = "rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50";
@@ -109,6 +110,7 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
   initialDetail: ContentDetailView;
   currentUserId: string;
 }) {
+  const feedback = useFeedback();
   const [detail, setDetail] = useState(initialDetail);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -220,11 +222,17 @@ export default function ContentDetail({ projectId, initialDetail, currentUserId 
   }
 
   async function deleteTarget(target: PublicationTargetView) {
-    if (!window.confirm(`Отключить цель «${target.name}» и удалить её из активных? История публикаций будет сохранена.`)) return;
+    const confirmed = await feedback.confirm({
+      title: `Отключить цель «${target.name}»?`,
+      description: "Цель будет удалена из активных; история публикаций сохранится.",
+      confirmLabel: "Отключить",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     try {
       await request(`/api/projects/${projectId}/content/publication-targets/${target.id}`, "DELETE", undefined, `target:${target.id}`);
       if (editingTargetId === target.id) resetTargetForm();
-      setNotice("Цель удалена из активных (отключена); история публикаций сохранена.");
+      feedback.toast("Цель отключена", "success");
       await reloadDetail();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Ошибка сети");

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui/card";
+import { useFeedback } from "@/components/ui/feedback";
 import PipelineStepBuilder, {
   draftsToSpec,
   emptyStepDraft,
@@ -45,6 +46,7 @@ export default function CustomPipelines({
   refs: Array<{ id: string; kind: "tool" | "pipeline"; titleRu: string }>;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [pipelines, setPipelines] = useState(initialPipelines);
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PipelineDetail | null>(null);
@@ -193,7 +195,13 @@ export default function CustomPipelines({
   }
 
   async function remove(pipeline: PipelineHead): Promise<void> {
-    if (!window.confirm(`Удалить сценарий «${pipeline.name}»? История версий будет удалена.`)) return;
+    const confirmed = await feedback.confirm({
+      title: `Удалить сценарий «${pipeline.name}»?`,
+      description: "История версий будет удалена.",
+      confirmLabel: "Удалить",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setSaving(true);
     setError(null);
     const { ok, data } = await api(`/api/projects/${projectId}/pipelines/${pipeline.id}`, {
@@ -209,6 +217,7 @@ export default function CustomPipelines({
       setOpenId(null);
       setDetail(null);
     }
+    feedback.toast(`Сценарий «${pipeline.name}» удалён`, "success");
     router.refresh();
   }
 

@@ -50,6 +50,7 @@ function NavLink({
     <Link
       href={item.href as Route}
       onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
       className={
         active
           ? "block rounded-md bg-success/10 px-3 py-2 text-sm font-medium text-success"

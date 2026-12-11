@@ -3,14 +3,11 @@ import { getDb, withWorkspace } from "@/lib/db";
 import AppShell from "@/components/app-shell";
 import AutoRefresh from "@/components/auto-refresh";
 import EmptyState from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
-import Link from "next/link";
-import type { Route } from "next";
-import { listWorkerHeartbeats, runs } from "@seo/db";
+import RunsTable, { type RunRowView } from "@/components/runs-table";
+import { listWorkerHeartbeats, projects, runs } from "@seo/db";
 import { desc, eq } from "drizzle-orm";
 import { RUN_KIND_LABELS, runToolLabel } from "@/lib/tool-titles";
 import { formatMskDateTime } from "@/lib/datetime";
-import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +29,10 @@ export default async function RunsPage() {
           creditsReserved: runs.creditsReserved,
           creditsUsed: runs.creditsUsed,
           degradations: runs.degradations,
+          projectName: projects.name,
         })
         .from(runs)
+        .leftJoin(projects, eq(runs.projectId, projects.id))
         .where(eq(runs.initiatedBy, user.id))
         .orderBy(desc(runs.createdAt))
         .limit(50),
@@ -46,6 +45,22 @@ export default async function RunsPage() {
     ["queued", "running", "paused"].includes(run.status),
   );
   const workersAlive = workerRows.some((worker) => !worker.stale);
+
+  const tableRows: RunRowView[] = rows.map((run) => ({
+    id: run.id,
+    toolLabel: runToolLabel(run.toolId) ?? "—",
+    kindLabel: RUN_KIND_LABELS[run.kind] ?? run.kind,
+    status: run.status,
+    createdAtLabel: formatMskDateTime(run.createdAt),
+    durationSec:
+      run.finishedAt && run.createdAt
+        ? Math.max(0, Math.round((run.finishedAt.getTime() - run.createdAt.getTime()) / 1000))
+        : null,
+    creditsUsed: run.creditsUsed,
+    creditsReserved: run.creditsReserved,
+    degradations: run.degradations,
+    projectName: run.projectName,
+  }));
 
   return (
     <AppShell>
@@ -65,56 +80,7 @@ export default async function RunsPage() {
           Запусков пока нет. Запустите инструмент из раздела «Инструменты» или на карточке проекта.
         </EmptyState>
       ) : (
-        <Card className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3">Дата</th>
-                <th className="px-4 py-3">Инструмент</th>
-                <th className="px-4 py-3">Тип</th>
-                <th className="px-4 py-3">Статус</th>
-                <th className="px-4 py-3">Кредиты (израсходовано/резерв)</th>
-                <th className="px-4 py-3">Деградации</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((run) => {
-                const duration =
-                  run.finishedAt && run.createdAt
-                    ? Math.round((run.finishedAt.getTime() - run.createdAt.getTime()) / 1000)
-                    : null;
-                return (
-                  <tr key={run.id} className="border-b border-border last:border-0 hover:bg-muted">
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {formatMskDateTime(run.createdAt)}
-                      {duration !== null && duration >= 0 && (
-                        <span className="ml-1 text-xs text-muted-foreground">· {duration}с</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground/90">
-                      <Link
-                        href={`/runs/${run.id}` as Route}
-                        className="hover:text-success hover:underline"
-                      >
-                        {runToolLabel(run.toolId) ?? "—"}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{RUN_KIND_LABELS[run.kind] ?? run.kind}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={run.status} />
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {run.creditsUsed}/{run.creditsReserved}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-warning">
-                      {run.degradations.length > 0 ? run.degradations.join(", ") : "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Card>
+        <RunsTable rows={tableRows} />
       )}
     </AppShell>
   );

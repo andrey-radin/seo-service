@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFeedback } from "@/components/ui/feedback";
 
 /**
  * Управление наборами GEO-промптов (нейро-видимость):
@@ -57,11 +58,11 @@ export default function NeuroPromptSets({
   projectDomain: string;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const sets = initialSets;
   const [expanded, setExpanded] = useState<string | null>(initialSets[0]?.id ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Форма создания
   const [createOpen, setCreateOpen] = useState(false);
@@ -115,7 +116,7 @@ export default function NeuroPromptSets({
       setError(fail(data));
       return;
     }
-    setNotice(`Набор «${newName.trim()}» создан.`);
+    feedback.toast(`Набор «${newName.trim()}» создан`, "success");
     setCreateOpen(false);
     setNewName("");
     setNewBrand("");
@@ -136,7 +137,7 @@ export default function NeuroPromptSets({
       setError(fail(data));
       return false;
     }
-    setNotice("Сохранено.");
+    feedback.toast("Сохранено", "success");
     router.refresh();
     return true;
   }
@@ -164,17 +165,24 @@ export default function NeuroPromptSets({
   }
 
   async function removePrompt(setId: string, promptId: string): Promise<void> {
-    if (!window.confirm("Удалить промпт? История его проверок в ИИ-движках тоже будет удалена.")) return;
+    const confirmed = await feedback.confirm({
+      title: "Удалить промпт?",
+      description: "История его проверок в ИИ-движках тоже будет удалена.",
+      confirmLabel: "Удалить",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     await patchSet(setId, { promptIdsToRemove: [promptId] });
   }
 
   async function deleteSet(set: NeuroSetView): Promise<void> {
-    if (
-      !window.confirm(
-        `Удалить набор «${set.name}»? Все промпты, история проверок и дневные метрики этого набора будут удалены безвозвратно.`,
-      )
-    )
-      return;
+    const confirmed = await feedback.confirm({
+      title: `Удалить набор «${set.name}»?`,
+      description: "Все промпты, история проверок и дневные метрики набора будут удалены безвозвратно.",
+      confirmLabel: "Удалить набор",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setSaving(true);
     setError(null);
     const { ok, data } = await api(`/api/projects/${projectId}/neuro-sets/${set.id}`, {
@@ -185,7 +193,7 @@ export default function NeuroPromptSets({
       setError(fail(data));
       return;
     }
-    setNotice(`Набор «${set.name}» удалён.`);
+    feedback.toast(`Набор «${set.name}» удалён`, "success");
     setExpanded(null);
     router.refresh();
   }
@@ -217,7 +225,6 @@ export default function NeuroPromptSets({
       </div>
 
       {error && <p className="border-b border-danger/20 bg-danger/10 px-4 py-2 text-sm text-danger">{error}</p>}
-      {notice && <p className="border-b border-success/20 bg-success/10 px-4 py-2 text-sm text-success">{notice}</p>}
 
       {createOpen && (
         <div className="border-b border-border bg-muted px-4 py-4">

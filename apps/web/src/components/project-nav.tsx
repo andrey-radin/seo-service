@@ -29,6 +29,7 @@ export default function ProjectNav({ projectId }: { projectId: string }) {
           <Link
             key={tab.slug || "overview"}
             href={href as Route}
+            aria-current={active ? "page" : undefined}
             className={
               active
                 ? "whitespace-nowrap border-b-2 border-success/40 px-3 py-2 text-sm font-medium text-success"

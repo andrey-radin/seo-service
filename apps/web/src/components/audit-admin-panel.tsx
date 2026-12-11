@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /**
  * §25 «Audit»: журнал действий. Это read-only представление: записи не
@@ -60,7 +61,7 @@ export function AuditAdminPanel({ initialEntries }: Props) {
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-mono text-sm text-foreground">{entry.action}</span>
                   <span className="text-xs text-muted-foreground">
-                    {new Date(entry.createdAt).toLocaleString("ru-RU")}
+                    {formatMskDateTime(entry.createdAt)}
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

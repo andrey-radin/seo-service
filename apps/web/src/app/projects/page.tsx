@@ -80,7 +80,7 @@ export default async function ProjectsPage() {
             <Link
               key={project.id}
               href={`/projects/${project.id}` as Route}
-              className="rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-emerald-500/10/30"
+              className="rounded-lg border border-border bg-card p-4 hover:border-success/30 hover:bg-success/10"
             >
               <div className="flex items-center gap-2">
                 <span

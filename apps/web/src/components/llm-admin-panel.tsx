@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatMskDateTime } from "@/lib/datetime";
 
 export interface LlmModelView {
   id: string;
@@ -106,7 +107,7 @@ export default function LlmAdminPanel({ models, settings, tasks }: {
                   {model.health === "missing" && <span className="ml-2 text-xs text-danger">исчезла у провайдера</span>}
                   <div className="mt-1 text-xs text-muted-foreground">
                     {model.enabled ? "включена" : "выключена"} · синхронизирована{" "}
-                    {model.syncedAt ? new Date(model.syncedAt).toLocaleString("ru-RU") : "—"}
+                    {model.syncedAt ? formatMskDateTime(model.syncedAt) : "—"}
                   </div>
                 </div>
                 <button type="button"

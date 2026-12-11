@@ -25,6 +25,9 @@ async function GETImpl() {
       actionRequired: row.actionRequired,
       readAt: row.readAt,
       createdAt: row.createdAt,
+      projectId: row.projectId,
+      entityType: row.entityType,
+      entityId: row.entityId,
     })),
     unread: rows.filter((row) => !row.readAt).length,
   });

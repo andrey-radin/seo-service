@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionView } from "@/lib/actions";
 import ActionsList from "./actions-list";
+import { FeedbackProvider } from "./ui/feedback";
 
 const router = { refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -49,11 +50,11 @@ describe("ActionsList", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     await act(async () => {
-      root.render(createElement(ActionsList, {
+      root.render(createElement(FeedbackProvider, null, createElement(ActionsList, {
         projectId: "22222222-2222-4222-8222-222222222222",
         initialActions: [action],
         assignees: [],
-      }));
+      })));
     });
     expect(container.textContent).toContain("Исправить alt изображения");
     expect(container.textContent).toContain("2 URL");

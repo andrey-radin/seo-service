@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { RecommendationView } from "@/lib/recommendations-dto";
+import { formatMskDate } from "@/lib/datetime";
 
 const PRIORITY_LABEL: Record<number, string> = {
   1: "P1",
@@ -40,7 +41,7 @@ export default function RecommendationsList({
             </span>
             <span>{recommendation.type}</span>
             <span>· {recommendation.status}</span>
-            {recommendation.expiresAt ? <span>· до {new Date(recommendation.expiresAt).toLocaleDateString("ru-RU")}</span> : null}
+            {recommendation.expiresAt ? <span>· до {formatMskDate(recommendation.expiresAt)}</span> : null}
           </div>
           <h2 className="mt-2 text-base font-semibold text-foreground">{recommendation.title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{recommendation.rationale}</p>

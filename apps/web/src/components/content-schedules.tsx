@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { ContentItemView, ContentScheduleView, PublicationTargetView } from "@/lib/content-view";
+import { formatMskDateTime } from "@/lib/datetime";
 import {
   scheduleStatusLabel,
   scheduleStatusTone,
@@ -213,7 +214,7 @@ export function ContentSchedules({ projectId, initialSchedules, items, targets }
             {schedules.map((schedule) => <tr key={schedule.id} className="border-t border-border">
               <td className="py-3"><div className="font-mono text-xs">{schedule.id}</div><div>{SCHEDULE_KIND_LABELS[schedule.kind] ?? schedule.kind}</div></td>
               <td><div>{schedule.cron}</div><div className="text-xs text-muted-foreground">{schedule.timezone}</div></td>
-              <td>{new Date(schedule.nextRunAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</td>
+              <td>{formatMskDateTime(schedule.nextRunAt)}</td>
               <td><span className={`rounded-full px-2 py-1 text-xs ${toneClasses[scheduleStatusTone(schedule)]}`}>{scheduleStatusLabel(schedule)}</span></td>
               <td>
                 <div className="flex gap-2">

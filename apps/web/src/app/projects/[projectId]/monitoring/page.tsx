@@ -152,7 +152,7 @@ export default async function ProjectMonitoringPage({ params }: {
           </div>
         )}
         {quickWins.length > 0 && (
-          <section className="mt-6 rounded-lg border border-success/30 bg-success/10/50 p-4">
+          <section className="mt-6 rounded-lg border border-success/30 bg-success/10 p-4">
             <h2 className="font-medium text-foreground">Быстрые победы</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Ключи на позициях 11–30: дотянуть до ТОП-10 дешевле, чем выводить новые. Обновите title/description и докройте раздел на целевой странице.

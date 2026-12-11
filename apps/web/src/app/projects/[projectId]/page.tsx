@@ -238,10 +238,6 @@ function phrases(count: number): string {
   return `${count} фраз`;
 }
 
-function isoDay(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
-
 function metric(value: number | null, digits = 0): string {
   if (value === null || !Number.isFinite(value)) return "н/д";
   return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: digits }).format(value);
@@ -281,8 +277,8 @@ export default async function ProjectPage({
       const findings = findingsRun ? await listFindings(db, findingsRun.id) : [];
       const latestScores = scoresRun ? await listRunScores(db, scoresRun.id) : [];
       const now = new Date();
-      const to = isoDay(now);
-      const from = isoDay(new Date(now.getTime() - 56 * 86_400_000));
+      const to = now.toISOString().slice(0, 10);
+      const from = new Date(now.getTime() - 56 * 86_400_000).toISOString().slice(0, 10);
       const traffic = await listTrafficDaily(db, projectId, { from, to, source: "metrika" });
       const positions = await listPositionSnapshots(db, { projectId, windowDays: 56, now });
       const onboardingSchedules = await listContentSchedules(db, {
@@ -410,7 +406,7 @@ export default async function ProjectPage({
             <Link
               key={href}
               href={`${href}${href.startsWith("/scenarios/") || href.startsWith("/tools/") ? `?project=${projectId}` : ""}` as Route}
-              className="rounded-lg border border-border p-3 hover:border-success/30 hover:bg-emerald-500/10/30"
+              className="rounded-lg border border-border p-3 hover:border-success/30 hover:bg-success/10"
             >
               <div className="text-sm font-medium text-foreground/90">{title}</div>
               <p className="mt-1 text-xs text-muted-foreground">{description}</p>
@@ -529,7 +525,7 @@ export default async function ProjectPage({
         id="scores" title="Оценки"
         subtitle={
           scoresRun
-            ? `Запуск ${scoresRun.toolId ?? scoresRun.kind} · ${isoDay(scoresRun.finishedAt ?? scoresRun.createdAt)}`
+            ? `Запуск ${scoresRun.toolId ?? scoresRun.kind} · ${formatMskDate(scoresRun.finishedAt ?? scoresRun.createdAt)}`
             : undefined
         }
       >
@@ -644,7 +640,7 @@ export default async function ProjectPage({
                 <div>
                   <div className="text-sm text-foreground/90">{set.name}</div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {set.source} · {isoDay(set.createdAt)}
+                    {set.source} · {formatMskDate(set.createdAt)}
                   </div>
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground">
@@ -664,7 +660,7 @@ export default async function ProjectPage({
                     {cluster.method} · {cluster.status}
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    {phrases(cluster.itemCount)} · {isoDay(cluster.createdAt)}
+                    {phrases(cluster.itemCount)} · {formatMskDate(cluster.createdAt)}
                   </span>
                 </li>
               ))}

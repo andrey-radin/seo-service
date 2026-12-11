@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /**
  * §25 «Integrations»: внешние учётные записи и браузерные сессии.
@@ -175,9 +176,9 @@ export function IntegrationsAdminPanel({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    создана: {new Date(cred.createdAt).toLocaleString("ru-RU")}
+                    создана: {formatMskDateTime(cred.createdAt)}
                     {cred.lastCheckedAt
-                      ? ` · проверена: ${new Date(cred.lastCheckedAt).toLocaleString("ru-RU")}`
+                      ? ` · проверена: ${formatMskDateTime(cred.lastCheckedAt)}`
                       : ""}
                   </p>
                 </div>
@@ -300,7 +301,7 @@ export function IntegrationsAdminPanel({
                         ? `проект ${session.projectId.slice(0, 8)}…`
                         : "workspace"}
                       {session.lastSuccessAt
-                        ? ` · последний успех: ${new Date(session.lastSuccessAt).toLocaleString("ru-RU")}`
+                        ? ` · последний успех: ${formatMskDateTime(session.lastSuccessAt)}`
                         : ""}
                       {session.lastError ? ` · ошибка: ${session.lastError}` : ""}
                     </p>

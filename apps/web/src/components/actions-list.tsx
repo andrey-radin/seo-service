@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { useFeedback } from "@/components/ui/feedback";
 import type { ActionStatus, ActionView } from "@/lib/actions";
 
 export interface ActionAssignee {
@@ -31,6 +32,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
   assignees: ActionAssignee[];
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [actions, setActions] = useState(initialActions);
   const [filter, setFilter] = useState<"active" | "all">("active");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -38,6 +40,16 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
   const visible = useMemo(() => actions.filter((action) =>
     filter === "all" || action.status === "open" || action.status === "in_progress",
   ), [actions, filter]);
+
+  async function ignoreAction(action: ActionView) {
+    const reason = await feedback.prompt({
+      title: "Почему игнорируем действие?",
+      description: "Причина сохранится в задаче и поможет вернуться к ней позже.",
+      placeholder: "Причина",
+      confirmLabel: "Игнорировать",
+    });
+    if (reason?.trim()) await patch(action.id, { status: "ignored", ignoreReason: reason.trim() });
+  }
 
   async function patch(actionId: string, value: Record<string, unknown>) {
     setSavingId(actionId);
@@ -53,6 +65,7 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
         throw new Error(data.error ?? data.issues?.join("; ") ?? "Не удалось изменить действие");
       }
       setActions((current) => current.map((entry) => entry.id === actionId ? data.action! : entry));
+      feedback.toast("Действие сохранено", "success");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Ошибка сети");
@@ -100,10 +113,8 @@ export default function ActionsList({ projectId, initialActions, assignees }: {
                       </button>
                     )}
                     {action.status !== "ignored" && action.status !== "done" && (
-                      <button type="button" disabled={savingId === action.id} onClick={() => {
-                        const reason = window.prompt("Почему игнорируем действие?");
-                        if (reason?.trim()) void patch(action.id, { status: "ignored", ignoreReason: reason.trim() });
-                      }} className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted">
+                      <button type="button" disabled={savingId === action.id} onClick={() => void ignoreAction(action)}
+                        className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground/80 hover:bg-muted">
                         Игнорировать
                       </button>
                     )}

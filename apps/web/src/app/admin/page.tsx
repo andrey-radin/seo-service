@@ -3,6 +3,7 @@ import { getDb, withSystem, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { hasCloudSearchKey } from "@seo/shared";
 import { serverEnv } from "@/lib/server-env";
+import { formatMskDateTime } from "@/lib/datetime";
 import {
   getActiveScoringConfig,
   jobs,
@@ -185,7 +186,7 @@ export default async function AdminOverviewPage() {
                   </span>
                 </div>
                 <span className={worker.stale ? "text-danger" : "text-success"}>
-                  {worker.stale ? "нет сигнала" : `активен · ${worker.lastSeenAt.toISOString()}`}
+                  {worker.stale ? "нет сигнала" : `активен · ${formatMskDateTime(worker.lastSeenAt)}`}
                 </span>
               </li>
             ))}
@@ -292,7 +293,7 @@ export default async function AdminOverviewPage() {
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-muted-foreground">{entry.action}</span>
                   <span className="text-xs text-muted-foreground">
-                    {entry.createdAt.toISOString()}
+                    {formatMskDateTime(entry.createdAt)}
                   </span>
                 </div>
                 <div className="mt-0.5 text-xs text-muted-foreground">

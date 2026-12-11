@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFeedback } from "@/components/ui/feedback";
+import { formatMskDateTime } from "@/lib/datetime";
 
 /**
  * §25 «Queue»: очередь заданий, DLQ и архив.
@@ -58,16 +60,21 @@ const STATUS_COLOR: Record<string, string> = {
 
 export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
 
   async function act(action: "retry" | "discard", job: AdminJobView): Promise<void> {
     const label = action === "retry" ? "вернуть в очередь" : "отменить";
-    if (!window.confirm(`Задание ${job.id.slice(0, 8)}… · ${label}?`)) return;
+    const confirmed = await feedback.confirm({
+      title: `Задание ${job.id.slice(0, 8)}…`,
+      description: `Действие: ${label}.`,
+      confirmLabel: action === "retry" ? "Вернуть" : "Отменить задание",
+      tone: action === "discard" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setPending(`${action}:${job.id}`);
     setError(null);
-    setNotice(null);
     try {
       const response = await fetch("/api/admin/queue", {
         method: "POST",
@@ -79,7 +86,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
         setError(data.error ?? "Не удалось выполнить операцию.");
         return;
       }
-      setNotice(action === "retry" ? "Задание возвращено в очередь." : "Задание отменено.");
+      feedback.toast(action === "retry" ? "Задание возвращено в очередь" : "Задание отменено", "success");
       router.refresh();
     } catch {
       setError("Сетевая ошибка.");
@@ -100,10 +107,6 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
       {error && (
         <p className="mt-4 rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       )}
-      {notice && (
-        <p className="mt-4 rounded bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
-      )}
-
       <section className="mt-6 rounded-lg border border-border bg-card p-4">
         <h2 className="text-base font-medium text-muted-foreground">Живая очередь</h2>
         {initialJobs.length === 0 ? (
@@ -136,7 +139,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
                       <p className="mt-1 text-xs text-danger">{job.lastError}</p>
                     )}
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      обновлено: {new Date(job.updatedAt).toLocaleString("ru-RU")}
+                      обновлено: {formatMskDateTime(job.updatedAt)}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -188,7 +191,7 @@ export function QueueAdminPanel({ initialJobs, initialArchive }: Props) {
                   <p className="mt-0.5 font-mono text-xs text-muted-foreground">job {row.id.slice(0, 8)}…</p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(row.archivedAt).toLocaleString("ru-RU")}
+                  {formatMskDateTime(row.archivedAt)}
                 </span>
               </li>
             ))}
