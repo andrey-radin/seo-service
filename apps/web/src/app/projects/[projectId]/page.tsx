@@ -27,7 +27,7 @@ import {
   listTodoTasks,
 } from "@seo/db";
 import { requireUser } from "@/lib/session";
-import { aggregateNeuroSources } from "@seo/neuro";
+import { aggregateNeuroSources, NEURO_SOURCE_TYPE_LABELS } from "@seo/neuro";
 import { getDb, withWorkspace } from "@/lib/db";
 import { buildProjectKpiSummary } from "@/lib/project-kpi";
 import { buildProjectAuditOverview } from "@/lib/project-audit-overview";
@@ -820,6 +820,7 @@ async function CitationSources({ projectId, workspaceId }: { projectId: string; 
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">
                     <th className="py-1 pr-2">Домен</th>
+                    <th className="py-1 pr-2">Тип</th>
                     <th className="py-1 pr-2">Цит.</th>
                     <th className="py-1">Проверок</th>
                   </tr>
@@ -828,6 +829,7 @@ async function CitationSources({ projectId, workspaceId }: { projectId: string; 
                   {neuroSources.domains.slice(0, 20).map((d) => (
                     <tr key={d.domain} className="border-b border-border">
                       <td className="py-1.5 pr-2 text-foreground/90">{d.domain}</td>
+                      <td className="py-1.5 pr-2 text-xs text-muted-foreground">{NEURO_SOURCE_TYPE_LABELS[d.type] ?? d.type}</td>
                       <td className="py-1.5 pr-2">{d.citations}</td>
                       <td className="py-1.5 text-muted-foreground">{d.checks}</td>
                     </tr>
@@ -872,6 +874,7 @@ async function CitationSources({ projectId, workspaceId }: { projectId: string; 
                   <thead>
                     <tr className="text-left text-xs text-muted-foreground">
                       <th className="py-1 pr-2">Домен</th>
+                      <th className="py-1 pr-2">Тип</th>
                       <th className="py-1 pr-2">Без нас</th>
                       <th className="py-1">Всего</th>
                     </tr>
@@ -880,6 +883,7 @@ async function CitationSources({ projectId, workspaceId }: { projectId: string; 
                     {neuroSources.gapDomains.slice(0, 20).map((d) => (
                       <tr key={d.domain} className="border-b border-border">
                         <td className="py-1.5 pr-2 text-foreground/90">{d.domain}</td>
+                        <td className="py-1.5 pr-2 text-xs text-muted-foreground">{NEURO_SOURCE_TYPE_LABELS[d.type] ?? d.type}</td>
                         <td className="py-1.5 pr-2 text-warning">{d.gapCitations}</td>
                         <td className="py-1.5 text-muted-foreground">{d.totalCitations}</td>
                       </tr>

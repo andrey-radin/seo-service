@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildNeuroDashboardModel,
+  buildNeuroExportCsv,
   preferredFreqRegions,
   toPromptCheckLite,
 } from "./neuro-dashboard";
@@ -117,6 +118,9 @@ describe("buildNeuroDashboardModel", () => {
     expect(model.weighted.value).toBeCloseTo(0.5, 4);
     expect(model.weighted.covered).toBe(1);
     expect(model.weighted.total).toBe(1);
+    // Предыдущее окно: 1 упоминание из 2 проверок при той же частоте.
+    expect(model.weightedPrev.value).toBeCloseTo(0.5, 4);
+    expect(model.periodDays).toBe(30);
 
     const p1 = model.prompts[0]!;
     expect(p1.text).toBe("Какой банк лучше");
@@ -127,6 +131,20 @@ describe("buildNeuroDashboardModel", () => {
     expect(p1.brandRank).toBe(2); // Сбер(100) раньше бренда(200) в chatgpt
     expect(p1.mentionRatePrev).toBeCloseTo(0.5, 4);
     expect(p1.mentionRateDelta).toBeCloseTo(0, 4);
+  });
+
+  it("CSV-экспорт содержит секции движков и промптов и экранирует значения", () => {
+    const model = buildNeuroDashboardModel({
+      ...base,
+      promptMeta: new Map([["p1", { text: "Какой банк лучше, \"срочно\"", setName: "Основной" }]]),
+    });
+    const csv = buildNeuroExportCsv(model);
+    expect(csv).toContain("# Движки");
+    expect(csv).toContain("engine,mention_rate,citation_rate,sov,geo_rank,sentiment,delta_mention");
+    expect(csv).toContain("chatgpt,0.6,0.3,0.2");
+    expect(csv).toContain("# Промпты (период 30 дн.)");
+    // Кавычки внутри текста экранируются удвоением.
+    expect(csv).toContain('"Какой банк лучше, ""срочно"""');;
   });
 
   it("промпты без ok-чеков попадают с mentionRate null и freq null", () => {

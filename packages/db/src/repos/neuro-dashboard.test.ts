@@ -38,6 +38,16 @@ describe("listLatestNeuroPromptChecks", () => {
     expect(sqlText).toContain("project_id");
     expect(queries[0]!.values).toContain(PROJECT_ID);
   });
+
+  it("фильтрует по набору и движку, когда они переданы", async () => {
+    const { db, queries } = captureDb();
+    const SET = "22222222-2222-4222-8222-222222222222";
+    await listLatestNeuroPromptChecks(db, { projectId: PROJECT_ID, days: 30, setId: SET, engine: "chatgpt" });
+    const sqlText = queries[0]!.text.replace(/\s+/g, " ");
+    expect(sqlText).toContain("np.set_id");
+    expect(sqlText).toContain("c.engine");
+    expect(queries[0]!.values).toEqual(expect.arrayContaining([SET, "chatgpt"]));
+  });
 });
 
 describe("aggregateNeuroPromptWindows", () => {
@@ -58,6 +68,19 @@ describe("aggregateNeuroPromptWindows", () => {
     expect(queries[0]!.values).toContain(PROJECT_ID);
     expect(queries[0]!.values).toContain(from);
     expect(queries[0]!.values).toContain(to);
+  });
+
+  it("фильтрует окно по набору и движку", async () => {
+    const { db, queries } = captureDb([]);
+    const SET = "22222222-2222-4222-8222-222222222222";
+    await aggregateNeuroPromptWindows(db, {
+      projectId: PROJECT_ID,
+      from: new Date("2026-10-01T00:00:00Z"),
+      to: new Date("2026-10-31T00:00:00Z"),
+      setId: SET,
+      engine: "yandex",
+    });
+    expect(queries[0]!.values).toEqual(expect.arrayContaining([SET, "yandex"]));
   });
 });
 

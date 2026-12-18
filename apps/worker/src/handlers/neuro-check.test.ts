@@ -119,6 +119,7 @@ function seedAdHocSet(state: MemoryStoreState, prompts: string[]): string {
       variations: [],
       intentTag: null,
       priority: index,
+      status: "active",
     });
   });
   return setId;
@@ -166,6 +167,36 @@ describe("neuro_check handler (F-T2-18)", () => {
       code: "session_missing",
     } satisfies Partial<JobError>);
     expect(store.state.aiChecks).toHaveLength(0);
+  });
+
+  it("пауза промпта и срез offset/limit: проверяются только выбранные активные", async () => {
+    const store = createMemoryStore();
+    const { state } = store;
+    seedSession(state, "yandex");
+    const setId = seedAdHocSet(state, ["первый", "второй", "третий"]);
+    state.neuroPrompts.find((prompt) => prompt.text === "второй")!.status = "paused";
+    const transport = okTransport();
+    const { ctx } = createTestContext({
+      kind: "neuro_check",
+      lane: "browser",
+      payload: {
+        projectId: PROJECT,
+        engines: ["yandex"],
+        promptSetId: setId,
+        promptOffset: 0,
+        promptLimit: 2,
+      },
+    });
+
+    await createNeuroCheckHandler(store.store, {
+      transport,
+      evidence: fakeEvidence(),
+      sleep: async () => undefined,
+      now: () => NOW,
+    }).handle(ctx);
+
+    // Активные: первый, третий → срез [0,2) их и берёт; второй на паузе.
+    expect(transport.calls.map((call) => call.prompt)).toEqual(["первый", "третий"]);
   });
 
   it("пишет ai_checks, evidence и метрики spot по успешным проверкам", async () => {
@@ -340,7 +371,7 @@ describe("neuro_check handler (F-T2-18)", () => {
     // Между 20 запросами — 19 пауз, каждая не меньше нижней границы §13.4.
     expect(sleeps).toHaveLength(NEURO_CHECK_LIMITS.maxPromptsPerEngine - 1);
     expect(Math.min(...sleeps)).toBeGreaterThanOrEqual(NEURO_CHECK_LIMITS.pacingMinMs);
-    expect(report.notes.join(" ")).toMatch(/лимит §13.4/);
+    expect(report.notes.join(" ")).toMatch(/срез 0\.\.20/);
   });
 
   it("набор промптов по id: бренд и домен берутся из набора, чужой проект отвергается", async () => {

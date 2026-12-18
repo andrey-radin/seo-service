@@ -387,6 +387,21 @@ describe("tool unit builders", () => {
     expect(withSize.units[0]!.costEstimate).toBe(10);
   });
 
+  it("neuro_spot_check: длинный набор режется на чанки по 20 с offset/limit", () => {
+    const plan = buildToolUnits(
+      "neuro_spot_check",
+      { projectId: PROJECT, promptSetId: PROJECT, engines: ["yandex"], region: "213" },
+      { ...CTX, promptSetSize: 45 },
+    );
+    expect(plan.units).toHaveLength(3);
+    expect(plan.units.map((unit) => unit.payload.promptOffset)).toEqual([0, 20, 40]);
+    expect(plan.units.map((unit) => unit.payload.promptLimit)).toEqual([20, 20, 20]);
+    // Смета: 20+20+5 промптов × 2 кредита.
+    expect(plan.units.map((unit) => unit.costEstimate)).toEqual([40, 40, 10]);
+    expect(plan.creditsTotal).toBe(90);
+    expect(plan.units.map((unit) => unit.unitIndex)).toEqual([0, 1, 2]);
+  });
+
   it("neuro_monitoring: один orchestrator-unit, смета по проверкам, агрегат бесплатный", () => {
     const plan = buildToolUnits(
       "neuro_monitoring",

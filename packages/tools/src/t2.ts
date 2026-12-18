@@ -648,17 +648,37 @@ export const neuroSpotCheck = defineTool({
     // §13.3: сессия резолвится на (purpose, engine, scope), поэтому каждый
     // движок — отдельный unit со своим `neuroEngine`; иначе один запуск
     // тянул бы одну сессию на все движки.
-    // §13.4: ≤20 промптов на движок. Если набор задан без списка промптов,
-    // смета берёт верхнюю границу — резерв per-run, лишнее вернётся при done.
+    // Промпты режутся на чанки по 20: длинный набор идёт несколькими unit-джобами,
+    // а не молча проверяется только первыми 20. Если набор задан без списка
+    // промптов, число берётся из ctx.promptSetSize, иначе резерв по верхней границе.
     const promptCount = input.prompts?.length ?? ctx.promptSetSize ?? 20;
-    return input.engines.map((engine) => ({
-      kind: "neuro_check" as const,
-      // `engine` — для группировки очереди и лимита «1 запрос/движок» (§13.4).
-      payload: { ...input, engine, engines: [engine] },
-      neuroEngine: engine,
-      laneContext: {},
-      costEstimate: creditsFor("neuro.check", promptCount * input.repeats),
-    }));
+    const chunkSize = 20;
+    const chunks = Math.max(1, Math.ceil(promptCount / chunkSize));
+    const units: ToolUnitDraft[] = [];
+    let unitIndex = 0;
+    for (const engine of input.engines) {
+      for (let chunk = 0; chunk < chunks; chunk += 1) {
+        const offset = chunk * chunkSize;
+        const size = Math.max(0, Math.min(chunkSize, promptCount - offset));
+        if (size === 0) continue;
+        units.push({
+          kind: "neuro_check" as const,
+          // `engine` — для группировки очереди и лимита «1 запрос/движок» (§13.4).
+          payload: {
+            ...input,
+            engine,
+            engines: [engine],
+            promptOffset: offset,
+            promptLimit: chunkSize,
+          },
+          neuroEngine: engine,
+          laneContext: {},
+          costEstimate: creditsFor("neuro.check", size * input.repeats),
+          unitIndex: unitIndex++,
+        });
+      }
+    }
+    return units;
   },
 });
 
@@ -927,6 +947,8 @@ export const sourceGap = defineTool({
     promptSetId: uuidSchema.optional(),
     minAppearances: limitSchema(1, 50).default(2),
     limit: limitSchema(1, 100).default(20),
+    /** Создать задачи плана работ по найденным пробелам (замкнутый цикл). */
+    createActions: z.boolean().default(false),
   }).strict(),
   buildUnits(input) {
     return [
@@ -940,6 +962,7 @@ export const sourceGap = defineTool({
           ...(input.promptSetId ? { promptSetId: input.promptSetId } : {}),
           minAppearances: input.minAppearances,
           limit: input.limit,
+          createActions: input.createActions,
         },
         laneContext: {},
         costEstimate: 0,

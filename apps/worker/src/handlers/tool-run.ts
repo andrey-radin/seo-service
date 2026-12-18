@@ -590,6 +590,26 @@ export function createToolRunHandler(
           minAppearances,
           limit,
         });
+        let createdActions = 0;
+        if (ctx.job.payload.createActions === true && report.gapDomains.length > 0) {
+          createdActions = await store.upsertTodoTasks({
+            projectId,
+            runId: ctx.job.runId,
+            tasks: report.gapDomains.slice(0, 20).map((row, index) => ({
+              taskKey: `source_gap:${row.domain}`,
+              sourceKind: "source_gap",
+              sourceRef: row.domain,
+              ruleId: "source_gap",
+              scope: "site",
+              scopeRef: row.domain,
+              titleRu: `Добиться упоминания на ${row.domain}: цитируется в ${row.missedChecks} ИИ-ответах без нас`,
+              impact: 4,
+              effort: 3,
+              priority: Math.max(1, 5 - index * 0.2),
+              affected: row.exampleUrls.length > 0 ? row.exampleUrls : [`https://${row.domain}`],
+            })),
+          });
+        }
         const outputDir = resolve(ctx.env.REPORTS_DIR, ctx.job.runId);
         mkdirSync(outputDir, { recursive: true });
         const csvPath = resolve(outputDir, "source-gap.csv");
@@ -600,7 +620,9 @@ export function createToolRunHandler(
           path: csvPath,
           evidenceComplete: false,
         });
-        await store.updateRunManifest(ctx.job.runId, { sourceGap: { ...report, csvPath, reportId } });
+        await store.updateRunManifest(ctx.job.runId, {
+          sourceGap: { ...report, csvPath, reportId, createdActions },
+        });
         ctx.log.info("source gap finished", {
           checks: report.checks.total,
           withoutUs: report.checks.withoutUs,

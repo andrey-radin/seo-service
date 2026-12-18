@@ -7,6 +7,7 @@ import {
   deleteNeuroPrompts,
   getNeuroPromptSet,
   listNeuroPrompts,
+  updateNeuroPrompt,
   updateNeuroPromptSet,
   upsertNeuroPrompts,
 } from "@seo/db";
@@ -25,6 +26,18 @@ const promptSchema = z.object({
   intentTag: z.string().trim().max(60).nullish(),
 });
 
+const promptUpdateSchema = z
+  .object({
+    id: z.string().uuid(),
+    text: z.string().trim().min(2).max(500).optional(),
+    intentName: z.string().trim().max(120).nullish(),
+    intentTag: z.string().trim().max(60).nullish(),
+    variations: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+    priority: z.int().min(0).max(1_000_000).optional(),
+    status: z.enum(["active", "paused"]).optional(),
+  })
+  .strict();
+
 const patchBodySchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
@@ -35,6 +48,7 @@ const patchBodySchema = z
     language: z.string().trim().max(10).optional(),
     promptsToAdd: z.array(promptSchema).max(500).default([]),
     promptIdsToRemove: z.array(z.string().uuid()).max(1000).default([]),
+    promptUpdates: z.array(promptUpdateSchema).max(100).default([]),
   })
   .strict();
 
@@ -73,6 +87,10 @@ async function PATCHImpl(request: Request, { params }: Context) {
       }
       if (body.data.promptsToAdd.length > 0) {
         await upsertNeuroPrompts(db, setId, body.data.promptsToAdd);
+      }
+      for (const update of body.data.promptUpdates) {
+        const { id, ...patch } = update;
+        await updateNeuroPrompt(db, setId, id, patch);
       }
       const { name, brand, domain, competitors, region, language } = body.data;
       await updateNeuroPromptSet(db, setId, {

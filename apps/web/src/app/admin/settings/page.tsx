@@ -2,6 +2,7 @@ import { getDb, withWorkspace } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { formatMskDateTime } from "@/lib/datetime";
+import NotificationRulesPanel from "@/components/notification-rules-panel";
 import {
   getActiveScoringConfig,
   listConfigVersions,
@@ -298,21 +299,15 @@ export default async function AdminSettingsPage() {
         <h2 className="text-base font-medium text-muted-foreground">
           Уведомления: правила ({rules.length}) и предпочтения
         </h2>
-        {rules.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">Правила уведомлений не заданы.</p>
-        ) : (
-          <ul className="mt-3 max-h-64 divide-y divide-border overflow-y-auto">
-            {rules.map((rule) => (
-              <li key={rule.kind} className="flex items-center justify-between py-1 text-sm">
-                <span className="text-foreground/80">{rule.kind}</span>
-                <span className="text-xs text-muted-foreground">
-                  {rule.enabled ? "вкл" : "выкл"} · {rule.severity} · дедуп{" "}
-                  {rule.dedupWindowMinutes} мин
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <NotificationRulesPanel
+          initialRules={rules.map((rule) => ({
+            kind: rule.kind,
+            enabled: rule.enabled,
+            severity: rule.severity,
+            dedupWindowMinutes: rule.dedupWindowMinutes,
+            actionRequired: rule.actionRequired,
+          }))}
+        />
         {prefs.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
             Пользовательские предпочтения уведомлений не заданы.

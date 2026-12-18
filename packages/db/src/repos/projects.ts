@@ -359,6 +359,44 @@ export async function listProjectReports(
     .limit(limit);
 }
 
+export interface LatestManifestRow {
+  runId: string;
+  toolId: string | null;
+  createdAt: Date;
+  manifest: Record<string, unknown>;
+}
+
+/**
+ * Последний запуск проекта, в манифесте которого есть ключ (например,
+ * `aiReferrals` или `brandPerception`). Так карточка показывает свежий
+ * результат инструмента, не зная заранее его runId.
+ */
+export async function getLatestRunManifestWithKey(
+  db: Database,
+  projectId: string,
+  manifestKey: string,
+): Promise<LatestManifestRow | null> {
+  const rows = await db
+    .select({
+      runId: runs.id,
+      toolId: runs.toolId,
+      createdAt: runs.createdAt,
+      manifest: runs.manifest,
+    })
+    .from(runs)
+    .where(and(eq(runs.projectId, projectId), sql`${runs.manifest} ? ${manifestKey}`))
+    .orderBy(desc(runs.createdAt))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    runId: row.runId,
+    toolId: row.toolId,
+    createdAt: row.createdAt,
+    manifest: (row.manifest ?? {}) as Record<string, unknown>,
+  };
+}
+
 /** Оценка сайта есть и при нуле находок. Несколько оценок не дублируют запуск. */
 function completedAudits(db: Database, projectId: string) {
   return db

@@ -513,6 +513,7 @@ describe("createToolRunHandler (source_gap)", () => {
           variations: [],
           intentTag: null,
           priority: 0,
+          status: "active",
         });
       }
       state.aiChecks.push({
@@ -548,7 +549,7 @@ describe("createToolRunHandler (source_gap)", () => {
     const reportsDir = tempDir();
     const { ctx, job } = createTestContext({
       kind: "tool_run",
-      payload: { toolId: "source_gap", projectId, minAppearances: 1 },
+      payload: { toolId: "source_gap", projectId, minAppearances: 1, createActions: true },
       reportsDir,
     });
 
@@ -559,11 +560,16 @@ describe("createToolRunHandler (source_gap)", () => {
       checks: { total: number; withoutUs: number };
       gapDomains: Array<{ domain: string; missedChecks: number; appearances: number; withCompetitor: number }>;
       csvPath: string;
+      createdActions: number;
     };
     expect(report.checks).toEqual({ total: 3, withoutUs: 2 });
     expect(report.gapDomains).toEqual([
       expect.objectContaining({ domain: "habr.com", missedChecks: 1, appearances: 2, withCompetitor: 1 }),
     ]);
+    // Пробел превращается в задачу плана работ с детерминированным ключом.
+    expect(report.createdActions).toBe(1);
+    const action = [...state.todoTasks.values()].find((task) => task.taskKey === "source_gap:habr.com");
+    expect(action).toMatchObject({ status: "open", scope: "site", sourceKind: "source_gap" });
     expect(existsSync(report.csvPath)).toBe(true);
     expect(readFileSync(report.csvPath, "utf8").split("\n")[0]).toContain("domain,missed_checks");
     expect(state.reports.at(-1)).toMatchObject({ template: "source_gap", format: "csv" });
@@ -799,6 +805,7 @@ describe("createToolRunHandler (brand_perception)", () => {
       variations: [],
       intentTag: null,
       priority: 0,
+      status: "active",
     });
     const aiCheck = (overrides: Record<string, unknown>) => ({
       id: randomUUID(),

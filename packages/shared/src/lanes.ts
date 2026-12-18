@@ -67,7 +67,6 @@ const ALWAYS_SERVICE: ReadonlySet<JobKind> = new Set<JobKind>([
   "evidence_gc",
   "catalog_sync",
   "psl_sync",
-  "parser_canary",
   "embedding_build",
   "project_export",
   "project_delete",
@@ -123,6 +122,10 @@ export function resolveLane(kind: JobKind, ctx: LaneContext = {}): Lane {
 
     case "iks_fetch":
       return ctx.iksTransport === "browser" ? "browser" : "service";
+
+    // Canary поднимает живые нейро-профили: это Playwright, значит browser-lane.
+    case "parser_canary":
+      return "browser";
 
     case "text_analysis":
     case "optimization_score":

@@ -35,6 +35,8 @@ export interface NeuroPromptRow {
   variations: string[];
   intentTag: string | null;
   priority: number;
+  /** active|paused: пауза исключает промпт из проверок. */
+  status: string;
 }
 
 export interface NeuroPromptSetRecord {
@@ -215,6 +217,7 @@ export async function upsertNeuroPrompts(
       variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
+      status: neuroPrompts.status,
     })
     .from(neuroPrompts)
     .where(eq(neuroPrompts.setId, setId));
@@ -243,10 +246,52 @@ export async function upsertNeuroPrompts(
       variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
+      status: neuroPrompts.status,
     })
     .from(neuroPrompts)
     .where(eq(neuroPrompts.setId, setId))
     .orderBy(asc(neuroPrompts.priority), asc(neuroPrompts.text));
+}
+
+export interface NeuroPromptPatch {
+  text?: string;
+  intentName?: string | null;
+  intentTag?: string | null;
+  variations?: readonly string[];
+  priority?: number;
+  status?: "active" | "paused";
+}
+
+/** Точечная правка промпта набора: текст, интент, вариации, приоритет, пауза. */
+export async function updateNeuroPrompt(
+  db: Database,
+  setId: string,
+  promptId: string,
+  patch: NeuroPromptPatch,
+): Promise<NeuroPromptRow | null> {
+  const values: Record<string, unknown> = {};
+  if (patch.text !== undefined) values.text = patch.text.trim();
+  if (patch.intentName !== undefined) values.intentName = patch.intentName;
+  if (patch.intentTag !== undefined) values.intentTag = patch.intentTag;
+  if (patch.variations !== undefined) values.variations = [...patch.variations];
+  if (patch.priority !== undefined) values.priority = patch.priority;
+  if (patch.status !== undefined) values.status = patch.status;
+  if (Object.keys(values).length === 0) return null;
+  const [row] = await db
+    .update(neuroPrompts)
+    .set(values)
+    .where(and(eq(neuroPrompts.setId, setId), eq(neuroPrompts.id, promptId)))
+    .returning({
+      id: neuroPrompts.id,
+      setId: neuroPrompts.setId,
+      text: neuroPrompts.text,
+      intentName: neuroPrompts.intentName,
+      variations: neuroPrompts.variations,
+      intentTag: neuroPrompts.intentTag,
+      priority: neuroPrompts.priority,
+      status: neuroPrompts.status,
+    });
+  return row ?? null;
 }
 
 export async function listNeuroPrompts(
@@ -263,6 +308,7 @@ export async function listNeuroPrompts(
       variations: neuroPrompts.variations,
       intentTag: neuroPrompts.intentTag,
       priority: neuroPrompts.priority,
+      status: neuroPrompts.status,
     })
     .from(neuroPrompts)
     .where(eq(neuroPrompts.setId, setId))
@@ -301,6 +347,8 @@ export interface AiCheckRow {
   id: string;
   promptId: string;
   promptText: string;
+  /** Имя интента промпта — вход intent_mention_rate в агрегате. */
+  intentName: string | null;
   engine: string;
   region: string | null;
   checkedAt: Date;
@@ -354,6 +402,8 @@ export async function saveAiChecks(
 
 export interface ListAiChecksQuery {
   projectId: string;
+  /** Только проверки одного промпта (экран «Ответы»). */
+  promptId?: string;
   setId?: string;
   engines?: readonly string[];
   since?: Date;
@@ -370,6 +420,7 @@ export async function listAiChecks(
   query: ListAiChecksQuery,
 ): Promise<AiCheckRow[]> {
   const filters = [eq(neuroPromptSets.projectId, query.projectId)];
+  if (query.promptId) filters.push(eq(aiChecks.promptId, query.promptId));
   if (query.setId) filters.push(eq(neuroPrompts.setId, query.setId));
   if (query.engines && query.engines.length > 0) {
     filters.push(inArray(aiChecks.engine, [...query.engines]));
@@ -389,6 +440,7 @@ export async function listAiChecks(
       id: aiChecks.id,
       promptId: aiChecks.promptId,
       promptText: neuroPrompts.text,
+      intentName: neuroPrompts.intentName,
       engine: aiChecks.engine,
       region: aiChecks.region,
       checkedAt: aiChecks.checkedAt,
@@ -694,9 +746,11 @@ export interface LatestNeuroPromptCheckRow {
  */
 export async function listLatestNeuroPromptChecks(
   db: Database,
-  input: { projectId: string; days?: number },
+  input: { projectId: string; days?: number; setId?: string; engine?: string },
 ): Promise<LatestNeuroPromptCheckRow[]> {
   const days = Math.max(1, Math.min(365, input.days ?? 90));
+  const setId = input.setId ?? null;
+  const engine = input.engine ?? null;
   const result = await db.execute(sql`
     SELECT DISTINCT ON (np.id, c.engine)
            np.id AS "promptId",
@@ -712,6 +766,8 @@ export async function listLatestNeuroPromptChecks(
     JOIN neuro_prompts np ON np.id = c.prompt_id
     JOIN neuro_prompt_sets s ON s.id = np.set_id
     WHERE s.project_id = ${input.projectId}
+      AND (${setId}::uuid IS NULL OR np.set_id = ${setId}::uuid)
+      AND (${engine}::text IS NULL OR c.engine = ${engine}::text)
       AND c.status = 'ok'
       AND c.checked_at >= now() - make_interval(days => ${days})
     ORDER BY np.id, c.engine, c.checked_at DESC
@@ -742,8 +798,10 @@ export interface NeuroPromptWindowAgg {
  */
 export async function aggregateNeuroPromptWindows(
   db: Database,
-  input: { projectId: string; from: Date; to: Date },
+  input: { projectId: string; from: Date; to: Date; setId?: string; engine?: string },
 ): Promise<NeuroPromptWindowAgg[]> {
+  const setId = input.setId ?? null;
+  const engine = input.engine ?? null;
   const result = await db.execute(sql`
     SELECT np.id AS "promptId",
            count(*) FILTER (WHERE c.status = 'ok')::int AS ok,
@@ -756,6 +814,8 @@ export async function aggregateNeuroPromptWindows(
     JOIN neuro_prompts np ON np.id = c.prompt_id
     JOIN neuro_prompt_sets s ON s.id = np.set_id
     WHERE s.project_id = ${input.projectId}
+      AND (${setId}::uuid IS NULL OR np.set_id = ${setId}::uuid)
+      AND (${engine}::text IS NULL OR c.engine = ${engine}::text)
       AND c.checked_at >= ${input.from}
       AND c.checked_at < ${input.to}
     GROUP BY np.id

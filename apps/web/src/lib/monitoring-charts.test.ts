@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   listWebmasterDaily: vi.fn(),
   listPositionSnapshots: vi.fn(),
   listProjectScoreHistory: vi.fn(),
+  listProjectEvents: vi.fn(),
+  withEventMarkers: vi.fn(),
 }));
 
 vi.mock("@seo/db", () => mocks);
@@ -36,6 +38,7 @@ beforeEach(() => {
   mocks.listWebmasterDaily.mockResolvedValue([]);
   mocks.listPositionSnapshots.mockResolvedValue([]);
   mocks.listProjectScoreHistory.mockResolvedValue([]);
+  mocks.listProjectEvents.mockResolvedValue([]);
 });
 
 describe("loadMonitoringCharts", () => {
@@ -145,5 +148,35 @@ describe("loadMonitoringCharts", () => {
   it("без данных возвращает пустой список", async () => {
     const panels = await loadMonitoringCharts(db, PROJECT);
     expect(panels).toEqual([]);
+  });
+
+  it("ставит метки событий проекта на панели в их диапазоне дат", async () => {
+    mocks.listNeuroMetricsDaily.mockResolvedValue([
+      neuroRow({ date: "2026-01-10", engine: "yandex", mentionRate: 0.5 }),
+      neuroRow({ date: "2026-01-20", engine: "yandex", mentionRate: 0.6 }),
+    ]);
+    mocks.listProjectEvents.mockResolvedValue([
+      { id: "e1", date: "2026-01-15", title: "Релиз каталога", kind: "release", description: null, urlGroupId: null },
+      { id: "e2", date: "2026-02-01", title: "Вне диапазона", kind: "campaign", description: null, urlGroupId: null },
+    ]);
+    const panels = await loadMonitoringCharts(db, PROJECT);
+    const mention = panels.find((p) => p.key === "neuro_mention");
+    expect(mention?.markers).toEqual([{ x: "2026-01-15", label: "Релиз каталога" }]);
+    expect(mocks.listProjectEvents).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      projectId: PROJECT,
+    }));
+  });
+
+  it("передаёт фильтры периода/движка/набора в нейро-запрос и графики", async () => {
+    mocks.listNeuroMetricsDaily.mockResolvedValue([]);
+    await loadMonitoringCharts(db, PROJECT, { periodDays: 30, engine: "chatgpt", setId: "set-1" });
+    expect(mocks.listNeuroMetricsDaily).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      projectId: PROJECT,
+      engines: ["chatgpt"],
+      setId: "set-1",
+    }));
+    expect(mocks.listPositionSnapshots).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      windowDays: 30,
+    }));
   });
 });

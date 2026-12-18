@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateNeuroSources, type NeuroSourceCheck } from "./sources";
+import { aggregateNeuroSources, classifySourceType, type NeuroSourceCheck } from "./sources";
 
 function check(overrides: Partial<NeuroSourceCheck> = {}): NeuroSourceCheck {
   return {
@@ -16,6 +16,17 @@ function check(overrides: Partial<NeuroSourceCheck> = {}): NeuroSourceCheck {
 function src(url: string, domain: string, position = 1) {
   return { url, domain, position };
 }
+
+describe("classifySourceType", () => {
+  it("различает площадки по домену, неизвестное — other", () => {
+    expect(classifySourceType("habr.com")).toBe("ugc");
+    expect(classifySourceType("forum.example.ru")).toBe("forum");
+    expect(classifySourceType("ria.ru")).toBe("media");
+    expect(classifySourceType("avito.ru")).toBe("marketplace");
+    expect(classifySourceType("unknown.example")).toBe("other");
+    expect(classifySourceType("")).toBe("other");
+  });
+});
 
 describe("aggregateNeuroSources (спека neuro-sources-screen)", () => {
   it("нормализует домены (www, регистр, путь) и считает топ", () => {
@@ -38,6 +49,7 @@ describe("aggregateNeuroSources (спека neuro-sources-screen)", () => {
     const habr = result.domains.find((d) => d.domain === "habr.com");
     expect(habr?.citations).toBe(2);
     expect(habr?.checks).toBe(2);
+    expect(habr?.type).toBe("ugc");
     expect(habr?.engines).toEqual(["perplexity", "yandex"]);
     expect(result.domains[0]?.domain).toBe("habr.com");
   });

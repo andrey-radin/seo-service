@@ -730,6 +730,8 @@ const neuroMonitoring = definePipeline({
             engines: input.engines,
             region: input.region,
             repeats: input.repeats,
+            promptOffset: 0,
+            promptLimit: input.promptCount,
           },
           laneContext: {},
           costEstimate: creditsFor(

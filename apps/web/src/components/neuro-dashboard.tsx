@@ -154,6 +154,10 @@ export default function NeuroDashboard({ model }: { model: NeuroDashboardModel }
   const sentiment = engineAggregate(model.engines, (row) => row.sentimentScore, (row) => row.sentimentDelta);
 
   const weightedValue = model.weighted.value;
+  const weightedDelta =
+    model.weighted.value !== null && model.weightedPrev.value !== null
+      ? model.weighted.value - model.weightedPrev.value
+      : null;
   const weightedHint =
     model.weighted.value === null
       ? "нет промптов с частотой"
@@ -165,7 +169,8 @@ export default function NeuroDashboard({ model }: { model: NeuroDashboardModel }
         Нейро-видимость (GEO)
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Последние проверки по накопленной базе ai_checks. «н/д» — данных пока
+        Последние проверки по накопленной базе ai_checks за окно {model.periodDays} дн.
+        (сравнение с предыдущими {model.periodDays} дн.). «н/д» — данных пока
         недостаточно, это не ноль.
       </p>
 
@@ -173,6 +178,8 @@ export default function NeuroDashboard({ model }: { model: NeuroDashboardModel }
         <KpiCard
           label="Видимость (взвеш.)"
           value={pct(weightedValue)}
+          delta={signedPct(weightedDelta)}
+          deltaTone={deltaToneOf(weightedDelta)}
           hint={weightedHint}
         />
         <KpiCard

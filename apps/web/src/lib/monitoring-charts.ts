@@ -1,6 +1,7 @@
 import {
   listNeuroMetricsDaily,
   listPositionSnapshots,
+  listProjectEvents,
   listProjectScoreHistory,
   listTrafficDaily,
   listWebmasterDaily,
@@ -29,10 +30,50 @@ export interface ChartPanel {
   rightFormat?: "percent" | "number" | "compact" | "decimal";
   domain?: [number, number];
   type?: "area" | "line";
+  /** Аннотации проекта на датах панели. */
+  markers?: Array<{ x: string; label: string }>;
+  /** Соединять ли пропуски линией (для нейро — нет: пропуск означает отсутствие проверок). */
+  connectNulls?: boolean;
+}
+
+export interface MonitoringChartFilters {
+  periodDays?: number;
+  engine?: string | null;
+  setId?: string | null;
 }
 
 const DAY_MS = 86_400_000;
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+export const CHART_PERIOD_OPTIONS = [7, 30, 90, 180] as const;
+
+export function clampChartPeriod(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return 90;
+  return Math.min(180, Math.max(7, Math.trunc(numeric)));
+}
+
+/** События проекта как метки ближайших панелей (только в диапазоне дат панели). */
+export function withEventMarkers(
+  panels: ChartPanel[],
+  events: ReadonlyArray<{ date: string; title: string }>,
+  maxMarkers = 12,
+): ChartPanel[] {
+  return panels.map((panel) => {
+    const dates = panel.data
+      .map((row) => row.date)
+      .filter((value): value is string => typeof value === "string")
+      .sort();
+    if (dates.length === 0) return panel;
+    const min = dates[0]!;
+    const max = dates[dates.length - 1]!;
+    const markers = events
+      .filter((event) => event.date >= min && event.date <= max)
+      .slice(0, maxMarkers)
+      .map((event) => ({ x: event.date, label: event.title.slice(0, 28) }));
+    return markers.length > 0 ? { ...panel, markers } : panel;
+  });
+}
 
 const SCORE_KIND_LABELS: Record<string, string> = {
   seo: "SEO",
@@ -65,9 +106,31 @@ function neuroValue(breakdown: Record<string, unknown>): number | null {
   return typeof sentiment?.avgScore === "number" ? sentiment.avgScore : null;
 }
 
-async function buildNeuroPanels(db: Database, projectId: string): Promise<ChartPanel[]> {
-  const since = isoDay(new Date(Date.now() - 90 * DAY_MS));
-  const rows = await listNeuroMetricsDaily(db, { projectId, since, limit: 10_000 });
+function neuroScope(
+  projectId: string,
+  filters: MonitoringChartFilters,
+): { projectId: string; engines?: string[]; setId?: string } {
+  const engine = filters.engine?.trim();
+  const setId = filters.setId?.trim();
+  return {
+    projectId,
+    ...(engine ? { engines: [engine] } : {}),
+    ...(setId ? { setId } : {}),
+  };
+}
+
+async function buildNeuroPanels(
+  db: Database,
+  projectId: string,
+  filters: MonitoringChartFilters,
+): Promise<ChartPanel[]> {
+  const periodDays = clampChartPeriod(filters.periodDays);
+  const since = isoDay(new Date(Date.now() - periodDays * DAY_MS));
+  const rows = await listNeuroMetricsDaily(db, {
+    ...neuroScope(projectId, filters),
+    since,
+    limit: 10_000,
+  });
   if (rows.length === 0) return [];
 
   // Топ-5 движков по числу проверенных промптов, остальные — в «Прочие».
@@ -129,20 +192,26 @@ async function buildNeuroPanels(db: Database, projectId: string): Promise<ChartP
           : metric === "citation"
             ? "Цитирование сайта в ИИ-ответах"
             : "Тональность упоминаний (−1…+1)",
-      description: "По данным проверок neuro_check/neuro_monitoring за последние 90 дней.",
+      description: `По данным проверок neuro_check/neuro_monitoring за последние ${periodDays} дней.`,
       data,
       series,
       ...(metric === "sentiment" ? { format: "decimal" as const, domain: [-1, 1] as [number, number] } : { format: "percent" as const }),
       type: "line",
+      // Пропуск дня = не было проверок: линия не должна их «дорисовывать».
+      connectNulls: false,
     };
   }
 
   return [seriesFor("mention"), seriesFor("citation"), seriesFor("sentiment")];
 }
 
-async function buildTrafficPanel(db: Database, projectId: string): Promise<ChartPanel[]> {
+async function buildTrafficPanel(
+  db: Database,
+  projectId: string,
+  periodDays: number,
+): Promise<ChartPanel[]> {
   const to = isoDay(new Date());
-  const from = isoDay(new Date(Date.now() - 90 * DAY_MS));
+  const from = isoDay(new Date(Date.now() - periodDays * DAY_MS));
   const [metrika, webmaster] = await Promise.all([
     listTrafficDaily(db, projectId, { from, to, source: "metrika" }),
     listWebmasterDaily(db, projectId, { from, to }),
@@ -162,7 +231,7 @@ async function buildTrafficPanel(db: Database, projectId: string): Promise<Chart
     panels.push({
       key: "traffic",
       title: "Трафик сайта (Метрика)",
-      description: "Визиты и посетители по дням за последние 90 дней.",
+      description: `Визиты и посетители по дням за последние ${periodDays} дней.`,
       data: dates.map((date) => ({ date, sessions: byDate.get(date)!.sessions, users: byDate.get(date)!.users })),
       series: [
         { key: "sessions", label: "Визиты" },
@@ -198,8 +267,12 @@ async function buildTrafficPanel(db: Database, projectId: string): Promise<Chart
   return panels;
 }
 
-async function buildPositionsPanel(db: Database, projectId: string): Promise<ChartPanel[]> {
-  const rows = await listPositionSnapshots(db, { projectId, windowDays: 56 });
+async function buildPositionsPanel(
+  db: Database,
+  projectId: string,
+  periodDays: number,
+): Promise<ChartPanel[]> {
+  const rows = await listPositionSnapshots(db, { projectId, windowDays: periodDays });
   if (rows.length === 0) return [];
 
   // Один срез на (keywordId, date): берём лучшую позицию среди
@@ -297,12 +370,19 @@ async function buildScoresPanel(db: Database, projectId: string): Promise<ChartP
 export async function loadMonitoringCharts(
   db: Database,
   projectId: string,
+  filters: MonitoringChartFilters = {},
 ): Promise<ChartPanel[]> {
-  const [neuro, traffic, positions, scores] = await Promise.all([
-    buildNeuroPanels(db, projectId),
-    buildTrafficPanel(db, projectId),
-    buildPositionsPanel(db, projectId),
+  const periodDays = clampChartPeriod(filters.periodDays);
+  const since = isoDay(new Date(Date.now() - periodDays * DAY_MS));
+  const [neuro, traffic, positions, scores, events] = await Promise.all([
+    buildNeuroPanels(db, projectId, filters),
+    buildTrafficPanel(db, projectId, periodDays),
+    buildPositionsPanel(db, projectId, periodDays),
     buildScoresPanel(db, projectId),
+    listProjectEvents(db, { projectId, since, limit: 100 }),
   ]);
-  return [...neuro, ...traffic, ...positions, ...scores];
+  return withEventMarkers(
+    [...neuro, ...traffic, ...positions, ...scores],
+    events.map((event) => ({ date: event.date, title: event.title })),
+  );
 }

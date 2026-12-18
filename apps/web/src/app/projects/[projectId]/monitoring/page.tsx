@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { NotFoundError, assertProjectAccess, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listScheduleHistory, listSemanticPlanningRows } from "@seo/db";
+import { NotFoundError, assertProjectAccess, getLatestRunManifestWithKey, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listScheduleHistory, listSemanticPlanningRows } from "@seo/db";
 import { buildQuickWins, diffAuditSnapshots } from "@seo/core";
 import MonitoringCharts from "@/components/monitoring-charts";
 import MonitoringSchedules from "@/components/monitoring-schedules";
@@ -11,6 +11,12 @@ import { scheduleHistoryView } from "@/lib/schedule-history";
 import { loadMonitoringCharts } from "@/lib/monitoring-charts";
 import { loadNeuroDashboard } from "@/lib/neuro-dashboard";
 import NeuroDashboard from "@/components/neuro-dashboard";
+import NeuroFilters from "@/components/neuro-filters";
+import NeuroAnswers from "@/components/neuro-answers";
+import GeoInsights, { type AiReferralSlice, type BrandPerceptionSlice } from "@/components/geo-insights";
+import { clampPeriodDays, NEURO_PERIOD_OPTIONS } from "@/lib/neuro-dashboard";
+import { engineLabel } from "@/lib/engine-labels";
+import { NEURO_ENGINES } from "@seo/neuro";
 import { parseAuditSnapshot } from "@/lib/audit-snapshot";
 import { requireUser } from "@/lib/session";
 import { getDb, withWorkspace } from "@/lib/db";
@@ -18,14 +24,21 @@ import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProjectMonitoringPage({ params }: {
+export default async function ProjectMonitoringPage({ params, searchParams }: {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectId } = await params;
+  const sp = await searchParams;
+  const first = (value: string | string[] | undefined): string =>
+    (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+  const periodDays = clampPeriodDays(first(sp.period) || undefined);
+  const engine = first(sp.engine);
+  const setId = first(sp.set);
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { diff, snapshotCount, schedules, history, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins, neuroDashboard } = await withWorkspace(user.workspaceId, async () => {
+    const { diff, snapshotCount, schedules, history, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins, neuroDashboard, aiReferralRun, brandRun } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       const region = project.settings.region?.[0] ?? "213";
@@ -57,11 +70,22 @@ export default async function ProjectMonitoringPage({ params }: {
         .filter((entry) => entry.label === "Audit snapshot");
       const current = snapshots[0] ? parseAuditSnapshot(snapshots[0].data) : null;
       const previous = snapshots[1] ? parseAuditSnapshot(snapshots[1].data) : null;
-      const [charts, projectDomain, positionRows, neuroDashboard] = await Promise.all([
-        loadMonitoringCharts(db, projectId),
+      const filters = {
+        periodDays,
+        ...(engine ? { engine } : {}),
+        ...(setId ? { setId } : {}),
+      };
+      const [charts, projectDomain, positionRows, neuroDashboard, aiReferralRun, brandRun] = await Promise.all([
+        loadMonitoringCharts(db, projectId, filters),
         getProjectDomain(db, projectId),
         listPositionSnapshots(db, { projectId, windowDays: 56 }),
-        loadNeuroDashboard(db, { projectId, projectRegion: project.settings.region?.[0] ?? null }),
+        loadNeuroDashboard(db, {
+          projectId,
+          projectRegion: project.settings.region?.[0] ?? null,
+          ...filters,
+        }),
+        getLatestRunManifestWithKey(db, projectId, "aiReferrals"),
+        getLatestRunManifestWithKey(db, projectId, "brandPerception"),
       ]);
       const quickWins = buildQuickWins(positionRows, { windowDays: 56 }).wins.slice(0, 15);
       return {
@@ -78,6 +102,8 @@ export default async function ProjectMonitoringPage({ params }: {
         projectDomain: projectDomain ?? "",
         quickWins,
         neuroDashboard,
+        aiReferralRun,
+        brandRun,
       };
     });
     return (
@@ -177,7 +203,47 @@ export default async function ProjectMonitoringPage({ params }: {
           </section>
         )}
 
+        <NeuroFilters
+          projectId={projectId}
+          periods={NEURO_PERIOD_OPTIONS.map((days) => ({ value: String(days), label: `${days} дней` }))}
+          engines={NEURO_ENGINES.map((value) => ({ value, label: engineLabel(value) }))}
+          sets={promptSets.map((set) => ({ value: set.id, label: set.name }))}
+          period={String(periodDays)}
+          engine={engine}
+          setId={setId}
+        />
+
         <NeuroDashboard model={neuroDashboard} />
+
+        <NeuroAnswers
+          projectId={projectId}
+          sets={sets.map((set) => ({
+            id: set.id,
+            name: set.name,
+            brand: set.brand,
+            domain: set.domain,
+            competitors: set.competitors,
+            prompts: set.prompts.map((prompt) => ({ id: prompt.id, text: prompt.text })),
+          }))}
+        />
+
+        <GeoInsights
+          projectId={projectId}
+          aiReferrals={aiReferralRun
+            ? {
+                ...(aiReferralRun.manifest.aiReferrals as AiReferralSlice),
+                runId: aiReferralRun.runId,
+                createdAt: aiReferralRun.createdAt.toISOString(),
+              }
+            : null}
+          brandPerception={brandRun
+            ? {
+                ...(brandRun.manifest.brandPerception as BrandPerceptionSlice),
+                runId: brandRun.runId,
+                createdAt: brandRun.createdAt.toISOString(),
+              }
+            : null}
+        />
 
         <div className="mt-6">
           <h2 className="text-lg font-semibold text-foreground">Динамика</h2>

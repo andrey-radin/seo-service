@@ -24,8 +24,8 @@ function seedSet(state: MemoryStoreState): void {
     language: "ru",
   });
   state.neuroPrompts.push(
-    { id: "prompt-1", setId: SET_ID, text: "кто делает seo", intentName: null, variations: [], intentTag: null, priority: 0 },
-    { id: "prompt-2", setId: SET_ID, text: "seo агентство", intentName: null, variations: [], intentTag: null, priority: 1 },
+    { id: "prompt-1", setId: SET_ID, text: "кто делает seo", intentName: null, variations: [], intentTag: null, priority: 0, status: "active" },
+    { id: "prompt-2", setId: SET_ID, text: "seo агентство", intentName: null, variations: [], intentTag: null, priority: 1, status: "active" },
   );
 }
 
@@ -147,6 +147,25 @@ describe("neuro_aggregate handler (F-T2-19)", () => {
       mentionRate: 0.5,
     });
     expect(report.notes.join(" ")).toMatch(/нашей базе проверок/);
+  });
+
+  it("intent_mention_rate считается по имени интента промпта, а не по движку", async () => {
+    const store = createMemoryStore();
+    const { state } = store;
+    seedSet(state);
+    for (const prompt of state.neuroPrompts) prompt.intentName = "выбор подрядчика";
+    push(state, check({ promptId: "prompt-1", brandMentions: { count: 1, positions: [1] } }));
+    push(state, check({ promptId: "prompt-2" }));
+
+    const { ctx } = createTestContext({
+      kind: "neuro_aggregate",
+      payload: { projectId: PROJECT, promptSetId: SET_ID },
+    });
+    await createNeuroAggregateHandler(store.store, { now: () => NOW }).handle(ctx);
+
+    const yandex = state.neuroMetrics.find((row) => row.engine === "yandex");
+    // Один интент на два промпта: 1 упоминание из 2 ok-проверок.
+    expect(yandex?.intentMentionRate).toBe(0.5);
   });
 
   it("повторный расчёт за ту же дату перезаписывает строку, а не плодит копии", async () => {

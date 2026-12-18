@@ -31,6 +31,8 @@ export default function MonitoringCharts({ panels }: { panels: ChartPanel[] }) {
               domain={panel.domain}
               type={panel.type ?? "area"}
               legend={panel.series.length > 1}
+              markers={panel.markers}
+              connectNulls={panel.connectNulls}
               height={panel.data.length > 60 ? 220 : 260}
             />
           </div>

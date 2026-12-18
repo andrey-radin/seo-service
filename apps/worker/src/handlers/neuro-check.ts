@@ -659,7 +659,28 @@ export function createNeuroCheckHandler(
           now,
         });
 
-      const prompts = promptSet.prompts.slice(0, maxPrompts);
+      // Пауза промпта исключает его из проверок; срез offset/limit позволяет
+      // разбивать набор на несколько unit-джоб без потери промптов.
+      const activePrompts = promptSet.prompts.filter((prompt) => prompt.status !== "paused");
+      const rawOffset = payload.promptOffset;
+      const promptOffset =
+        typeof rawOffset === "number" && Number.isFinite(rawOffset)
+          ? Math.max(0, Math.trunc(rawOffset))
+          : 0;
+      const rawLimit = payload.promptLimit;
+      const promptLimit =
+        typeof rawLimit === "number" && Number.isFinite(rawLimit)
+          ? Math.min(500, Math.max(1, Math.trunc(rawLimit)))
+          : maxPrompts;
+      const prompts = activePrompts.slice(promptOffset, promptOffset + promptLimit);
+      if (prompts.length === 0) {
+        ctx.log.info("neuro_check: пустой срез промптов — проверять нечего", {
+          promptOffset,
+          promptLimit,
+          active: activePrompts.length,
+        });
+        return { completeness: 1 };
+      }
       const region = payloadString(payload.region) ?? promptSet.set.region;
       const language = payloadString(payload.language) ?? promptSet.set.language;
 
@@ -801,9 +822,11 @@ export function createNeuroCheckHandler(
       if (promptSet.set.competitors.length === 0) {
         notes.push("конкуренты не заданы — сравнение долей не считалось");
       }
-      if (promptSet.prompts.length > prompts.length) {
+      const pausedCount = promptSet.prompts.length - activePrompts.length;
+      if (pausedCount > 0) notes.push(`промптов на паузе: ${pausedCount} — не проверяются`);
+      if (activePrompts.length > prompts.length) {
         notes.push(
-          `промптов в наборе ${promptSet.prompts.length}, проверено ${prompts.length} — лимит §13.4`,
+          `активных промптов ${activePrompts.length}, проверено ${prompts.length} (срез ${promptOffset}..${promptOffset + prompts.length}) — остальное проверяют следующие unit-джобы`,
         );
       }
       notes.push(

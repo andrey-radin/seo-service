@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "../client";
 import {
   configVersions,
@@ -169,6 +169,21 @@ export async function listNotificationRules(db: Database, workspaceId: string) {
     .from(notificationRules)
     .where(eq(notificationRules.workspaceId, workspaceId))
     .orderBy(notificationRules.kind);
+}
+
+/** Включить/выключить правило уведомлений (порог дедупа и severity не меняются). */
+export async function setNotificationRuleEnabled(
+  db: Database,
+  workspaceId: string,
+  kind: string,
+  enabled: boolean,
+): Promise<boolean> {
+  const rows = await db
+    .update(notificationRules)
+    .set({ enabled })
+    .where(and(eq(notificationRules.workspaceId, workspaceId), eq(notificationRules.kind, kind)))
+    .returning({ kind: notificationRules.kind });
+  return rows.length > 0;
 }
 
 export interface NotificationPrefView {

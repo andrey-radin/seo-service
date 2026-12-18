@@ -48,6 +48,13 @@ describe("resolveMethodAtEnqueue: честная доступность брау
   });
 });
 
+describe("resolveLane: браузерные проверки", () => {
+  it("parser_canary идёт в browser-lane (поднимает живые профили)", () => {
+    expect(resolveLane("parser_canary")).toBe("browser");
+    expect(resolveLane("neuro_session_health")).toBe("browser");
+  });
+});
+
 describe("resolveLane: renderJs", () => {
   it("tool_run и checks идут в browser только с renderJs=true", () => {
     expect(resolveLane("tool_run", {})).toBe("service");

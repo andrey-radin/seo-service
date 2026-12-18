@@ -45,8 +45,13 @@ export const neuroPrompts = pgTable(
     variations: jsonb("variations").$type<string[]>().notNull().default([]),
     intentTag: text("intent_tag"),
     priority: integer("priority").notNull().default(0),
+    /** active|paused: пауза исключает промпт из проверок, история сохраняется. */
+    status: text("status").notNull().default("active"),
   },
-  (t) => [index("neuro_prompts_set_idx").on(t.setId, t.priority)],
+  (t) => [
+    index("neuro_prompts_set_idx").on(t.setId, t.priority),
+    check("neuro_prompts_status_chk", sql`${t.status} IN ('active', 'paused')`),
+  ],
 );
 
 export interface AiCheckSource {

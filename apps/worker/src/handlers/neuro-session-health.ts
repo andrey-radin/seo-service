@@ -1,4 +1,5 @@
 import {
+  NEURO_ENGINES,
   type NeuroEngine,
   type NeuroTransport,
 } from "@seo/neuro";
@@ -67,14 +68,7 @@ function payloadEngines(value: unknown): string[] {
 }
 
 function isNeuroEngine(value: string | null): value is NeuroEngine {
-  return (
-    value === "yandex" ||
-    value === "google" ||
-    value === "chatgpt" ||
-    value === "perplexity" ||
-    value === "deepseek" ||
-    value === "qwen"
-  );
+  return value !== null && (NEURO_ENGINES as readonly string[]).includes(value);
 }
 
 export function createNeuroSessionHealthHandler(

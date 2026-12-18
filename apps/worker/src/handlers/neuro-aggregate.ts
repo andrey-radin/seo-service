@@ -166,6 +166,7 @@ function toAggregateCheck(row: AiCheckRow): AggregateCheck {
   return {
     engine: row.engine,
     status: row.status,
+    intentName: row.intentName,
     brandMentioned: brandMentionCount(row.brandMentions),
     siteCited: row.siteCited,
     siteSourcePosition: row.siteSourcePosition,

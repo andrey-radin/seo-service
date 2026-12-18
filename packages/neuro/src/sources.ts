@@ -29,8 +29,53 @@ export interface NeuroSourceCheck {
   sources: readonly NeuroSourceCheckSource[];
 }
 
+/**
+ * Тип площадки-источника (эвристика по домену, не LLM): помогает отличить
+ * UGC/форум от СМИ и каталогов при планировании аутрича.
+ */
+export type NeuroSourceType =
+  | "media"
+  | "ugc"
+  | "forum"
+  | "rating"
+  | "catalog"
+  | "marketplace"
+  | "company"
+  | "other";
+
+const SOURCE_TYPE_RULES: ReadonlyArray<{ type: NeuroSourceType; pattern: RegExp }> = [
+  { type: "marketplace", pattern: /(avito|ozon|wildberries|market\.yandex|aliexpress|kaspi|youla)/i },
+  { type: "ugc", pattern: /(reddit|habr\.|vc\.ru|pikabu|otzovik|irecommend|youtube\.com|youtu\.be|vk\.com|t\.me|dzen\.ru|livejournal|medium\.com)/i },
+  { type: "forum", pattern: /(forum|stackoverflow|stackexchange|qna\.|otvet\.mail|bolshoyvopros)/i },
+  { type: "rating", pattern: /(rating|top-|top10|rejting|reyting|рейтинг)/i },
+  { type: "catalog", pattern: /(catalog|2gis|zoon\.|yelp|tripadvisor|sprav|orgpage)/i },
+  { type: "media", pattern: /(news|ria\.ru|rbc\.ru|kommersant\.ru|vedomosti\.ru|forbes\.ru|tass\.ru|lenta\.ru|gazeta\.ru|interfax)/i },
+];
+
+export const NEURO_SOURCE_TYPE_LABELS: Record<NeuroSourceType, string> = {
+  media: "СМИ",
+  ugc: "UGC",
+  forum: "форум",
+  rating: "рейтинг",
+  catalog: "каталог",
+  marketplace: "маркетплейс",
+  company: "компания",
+  other: "прочее",
+};
+
+export function classifySourceType(domain: string): NeuroSourceType {
+  const value = domain.trim().toLowerCase();
+  if (!value) return "other";
+  for (const rule of SOURCE_TYPE_RULES) {
+    if (rule.pattern.test(value)) return rule.type;
+  }
+  return "other";
+}
+
 export interface NeuroSourceDomainAgg {
   domain: string;
+  /** Эвристический тип площадки. */
+  type: NeuroSourceType;
   /** Всего вхождений домена в источниках (сумма по проверкам). */
   citations: number;
   /** Сколько разных проверок цитировали домен. */
@@ -53,6 +98,7 @@ export interface NeuroOurCitation {
 
 export interface NeuroGapDomain {
   domain: string;
+  type: NeuroSourceType;
   /** Проверок без нашей цитаты, где домен был в источниках. */
   gapCitations: number;
   /** Всего цитирований домена в окне (контекст охвата). */
@@ -134,6 +180,7 @@ export function aggregateNeuroSources(
   const domains = [...domainMap.entries()]
     .map(([domain, agg]) => ({
       domain,
+      type: classifySourceType(domain),
       citations: agg.citations,
       checks: agg.checkIds.size,
       engines: [...agg.engines].sort(),
@@ -146,6 +193,7 @@ export function aggregateNeuroSources(
     .filter(([, gap]) => gap.gapChecks.size > 0)
     .map(([domain, gap]) => ({
       domain,
+      type: classifySourceType(domain),
       gapCitations: gap.gapChecks.size,
       totalCitations: gap.total,
     }))

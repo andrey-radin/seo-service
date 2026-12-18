@@ -17,6 +17,7 @@ export interface NeuroPromptView {
   variations: string[];
   intentTag: string | null;
   priority: number;
+  status: string;
 }
 
 export interface NeuroSetView {
@@ -48,6 +49,33 @@ function linesToPrompts(text: string): { text: string }[] {
     .map((line) => ({ text: line }));
 }
 
+/** Первое поле строки импорта: CSV с кавычками или plain-текст по строке. */
+function importedLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !/^text(,|;|$)/i.test(line))
+    .map((line) => {
+      if (!line.startsWith('"')) return line.split(/[,;]/)[0]!.trim();
+      const end = line.indexOf('"', 1);
+      return line.slice(1, end >= 0 ? end : undefined).replaceAll('""', '"').trim();
+    })
+    .filter((line) => line.length >= 2);
+}
+
+function download(name: string, content: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function csvEscape(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
 export default function NeuroPromptSets({
   projectId,
   initialSets,
@@ -75,6 +103,7 @@ export default function NeuroPromptSets({
   // По каждому набору — локальные поля правки
   const [metaEdit, setMetaEdit] = useState<Record<string, { name: string; brand: string; competitors: string; region: string }>>({});
   const [addPrompts, setAddPrompts] = useState<Record<string, string>>({});
+  const [promptEdit, setPromptEdit] = useState<Record<string, { text: string; intentName: string; variations: string; priority: string }>>({});
 
   async function api(path: string, init?: RequestInit) {
     const response = await fetch(path, {
@@ -162,6 +191,85 @@ export default function NeuroPromptSets({
     if (prompts.length === 0) return;
     const ok = await patchSet(setId, { promptsToAdd: prompts });
     if (ok) setAddPrompts((prev) => ({ ...prev, [setId]: "" }));
+  }
+
+  async function togglePromptStatus(setId: string, prompt: NeuroPromptView): Promise<void> {
+    await patchSet(setId, {
+      promptUpdates: [{
+        id: prompt.id,
+        status: prompt.status === "paused" ? "active" : "paused",
+      }],
+    });
+  }
+
+  function startPromptEdit(prompt: NeuroPromptView): void {
+    setPromptEdit((prev) => ({
+      ...prev,
+      [prompt.id]: {
+        text: prompt.text,
+        intentName: prompt.intentName ?? "",
+        variations: prompt.variations.join("\n"),
+        priority: String(prompt.priority),
+      },
+    }));
+  }
+
+  async function savePromptEdit(setId: string, promptId: string): Promise<void> {
+    const draft = promptEdit[promptId];
+    if (!draft) return;
+    const ok = await patchSet(setId, {
+      promptUpdates: [{
+        id: promptId,
+        text: draft.text.trim(),
+        intentName: draft.intentName.trim() || null,
+        variations: draft.variations.split("\n").map((line) => line.trim()).filter(Boolean),
+        priority: Number(draft.priority) || 0,
+      }],
+    });
+    if (ok) {
+      setPromptEdit((prev) => {
+        const next = { ...prev };
+        delete next[promptId];
+        return next;
+      });
+    }
+  }
+
+  function exportSet(set: NeuroSetView, format: "txt" | "csv"): void {
+    const safe = set.name.replace(/[^A-Za-zА-Яа-я0-9._-]+/g, "-");
+    if (format === "txt") {
+      download(`${safe}-prompts.txt`, `${set.prompts.map((prompt) => prompt.text).join("\n")}\n`, "text/plain;charset=utf-8");
+      return;
+    }
+    const header = ["text", "intent_name", "intent_tag", "variations", "priority", "status"];
+    const rows = set.prompts.map((prompt) => [
+      prompt.text,
+      prompt.intentName ?? "",
+      prompt.intentTag ?? "",
+      prompt.variations.join(" | "),
+      String(prompt.priority),
+      prompt.status,
+    ]);
+    download(
+      `${safe}-prompts.csv`,
+      [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\n") + "\n",
+      "text/csv;charset=utf-8",
+    );
+  }
+
+  async function importToSet(setId: string, file: File | null): Promise<void> {
+    if (!file) return;
+    const text = await file.text();
+    const lines = importedLines(text);
+    if (lines.length === 0) {
+      setError("В файле не найдено строк промптов");
+      return;
+    }
+    setAddPrompts((prev) => ({
+      ...prev,
+      [setId]: [prev[setId] ?? "", ...lines].filter(Boolean).join("\n"),
+    }));
+    feedback.toast(`Импортировано строк: ${lines.length} — проверьте и нажмите «Добавить промпты»`, "success");
   }
 
   async function removePrompt(setId: string, promptId: string): Promise<void> {
@@ -359,44 +467,131 @@ export default function NeuroPromptSets({
                         onChange={(e) => setAddPrompts((prev) => ({ ...prev, [set.id]: e.target.value }))}
                         placeholder={"Вопрос к ИИ-движку, один в строке"}
                       />
-                      <button
-                        type="button"
-                        className={`${secondaryClass} mt-2`}
-                        disabled={saving || linesToPrompts(addPrompts[set.id] ?? "").length === 0}
-                        onClick={() => addPromptsTo(set.id)}
-                      >
-                        Добавить промпты
-                      </button>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          className={secondaryClass}
+                          disabled={saving || linesToPrompts(addPrompts[set.id] ?? "").length === 0}
+                          onClick={() => addPromptsTo(set.id)}
+                        >
+                          Добавить промпты
+                        </button>
+                        <label className={`${secondaryClass} cursor-pointer`}>
+                          Импорт TXT/CSV
+                          <input
+                            type="file"
+                            accept=".txt,.csv,text/plain,text/csv"
+                            className="hidden"
+                            onChange={(event) => void importToSet(set.id, event.target.files?.[0] ?? null)}
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <div>
-                      <h3 className="text-sm font-medium text-foreground/90">
-                        Промпты ({set.prompts.length})
-                        {set.prompts.length >= 1000 && " — показаны первые 1000"}
-                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-medium text-foreground/90">
+                          Промпты ({set.prompts.length})
+                          {set.prompts.length >= 1000 && " — показаны первые 1000"}
+                        </h3>
+                        {set.prompts.length > 0 && (
+                          <span className="ml-auto flex gap-2">
+                            <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => exportSet(set, "txt")}>
+                              Экспорт TXT
+                            </button>
+                            <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => exportSet(set, "csv")}>
+                              Экспорт CSV
+                            </button>
+                          </span>
+                        )}
+                      </div>
                       {set.prompts.length === 0 ? (
                         <p className="mt-2 text-sm text-muted-foreground">Промптов нет — добавьте выше.</p>
                       ) : (
                         <ul className="mt-2 max-h-96 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-                          {set.prompts.map((prompt) => (
-                            <li key={prompt.id} className="group flex items-start gap-2 rounded px-1 py-0.5 hover:bg-muted">
-                              <span className="flex-1 text-sm text-foreground/90">{prompt.text}</span>
-                              {prompt.intentName && (
-                                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                  {prompt.intentName}
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                className="shrink-0 text-xs text-danger opacity-0 hover:underline group-hover:opacity-100"
-                                disabled={saving}
-                                onClick={() => removePrompt(set.id, prompt.id)}
-                                aria-label={`Удалить промпт: ${prompt.text}`}
-                              >
-                                ✕
-                              </button>
-                            </li>
-                          ))}
+                          {set.prompts.map((prompt) => {
+                            const draft = promptEdit[prompt.id];
+                            return (
+                              <li key={prompt.id} className="group rounded px-1 py-1 hover:bg-muted">
+                                <div className="flex items-start gap-2">
+                                  <span className={`flex-1 text-sm ${prompt.status === "paused" ? "text-muted-foreground line-through" : "text-foreground/90"}`}>
+                                    {prompt.text}
+                                  </span>
+                                  {prompt.status === "paused" && (
+                                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">пауза</span>
+                                  )}
+                                  {prompt.intentName && (
+                                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                      {prompt.intentName}
+                                    </span>
+                                  )}
+                                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">#{prompt.priority}</span>
+                                  <button
+                                    type="button"
+                                    className="shrink-0 text-xs text-muted-foreground opacity-0 hover:underline group-hover:opacity-100"
+                                    disabled={saving}
+                                    onClick={() => void togglePromptStatus(set.id, prompt)}
+                                    aria-label={prompt.status === "paused" ? `Возобновить промпт: ${prompt.text}` : `Поставить на паузу: ${prompt.text}`}
+                                  >
+                                    {prompt.status === "paused" ? "▶" : "⏸"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shrink-0 text-xs text-muted-foreground opacity-0 hover:underline group-hover:opacity-100"
+                                    disabled={saving}
+                                    onClick={() => (draft ? setPromptEdit((prev) => { const next = { ...prev }; delete next[prompt.id]; return next; }) : startPromptEdit(prompt))}
+                                  >
+                                    {draft ? "Отмена" : "Изменить"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shrink-0 text-xs text-danger opacity-0 hover:underline group-hover:opacity-100"
+                                    disabled={saving}
+                                    onClick={() => removePrompt(set.id, prompt.id)}
+                                    aria-label={`Удалить промпт: ${prompt.text}`}
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                                {draft && (
+                                  <div className="mt-2 space-y-1.5 rounded-md border border-border bg-card p-2">
+                                    <input
+                                      className={inputClass}
+                                      value={draft.text}
+                                      onChange={(event) => setPromptEdit((prev) => ({ ...prev, [prompt.id]: { ...draft, text: event.target.value } }))}
+                                      aria-label="Текст промпта"
+                                    />
+                                    <div className="flex flex-wrap gap-2">
+                                      <input
+                                        className={`${inputClass} flex-1`}
+                                        value={draft.intentName}
+                                        placeholder="Интент"
+                                        onChange={(event) => setPromptEdit((prev) => ({ ...prev, [prompt.id]: { ...draft, intentName: event.target.value } }))}
+                                        aria-label="Интент"
+                                      />
+                                      <input
+                                        className={`${inputClass} w-24`}
+                                        type="number"
+                                        min={0}
+                                        value={draft.priority}
+                                        onChange={(event) => setPromptEdit((prev) => ({ ...prev, [prompt.id]: { ...draft, priority: event.target.value } }))}
+                                        aria-label="Приоритет"
+                                      />
+                                    </div>
+                                    <textarea
+                                      className={`${inputClass} h-16 font-mono text-xs`}
+                                      value={draft.variations}
+                                      placeholder="Вариации формулировки — по одной в строке"
+                                      onChange={(event) => setPromptEdit((prev) => ({ ...prev, [prompt.id]: { ...draft, variations: event.target.value } }))}
+                                    />
+                                    <button type="button" className={primaryClass} disabled={saving} onClick={() => void savePromptEdit(set.id, prompt.id)}>
+                                      Сохранить промпт
+                                    </button>
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </div>

@@ -56,6 +56,9 @@ export interface NeuroPromptRow {
 export interface NeuroDashboardModel {
   engines: EngineMetricDelta[];
   weighted: WeightedVisibility;
+  /** Взвешенная видимость предыдущего окна той же длины — для дельты KPI. */
+  weightedPrev: WeightedVisibility;
+  periodDays: number;
   prompts: NeuroPromptRow[];
   /** Есть ли вообще ok-проверки — для empty state. */
   hasChecks: boolean;
@@ -130,6 +133,8 @@ function windowRate(agg: WindowAgg | undefined): number | null {
 }
 
 export interface NeuroDashboardInput {
+  /** Длина окна в днях (одинакова для текущего и предыдущего). */
+  periodDays?: number;
   sets: readonly NeuroPromptSetInfo[];
   latestChecks: readonly PromptCheckLite[];
   /** Окно 0–30 дней: promptId → агрегат ok/mentioned. */
@@ -200,21 +205,74 @@ export function buildNeuroDashboardModel(input: NeuroDashboardInput): NeuroDashb
   const weighted = weightedVisibility(
     prompts.map((row) => ({ mentionRate: row.mentionRate, freq: row.freq })),
   );
+  const weightedPrev = weightedVisibility(
+    prompts.map((row) => ({ mentionRate: row.mentionRatePrev, freq: row.freq })),
+  );
 
   return {
     engines,
     weighted,
+    weightedPrev,
+    periodDays: input.periodDays ?? 30,
     prompts: prompts.slice(0, PROMPT_TABLE_LIMIT),
     hasChecks: input.latestChecks.length > 0,
     freqCoverage: { covered: weighted.covered, total: weighted.total },
   };
 }
 
+function csvField(value: string | number | null): string {
+  if (value === null) return "";
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** CSV выгрузка дашборда: секции движков и промптов с честными «н/д». */
+export function buildNeuroExportCsv(model: NeuroDashboardModel): string {
+  const lines: string[] = [];
+  lines.push("# Движки");
+  lines.push("engine,mention_rate,citation_rate,sov,geo_rank,sentiment,delta_mention");
+  for (const row of model.engines) {
+    lines.push([
+      row.engine,
+      row.mentionRate,
+      row.citationRate,
+      row.sov,
+      row.geoRank,
+      row.sentimentScore,
+      row.mentionRateDelta,
+    ].map(csvField).join(","));
+  }
+  lines.push("");
+  lines.push(`# Промпты (период ${model.periodDays} дн.)`);
+  lines.push("prompt,set,frequency,mention_rate,citation_rate,brand_rank,sentiment,mention_delta");
+  for (const row of model.prompts) {
+    lines.push([
+      row.text,
+      row.setName,
+      row.freq,
+      row.mentionRate,
+      row.citationRate,
+      row.brandRank,
+      row.sentimentScore,
+      row.mentionRateDelta,
+    ].map(csvField).join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+
 // --- IO ---
 
 const DAY_MS = 86_400_000;
-const CHECK_WINDOW_DAYS = 90;
-const TREND_WINDOW_DAYS = 30;
+
+/** Допустимые окна дашборда (дни). */
+export const NEURO_PERIOD_OPTIONS = [7, 30, 90, 180] as const;
+export const NEURO_DEFAULT_PERIOD_DAYS = 30;
+
+export function clampPeriodDays(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return NEURO_DEFAULT_PERIOD_DAYS;
+  return Math.min(180, Math.max(7, Math.trunc(numeric)));
+}
 
 function neuroSentiment(row: NeuroMetricDailyRow): number | null {
   const sentiment = (row.breakdown ?? {}).sentiment as { avgScore?: number | null } | undefined;
@@ -250,11 +308,23 @@ function engineSlices(rows: readonly NeuroMetricDailyRow[]): {
   };
 }
 
+export interface NeuroDashboardFilters {
+  periodDays?: number;
+  engine?: string | null;
+  setId?: string | null;
+}
+
 export async function loadNeuroDashboard(
   db: Database,
-  input: { projectId: string; projectRegion?: string | null },
+  input: { projectId: string; projectRegion?: string | null } & NeuroDashboardFilters,
 ): Promise<NeuroDashboardModel> {
-  const sets = await listNeuroPromptSets(db, input.projectId);
+  const periodDays = clampPeriodDays(input.periodDays);
+  const engine = input.engine?.trim() || null;
+  const setId = input.setId?.trim() || null;
+  const windowDays = periodDays * 2;
+
+  const allSets = await listNeuroPromptSets(db, input.projectId);
+  const sets = setId ? allSets.filter((set) => set.id === setId) : allSets;
   const setInfos: NeuroPromptSetInfo[] = sets.map((set) => ({
     id: set.id,
     name: set.name,
@@ -265,7 +335,9 @@ export async function loadNeuroDashboard(
 
   const latestRows = await listLatestNeuroPromptChecks(db, {
     projectId: input.projectId,
-    days: CHECK_WINDOW_DAYS,
+    days: windowDays,
+    ...(setId ? { setId } : {}),
+    ...(engine ? { engine } : {}),
   });
   const latestChecks: PromptCheckLite[] = latestRows.map(toPromptCheckLite);
 
@@ -286,14 +358,21 @@ export async function loadNeuroDashboard(
   }
 
   const now = Date.now();
-  const currentFrom = new Date(now - TREND_WINDOW_DAYS * DAY_MS);
-  const prevFrom = new Date(now - 2 * TREND_WINDOW_DAYS * DAY_MS);
+  const currentFrom = new Date(now - periodDays * DAY_MS);
+  const prevFrom = new Date(now - 2 * periodDays * DAY_MS);
+  const scope = {
+    projectId: input.projectId,
+    ...(setId ? { setId } : {}),
+    ...(engine ? { engine } : {}),
+  };
   const [currentRows, prevRows, metricRows] = await Promise.all([
-    aggregateNeuroPromptWindows(db, { projectId: input.projectId, from: currentFrom, to: new Date(now) }),
-    aggregateNeuroPromptWindows(db, { projectId: input.projectId, from: prevFrom, to: currentFrom }),
+    aggregateNeuroPromptWindows(db, { ...scope, from: currentFrom, to: new Date(now) }),
+    aggregateNeuroPromptWindows(db, { ...scope, from: prevFrom, to: currentFrom }),
     listNeuroMetricsDaily(db, {
       projectId: input.projectId,
-      since: new Date(now - CHECK_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10),
+      since: new Date(now - windowDays * DAY_MS).toISOString().slice(0, 10),
+      ...(setId ? { setId } : {}),
+      ...(engine ? { engines: [engine] } : {}),
       limit: 10_000,
     }),
   ]);
@@ -338,6 +417,7 @@ export async function loadNeuroDashboard(
 
   const slices = engineSlices(metricRows);
   return buildNeuroDashboardModel({
+    periodDays,
     sets: setInfos,
     latestChecks,
     currentWindow: toWindowMap(currentRows),

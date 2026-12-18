@@ -48,6 +48,7 @@ import {
   listNeuroMetricsDaily,
   listNeuroPrompts,
   listNeuroPromptSets,
+  updateNeuroPrompt,
   listNeuroSessions,
   listPositionSnapshots,
   listRunAuditSnapshots,
@@ -299,6 +300,19 @@ export interface DomainStore {
     prompts: readonly NeuroPromptRecord[],
   ): Promise<NeuroPromptRow[]>;
   listNeuroPrompts(setId: string, limit?: number): Promise<NeuroPromptRow[]>;
+  /** Точечная правка промпта: текст, интент, вариации, приоритет, пауза. */
+  updateNeuroPrompt(
+    setId: string,
+    promptId: string,
+    patch: {
+      text?: string;
+      intentName?: string | null;
+      intentTag?: string | null;
+      variations?: readonly string[];
+      priority?: number;
+      status?: "active" | "paused";
+    },
+  ): Promise<NeuroPromptRow | null>;
   /** F-T2-18: append-only база проверок (§13.6). */
   saveAiChecks(records: readonly AiCheckRecord[]): Promise<number>;
   /** F-T2-19 §13.6: все наборы проекта — вход дневного агрегата. */
@@ -511,6 +525,7 @@ export function createDbDomainStore(db: Database): DomainStore {
     createNeuroPromptSet: (record) => createNeuroPromptSet(db, record),
     upsertNeuroPrompts: (setId, prompts) => upsertNeuroPrompts(db, setId, prompts),
     listNeuroPrompts: (setId, limit) => listNeuroPrompts(db, setId, limit),
+    updateNeuroPrompt: (setId, promptId, patch) => updateNeuroPrompt(db, setId, promptId, patch),
     listNeuroPromptSets: (projectId) => listNeuroPromptSets(db, projectId),
     listAiChecks: (query) => listAiChecks(db, query),
     countAiChecks: (projectId) => countAiChecks(db, projectId),

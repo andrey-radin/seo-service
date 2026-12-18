@@ -297,6 +297,7 @@ export function createMemoryStore(
         id: record.id,
         promptId: record.promptId,
         promptText: prompts.get(record.promptId)?.text ?? "",
+        intentName: prompts.get(record.promptId)?.intentName ?? null,
         engine: record.engine,
         region: record.region,
         checkedAt: record.checkedAt,
@@ -862,6 +863,7 @@ export function createMemoryStore(
           variations: [...(prompt.variations ?? [])],
           intentTag: prompt.intentTag ?? null,
           priority: prompt.priority ?? nextPriority,
+          status: "active",
         });
         byText.add(text);
         nextPriority += 1;
@@ -869,6 +871,24 @@ export function createMemoryStore(
       return state.neuroPrompts
         .filter((prompt) => prompt.setId === setId)
         .sort((left, right) => left.priority - right.priority || left.text.localeCompare(right.text));
+    },
+    async updateNeuroPrompt(setId: string, promptId: string, patch: {
+      text?: string;
+      intentName?: string | null;
+      intentTag?: string | null;
+      variations?: readonly string[];
+      priority?: number;
+      status?: "active" | "paused";
+    }) {
+      const prompt = state.neuroPrompts.find((row) => row.id === promptId && row.setId === setId);
+      if (!prompt) return null;
+      if (patch.text !== undefined) prompt.text = patch.text.trim();
+      if (patch.intentName !== undefined) prompt.intentName = patch.intentName;
+      if (patch.intentTag !== undefined) prompt.intentTag = patch.intentTag;
+      if (patch.variations !== undefined) prompt.variations = [...patch.variations];
+      if (patch.priority !== undefined) prompt.priority = patch.priority;
+      if (patch.status !== undefined) prompt.status = patch.status;
+      return { ...prompt };
     },
     async listNeuroPrompts(setId: string, limit = 20) {
       return state.neuroPrompts
