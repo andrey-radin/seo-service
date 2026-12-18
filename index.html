@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEO Center — аудит, GEO/AEO-мониторинг и продвижение в одном контуре</title>
+<meta name="description" content="Self-hosted платформа SEO, GEO и AEO-аналитики: аудит сайта, семантика, позиции, видимость бренда в ответах ИИ, контент и отчёты. Свои ключи, свои данные.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23171719'/%3E%3Cpath d='M9 21V11h3.2v7.2H23V21z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --fg: #171719;
+    --muted: #52525b;
+    --soft: #6b7280;
+    --border: #e4e4e7;
+    --panel: #f8f9fa;
+    --brand: #047857;
+    --accent: #ecfdf5;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { width: min(1120px, 100% - 40px); margin: 0 auto; }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  header .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; }
+  .brand svg { display: block; }
+  nav { display: flex; gap: 18px; margin-left: auto; font-size: 14px; color: var(--muted); }
+  nav a:hover { color: var(--fg); }
+  .ghost {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px;
+    font-size: 14px; font-weight: 550; background: #fff;
+  }
+  .ghost:hover { background: var(--panel); }
+  main { display: block; }
+  .hero { padding: 64px 0 24px; }
+  .eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); font-weight: 650; margin: 0 0 14px; }
+  h1 { margin: 0; font-size: clamp(34px, 5vw, 54px); line-height: 1.08; letter-spacing: -.03em; font-weight: 700; max-width: 880px; }
+  h1 em { font-style: normal; color: var(--brand); }
+  .lead { margin: 18px 0 0; max-width: 720px; font-size: 18px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .cta {
+    background: var(--fg); color: #fff; border-radius: 8px; padding: 11px 18px;
+    font-size: 15px; font-weight: 600;
+  }
+  .cta:hover { opacity: .9; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px;
+    margin: 40px 0 0; padding: 0; list-style: none;
+  }
+  .stats li { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .stats b { display: block; font-size: 24px; letter-spacing: -.02em; }
+  .stats span { font-size: 13px; color: var(--muted); }
+  .shot { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 18px 40px rgba(23,23,25,.08); }
+  .hero-shot { margin-top: 36px; }
+  section { padding: 56px 0; border-top: 1px solid var(--border); }
+  section:first-of-type { border-top: 0; }
+  h2 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.02em; }
+  .sub { margin: 0 0 28px; color: var(--muted); max-width: 680px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 20px; background: #fff; }
+  .card h3 { margin: 0 0 8px; font-size: 16px; }
+  .card p { margin: 0; font-size: 14px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--brand); background: var(--accent); border-radius: 999px; padding: 3px 9px; margin-bottom: 12px; }
+  .gallery { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+  figure { margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+  figure img { display: block; width: 100%; border: 0; }
+  figcaption { padding: 10px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--border); }
+  .gallery figure:first-child { grid-column: 1 / -1; }
+  .honest { display: grid; grid-template-columns: 1.2fr .8fr; gap: 24px; align-items: center; }
+  blockquote { margin: 0; border-left: 3px solid var(--brand); padding: 4px 0 4px 18px; font-size: 20px; letter-spacing: -.01em; }
+  blockquote small { display: block; margin-top: 10px; font-size: 14px; color: var(--muted); letter-spacing: 0; }
+  .checks { margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .checks li { padding: 8px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: "✓"; color: var(--brand); font-weight: 700; }
+  footer { border-top: 1px solid var(--border); padding: 28px 0 44px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  footer nav { margin-left: auto; }
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .gallery { grid-template-columns: 1fr; }
+    .gallery figure:first-child { grid-column: auto; }
+    .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .honest { grid-template-columns: 1fr; }
+    nav { display: none; }
+  }
+  @media (max-width: 560px) {
+    .cards { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#171719"/><path d="M9 21V11h3.2v7.2H23V21z" fill="#fff"/></svg>
+      SEO Center
+    </a>
+    <nav aria-label="Разделы лендинга">
+      <a href="#features">Возможности</a>
+      <a href="#screens">Интерфейс</a>
+      <a href="#honest">Данные</a>
+      <a href="#selfhosted">Размещение</a>
+    </nav>
+    <a class="ghost" href="https://github.com/andrey-radin/seo-service">GitHub ↗</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <p class="eyebrow">SEO · GEO · AEO</p>
+    <h1>Вся работа над продвижением — <em>в одном self-hosted контуре</em></h1>
+    <p class="lead">
+      Своя платформа для агентства: технический аудит, семантика и позиции,
+      видимость бренда в ответах ИИ, контент-конвейер и отчёты.
+      С собственными ключами и своей базой PostgreSQL.
+    </p>
+    <div class="actions">
+      <a class="cta" href="https://github.com/andrey-radin/seo-service">Открыть репозиторий</a>
+      <a class="ghost" href="https://github.com/andrey-radin/seo-service/blob/main/docs/usage.md">Документация</a>
+    </div>
+    <ul class="stats">
+      <li><b>69</b><span>инструментов в одном реестре</span></li>
+      <li><b>10</b><span>ИИ-движков в нейро-мониторинге</span></li>
+      <li><b>9</b><span>готовых сценариев работ</span></li>
+      <li><b>RLS</b><span>изоляция данных в PostgreSQL</span></li>
+    </ul>
+    <img class="shot hero-shot" src="assets/project-overview.png" width="1440" height="900"
+         alt="Обзор проекта SEO Center: запуск проекта, быстрые действия и разделы" loading="eager">
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Что умеет</h2>
+      <p class="sub">Полный цикл SEO-работы и GEO/AEO-видимости в одном продукте, а не набор разрозненных сервисов.</p>
+      <div class="cards">
+        <article class="card">
+          <span class="tag">Аудит</span>
+          <h3>Технический аудит и план работ</h3>
+          <p>Свой краулер с evidence каждого ответа, 50 модулей правил, скор с версией правил и задачи TO DO по находкам.</p>
+        </article>
+        <article class="card">
+          <span class="tag">GEO / AEO</span>
+          <h3>Видимость бренда в ответах ИИ</h3>
+          <p>ChatGPT, Perplexity, Яндекс, Алиса, Gemini, Claude, DeepSeek, Qwen, GigaChat, Google AI Overview: упоминания, цитирования, Share of Voice, GEO Rank, тональность.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Семантика</span>
+          <h3>Ключи, кластеры и позиции</h3>
+          <p>Подсказки, Wordstat, кластеризация по леммам и ТОПу, cannibalization, перелинковка, срезы позиций и SERP-фичи.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Контент</span>
+          <h3>От брифа до публикации</h3>
+          <p>План, черновик, факт-чек, review, quality gates и публикация через PR с проверкой живой страницы.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Отчёты</span>
+          <h3>Отчёты и клиентские ссылки</h3>
+          <p>DOCX, XLSX, CSV и Markdown; еженедельный дайджест; публичные share-ссылки на готовые отчёты с отзывом и сроком.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Платформа</span>
+          <h3>API, MCP и свои данные</h3>
+          <p>Read-only REST v1 и MCP для AI-агентов, PostgreSQL с Row Level Security, шифрование ключей AES-256-GCM.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <h2>Интерфейс</h2>
+      <p class="sub">Каталог инструментов, сценарии, история запусков, динамика проекта и чат по данным.</p>
+      <div class="gallery">
+        <figure><img src="assets/tools.png" alt="Каталог инструментов" loading="lazy"><figcaption>Каталог инструментов: поиск, группы, уровни и понятные подписи</figcaption></figure>
+        <figure><img src="assets/scenarios.png" alt="Готовые сценарии" loading="lazy"><figcaption>Готовые сценарии: аудит, диагностика, мониторинг, нейро, контент</figcaption></figure>
+        <figure><img src="assets/runs.png" alt="История запусков" loading="lazy"><figcaption>Запуски: статус, кредиты, деградации и фильтры</figcaption></figure>
+        <figure><img src="assets/monitoring.png" alt="Мониторинг проекта" loading="lazy"><figcaption>Мониторинг: фильтры периода и движка, нейро-видимость и графики</figcaption></figure>
+        <figure><img src="assets/chat.png" alt="Чат по проекту" loading="lazy"><figcaption>Чат по проекту: ответы только по данным проекта, со ссылками на источники</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="honest">
+    <div class="wrap honest">
+      <blockquote>
+        «Недоступный источник отдаёт явный отказ, а не ноль».
+        <small>Пустой кэш — «н/д», а не 0%. Каждая доля — с интервалом Уилсона, если проверок мало это видно.</small>
+      </blockquote>
+      <ul class="checks">
+        <li>Честные отказы вместо выдуманных данных</li>
+        <li>Evidence каждого ответа аудита</li>
+        <li>Повторы промптов и статистическая погрешность</li>
+        <li>Изоляция tenant-данных через RLS</li>
+        <li>Кредиты резервируются до запуска и возвращаются при отказе</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="selfhosted">
+    <div class="wrap">
+      <h2>Разверните на своём сервере</h2>
+      <p class="sub">
+        PostgreSQL 18 и pgvector, web и worker, браузерная дорожка для задач с реальным Chrome.
+        Без Docker и Redis, все данные остаются у вас.
+      </p>
+      <div class="actions">
+        <a class="cta" href="https://github.com/andrey-radin/seo-service/blob/main/docs/deployment.md">Установка</a>
+        <a class="ghost" href="https://github.com/andrey-radin/seo-service/blob/main/docs/architecture.md">Архитектура</a>
+        <a class="ghost" href="https://github.com/andrey-radin/seo-service/blob/main/docs/tools.md">Инструменты</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SEO Center · 2026</span>
+    <nav aria-label="Ссылки подвала">
+      <a href="https://github.com/andrey-radin/seo-service">GitHub</a>
+      <a href="https://github.com/andrey-radin/seo-service/blob/main/docs/usage.md">Документация</a>
+      <a href="https://github.com/andrey-radin/seo-service/blob/main/LICENSE">Лицензия</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
