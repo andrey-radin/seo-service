@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<classifiers version="1">
+  <domains>
+    <item code="DOMAIN-SEO" name="seo" title="SEO scoring" terms="score,penalty,coverage" />
+    <item code="DOMAIN-IDENTITY" name="identity" title="Identity and access" terms="login,session,user,token" />
+  </domains>
+  <layers>
+    <item code="LAYER-UI" name="ui" title="React components and pages" terms="component,page,layout" />
+    <item code="LAYER-DOMAIN" name="domain" title="Domain logic" terms="service,usecase,store" />
+    <item code="LAYER-API" name="api" title="Route handlers and clients" terms="route,handler,fetch" />
+  </layers>
+</classifiers>

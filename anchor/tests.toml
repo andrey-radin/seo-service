@@ -1,0 +1,15 @@
+# Test 2.0 regression plan: run the suite, then apply the evidence gate.
+# Set command to the project's test command, run from the directory containing anchor.toml.
+# Each proved expectation must emit evidence in this run.
+
+[tests]
+command = ["pnpm.cmd", "test"]
+timeout = 600
+require_new = true
+reset = false
+
+[[proof]]
+expectation = "EXP-SEO-001"
+
+[[proof]]
+expectation = "EXP-SEO-002"

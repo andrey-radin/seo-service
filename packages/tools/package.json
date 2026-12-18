@@ -1,0 +1,21 @@
+{
+  "name": "@seo/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@seo/content": "workspace:*",
+    "@seo/shared": "workspace:*",
+    "@seo/core": "workspace:*",
+    "@seo/retrieval": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {}
+}

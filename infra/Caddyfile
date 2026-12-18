@@ -1,0 +1,28 @@
+# Caddyfile — обратный прокси и TLS для web (Нативный деплой, §23.1/§23.2).
+# Замените seo.example.com на реальный домен и обновите white-IP в фаерволе.
+# Сервисы слушают только на 127.0.0.1; наружу публикуется только web через Caddy.
+
+seo.example.com {
+	# Let's Encrypt (авто-обновление). Для РФ — белый IP + DNS A-запись.
+	tls your@email.example.com
+
+	encode gzip
+
+	# Web (Next.js standalone/next start). Healthz/readyz отдаёт сам web.
+	reverse_proxy 127.0.0.1:3000
+
+	# Заголовки безопасности (§4, §25): CSP, SRI-совместимые headers.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# CSP — фотоали веб-приложения; более точная политика после аудита ассетов.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:;"
+	}
+
+	# SSE для /api/notifications/stream не должен буферизоваться.
+	@notif path /api/notifications/stream*
+	flush @notif
+}

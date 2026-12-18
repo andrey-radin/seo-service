@@ -1,0 +1,1 @@
+-- Metadata baseline for existing SQL-only migrations 0100-0114. No schema changes.

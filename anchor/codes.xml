@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Requirement registry. Types: req | spec | decision. Statuses: accepted | planned | external | deprecated. -->
+<registry version="1">
+  <codes>
+    <code id="REQ-SEO-001" type="req" status="accepted">
+      <title>Limit the SEO penalty for each rule to its severity weight (§17.17).</title>
+    </code>
+    <code id="SPEC-SEO-001" type="spec" status="accepted" parent="REQ-SEO-001">
+      <title>With default weights, a critical rule affecting all pages costs 30 points.</title>
+    </code>
+    <code id="REQ-SEO-002" type="req" status="accepted">
+      <title>Identify pages excluded from indexing by meta robots (§17.22).</title>
+    </code>
+    <code id="SPEC-SEO-002" type="spec" status="accepted" parent="REQ-SEO-002">
+      <title>Mixed-case noindex produces one critical finding. Index and absent directives produce none.</title>
+    </code>
+  </codes>
+</registry>

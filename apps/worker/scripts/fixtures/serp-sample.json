@@ -1,0 +1,145 @@
+{
+  "yandex|213|desktop|seo audit": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "Competitor page" },
+      {
+        "url": "https://www.example.com/seo",
+        "title": "Example SEO services",
+        "snippet": "Our main landing",
+        "highlights": ["seo", "audit"]
+      },
+      { "url": "https://example.com/seo-2", "title": "Example second page", "snippet": "Our second page" },
+      { "url": "https://other.test/tools", "title": "Tools", "snippet": "SEO услуги под ключ" },
+      { "url": "https://www.postgresql.org/docs/", "title": "PostgreSQL Documentation", "snippet": "Official docs" }
+    ],
+    "features": {
+      "ads": 2,
+      "maps": true,
+      "market": false,
+      "video": 1,
+      "news": false,
+      "quickAnswer": true,
+      "alice": false,
+      "aiOverview": false,
+      "knowledgePanel": false,
+      "other": ["Блок колдунщика"]
+    }
+  },
+  "yandex|213|desktop|seo services": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "SEO услуги под ключ" },
+      { "url": "https://www.postgresql.org/services", "title": "Services", "snippet": "Our services" },
+      { "url": "https://www.example.com/seo", "title": "Example SEO services", "snippet": "Our main landing" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|213|desktop|seo pricing": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "SEO услуги под ключ" },
+      { "url": "https://example.com/pricing", "title": "Pricing", "snippet": "Купить аудит от 10 000 ₽" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|2|desktop|seo audit": {
+    "organic": [
+      { "url": "https://spb.test/1", "title": "SEO в Петербурге", "snippet": "Заказать аудит" },
+      { "url": "https://www.example.com/seo", "title": "Example SEO services", "snippet": "Our main landing" },
+      { "url": "https://spb.test/2", "title": "Аудит сайта", "snippet": "Стоимость аудита" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|2|desktop|seo services": {
+    "organic": [
+      { "url": "https://other.test/guide", "title": "SEO guide", "snippet": "SEO услуги под ключ" },
+      { "url": "https://www.postgresql.org/services", "title": "Services", "snippet": "Our services" },
+      { "url": "https://www.example.com/seo", "title": "Example SEO services", "snippet": "Our main landing" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|2|desktop|seo pricing": {
+    "organic": [
+      { "url": "https://spb.test/3", "title": "Цены на SEO", "snippet": "Купить пакет от 20 000 ₽" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|no match": {
+    "organic": [{ "url": "https://other.test/only", "title": "Only competitor" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|postgresql": {
+    "organic": [
+      { "url": "https://www.postgresql.org/about/", "title": "About PostgreSQL" },
+      { "url": "https://www.postgresql.org/docs/", "title": "PostgreSQL Documentation" },
+      { "url": "https://www.postgresql.org/download/", "title": "Downloads" },
+      { "url": "https://example.com/", "title": "Example Domain" }
+    ],
+    "features": { "ads": 1, "quickAnswer": true }
+  },
+  "yandex|213|desktop|site:https://example.com/": {
+    "organic": [{ "url": "https://example.com/", "title": "Example Domain" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|site:https://example.com/missing": {
+    "organic": [{ "url": "https://example.com/other", "title": "Other page" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|site:example.com": {
+    "organic": [{ "url": "https://www.example.com/", "title": "Example Domain" }],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|site:postgresql.org": {
+    "organic": [
+      { "url": "https://www.postgresql.org/", "title": "PostgreSQL" },
+      { "url": "https://www.postgresql.org/docs/", "title": "Documentation" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|окна пластиковые": {
+    "organic": [
+      { "url": "https://win.test/1", "title": "Окна 1" },
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/4", "title": "Окна 4" },
+      { "url": "https://win.test/5", "title": "Окна 5" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|213|desktop|пластиковые окна": {
+    "organic": [
+      { "url": "https://win.test/1", "title": "Окна 1" },
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/6", "title": "Окна 6" },
+      { "url": "https://win.test/7", "title": "Окна 7" }
+    ],
+    "features": { "ads": 1 }
+  },
+  "yandex|213|desktop|монтаж пластиковых окон": {
+    "organic": [
+      { "url": "https://win.test/2", "title": "Окна 2" },
+      { "url": "https://win.test/3", "title": "Окна 3" },
+      { "url": "https://win.test/4", "title": "Окна 4" },
+      { "url": "https://win.test/8", "title": "Окна 8" },
+      { "url": "https://win.test/9", "title": "Окна 9" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|окна под ключ": {
+    "organic": [
+      { "url": "https://win.test/10", "title": "Окна 10" },
+      { "url": "https://win.test/11", "title": "Окна 11" },
+      { "url": "https://win.test/12", "title": "Окна 12" },
+      { "url": "https://win.test/13", "title": "Окна 13" }
+    ],
+    "features": { "ads": 0 }
+  },
+  "yandex|213|desktop|rehau окна": {
+    "organic": [
+      { "url": "https://win.test/11", "title": "Окна 11" },
+      { "url": "https://win.test/12", "title": "Окна 12" },
+      { "url": "https://win.test/10", "title": "Окна 10" },
+      { "url": "https://win.test/14", "title": "Окна 14" }
+    ],
+    "features": { "ads": 0 }
+  }
+}

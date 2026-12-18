@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expectations registry. A proved expectation is a promise of a log proof. -->
+<expectations version="1">
+  <expectation id="EXP-SEO-001" requirement="SPEC-SEO-001" kind="proved">
+    <statement>For 10 crawlable pages with noindex_present on all 10 and no other findings, the penalty is 30 and the score is 70.</statement>
+    <evidence kind="log" min_records="1" relation="gte" />
+  </expectation>
+  <expectation id="EXP-SEO-002" requirement="SPEC-SEO-002" kind="proved">
+    <statement>NOINDEX, follow produces one critical noindex_present for the source URL. Index, follow, missing meta robots and x-noindex-test produce zero findings. The lookalike alone leaves the score at 100.</statement>
+    <evidence kind="log" min_records="1" relation="gte" />
+  </expectation>
+</expectations>

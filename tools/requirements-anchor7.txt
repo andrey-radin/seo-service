@@ -1,0 +1,2 @@
+# Official v0.5.0
+anchor7 @ git+https://github.com/andrey-radin/anchor7.git@b5f389424a3e53576fc9d9388ef1e8fa6f40e991

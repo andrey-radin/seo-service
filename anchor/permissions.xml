@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Executor permission request. Rights: read | write | exec | network | shell | secret.
+     The semantic reviewer approves each request (target PERM-...). -->
+<permissions version="1">
+</permissions>

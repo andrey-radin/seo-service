@@ -1,0 +1,620 @@
+{
+  "core_helpers_version": "1.0.41",
+  "helpers_hash": "3e16fdbaf66401fd98c4cb36f18163deb6f7ac3276c6e52e3cd58292a2266d37",
+  "shared_reachable_hash": "84c43fc5820e16206a151fae1ef2ec9d5dbff9b3ccacfacbc8407469ab118a31",
+  "rules": [
+    {
+      "id": "a11y_aria_hidden_focus",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "7fbd10162834c718f7b35561c89b4352de53b519c90cc4e69910280ecb1d6232"
+    },
+    {
+      "id": "a11y_button_name_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 7,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "dd44601949f80c2e42e7c677b543c8edaed35bed15de11ec31d27235389f3b71"
+    },
+    {
+      "id": "a11y_duplicate_id",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "e1fd21ed712f8b44b6875b607198aa47fdee2ebbd6533fd27387d536e4aa1db6"
+    },
+    {
+      "id": "a11y_empty_link",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "eeadbbc0f241229138cd840d44c1b24352f0470ef1dc1ae4bacdfce9ac4a0e66"
+    },
+    {
+      "id": "a11y_form_label_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 7,
+      "effort": 3,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "0458efbef5ec820e962a091c58c3d185c35baa4e3d32bdf3a8e7a61203595f61"
+    },
+    {
+      "id": "a11y_heading_order_skip",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 3,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "1dcf2d1ae2a98a8b6756c3d01968236904a9a688d4f245d5af180fa49d0411b6"
+    },
+    {
+      "id": "a11y_html_lang_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 1,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "06b6ff3621351ad4e2b926a8124d28fd03c49551fca1c760a4422bf4c4c2550d"
+    },
+    {
+      "id": "a11y_iframe_aria_hidden",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "512c470bda7bc7de5275b65e9d7a1d51dce5793ea4f8389cb1f4779c28cb0299"
+    },
+    {
+      "id": "a11y_iframe_title_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "4e604abf65d913fc049c4e70d699c2cb0ea6a38f0c82583ebfdda912bd0eb63c"
+    },
+    {
+      "id": "a11y_img_alt_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 8,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "9d74d5290c0e87a45134fca4aa49b55f1b529dc351e5009b98dd5592c8225ed9"
+    },
+    {
+      "id": "a11y_landmark_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "afa1a4ffc8174f8635adf4fdff6bd77651d42fbae1840fbbbf72545814050d68"
+    },
+    {
+      "id": "a11y_link_name_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 7,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "58dc381c2902ccfb2cd50366184901ce194563510077289a5eaa0bbd8193634e"
+    },
+    {
+      "id": "a11y_media_captions_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 6,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "966086ac43dcd3361b7e100f0c4fc3ea835698cbc9be251636c3c36aa6f5bea4"
+    },
+    {
+      "id": "a11y_meta_refresh",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "de4b7554cda6c93d0c34ae4b87c3ca8f39186572b6fc7898f9c9afa08157f867"
+    },
+    {
+      "id": "a11y_positive_tabindex",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "41311d2a9e4a97eeb939247e800c49a2bc012cbd4fa678138c23751bfe3dcdc5"
+    },
+    {
+      "id": "a11y_skip_link_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 2,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "711c6c0afb49c18c436bba4121a4873b3158f11bfd501b436f3b671344ae23d3"
+    },
+    {
+      "id": "a11y_table_header_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 3,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "c3621e73ee3b56a03d986d7e5043b52f993f58d2c2354a58ff6b8660516c53cc"
+    },
+    {
+      "id": "a11y_viewport_zoom_disabled",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "3f979a35dc31dcc2467a61674dab1b80278635976bc132ff1e3f713ddf123e2e"
+    },
+    {
+      "id": "canonical_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "5fac08ff9069f1ae653c7917436faad5323b9205ead952e135293e5072d97df1"
+    },
+    {
+      "id": "description_length",
+      "impl_version": "1.0.0",
+      "params": {
+        "minPixels": 400,
+        "maxPixels": 990
+      },
+      "severity": "info",
+      "impact": 4,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "34c293a1abd612e5e1f22b5e77c958bf726ba31dc8d7cf71816603692ff93253"
+    },
+    {
+      "id": "description_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 7,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "504454ff6ee293086231dddf626cd2a717ffab27d01c64d6ea33ea9f620366e9"
+    },
+    {
+      "id": "h1_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 8,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "e4f87a9370fe90851de03d547a280e94f2a962629bd5be9e21521bbf9b6a63c1"
+    },
+    {
+      "id": "h1_multiple",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "9fe34622f4078fd3e3ab204c0732619216c511b12f4fa7025176ba9ffc4a7ffc"
+    },
+    {
+      "id": "hreflang_href_relative",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "4f6845a92516882247b3ecfa6af1a68139f88d457465f6e7d53c84059c2fad4b"
+    },
+    {
+      "id": "hreflang_lang_invalid",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 1,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "7cfc3c7e4394aa5d9023fb7e69160c1ecdca52ca0a1e53388701400ace720935"
+    },
+    {
+      "id": "hreflang_reciprocal_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "2174de02fccc8a4a17b96991bdceb42e4dc8800a8010e998988d0ed8ec5f64d4"
+    },
+    {
+      "id": "hreflang_self_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "551533e088f05d7742cab6b9904374b89d336c98bf23a780556d5bd8f30d13d1"
+    },
+    {
+      "id": "http_status_error",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 10,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "0f9c026cf69003527bd0d0b6bd2f06ecd3cc7e056dce104041bfaf5e5b13159e"
+    },
+    {
+      "id": "https_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 7,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "dc5135f5d89168f63dbe6ad1005e12da7592457d2908c13172501c99b5a40845"
+    },
+    {
+      "id": "img_alt_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "c1871234fa4e2941bc27e48ce53f2857b365207a5eb9b4e763b156db17c2fced"
+    },
+    {
+      "id": "img_lazy_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "a8d07d5febabae1f405a5936365b8002e24d624fe991f533c4ecccddb65d7e61"
+    },
+    {
+      "id": "img_legacy_format",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "340683eda671702dbe35bfcc9a7e5c997db0b07e0009ba50661957f8ac18bb5c"
+    },
+    {
+      "id": "img_title_missing",
+      "impl_version": "1.0.1",
+      "params": {},
+      "severity": "info",
+      "impact": 2,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "a6904b048a000425003a80c3d8b2f289d4570f561dd95ec5aeeb4fbc80fb5576"
+    },
+    {
+      "id": "noindex_present",
+      "impl_version": "1.0.1",
+      "params": {},
+      "severity": "critical",
+      "impact": 9,
+      "effort": 1,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "8b4e054b5da773c3905973c0da4284a5b260b94a2db51a0a6c4057c58c7e4851"
+    },
+    {
+      "id": "outlink_external_many",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 3,
+      "deps": [
+        "helpers/outlinks"
+      ],
+      "source_hash": "ea829495ae5effca4d719466265b40ceb61b48504b59efd7056d2f68c2bc15d2"
+    },
+    {
+      "id": "outlink_nofollow_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 2,
+      "deps": [
+        "helpers/outlinks"
+      ],
+      "source_hash": "b97131f861809c43c8606342dd13b127d7b76fffb6971df60ab37808029aa3ef"
+    },
+    {
+      "id": "perf_html_too_large",
+      "impl_version": "1.0.0",
+      "params": {
+        "maxBytes": 2097152
+      },
+      "severity": "warning",
+      "impact": 5,
+      "effort": 6,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "618dd07605452082b67b962f5b645a5fcc7f207b9e635cba7773ae6d3fa8f0b7"
+    },
+    {
+      "id": "perf_img_dimensions_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 4,
+      "effort": 3,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "62394d1a621b71528d65dade561fd32a65b53d0813eb1e2d1e53406d48991116"
+    },
+    {
+      "id": "perf_render_blocking",
+      "impl_version": "1.0.0",
+      "params": {
+        "maxBlocking": 3
+      },
+      "severity": "info",
+      "impact": 4,
+      "effort": 5,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "90c29119ac127a88496626df84fe1c2b5b437fce731d09d61704b02a83f6ac32"
+    },
+    {
+      "id": "perf_ttfb_slow",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 4,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "d2a789466090e8c8e1cb1609552897ee5ef60ca31058767ac10b6271567a38e8"
+    },
+    {
+      "id": "schema_invalid_jsonld",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 5,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "18cd4481519c107d9f49a95f85c294a3221501003d5af8f244bb4c2b983a1d7b"
+    },
+    {
+      "id": "schema_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 5,
+      "effort": 4,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "27d02591b8dfc6b3dc470557ebb052d56626ece32fe01a548b77fb773dfb3f6a"
+    },
+    {
+      "id": "schema_missing_properties",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 3,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "3083d609569d7bed01ed323c7e2b372cdd934ffbb388f26815b468d5ab2d8b72"
+    },
+    {
+      "id": "semantic_near_duplicate",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 6,
+      "effort": 3,
+      "deps": [
+        "helpers/semantic-similarity"
+      ],
+      "source_hash": "dd267686f51e3a5dc2c41eed79b9c71231fa262828bdec3275d7464f688fbf38"
+    },
+    {
+      "id": "social_og_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "warning",
+      "impact": 4,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "bb5e713214e20a02840968ba383dd03bcc84b5f4c8490046ccdb37517cf75409"
+    },
+    {
+      "id": "social_og_url_mismatch",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 3,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "b7b65f860c79b340fbdd397f3939a5c78e56adf3ee9d10c987923aec813b8fc3"
+    },
+    {
+      "id": "social_twitter_card_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "info",
+      "impact": 2,
+      "effort": 1,
+      "deps": [
+        "helpers/extra-audit"
+      ],
+      "source_hash": "8ef697866e70425a964c4c74670c4ddbd7e4b51a01ff6f4a7d70612aa107b487"
+    },
+    {
+      "id": "thin_content",
+      "impl_version": "1.0.0",
+      "params": {
+        "minChars": 500
+      },
+      "severity": "warning",
+      "impact": 6,
+      "effort": 6,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "c7046e020444bf108158810a66bed6b12d22b3864635369dd7a7e6ebbbb4512f"
+    },
+    {
+      "id": "title_length",
+      "impl_version": "1.0.0",
+      "params": {
+        "minPixels": 200,
+        "maxPixels": 580
+      },
+      "severity": "warning",
+      "impact": 6,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "476d854f02b2e22090b8927c4f351106f4aa758617c2a582f16a682c1d9a61ba"
+    },
+    {
+      "id": "title_missing",
+      "impl_version": "1.0.0",
+      "params": {},
+      "severity": "critical",
+      "impact": 9,
+      "effort": 2,
+      "deps": [
+        "helpers/page"
+      ],
+      "source_hash": "bde0295ddad6d892b922948dfb3479f2a06f6eddc6934490581dbad585504e41"
+    }
+  ],
+  "ruleset_version": "000d8f3d8d49cb04a3da4313183a22ec766eadc1ae82fc9113e81b253a8b29ed"
+}

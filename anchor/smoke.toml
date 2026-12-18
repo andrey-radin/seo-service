@@ -1,0 +1,38 @@
+[[step]]
+name = "seo-score-critical-cap"
+transport = "exec"
+expectation = "EXP-SEO-001"
+event = "seo.score.cap.ok"
+command = ["pnpm.cmd", "exec", "tsx", "scripts/seo-score-smoke.mts"]
+expect_exit = 0
+expect_log = ["noindex_present penalty=30 score=70"]
+
+[[step]]
+name = "seo-noindex-detection"
+transport = "exec"
+expectation = "EXP-SEO-002"
+event = "seo.noindex.ok"
+command = ["pnpm.cmd", "exec", "tsx", "scripts/seo-score-smoke.mts"]
+expect_exit = 0
+expect_log = ["critical=10 indexed=0 absent=0 lookalike=0"]
+
+# [smoke]
+# transport = "exec"   # exec | mcp
+# timeout = 60
+#
+# [[step]]
+# name = "login"
+# transport = "exec"
+# tool = "auth.login"
+# expectation = "EXP-AUTH-001"
+# command = ["python", "-m", "demo.login"]
+# expect_exit = 0
+# expect_log = ["auth.login.ok"]
+#
+# [[step]]
+# name = "login-over-mcp"
+# transport = "mcp"
+# tool = "auth.login"
+# expectation = "EXP-AUTH-001"
+# server = ["python", "scripts/mcp_server.py"]
+# args = { user = "alice", password = "secret" }

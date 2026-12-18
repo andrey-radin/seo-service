@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Интерфейс в стиле приложения Seometry (docs/specs/seometry-ui.md):
+   светлая тема по умолчанию, тёмная — по сохранённому выбору. */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --card: #ffffff;
+  --sidebar: #f8f9fa;
+  --muted: #f1f5f9;
+  --muted-foreground: #52525b;
+  --border: #e4e4e7;
+  --foreground: #171719;
+  --brand: #059669;
+  --success: #047857;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --info: #0369a1;
+  --chart-1: oklch(0.55 0.19 45);
+  --chart-2: oklch(0.55 0.12 195);
+  --chart-3: oklch(0.5 0.13 250);
+  --chart-4: oklch(0.62 0.15 90);
+  --chart-5: oklch(0.6 0.15 70);
+  --chart-6: oklch(0.52 0.2 300);
+  --chart-7: oklch(0.58 0.17 155);
+  --chart-8: oklch(0.55 0.2 25);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b0b0e;
+  --card: #121216;
+  --sidebar: #101014;
+  --muted: #1b1b21;
+  --muted-foreground: #9d9da8;
+  --border: #26262c;
+  --foreground: #f4f4f5;
+  --brand: #10b981;
+  /* Семантика для dark: яркие 400-уровни читаются на тёмном фоне. */
+  --success: #34d399;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --info: #38bdf8;
+  --chart-1: oklch(0.72 0.19 45);
+  --chart-2: oklch(0.72 0.12 195);
+  --chart-3: oklch(0.7 0.13 250);
+  --chart-4: oklch(0.82 0.15 90);
+  --chart-5: oklch(0.78 0.15 70);
+  --chart-6: oklch(0.7 0.2 300);
+  --chart-7: oklch(0.75 0.17 155);
+  --chart-8: oklch(0.7 0.2 25);
+}
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-sidebar: var(--sidebar);
+  --color-card-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: #052e1f;
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+}
+
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* В @layer base, иначе unlayered-правило перекрывает утилиты цвета ссылок. */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+/* Спека design-pass: видимый фокус для клавиатурной навигации. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* Приборная панель: табличные цифры в таблицах и KPI. */
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Заголовки таблиц прилипают при прокрутке страницы. */
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--card);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

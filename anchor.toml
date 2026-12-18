@@ -1,0 +1,63 @@
+[project]
+name = "seo-service"
+preset = "next"
+
+[paths]
+registry = "anchor/codes.xml"
+expectations = "anchor/expectations.xml"
+classifiers = "anchor/classifiers.xml"
+tools = "anchor/tools.xml"
+ui = "anchor/ui.xml"
+review = "anchor/review.xml"
+review_final = "anchor/review_final.json"
+log = "anchor/evidence.jsonl"
+graph = "anchor/graph.json"
+maps = "anchor/agents_map.toml"
+permissions = "anchor/permissions.xml"
+web = "anchor/web.xml"
+smoke_plan = "anchor/smoke.toml"
+tests_plan = "anchor/tests.toml"
+regression = "anchor/regression.json"
+attestation = ".anchor7/attestation.json"
+handoffs = ".anchor7/handoffs"
+
+[cycle]
+require_attestation = false
+
+[scan]
+include = ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx", "scripts/**/*.ts", "scripts/**/*.tsx", "e2e/**/*.ts", "e2e/**/*.tsx", "tools/**/*.ts", "tools/**/*.tsx", "*.ts", "*.tsx"]
+exclude = ["**/node_modules/**", "**/.venv/**", "**/__pycache__/**", "**/dist/**", "**/build/**", "**/.next/**", "apps/web/next-env.d.ts"]
+ui_include = ["apps/web/src/**/*.tsx"]
+web_include = ["apps/web/src/**/*.tsx"]
+
+[maps]
+require = false
+freshness = "warn"
+names = ["ANCHOR.md"]
+
+[permissions]
+required = false
+
+[headers]
+format = "xml"         # any | xml | legacy; xml makes H49 a failure
+
+[evidence]
+status_ok = ["ok", "pass", "success", "proved"]
+status_fail = ["fail", "failed", "error"]
+require_envelope = false
+actor = "agent:executor"
+signature = "off"      # off | warn | fail; E27 always fails
+max_age = 0            # "24h" fails a stale proof (G08)
+classifiers = "warn"   # off | warn | fail; E32/E33 check record classifiers
+
+[check]
+mode = "full"
+
+[smoke]
+timeout = 60
+
+[tests]
+timeout = 600
+
+[gate]
+strict = false

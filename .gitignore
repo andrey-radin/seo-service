@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+.venv/
+/.anchor7/
+/anchor/evidence.jsonl
+/anchor/regression.json
+/anchor/review.xml
+/anchor/review_final.json
+/anchor/graph.json
+.pnpm-store/
+
+# build output
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials*.json
+service-account*.json
+secrets.json
+infra/keys/
+opencode.json
+
+# runtime data (owner PC, native deployment)
+data/
+/evidence/
+reports-out/
+profiles/
+logs/
+backups/
+*.log
+
+# tooling
+coverage/
+.vercel/
+.DS_Store
+Thumbs.db
+.ponytail-active
+.serena
+
+# e2e
+/.playwright-mcp/
+/ux-audit/
+/packages/db/tmp-qa-user.mts
+/test-results/
+/playwright-report/
+/e2e/.auth/
+
+.local-admin.txt
