@@ -15,6 +15,8 @@ function check(overrides: Partial<AiCheckRow> = {}): AiCheckRow {
     promptId: "prompt-1",
     promptText: "где купить окна",
     intentName: null,
+    runId: null,
+    repeat: null,
     engine: "chatgpt",
     region: null,
     checkedAt: NOW,

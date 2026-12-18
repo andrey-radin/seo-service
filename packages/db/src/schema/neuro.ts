@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { projects } from "./auth";
+import { runs } from "./runs";
 
 /** ТЗ §5.6: нейро-видимость. Только накопленная база проверок, без симуляции. */
 
@@ -68,6 +69,10 @@ export const aiChecks = pgTable(
     promptId: uuid("prompt_id")
       .notNull()
       .references(() => neuroPrompts.id, { onDelete: "cascade" }),
+    /** Запуск, создавший проверку (трассировка; удаление запуска не теряет базу). */
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    /** Номер повтора промпта в серии (1-based), null у старых записей. */
+    repeat: integer("repeat"),
     engine: text("engine").notNull(),
     region: text("region"),
     device: text("device").notNull().default("desktop"),
@@ -119,6 +124,25 @@ export const aiChecks = pgTable(
     ),
     index("ai_checks_prompt_engine_idx").on(t.promptId, t.engine, t.checkedAt),
     index("ai_checks_prompt_id_idx").on(t.promptId, t.status),
+    index("ai_checks_run_idx").on(t.runId),
+    check("ai_checks_repeat_chk", sql`${t.repeat} IS NULL OR ${t.repeat} >= 1`),
+  ],
+);
+
+/** История состояний canary по движкам (текущий статус — в neuro_engine_health). */
+export const neuroEngineHealthHistory = pgTable(
+  "neuro_engine_health_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    engine: text("engine").notNull(),
+    status: text("status").notNull(),
+    reason: text("reason"),
+    driftPercent: numeric("drift_percent", { precision: 5, scale: 2, mode: "number" }),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("neuro_engine_health_history_status_chk", sql`${t.status} IN ('ok', 'drifted', 'paused')`),
+    index("neuro_engine_health_history_engine_idx").on(t.engine, t.checkedAt),
   ],
 );
 

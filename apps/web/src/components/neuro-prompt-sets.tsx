@@ -76,14 +76,24 @@ function csvEscape(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
+interface IdeaRow {
+  text: string;
+  intent: string;
+  basePhrase: string;
+  leader: string;
+  frequency: number | null;
+}
+
 export default function NeuroPromptSets({
   projectId,
   initialSets,
   projectDomain,
+  keywordSets,
 }: {
   projectId: string;
   initialSets: NeuroSetView[];
   projectDomain: string;
+  keywordSets: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const feedback = useFeedback();
@@ -104,6 +114,13 @@ export default function NeuroPromptSets({
   const [metaEdit, setMetaEdit] = useState<Record<string, { name: string; brand: string; competitors: string; region: string }>>({});
   const [addPrompts, setAddPrompts] = useState<Record<string, string>>({});
   const [promptEdit, setPromptEdit] = useState<Record<string, { text: string; intentName: string; variations: string; priority: string }>>({});
+
+  // Prompt discovery из семантики: превью перед добавлением в набор.
+  const [ideasSetId, setIdeasSetId] = useState(keywordSets[0]?.id ?? "");
+  const [ideas, setIdeas] = useState<IdeaRow[]>([]);
+  const [ideasSelected, setIdeasSelected] = useState<Set<string>>(new Set());
+  const [ideasTarget, setIdeasTarget] = useState(initialSets[0]?.id ?? "");
+  const [ideasLoading, setIdeasLoading] = useState(false);
 
   async function api(path: string, init?: RequestInit) {
     const response = await fetch(path, {
@@ -191,6 +208,60 @@ export default function NeuroPromptSets({
     if (prompts.length === 0) return;
     const ok = await patchSet(setId, { promptsToAdd: prompts });
     if (ok) setAddPrompts((prev) => ({ ...prev, [setId]: "" }));
+  }
+
+  async function loadIdeas(): Promise<void> {
+    if (!ideasSetId) return;
+    setIdeasLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${projectId}/prompt-ideas?keywordSetId=${encodeURIComponent(ideasSetId)}`,
+        { cache: "no-store" },
+      );
+      const data = (await response.json().catch(() => ({}))) as {
+        clusters?: Array<{
+          leaderPhrase?: string;
+          frequency?: number | null;
+          prompts?: Array<{ text?: string; intent?: string; basePhrase?: string }>;
+        }>;
+        error?: string;
+      };
+      if (!response.ok) {
+        setError(data.error ?? "Не удалось предложить промпты");
+        return;
+      }
+      const rows: IdeaRow[] = (data.clusters ?? []).flatMap((cluster) =>
+        (cluster.prompts ?? [])
+          .filter((prompt): prompt is { text: string; intent?: string; basePhrase?: string } =>
+            typeof prompt.text === "string" && prompt.text.length > 0)
+          .map((prompt) => ({
+            text: prompt.text,
+            intent: prompt.intent ?? "neutral",
+            basePhrase: prompt.basePhrase ?? "",
+            leader: cluster.leaderPhrase ?? "",
+            frequency: cluster.frequency ?? null,
+          })),
+      );
+      setIdeas(rows);
+      setIdeasSelected(new Set(rows.slice(0, 20).map((row) => row.text)));
+      if (rows.length === 0) setError("По этому набору фраз промпты не построены: проверьте частотность и фразы");
+    } catch {
+      setError("Ошибка сети");
+    } finally {
+      setIdeasLoading(false);
+    }
+  }
+
+  async function addIdeas(): Promise<void> {
+    const target = sets.find((set) => set.id === ideasTarget);
+    const texts = [...ideasSelected];
+    if (!target || texts.length === 0) return;
+    const ok = await patchSet(target.id, { promptsToAdd: texts.map((text) => ({ text })) });
+    if (ok) {
+      setIdeas([]);
+      setIdeasSelected(new Set());
+    }
   }
 
   async function togglePromptStatus(setId: string, prompt: NeuroPromptView): Promise<void> {
@@ -371,6 +442,82 @@ export default function NeuroPromptSets({
           </div>
         </div>
       )}
+
+      <div className="border-b border-border px-4 py-4">
+        <h3 className="text-sm font-medium text-foreground/90">Предложить промпты из семантики</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Детерминированные шаблоны по интенту фразы; частотность берётся из кэша Wordstat.
+        </p>
+        {keywordSets.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Наборов фраз нет — сначала соберите семантику проекта.
+          </p>
+        ) : (
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className={labelClass}>
+              Набор фраз
+              <select className={inputClass} value={ideasSetId} onChange={(event) => setIdeasSetId(event.target.value)}>
+                {keywordSets.map((set) => (
+                  <option key={set.id} value={set.id}>{set.name}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className={secondaryClass} disabled={ideasLoading || !ideasSetId} onClick={() => void loadIdeas()}>
+              {ideasLoading ? "Подбираю…" : "Предложить промпты"}
+            </button>
+          </div>
+        )}
+
+        {ideas.length > 0 && (
+          <>
+            <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
+              {ideas.map((idea) => (
+                <li key={idea.text} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 shrink-0 accent-foreground"
+                    checked={ideasSelected.has(idea.text)}
+                    onChange={(event) =>
+                      setIdeasSelected((prev) => {
+                        const next = new Set(prev);
+                        if (event.target.checked) next.add(idea.text);
+                        else next.delete(idea.text);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="flex-1 text-foreground/90">
+                    {idea.text}
+                    <span className="ml-2 text-[10px] text-muted-foreground">
+                      {idea.intent}
+                      {idea.frequency !== null ? ` · ${idea.frequency}` : " · частота н/д"}
+                      {idea.leader ? ` · кластер: ${idea.leader}` : ""}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className={labelClass}>
+                Добавить в набор
+                <select className={inputClass} value={ideasTarget} onChange={(event) => setIdeasTarget(event.target.value)}>
+                  {sets.map((set) => (
+                    <option key={set.id} value={set.id}>{set.name}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className={primaryClass}
+                disabled={saving || ideasSelected.size === 0 || !ideasTarget}
+                onClick={() => void addIdeas()}
+              >
+                Добавить выбранные ({ideasSelected.size})
+              </button>
+            </div>
+          </>
+        )}
+      </div>
 
       {sets.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">

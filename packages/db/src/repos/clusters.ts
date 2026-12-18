@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { chunkArray } from "@seo/shared";
 import type { Database } from "../client";
 import { clusterItems, clusters, keywords, keywordSets, wordstatResults } from "../schema/index";
@@ -46,6 +46,32 @@ export async function listKeywordsBySet(
     .where(and(eq(keywords.setId, setId), eq(keywordSets.projectId, projectId)))
     .orderBy(keywords.createdAt)
     .limit(limit);
+}
+
+export interface KeywordSetRow {
+  id: string;
+  name: string;
+  source: string;
+  createdAt: Date;
+}
+
+/** Наборы фраз проекта (для выбора в prompt-ideas и формах). */
+export async function listKeywordSets(
+  db: Database,
+  projectId: string,
+  limit = 100,
+): Promise<KeywordSetRow[]> {
+  return db
+    .select({
+      id: keywordSets.id,
+      name: keywordSets.name,
+      source: keywordSets.source,
+      createdAt: keywordSets.createdAt,
+    })
+    .from(keywordSets)
+    .where(eq(keywordSets.projectId, projectId))
+    .orderBy(desc(keywordSets.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 500));
 }
 
 export interface WordstatFrequencyRow {

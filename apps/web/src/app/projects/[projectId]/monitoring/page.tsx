@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { NotFoundError, assertProjectAccess, getLatestRunManifestWithKey, getProjectDomain, listContentSchedules, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listScheduleHistory, listSemanticPlanningRows } from "@seo/db";
+import { NotFoundError, assertProjectAccess, getLatestRunManifestWithKey, getProjectDomain, listContentSchedules, listKeywordSets, listNeuroPromptSets, listNeuroPrompts, listPositionSnapshots, listProjectSnapshots, listScheduleHistory, listSemanticPlanningRows } from "@seo/db";
 import { buildQuickWins, diffAuditSnapshots } from "@seo/core";
 import MonitoringCharts from "@/components/monitoring-charts";
 import MonitoringSchedules from "@/components/monitoring-schedules";
@@ -38,7 +38,7 @@ export default async function ProjectMonitoringPage({ params, searchParams }: {
   const user = await requireUser();
   const actor = { userId: user.id, workspaceId: user.workspaceId, role: user.role };
   try {
-    const { diff, snapshotCount, schedules, history, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins, neuroDashboard, aiReferralRun, brandRun } = await withWorkspace(user.workspaceId, async () => {
+    const { diff, snapshotCount, schedules, history, promptSets, sets, charts, keywordCount, region, device, projectDomain, quickWins, neuroDashboard, aiReferralRun, brandRun, keywordSets } = await withWorkspace(user.workspaceId, async () => {
       const db = getDb();
       const project = await assertProjectAccess(db, actor, projectId);
       const region = project.settings.region?.[0] ?? "213";
@@ -65,6 +65,7 @@ export default async function ProjectMonitoringPage({ params, searchParams }: {
         sets.push({ ...set, prompts });
       }
       const promptSets = sets.map((set) => ({ id: set.id, name: set.name, promptCount: set.prompts.length }));
+      const keywordSetRows = await listKeywordSets(db, projectId);
       const semantics = await listSemanticPlanningRows(db, { projectId, region });
       const snapshots = (await listProjectSnapshots(db, actor, projectId, { limit: 50 }))
         .filter((entry) => entry.label === "Audit snapshot");
@@ -104,6 +105,7 @@ export default async function ProjectMonitoringPage({ params, searchParams }: {
         neuroDashboard,
         aiReferralRun,
         brandRun,
+        keywordSets: keywordSetRows.map((set) => ({ id: set.id, name: set.name })),
       };
     });
     return (
@@ -256,7 +258,12 @@ export default async function ProjectMonitoringPage({ params, searchParams }: {
         </div>
 
         <div className="mt-8">
-          <NeuroPromptSets projectId={projectId} initialSets={sets} projectDomain={projectDomain} />
+          <NeuroPromptSets
+            projectId={projectId}
+            initialSets={sets}
+            projectDomain={projectDomain}
+            keywordSets={keywordSets}
+          />
         </div>
 
         <div className="mt-8">

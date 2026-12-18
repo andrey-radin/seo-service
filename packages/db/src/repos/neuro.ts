@@ -3,6 +3,7 @@ import type { Database } from "../client";
 import {
   aiChecks,
   neuroEngineHealth,
+  neuroEngineHealthHistory,
   neuroMetricsDaily,
   neuroPrompts,
   neuroPromptSets,
@@ -321,6 +322,10 @@ export interface AiCheckRecord {
   engine: string;
   region: string | null;
   device?: string;
+  /** Запуск, создавший проверку (трассировка). */
+  runId?: string | null;
+  /** Номер повтора промпта в серии (1-based). */
+  repeat?: number | null;
   checkedAt?: Date;
   answerRef: string | null;
   screenshotRef: string | null;
@@ -349,6 +354,8 @@ export interface AiCheckRow {
   promptText: string;
   /** Имя интента промпта — вход intent_mention_rate в агрегате. */
   intentName: string | null;
+  runId: string | null;
+  repeat: number | null;
   engine: string;
   region: string | null;
   checkedAt: Date;
@@ -379,6 +386,8 @@ export async function saveAiChecks(
       engine: record.engine,
       region: record.region,
       device: record.device ?? "desktop",
+      runId: record.runId ?? null,
+      repeat: record.repeat ?? null,
       ...(record.checkedAt ? { checkedAt: record.checkedAt } : {}),
       answerRef: record.answerRef,
       screenshotRef: record.screenshotRef,
@@ -441,6 +450,8 @@ export async function listAiChecks(
       promptId: aiChecks.promptId,
       promptText: neuroPrompts.text,
       intentName: neuroPrompts.intentName,
+      runId: aiChecks.runId,
+      repeat: aiChecks.repeat,
       engine: aiChecks.engine,
       region: aiChecks.region,
       checkedAt: aiChecks.checkedAt,
@@ -723,6 +734,31 @@ export async function upsertNeuroEngineHealth(db: Database, record: {
         updatedAt: sql`excluded.updated_at`,
       },
     });
+  // История: текущий статус перезаписывается, история остаётся для разбора дрейфа.
+  await db.insert(neuroEngineHealthHistory).values({
+    engine: record.engine,
+    status: record.status,
+    reason: record.reason ?? null,
+    driftPercent: record.driftPercent ?? null,
+    checkedAt: record.lastCanaryAt ?? new Date(),
+  });
+}
+
+export async function listNeuroEngineHealthHistory(
+  db: Database,
+  input: { engine: string; limit?: number },
+): Promise<Array<{ status: string; reason: string | null; driftPercent: number | null; checkedAt: Date }>> {
+  return db
+    .select({
+      status: neuroEngineHealthHistory.status,
+      reason: neuroEngineHealthHistory.reason,
+      driftPercent: neuroEngineHealthHistory.driftPercent,
+      checkedAt: neuroEngineHealthHistory.checkedAt,
+    })
+    .from(neuroEngineHealthHistory)
+    .where(eq(neuroEngineHealthHistory.engine, input.engine))
+    .orderBy(desc(neuroEngineHealthHistory.checkedAt))
+    .limit(Math.min(Math.max(input.limit ?? 50, 1), 500));
 }
 
 // --- GEO dashboard (docs/specs/neuro-dashboard.md) ---

@@ -11,3 +11,4 @@ export * from "./sources";
 export * from "./canary";
 export * from "./stats";
 export * from "./dashboard";
+export * from "./prompt-research";

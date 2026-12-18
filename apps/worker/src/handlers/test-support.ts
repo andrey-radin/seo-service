@@ -298,6 +298,8 @@ export function createMemoryStore(
         promptId: record.promptId,
         promptText: prompts.get(record.promptId)?.text ?? "",
         intentName: prompts.get(record.promptId)?.intentName ?? null,
+        runId: record.runId ?? null,
+        repeat: record.repeat ?? null,
         engine: record.engine,
         region: record.region,
         checkedAt: record.checkedAt,

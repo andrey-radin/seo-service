@@ -376,6 +376,8 @@ interface EngineRunInput {
   engine: NeuroEngine;
   prompts: readonly NeuroPromptRow[];
   set: NeuroPromptSetRow;
+  /** Для трассировки ai_checks → запуск. */
+  runId: string;
   region: string | null;
   language: string;
   sessionId: string;
@@ -474,6 +476,8 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
         promptId: prompt.id,
         engine: input.engine,
         region: input.region,
+        runId: input.runId,
+        repeat,
         checkedAt: input.now(),
         answerRef: null,
         screenshotRef: null,
@@ -581,6 +585,8 @@ async function runEngine(input: EngineRunInput): Promise<EngineRunResult> {
       promptId: prompt.id,
       engine: input.engine,
       region: input.region,
+      runId: input.runId,
+      repeat,
       checkedAt: input.now(),
       answerRef: refs.answerRef,
       screenshotRef: refs.screenshotRef,
@@ -766,6 +772,7 @@ export function createNeuroCheckHandler(
           engine,
           prompts,
           set: promptSet.set,
+          runId: ctx.job.runId,
           region,
           language,
           sessionId: resolved.session.id,

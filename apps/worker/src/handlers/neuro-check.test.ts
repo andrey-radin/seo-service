@@ -236,6 +236,8 @@ describe("neuro_check handler (F-T2-18)", () => {
     expect(evidence.calls).toBe(4);
     expect(state.aiChecks).toHaveLength(4);
     expect(state.aiChecks.every((check) => check.status === "ok")).toBe(true);
+    // Трассировка: каждая проверка помнит запуск и номер повтора.
+    expect(state.aiChecks.every((check) => check.runId === job.runId && check.repeat === 1)).toBe(true);
     expect(state.aiChecks[0]?.answerRef).toBe("answer-1");
     expect(state.aiChecks[0]?.screenshotRef).toBe("shot-1");
     expect(state.aiChecks[0]?.sources[0]).toMatchObject({
