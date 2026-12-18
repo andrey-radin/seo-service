@@ -231,10 +231,17 @@ export default function NeuroPromptSets({
         setError(data.error ?? "Не удалось предложить промпты");
         return;
       }
+      // Один и тот же текст может родиться в разных кластерах: в списке он один.
+      const seen = new Set<string>();
       const rows: IdeaRow[] = (data.clusters ?? []).flatMap((cluster) =>
         (cluster.prompts ?? [])
           .filter((prompt): prompt is { text: string; intent?: string; basePhrase?: string } =>
             typeof prompt.text === "string" && prompt.text.length > 0)
+          .filter((prompt) => {
+            if (seen.has(prompt.text)) return false;
+            seen.add(prompt.text);
+            return true;
+          })
           .map((prompt) => ({
             text: prompt.text,
             intent: prompt.intent ?? "neutral",

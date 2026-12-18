@@ -97,8 +97,8 @@ export default function GeoInsights({
               </div>
               {negativeClaims.length > 0 && (
                 <ul className="mt-2 space-y-1 text-xs">
-                  {negativeClaims.map((claim) => (
-                    <li key={claim.claim} className="text-danger">
+                  {negativeClaims.map((claim, index) => (
+                    <li key={`${claim.claim}-${index}`} className="text-danger">
                       − {claim.claim} ({claim.count})
                     </li>
                   ))}

@@ -141,9 +141,9 @@ export function TrendChart({
             />
           }
         />
-        {markers?.map((m) => (
+        {markers?.map((m, index) => (
           <RechartsPrimitive.ReferenceLine
-            key={m.x}
+            key={`${m.x}-${index}`}
             x={m.x}
             yAxisId="left"
             stroke={m.color ?? "var(--brand)"}
